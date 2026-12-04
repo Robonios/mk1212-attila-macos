@@ -8,7 +8,18 @@ It is built and tested on the Feral macOS port of ATTILA, but nothing in it is m
 
 ## Status
 
-**v0.1.0 — upstream bug fixes.** Fixes to MK1212's existing campaign scripts, found while investigating the mod. No new mechanics yet, and no save-game changes: you can add or remove it mid-campaign.
+**v0.2.0 — first trade-goods changes.** Builds on v0.1.
+
+| Change | Effect in game |
+| --- | --- |
+| Gold is a trade good | Gold mines (`att_bch_resources_gold_dummy`, mine branch) now produce gold for export: 20, 40, 60 and 80 units at tiers 1 to 4. Gold is valued at 28 per unit, twice silver's 14. The jeweller branch is unchanged and keeps its local wealth. |
+| Beeswax for great Christian buildings | The final tier of 15 great Christian churches, cathedrals and monasteries (Catholic, Orthodox, Church of the East, Cathar, Bogomil) needs Beeswax, produced in the empire or imported. Other faiths get a matching requirement when incense arrives later in v0.2. |
+
+Requirements are checked faction-wide by the game: producing the good anywhere in your empire, or importing it, satisfies them. The AI follows the same rule.
+
+v0.2 changes the database, so start a new campaign to see it reliably. Saves made with v0.1 still load.
+
+**v0.1.0 — upstream bug fixes.** Fixes to MK1212's existing campaign scripts, found while investigating the mod. v0.1 on its own adds no new mechanics and no save-game changes.
 
 | Fix | What players saw | Patch |
 | --- | --- | --- |
@@ -29,7 +40,7 @@ It is built and tested on the Feral macOS port of ATTILA, but nothing in it is m
 
 ## Installing
 
-**macOS (Feral port).** State of the Realm is applied by the launcher at install time, as a set of patches on top of MK1212's scripts. It needs the launcher fork documented in this repository's [main README](../README.md). Put `state_of_the_realm.py` beside `mk1212_mac_tool.py` and apply the two-line hook from [launcher-hook.diff](launcher-hook.diff), then rebuild:
+**macOS (Feral port).** State of the Realm is applied by the launcher at install time, as a set of patches on top of MK1212's scripts. It needs the launcher fork documented in this repository's [main README](../README.md). Put `state_of_the_realm.py` beside `mk1212_mac_tool.py`, then rebuild:
 
 ```bash
 python3 src/mk1212_mac_tool.py install
@@ -38,7 +49,7 @@ python3 src/mk1212_mac_tool.py launch
 
 The original Workshop packs are never modified. Every patch checks that MK1212's file still looks as expected and refuses to apply otherwise, so a future MK1212 update can't be half-patched.
 
-**Windows.** The `patches/` folder holds a plain diff per file against MK1212's scripts pack as of the 4 November 2026 Workshop update. Apply them to the extracted Lua and repack with your usual tool, or lift the individual changes into MK1212 itself.
+**Windows.** The `patches/` folder holds a plain diff per file against MK1212's scripts pack as of the 4 November 2026 Workshop update. Apply them to the extracted Lua and repack with your usual tool, or lift the individual changes into MK1212 itself. The v0.2 database changes are listed in full in `state_of_the_realm.py` (`ADDITIONS` and `GREAT_CHRISTIAN_BUILDINGS`) and can be made in RPFM: new rows go in new table files, and the Beeswax requirement is the resource column of `building_levels`.
 
 ## Credits
 

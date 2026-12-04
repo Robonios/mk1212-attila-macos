@@ -1,6 +1,8 @@
 """State of the Realm: a campaign-mechanics submod for Medieval Kingdoms 1212.
 
 Version 0.1 applies bug fixes to MK1212's campaign Lua at install time.
+Version 0.2 adds database changes: gold as a tradeable good, and resource
+requirements on the final tier of great Christian religious buildings.
 
 Every patch is an exact byte substitution with a required match count.
 If MK1212 changes a file so an anchor no longer matches, the patch refuses
@@ -10,10 +12,11 @@ profile cache like every other repair.
 """
 from __future__ import annotations
 
+import struct
 from dataclasses import dataclass
 
 SOTR_NAME = "State of the Realm"
-SOTR_VERSION = "0.1.0"
+SOTR_VERSION = "0.2.0"
 
 
 class PatchError(RuntimeError):
@@ -221,3 +224,180 @@ def apply(relative_path: str, data: bytes) -> tuple[bytes, list[str]]:
             data = data.replace(edit.old, edit.new)
         notes.append(f"{SOTR_NAME} {SOTR_VERSION} [{patch.key}]: {patch.description}")
     return data, notes
+
+
+# ===========================================================================
+# Database layer (v0.2)
+# ===========================================================================
+# Total War db tables are binary. Each file starts with an optional GUID
+# marker, an optional version marker, a flag byte and a row count, followed by
+# rows laid out exactly by the table's schema. Field codes used here:
+#   S string (u16 length + UTF-8)   O optional string (bool + S)
+#   I int32   F float32   B bool    W UTF-16 string (localisation only)
+# Several files in one db\<table>_tables folder are merged by the game, so new
+# rows ship as new files ("sotr_*"); edits to existing rows rewrite MK1212's
+# own file in the launcher's cache and refuse to run if MK1212 has changed it.
+
+class _Reader:
+    def __init__(self, data: bytes, offset: int = 0):
+        self.data, self.o = data, offset
+
+    def take(self, fmt: str):
+        value = struct.unpack_from(fmt, self.data, self.o)[0]
+        self.o += struct.calcsize(fmt)
+        return value
+
+    def string(self) -> str:
+        n = self.take("<H"); value = self.data[self.o:self.o + n].decode("utf-8"); self.o += n
+        return value
+
+    def wide(self) -> str:
+        n = self.take("<H"); value = self.data[self.o:self.o + 2 * n].decode("utf-16le"); self.o += 2 * n
+        return value
+
+    def field(self, code: str):
+        if code == "S": return self.string()
+        if code == "O": return self.string() if self.take("<B") else None
+        if code == "I": return self.take("<i")
+        if code == "F": return self.take("<f")
+        if code == "B": return bool(self.take("<B"))
+        raise ValueError(code)
+
+
+def _encode(code: str, value) -> bytes:
+    if code == "S":
+        raw = value.encode("utf-8"); return struct.pack("<H", len(raw)) + raw
+    if code == "W":
+        return struct.pack("<H", len(value)) + value.encode("utf-16le")
+    if code == "O": return b"\x00" if value is None else b"\x01" + _encode("S", value)
+    if code == "I": return struct.pack("<i", value)
+    if code == "F": return struct.pack("<f", value)
+    if code == "B": return b"\x01" if value else b"\x00"
+    raise ValueError(code)
+
+
+def _table_header(data: bytes) -> tuple[bytes, int, int]:
+    """Return (header bytes before the row count, row count, offset of first row)."""
+    r = _Reader(data)
+    if data[:4] == b"\xfd\xfe\xfc\xff":
+        r.o = 4; r.wide()
+    if data[r.o:r.o + 4] == b"\xfc\xfd\xfe\xff":
+        r.o += 8
+    r.o += 1
+    head = data[:r.o]
+    count = r.take("<I")
+    return head, count, r.o
+
+
+def read_table(data: bytes, schema: str) -> list[list]:
+    _, count, start = _table_header(data)
+    r = _Reader(data, start)
+    rows = [[r.field(code) for code in schema] for _ in range(count)]
+    if r.o != len(data):
+        raise PatchError(f"{SOTR_NAME}: table layout not recognised ({r.o} of {len(data)} bytes read)")
+    return rows
+
+
+def write_table(template: bytes, schema: str, rows: list[list]) -> bytes:
+    head, _, _ = _table_header(template)
+    body = b"".join(_encode(code, value) for row in rows for code, value in zip(schema, row))
+    return head + struct.pack("<I", len(rows)) + body
+
+
+def write_loc(entries: dict[str, str]) -> bytes:
+    out = b"\xff\xfeLOC\x00" + struct.pack("<II", 1, len(entries))
+    for key, text in entries.items():
+        out += _encode("W", key) + _encode("W", text) + b"\x01"
+    return out
+
+
+# Schemas, decoded from MK1212's own tables and checked by exact byte count.
+BUILDING_LEVELS = ("db/building_levels_tables/building_levels",
+                   "SSIII" "IS" "IIIIIBBB" "O" "B" "O" "I" "BOS" "BIIB" "BO")
+BUILDING_LEVELS_RESOURCE = 17
+SCHEMAS = {
+    "commodities": "SFF",
+    "effects": "SOIO",
+    "effect_bonus_value_resource_junction": "SSS",
+    "building_effects_junction": "SSSFFF",
+}
+
+GOLD_EFFECT = "sotr_effect_region_resource_gold_production"
+GREAT_CHRISTIAN_BUILDINGS = (
+    "att_bld_eos_religion_east_church_major_4",
+    "att_bld_eos_religion_east_church_major_faction_4",
+    "att_bld_religion_catholic_irish_major_monestary_4",
+    "att_bld_religion_catholic_major_church_4",
+    "att_bld_religion_catholic_major_monestary_4",
+    "att_bld_religion_orthodox_major_church_4",
+    "att_bld_religion_orthodox_major_ikon_4",
+    "att_bld_religion_orthodox_major_monestary_4",
+    "mk_bld_religion_bogomilism_major_church_4",
+    "mk_bld_religion_bogomilism_major_monastery_4",
+    "mk_bld_religion_cathar_major_church_4",
+    "mk_bld_religion_cathar_major_monastery_4",
+    "mk_bld_religion_eastern_major_church_3",
+    "mk_bld_religion_eastern_major_ikon_3",
+    "mk_bld_religion_eastern_major_monastery_3",
+)
+BEESWAX = "res_att_gems"  # MK1212 displays this resource as Beeswax
+
+ADDITIONS = {
+    # table folder: rows
+    "commodities": [["res_att_gold", 28.0, 1.0]],  # silver is 14
+    "effects": [[GOLD_EFFECT, "resource_positive.png", 1, "resource_negative.png"]],
+    "effect_bonus_value_resource_junction": [[GOLD_EFFECT, "production", "res_att_gold"]],
+    "building_effects_junction": [
+        ["att_bld_all_resources_gold_1", GOLD_EFFECT, "building_to_building_own", 20.0, 5.0, 0.0],
+        ["att_bld_all_resources_gold_mine_2", GOLD_EFFECT, "building_to_building_own", 40.0, 10.0, 0.0],
+        ["att_bld_all_resources_gold_mine_3", GOLD_EFFECT, "building_to_building_own", 60.0, 15.0, 0.0],
+        ["att_bld_all_resources_gold_mine_4", GOLD_EFFECT, "building_to_building_own", 80.0, 20.0, 0.0],
+    ],
+}
+LOCALISATION = {
+    f"effects_description_{GOLD_EFFECT}": "Resource production: %n gold",
+}
+
+
+def pack_changes(relative_paths: set[str], read) -> tuple[list[tuple[str, bytes, str]], list[tuple[str, bytes, str]]]:
+    """Database changes for one source pack.
+
+    ``read(relative_path)`` returns a file's bytes. Returns (edits, additions):
+    edits replace an existing file; additions are new files. Only the pack that
+    carries MK1212's building_levels table is changed.
+    """
+    path, schema = BUILDING_LEVELS
+    if path not in relative_paths:
+        return [], []
+    edits, additions = [], []
+
+    data = read(path)
+    rows = read_table(data, schema)
+    by_key = {row[0]: row for row in rows}
+    for key in GREAT_CHRISTIAN_BUILDINGS:
+        row = by_key.get(key)
+        if row is None:
+            raise PatchError(f"{SOTR_NAME} {SOTR_VERSION}: building level {key} no longer exists in MK1212")
+        if row[BUILDING_LEVELS_RESOURCE] not in (None, BEESWAX):
+            raise PatchError(f"{SOTR_NAME} {SOTR_VERSION}: {key} already requires "
+                             f"{row[BUILDING_LEVELS_RESOURCE]}; refusing to replace it")
+        row[BUILDING_LEVELS_RESOURCE] = BEESWAX
+    rebuilt = write_table(data, schema, rows)
+    if read_table(rebuilt, schema) != rows:
+        raise PatchError(f"{SOTR_NAME}: building_levels did not round-trip")
+    edits.append((path, rebuilt, f"{SOTR_NAME} {SOTR_VERSION} [beeswax-churches]: "
+                  f"{len(GREAT_CHRISTIAN_BUILDINGS)} great Christian religious buildings now need Beeswax at their final tier"))
+
+    for table, new_rows in ADDITIONS.items():
+        template_path = next((p for p in sorted(relative_paths)
+                              if p.startswith(f"db/{table}_tables/")), None)
+        if template_path is None:
+            raise PatchError(f"{SOTR_NAME}: no {table} table to take a header from")
+        template = read(template_path)
+        read_table(template, SCHEMAS[table])  # proves the schema still matches MK1212
+        additions.append((f"db/{table}_tables/sotr_state_of_the_realm",
+                          write_table(template, SCHEMAS[table], new_rows),
+                          f"{SOTR_NAME} {SOTR_VERSION} [gold-trade]: added {len(new_rows)} {table} row(s)"))
+    additions.append(("text/db/sotr_state_of_the_realm.loc", write_loc(LOCALISATION),
+                      f"{SOTR_NAME} {SOTR_VERSION}: localisation"))
+    return edits, additions

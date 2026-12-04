@@ -11,11 +11,57 @@
  APP_ID = "325610"
  TOOL_VERSION = "0.6.1-safe-launcher"
 -PROFILE_COMPATIBILITY_REVISION = "mac-slot-safe-noop-v1"
-+PROFILE_COMPATIBILITY_REVISION = "mac-slot-safe-noop-v1+sotr-0.1.0"
++PROFILE_COMPATIBILITY_REVISION = "mac-slot-safe-noop-v1+sotr-0.2.0"
  SUPPORTED_RUNTIME_EXECUTABLE_SHA256 = (
      "13f5d523019f291f489353fa5d3661bc9a668bb2b0375d6c3201e01d74525c5e"
  )
-@@ -1696,6 +1699,11 @@
+@@ -880,6 +883,22 @@
+                     repaired_info = parse_dds(transformed)
+                     repairs.append({"entry": entry, "data": transformed, "reason": reason,
+                                     "source": vars(source_info), "target": vars(repaired_info)})
++            # State of the Realm database changes: edits replace a file through
++            # the same disable-and-overlay route as DDS repairs; additions are
++            # new files carried only in the overlay.
++            entry_by_path = {e.relative_path: e for e in entries}
++            try:
++                sotr_edits, sotr_additions = state_of_the_realm.pack_changes(
++                    set(entry_by_path), lambda rel: read_entry(stream, entry_by_path[rel]))
++            except state_of_the_realm.PatchError as error:
++                raise ToolError(str(error)) from error
++            for rel, data, reason in sotr_edits:
++                repairs.append({"entry": entry_by_path[rel], "data": data, "reason": reason,
++                                "category": "database"})
++            for rel, data, reason in sotr_additions:
++                new_entry = PackEntry(rel.replace("/", "\\"), rel, len(data), 0, 0)
++                repairs.append({"entry": new_entry, "data": data, "reason": reason,
++                                "category": "database", "addition": True})
+         safe = re.sub(r"[^A-Za-z0-9._-]+", "_", pack.stem).lower()[:64]
+         content_name = f"{GENERATED_PREFIX}{order:03d}_content_{safe}_movie.pack"
+         overlay_name = f"{GENERATED_PREFIX}{order:03d}_repair_{safe}_movie.pack" if repairs else None
+@@ -916,6 +935,9 @@
+         stream.seek(4)
+         stream.write(struct.pack("<I", 4))
+         for item in repairs:
++            if item.get("addition"):
++                item["disabled_path"] = None
++                continue
+             entry = item["entry"]
+             replacement = disabled_internal_name(entry.internal_path, occupied)
+             old, new = entry.internal_path.encode(), replacement.encode()
+@@ -1686,6 +1708,12 @@
+                                          "relative_path": overlay.name, "size": overlay.stat().st_size,
+                                          "sha256": sha256_path(overlay), "pack_order": item["order"]})
+                 for repair in item["repairs"]:
++                    if repair.get("category") == "database":
++                        profile.setdefault("db_repairs", []).append({"source_pack": str(source),
++                                                                     "path": repair["entry"].relative_path,
++                                                                     "reason": repair["reason"],
++                                                                     "disabled_path": repair["disabled_path"]})
++                        continue
+                     profile["dds_repairs"].append({"source_pack": str(source),
+                                                    "path": repair["entry"].relative_path,
+                                                    "reason": repair["reason"],
+@@ -1696,6 +1724,11 @@
              with source.open("rb") as stream:
                  data = read_entry(stream, entry)
              data, lua_repairs = apply_lua_compatibility(entry.relative_path, data)

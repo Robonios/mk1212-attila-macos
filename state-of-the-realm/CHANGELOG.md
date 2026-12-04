@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.0 — 4 December 2026
+
+First data release: trade goods.
+
+- Gold is now a trade good. Gold mines produce 20 to 80 units by tier, valued at 28 per unit (silver is 14).
+- The final tier of 15 great Christian churches, cathedrals and monasteries now requires Beeswax.
+- The launcher applies database changes in the same fail-closed way as script fixes: MK1212's building table is rewritten in the cache only if it still matches the expected layout, and new rows ship in separate `sotr_*` table files.
+
 ## 0.1.0 — 4 December 2026
 
 First release: fixes to MK1212's existing campaign scripts.
