@@ -1,0 +1,9 @@
+--- a/campaigns/main_attila/mechanics/hre/mechanics_hre.lua
++++ b/campaigns/main_attila/mechanics/hre/mechanics_hre.lua
+@@ -64,5 +64,5 @@
+ 
+ function DebugLog(message)
+-    local logFilePath = "C:\\Users\\mitch\\AppData\\Roaming\\The Creative Assembly\\Attila\\logs\\mitch_debug_log.txt"
++    if not SOTR_DEBUG_LOG then return end local logFilePath = "mk1212_debug_log.txt"
+     local file = io.open(logFilePath, "a")
+     if file then

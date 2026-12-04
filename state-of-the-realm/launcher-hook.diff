@@ -1,0 +1,29 @@
+--- a/src/mk1212_mac_tool.py
++++ b/src/mk1212_mac_tool.py
+@@ -29,10 +29,13 @@
+ from pathlib import Path, PurePosixPath
+ from typing import BinaryIO, Iterable
+ 
++sys.path.insert(0, str(Path(__file__).resolve().parent))
++import state_of_the_realm  # noqa: E402  State of the Realm submod patches
++
+ 
+ APP_ID = "325610"
+ TOOL_VERSION = "0.6.1-safe-launcher"
+-PROFILE_COMPATIBILITY_REVISION = "mac-slot-safe-noop-v1"
++PROFILE_COMPATIBILITY_REVISION = "mac-slot-safe-noop-v1+sotr-0.1.0"
+ SUPPORTED_RUNTIME_EXECUTABLE_SHA256 = (
+     "13f5d523019f291f489353fa5d3661bc9a668bb2b0375d6c3201e01d74525c5e"
+ )
+@@ -1696,6 +1699,11 @@
+             with source.open("rb") as stream:
+                 data = read_entry(stream, entry)
+             data, lua_repairs = apply_lua_compatibility(entry.relative_path, data)
++            try:
++                data, sotr_repairs = state_of_the_realm.apply(entry.relative_path, data)
++            except state_of_the_realm.PatchError as error:
++                raise ToolError(str(error)) from error
++            lua_repairs = lua_repairs + sotr_repairs
+             if lua_repairs:
+                 # Every file we modified must still load in the game.
+                 validate_lua_syntax(entry.relative_path, data)

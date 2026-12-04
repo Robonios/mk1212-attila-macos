@@ -1,0 +1,16 @@
+--- a/campaigns/main_attila/mechanics/mechanics_buffer_states.lua
++++ b/campaigns/main_attila/mechanics/mechanics_buffer_states.lua
+@@ -122,5 +122,5 @@
+ 
+ 			cm:force_make_vassal(faction_name, vassal_faction_name);
+-			cm:add_time_trigger("region_transfer", 0.1);
++			SOTR_BUFFER_REGION_PENDING = REGION_SELECTED; cm:add_time_trigger("region_transfer", 0.1);
+ 
+ 			if FACTIONS_TO_FACTIONS_VASSALIZED  then
+@@ -200,5 +200,5 @@
+ function OnTimeTrigger_Buffer(context)
+ 	if context.string == "region_transfer" then
+-		Transfer_Region_To_Faction(REGION_SELECTED, REGIONS_LIBERATION_FACTIONS[REGION_SELECTED]);
++		local sotr_region = SOTR_BUFFER_REGION_PENDING or REGION_SELECTED; SOTR_BUFFER_REGION_PENDING = nil; Transfer_Region_To_Faction(sotr_region, REGIONS_LIBERATION_FACTIONS[sotr_region]);
+ 	end
+ end

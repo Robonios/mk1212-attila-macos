@@ -1,0 +1,18 @@
+--- a/campaigns/main_attila/mechanics/population/mechanics_population.lua
++++ b/campaigns/main_attila/mechanics/population/mechanics_population.lua
+@@ -380,5 +380,5 @@
+ 						local unit_class = unit_population_table[2];
+ 
+-						replenishment_costs[unit_class] = unit_cost - unit_strength;
++						replenishment_costs[unit_class] = replenishment_costs[unit_class] + (unit_cost - unit_strength);
+ 					end
+ 				end
+@@ -505,6 +505,6 @@
+ 		local manpower = POPULATION_REGIONS_MANPOWER[region_name][i];
+ 	
+-		POPULATION_REGIONS_POPULATIONS[region_name][i] = toupper(population - (population * POPULATION_REBELLION_POPULATION_LOSS));
+-		POPULATION_REGIONS_MANPOWER[region_name][i] = toupper(manpower - (manpower * POPULATION_REBELLION_POPULATION_LOSS));
++		POPULATION_REGIONS_POPULATIONS[region_name][i] = math.floor(population - (population * POPULATION_REBELLION_POPULATION_LOSS));
++		POPULATION_REGIONS_MANPOWER[region_name][i] = math.floor(manpower - (manpower * POPULATION_REBELLION_POPULATION_LOSS));
+ 	end
+ end

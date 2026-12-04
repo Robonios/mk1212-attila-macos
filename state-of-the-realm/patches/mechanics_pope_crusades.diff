@@ -1,0 +1,9 @@
+--- a/campaigns/main_attila/mechanics/pope/mechanics_pope_crusades.lua
++++ b/campaigns/main_attila/mechanics/pope/mechanics_pope_crusades.lua
+@@ -1001,5 +1001,5 @@
+ 
+ function Purge_Crusade_Defensive_Armies()
+-	for i = 1, #CRUSADE_DEFENSIVE_FORCES do
++	for i = #CRUSADE_DEFENSIVE_FORCES, 1, -1 do
+ 		if CRUSADE_DEFENSIVE_FORCES[i]  then
+ 			cm:set_character_immortality("character_cqi:"..CRUSADE_DEFENSIVE_FORCES[i], false);

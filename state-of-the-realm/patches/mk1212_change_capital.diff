@@ -1,0 +1,16 @@
+--- a/campaigns/main_attila/mk1212_change_capital.lua
++++ b/campaigns/main_attila/mk1212_change_capital.lua
+@@ -344,5 +344,5 @@
+ 		end
+ 
+-		if not exe_exists or not exe_config_exists then
++		if false and (not exe_exists or not exe_config_exists) then -- macOS: never write the Windows helper
+ 			require("lua_scripts/change_capital_binaries");
+ 			
+@@ -432,5 +432,5 @@
+ 		end
+ 	
+-		os.execute(command);
++		-- macOS: the Windows helper cannot run; os.execute(command) removed
+ 	elseif context.string == "Show_Change_Capital_Button" then
+ 		if REGION_SELECTED ~= "" then

@@ -1,0 +1,470 @@
+# State of the Realm — Roadmap
+
+A campaign-mechanics submod for Medieval Kingdoms 1212 (Total War: ATTILA). Working draft, last updated 4 December 2026.
+
+## Scope
+
+This submod changes campaign mechanics only: economy, trade, and to a lesser extent politics. It does not touch the battle map, unit rosters, art, or the shape of the campaign map.
+
+That boundary is deliberate. MK1212 already has strong contributors on battle, aesthetics and map expansion, and the campaign map itself — settlements, regions, geography — is finished work. The gap is in what the player *does* on that map once the opening phase is over.
+
+It also matches what the macOS toolchain allows. New art assets are closed, so the submod ships with placeholder art that reuses existing icons and models; the hope is that community artists on Windows follow up with proper visuals. Script and database work is fully open.
+
+| In scope | Out of scope |
+| --- | --- |
+| Population mechanics | Unit models, textures, UI art |
+| Trade goods and their effects | Campaign map geometry, new settlements |
+| Province-level economy | Battle mechanics and AI |
+| Recruitment gating | Unit rosters and balance |
+| Political mechanics (later) | Faction visual identity |
+
+## The design problem
+
+Total War campaigns lose tension once the player starts steamrolling. By the mid game the army is unbeatable, the treasury is deep, and campaign management collapses into repeating the same build queue across more and more provinces. The battles stay good; the map stops asking anything of the player.
+
+The root cause is that almost every campaign system is a one-way ratchet. Territory, income, buildings and population only go up, and nothing scales against them. A larger empire is strictly easier to run than a small one, which is the opposite of how empires actually work.
+
+The fix this submod pursues is **pressure that grows with the empire**. Every mechanic below is judged against one test: does it make a large empire harder to manage than a small one?
+
+Three properties follow from that test, and they shape every design decision in this document:
+
+1. **Stocks that decay.** A resource you must keep replenishing creates ongoing decisions. A resource that only accumulates creates one decision, once.
+2. **Costs that scale with size.** Demand proportional to settlement count means conquest brings a bill as well as income.
+3. **Trade-offs with no dominant answer.** A slider with a correct setting is not a decision. A slider whose best setting changes with circumstances is.
+
+Every version below is meant to satisfy at least one of these properties. That is what holds an otherwise wide set of ideas together as one submod.
+
+## Design principles
+
+Five rules, each learned from what the investigation found the engine will and will not do.
+
+1. **Engine trade makes money; the submod's goods model decides effects.** Script cannot read how much of any good moves between factions. So every goods mechanic that depends on quantity (consumption, global effects, merchant allocation, off-map imports) runs in one script-side model. The engine's trade stays the income layer.
+2. **Engine-native first.** Where the engine already does something, use it: resource requirements on buildings, faction-wide effect scopes, area triggers, stance events. The AI then respects the mechanic for free. Script is for what the engine cannot express.
+3. **Copy MK1212's own structures.** New state mirrors the population tables and the raiding tracker: region-keyed tables, saved and loaded, ticked on turn events. Matching their shape is what survives upstream rewrites, which have broken three of the fork's anchors so far.
+4. **One panel framework, built once.** The export slider, class taxes, estates, guilds and governance all need a custom panel that writes to script state. That framework is built once, on the HRE panel pattern, declared rather than discovered at runtime.
+5. **Placeholder art.** No new models, icons or UI art. Icons are free-form paths, so every new resource and building points at an existing file until a community artist replaces it.
+
+## Roadmap at a glance
+
+| Version | Theme | Kind of work |
+| --- | --- | --- |
+| v0.1 | Upstream bug fixes | Lua patches |
+| v0.2 | Trade goods expansion | Data |
+| v0.3 | Building variety and great works | Data |
+| v0.4 | The goods model | Script |
+| v0.5 | Slavery as a population class | Script |
+| v0.6 | Population and settlement tiers | Script, highest risk |
+| v0.7 | Merchants and off-map trade | Script |
+| v0.8 | The province layer (estates, guilds, panel framework) | Script and UI |
+| v0.9 | Class taxation and revolts | Script and UI |
+| v1.0 | Governance | Script and UI |
+| v1.1 | Religion and local traditions | Data and script |
+| v1.2 | AI behaviour and regional events | Script |
+
+The order runs from most certain to least. Data-only releases come first because they are low risk and the AI follows them without any script. The goods model precedes slavery and merchants, which depend on it. The panel framework is built once at v0.8 and reused by every version after it. Two later releases follow v1.0: religion and local traditions (v1.1), then AI behaviour and regional events (v1.2). This is a working draft: versions will be reordered and split as discussion continues.
+
+## v0.1 — Upstream fixes
+
+Ships first because it is small, proven and builds credibility with the MK1212 team before anything larger lands. Sent upstream as tested patches rather than shipped as a submod. All feasible.
+
+| Bug | Effect in game | Fix |
+| --- | --- | --- |
+| Governor immortality leak in `Transfer_Region_To_Faction` | Leaders who governed a transferred region can become permanently immortal (the 167-year-old sultan) | Persist the pending set and drain it on faction turn start, instead of a 0.1-second callback |
+| Undefined `toupper` in the rebellion handler | Rebellion population loss never applies; later listeners may not run | Replace with `math.floor` |
+| 11 of 93 buffer-state spear mappings name units that do not exist | 24 regions cannot be released as buffer states | Repoint to existing units; make the `att_rom_cohors` fallback check the unit exists, not just the mapping |
+| `OnTimeTrigger_Buffer` reads the selected region at fire time | Wrong region can be released | Capture the region when the player confirms |
+| Mercenary pool-to-group junction table missing | 108 MK mercenary pools have no units attached (to confirm in game) | Ship the junction rows |
+| Replenishment cost assigned, not summed | Manpower check too lenient for armies with several same-class units | `+=` instead of `=` |
+| Crusade purge nils entries inside a `#`-bounded loop | Some crusade forces may not be purged | Iterate backwards |
+| Debug log written to a hard-coded Windows path | A 154 MB oddly named file grows in the game folder on macOS | Use a relative path or disable on non-Windows |
+| Are\_Regions\_Religion checks the owner's state religion, not the region's | The Reconquista completes the moment Catholic factions own all 15 regions, whatever the population believes | Rename to match its behaviour, or test majority\_religion() if influence was intended |
+
+## v0.2 — Trade goods expansion
+
+The first real submod release, and almost entirely data. It makes trade essential by tying the top of building chains to goods the faction must produce or import. The engine enforces resource requirements natively, so the AI is pushed to trade without any script.
+
+**Precedent.** The sugar plantation's tier 3 and 4 require slaves, produced by slave markets. Requirements are one column on `building_levels`, production is one effect row per resource, and MK1212 has used the pattern five times. 211 building levels already require a resource; none requires two.
+
+### New and promoted goods
+
+A proposed list, grounded in medieval trade and still to be trimmed. Goods split by where they come from: **raw goods** are extracted or grown in the province, **manufactured goods** need a workshop in a settlement. More goods, from more places, also keeps internal consumption (v0.4) from turning into constant scarcity.
+
+**Raw goods** (province; settlement resource buildings until the province estates of v0.8 arrive, then moved there)
+
+| Good | Sources | Feeds |
+| --- | --- | --- |
+| Wool | England, Castile, Flanders | Cloth |
+| Linen / flax | Flanders, Egypt, Baltic | Cloth, paper |
+| Cotton | Egypt, Syria, Anatolia, Sicily | Fustian |
+| Hemp | Italy, Baltic | Shipyards |
+| Horses | Andalusia, Arabia, steppe, Persia | Top-tier cavalry stables |
+| Rice | Egypt, Persia, al-Andalus | Food |
+| Dates | North Africa, Mesopotamia, Arabia | Food |
+| Saffron | al-Andalus, Persia | Luxury, dyes |
+| Honey | Rus', Poland, Lithuania | Food, mead |
+| Stockfish | Norway, Iceland | Food |
+| Herring | Baltic, North Sea | Food |
+| Furs | Rus', Volga Bulgaria, Scandinavia | Luxury goods (exists) |
+| Stone | Widespread | Masons' guild, large buildings (exists) |
+| Marble | Carrara, Proconnesus | Great works, luxury; separate from stone |
+| Tin | Cornwall, Bohemia | Bronze, metalware |
+| Alum | Anatolia, Castile, Papal States | Dye mordant; required by dyers and cloth |
+| Sulphur (brimstone) | Sicily, Iceland, Persia | Gunpowder, medicine |
+| Mercury | Almadén | Mining, gilding |
+| Pitch and tar | Baltic, Scandinavia | Shipyards |
+| Amber | Prussia, Baltic | Ornaments |
+| Coral | Sicily, North African coast | Ornaments |
+| Pearls | Persian Gulf | Ornaments |
+
+**Manufactured goods** (settlement workshops). The current catch-all "manufactured goods" is split into distinct goods, each with its own effect and inputs.
+
+| Good | Sources | Inputs |
+| --- | --- | --- |
+| Cloth | Flanders, Florence, England | Wool, linen, alum |
+| Fustian | Lombardy, Syria | Cotton |
+| Metalware and utensils | Widespread | Iron, tin, copper |
+| Ornaments | Venice, Constantinople, Cairo | Gold, amber, coral, gems |
+| Carpets | Persia, Anatolia, Central Asia | Wool, dyes |
+| Paper | Samarkand, Damascus, Xàtiva, Fabriano | Linen |
+| Lustreware | Manises, Málaga, Persia | None |
+| Soap | Aleppo, Castile, Marseille | Olive oil |
+
+**Off-map goods** (v0.7 trade nodes): incense, ivory, porcelain, musk, dyewoods, West African gold, and late New World goods such as tobacco and cacao.
+
+Already in the game and kept: grain, olive oil, wine, sugar, salt, spices, silk, glass, iron, copper, lead, timber, dyes, gems, gold, silver, slaves, beeswax and candles. Arms and armour stay buildings rather than goods.
+
+New goods are produced by buildings, as MK1212 does for grain, silver and slaves. That avoids editing the compressed startpos.
+
+### Requirements on final tiers
+
+Indicative chains, to be planned in full:
+
+- Textile manufacturing tier 3 and 4 require cotton.
+- Luxury goods tier 3 and 4 require fur.
+- Great cathedrals and top-tier religious buildings require beeswax or candles.
+- Metalware tier 3 and 4 require iron.
+
+### Broader chains
+
+Some chains are too narrow: a large trading port produces no fish at all. Add small secondary outputs to chains where they make sense, so a port still yields some fish and a farm region some by-product.
+
+**Unique good per region, the long-term aim:** most regions eventually produce something distinctive, geographically grounded (no spices in Norway, but Norway produces something). Scoped after the startpos question is settled.
+
+**Requirement scope:** faction-wide. A requirement is met by producing the good anywhere in the empire or importing it, which is what makes requirements push factions to trade.
+
+## v0.3 — Building variety and great works
+
+Late-game settlements converge on one formula per faction (every Ghurid city full of carpet artisans). This version gives the same chain several variants, each trading base wealth against export value, so the right build depends on the faction and the stage of the campaign. Mostly data: new chains, levels and effect junctions, all tables already parsed.
+
+### Chain variants
+
+Each production chain gets two or three variants alongside the current one:
+
+| Variant | Base wealth (local industry) | Export goods produced |
+| --- | --- | --- |
+| Domestic workshop | High | Low |
+| Balanced (current) | Medium | Medium |
+| Export manufactory | Low | High |
+
+The pattern applies across chains: manufactured goods, silk, candles, wood, stone, wine. Venice, which already gets tariff bonuses and is not built to conquer, should lean to export manufactories. A landlocked conqueror late in the game, trading with few partners, should lean domestic. Early and late campaign optimums differ, which keeps the choice alive.
+
+### Great works
+
+An extra top option at the end of a chain, limited to one per faction, expensive and slow to build. It is one of the few things late-game money is genuinely for.
+
+| Great work | Chain | Faction-wide effect (indicative) |
+| --- | --- | --- |
+| Great cathedral or mosque | Religious | Conversion and public order; requires candles |
+| University | Scholarly | Research rate; better governor skills |
+| Great harbour or arsenal | Port | Trade income and port capacity |
+| Royal mint | Silver or gold | Income at lower corruption than a silver mint |
+| Grand bazaar or fondaco | Market | Export value of all goods; pairs with merchants |
+| Royal palace | Civic | Administrative capacity; feeds governance later |
+
+**Feasibility:** the engine's count limit is one per settlement, not per faction. One per faction needs a small script on `BuildingCompleted` that destroys a duplicate and refunds it. Open, but no listener in the mod uses building completion yet.
+
+## v0.4 — The goods model
+
+The script-side layer that gives goods consumption and consequence. It is the foundation for slavery, merchants and the export slider, so it comes before them. Feasible, but simulated: script can see which regions have a resource (`resource_exists`) and who trades with whom (`is_trading_with`), never quantities.
+
+### Internal consumption
+
+Every settlement consumes each good the empire produces, scaled by its tier: a tier 4 settlement consumes 4 units, a tier 1 settlement 1. Export capacity is production minus consumption. A large empire with one wheat field now has a grain deficit, and conquest brings a bill as well as income.
+
+Production is estimated from building presence and level, since the engine's production values have no script accessor.
+
+### Demand from buildings
+
+Top-tier buildings with requirements (v0.2) also consume their input: a tier 4 textile workshop eats cotton. Requirements stay binary in the engine; consumption quantity lives in the model.
+
+### Global effects per good
+
+Each good held domestically (not exported) gives a faction-wide effect, scaled through pre-authored bands of effect bundles, following the spice port pattern. 496 faction-scoped effects exist to draw on.
+
+| Good | Global effect when retained (indicative) |
+| --- | --- |
+| Silk | Wealth from cultural buildings |
+| Grain | Population growth |
+| Wine | Happiness; religious tension past a threshold |
+| Olive oil | Wealth from subsistence |
+| Slaves | Agriculture and husbandry wealth; unhappiness past a threshold |
+| Gold | Income; corruption past a threshold |
+
+The threshold shape is deliberate: a good that is purely good is a number to maximise, not a decision.
+
+### Monoculture vulnerability
+
+No separate penalty needed. An economy of only farms produces a surplus of one good and deficits in everything else, and the deficits carry the cost.
+
+### Internal supply lines
+
+Today, a good produced in an overseas province counts for the whole empire with no link at all. As England holding Mallorca, the olives arrive in Colchester with no route between them. Empire Total War modelled this as an internal route from the colony to the capital: it paid no tariffs, but enemies could raid it.
+
+In the goods model, every producing province is linked to the capital. The link is cut while the province is besieged, its port blockaded, or an enemy army raids on the way, and the good's global effect is lost until the link is restored. Losing a province's goods begins with the siege, not the capture.
+
+**Feasibility:** the effect side is open, since the goods model owns those effects. Two limits: the engine's own resource requirements for buildings stay met until the province is actually lost, and no visible route can be drawn on the map.
+
+## v0.5 — Slavery as a population class
+
+Slaves become a sixth population class alongside nobility, burghers, peasantry, tribesmen and foreigners. Unlike the others they cannot grow on their own: they arrive by purchase or plantation and decay by default, making them the first stock in the game that must be maintained. Built for the Ghurids (the Slave Kings, with Turkish slave soldiers) and Makuria (wealth from slavery trait). Feasible: the five classes are script-side tables, saved and loaded, so a sixth follows the same shape.
+
+| Source | Effect | Scope |
+| --- | --- | --- |
+| Slave trader tier 1 to 4 | +100 / +200 / +300 / +400 slaves per turn | Pooled, then spread evenly across all provinces |
+| Baseline decay | −0.05% per turn | Global |
+| Sugar plantation tier 3 | +0.05% per turn | Province |
+| Sugar plantation tier 4 | +0.10% per turn | Province |
+| Exporting slaves (goods model) | Removes slaves from the domestic pool | Faction |
+
+- **Even distribution** stops one trade hub hoarding the empire's slaves.
+- **Density effects** work in two layers. Slaves count in the province total like every class, so they feed density and squalor through MK1212's existing mechanic. On top of that, the slave-specific effects key off the slaves' share of the population, not their number: agriculture and husbandry wealth rise with the share, and extra unhappiness appears only when the share is very high. Using the share rather than the count stops the same people being penalised twice. 14 agriculture and 7 husbandry effects exist.
+- **Recruitment:** some units (Ghurid slave soldiers, Mamluks) recruit only from slaves, using MK1212's existing unit-to-class table.
+- **Export coupling:** selling slaves earns money now but leaves a small population, forfeiting farm wealth and recruits.
+
+**AI manpower, considered and left as is:** MK1212 makes only the player pay recruitment manpower, deliberately, to slow the player's steamroll. The AI's rosters already stay varied through money limits, so slave-gated units follow the same rule.
+
+## v0.6 — Population and settlement tiers
+
+The deepest change in the roadmap: population becomes the number that drives settlement growth, instead of running alongside the engine's growth stat unconnected. Today MK1212 added population as a layer but never integrated it. High value, highest risk, so it waits until the earlier versions have proven the toolchain.
+
+### Population drives growth
+
+About 440 data rows carry engine growth (412 building junctions, 27 technology junctions, 47 effects). Two routes:
+
+- **Write-back (preferred):** each turn, script converts a region's population growth into an engine growth effect bundle. Less work; must be checked against the engine's own recalculation.
+- **Full replacement:** zero the 440 rows and reimplement growth in script. Cleaner, much larger, and fragile against upstream changes.
+
+Buildings and research that affect growth then affect it through population.
+
+### Settlement tiers 5 and 6
+
+The 4-tier cap is a data convention, not an engine limit: 47 chains already ship five levels. Tiers 5 and 6 (hamlet to great city, as in earlier Medieval titles) add `building_levels` rows that reuse tier 4 art. They give a longer sense of progress and can be tied to research slots and population thresholds.
+
+**Caveat:** a tier 5 city looks identical to tier 4 on the campaign and battle maps until an artist adds visuals.
+
+### Population loss after a sack
+
+Sacking already removes 20% of each class. The original idea (falling below a tier's threshold demotes the settlement) cannot be done directly; see Not feasible. Workable versions:
+
+- **Upgrade lock (preferred):** a settlement below its tier's threshold cannot upgrade anything and suffers an effect bundle until population recovers.
+- **Destroy and rebuild:** destroy the top building and let the player rebuild at the lower level. Harsh, and costs construction time.
+
+## v0.7 — Merchants and off-map trade
+
+Brings back the Medieval 2 merchant, rebuilt for Attila, where goods come from buildings rather than map resources. Merchants are a reskinned dignitary subtype (new agent types are closed), and every merchant mechanic runs through the goods model. Feasible.
+
+### The agent
+
+- **Fast:** movement range is one effect (`att_effect_agent_movement_range_mod`), carried today only by ancillaries. Merchants get a large native bonus; speed is their whole advantage.
+- **Capped by buildings:** merchant buildings raise the faction cap. MK1212 has barely touched agent caps, so this is clear ground.
+
+### Caravan contracts
+
+Engine trade needs a physical route between capitals; it cannot be forced. Merchants open a simulated route instead. Example: Castile trades with Antioch by sea, and Antioch borders the Abbasids, who have no Mediterranean port. A Castilian merchant reaching the Abbasid capital creates a contract carried through Antioch's territory, paid as income and modelled imports. War with Antioch, or losing the merchant, breaks it.
+
+### Swaying allocation
+
+The engine spreads an exporter's goods across partners, which only matters to importers once goods carry effects (v0.4). A merchant stationed in an exporter's capital raises your faction's share of that exporter's goods in the model.
+
+### Off-map trade nodes
+
+Inspired by Empire's trade nodes. Edge-of-map points (the African coast, the Indian Ocean, later the Americas) where a merchant arriving opens access to exotic goods: ivory, gold, New World imports and others to be listed. The New World Trade Companies technology, currently just a trade bonus, unlocks further nodes late in the game.
+
+Feasible with documented bindings: `add_circle_area_trigger` plus the `AreaEntered` event detects arrival, `add_marker` shows the node, `add_exclusion_zone` can reserve it. Markers are visual only, so interaction happens on arrival or through a panel.
+
+### Merchant families
+
+Merchants belong to families whose success feeds republic politics (see v1.0). Depends on the governance layer.
+
+## v0.8 — The province layer
+
+Things that belong to a province's character rather than a building slot: farmland, guilds, and the damage an enemy can do to them before a siege. This is where the shared panel framework is built, so the export slider lands here too.
+
+### Province estates
+
+In Empire, Napoleon and Shogun, farms and resource sites sat in the province, outside the main settlement. True off-settlement buildings are not possible in Attila (see Not feasible), but the gameplay is: farms become a province-level investment bought through the panel and applied as effect bundles. That frees settlement slots for the new chain variants, and gives raiding something to damage.
+
+Raw goods (v0.2) move into estates here: wool, flax, cotton, horses, ores, stone and the rest are grown or mined in the province, while manufactured goods stay in settlement workshops. This makes provinces more varied and breaks the copy-and-paste settlement build.
+
+### Raiding damage
+
+An enemy army in raiding stance in your province applies a stacking "estates ravaged" penalty to food and income, recovering after it leaves. A heavily defended city can then be worn down by attrition before a siege. MK1212's raiding tracker (`ForceAdoptsStance`, saved and loaded) is the best-built mechanism in the mod and the template for this.
+
+### Guilds
+
+A Medieval 2 favourite. One guild per province, part of its character rather than a building slot. Vital early, when a faction holds one or two provinces; still meaningful late through balance.
+
+- **Effects:** each guild gives a local bonus and a small faction-wide one, largely through agent recruitment slots, starting experience and cost reductions, which are all existing effects.
+- **Balance:** too many of one guild type causes trouble. Over-powerful merchant guilds win lower tariffs, so trade income stops being optimal; others raise corruption or block certain actions. The optimum is a mix.
+
+| Guild | Effect (indicative) |
+| --- | --- |
+| Merchants | Trading edge over rivals buying from the same partner; tariff balance |
+| Masons | Building cost and speed; tiers 3 and 4 require stone |
+| Engineers | Artillery recruitment; road development |
+| Armourers and weaponsmiths | Cheaper armoury buildings, upgrades and heavy units (the buildings already exist) |
+| Horse breeders | Cavalry |
+| Woodsmen | Archery |
+| Scholars | Research |
+| Theologians | Priest capacity and starting experience |
+| Spies (thieves) | Spy capacity and starting experience |
+| Assassins | Champion capacity and starting experience |
+| Explorers | Army movement by land and sea; more merchants, and so more off-map trade nodes |
+| Shipwrights | Ports and fleets |
+| Gunpowder (late) | Cannon and musket units; uses sulphur |
+| Military orders (option) | Catholic factions; whether orders become guilds or stay in the religious tree is to be agreed with the MK1212 team |
+
+### Export slider
+
+A five-grade slider per good (like the tax slider) setting how much is exported versus retained. Retained goods drive global effects (v0.4); exported goods drive income. No setting is right in general: early income matters more, later effects, and war changes it again.
+
+### More commandments
+
+Attila's province commandments need a governor, and in practice only two get used: growth and recruitment capacity. A wider set gives real choices, and the AI uses commandments natively. Candidates: religious tolerance or persecution, trade privileges, conversion edicts that cost money and public order, levies, market charters. Confirmed open, and the cheapest item on the roadmap. The engine calls them edicts; each new one is four data rows plus text, with no script. MK1212 has already added 10 to vanilla's 34, including its own religious tolerance and levy edicts.
+
+### Faction rankings
+
+The Rome, Medieval 2 and Empire rankings panel: how every faction compares on territory, population, wealth and military size, and how that has changed over time, so the rise and fall of powers is visible. A good first use of the panel framework, since it only reads state. Feasible: script can read regions, treasury and forces per faction, and MK1212 tracks population for every region; a saved history table every few turns gives the trend.
+
+## v0.9 — Class taxation and revolts
+
+Separate tax rates per population class, after Empire Total War, set through the panel framework. Feasible: per-class growth already exists in MK1212's tables, so tax rates become another growth factor plus an income bundle.
+
+- **Rates shape growth:** lower tax on a class raises its growth; higher tax raises income and lowers its growth.
+- **Factions play differently.** The Swiss, already weak in nobles and noble units, can tax nobility hard at little cost. A faction built on noble cavalry keeps noble tax low. Slaves can be untaxed by rule while nobility is taxed.
+- **Linked classes:** a change to one class can move another, e.g. lighter noble tax raising noble growth and, through noble estates, slave numbers.
+
+### Class revolts
+
+Revolts differ by class, as in Empire. A noble revolt, a burgher revolt and a peasant revolt spawn different armies and lead to different outcomes. Feasible: `create_force` spawns armies from unit lists, and MK1212 already uses it seven times.
+
+## v1.0 — Governance
+
+Every faction runs the same politics today: a ruling family, rival nobles, candidates. A republic, a Mamluk sultanate, a caliphate, the Swiss Confederacy, a French monarchy and a holy order all play identically, and late-game discontent always ends in a small civil war crushed in a turn. This version adds a faction-specific governance layer on top of the engine's politics.
+
+Feasible on the HRE panel pattern, MK1212's best-proven template: persistent state, a custom panel, turn-end ticks, effects through bundles. The engine's family tree, loyalty and civil war stay underneath and cannot be replaced.
+
+### Governance types (indicative)
+
+| Type | Examples | Mechanic |
+| --- | --- | --- |
+| Merchant republic | Venice, Genoa, Pisa | Five merchant families compete for the Doge; family standing driven by their merchants and guilds; losing an election means no civil war |
+| Confederacy | Swiss | Cantons with their own interests; weak nobility |
+| Slave dynasty | Ghurids, Mamluks | Power held by slave soldiers and their commanders |
+| Monarchy | France, Castile | Crown against great nobles |
+| Holy order | Military orders | Grand master and order discipline |
+
+### Discontent without civil war
+
+Political discontent is routed into faction-appropriate events, decisions and dilemmas instead of always rebellion: concessions, purges, exile, bribes, constitutional reforms.
+
+### Money sinks
+
+Late-game money stops mattering, so governance gives it uses:
+
+- **Patronage:** spend gold to buy a family's loyalty and defuse a crisis.
+- **Mercenary companies:** named standing companies hired by contract, separate from the foreigner-gated mercenary pool. `create_force` and `add_unit_to_force` support it; the technology precedent for raising pool caps exists in MK1212.
+- **Church tithe:** a religious levy, Catholic factions first.
+
+### Mercenary companies
+
+Distinct from today's single mercenary units drawn from the foreigner pool. A company is a ready-made army of 8 to 14 units, hired as a whole under contract and expensive to keep, after the free companies of the period: the Catalan Company, the White Company, the Great Company and others. Companies appear in regions over time and may turn on an employer who stops paying. Feasible: `create_force` spawns a whole army from a unit list, and MK1212 already uses it seven times.
+
+## v1.1 — Religion and local traditions
+
+Religion in each province is a points total: local traditions, buildings, agents, edicts, research and global effects each add influence, and each religion's share of the total sets the province's makeup. A tier 4 cathedral gives about 10; Rome carries a fixed local tradition of 10.
+
+The problem is that local traditions are permanent. Castile completes the Reconquista and still cannot make southern Iberia fully Catholic, because Sunni local traditions keep producing influence forever. A Zoroastrian Ghurid empire holds provinces for 200 years without ever creating a single Zoroastrian tradition. In Medieval 2, conversion over time was fully dynamic.
+
+### Earned traditions
+
+- **Traditions grow.** A religion that holds the majority of a province for a sustained period earns a local tradition there, growing in graded steps.
+- **Traditions fade.** A tradition whose religion has lost its majority slowly declines.
+- **Holy sites stay fixed.** Palestine (Jerusalem), Mecca, Rome, Constantinople and Alexandria (Coptic) keep permanent traditions. The list is open for discussion.
+
+### Missions, not a conversion button
+
+Surplus money can fund a mission in a province, which strengthens a priest stationed there or works at half strength without one. Priests stay central; money supplements them rather than replacing them.
+
+**Feasibility:** open. Local traditions are a database table (region, religion, points), so removing or reducing them everywhere except holy sites is plain data. That table is static, so earned traditions that grow over time are applied by script as province-scoped conversion bundles in graded steps. MK1212's Sunni Islam uses the vanilla key att\_rel\_semitic\_paganism, which any new rows must respect.
+
+### Heretics and rogue preachers
+
+From Medieval 2: in religiously divided provinces, rogue preachers can appear and push influence toward minority or unorthodox faiths. Religions that are in the game but almost never seen (Christian and Islamic heresies, Greco-Roman paganism, Manichaeism, Zoroastrianism) get a way to surface, and new ones such as the Druze or Karaite Judaism become possible. Priests gain a further role: confronting and trying heretics.
+
+**Feasibility:** new religions are data, as MK1212 did for Cathars and Bogomils. Preachers are agents spawned by script for a rebel faction, since new agent types are closed; whether such an agent spreads its own religion, and how priests act against it, is to be confirmed.
+
+## v1.2 — AI behaviour and regional events
+
+### Contiguous expansion
+
+The AI expands opportunistically into regions nowhere near its home: Croatia striking into the Donbas, scattered patchworks across Iberia and North Africa. The AI keeps its current attitude to the player; this only changes where it chooses to expand.
+
+- **War declaration control:** each turn, script stops an AI faction declaring war on factions it does not border by land or nearby sea. Naval powers can still expand overseas. MK1212 already calls `force_diplomacy` 52 times, and its own challenge mode already uses it to lock factions in or out of war. Region adjacency is readable from script; connection to the capital has no binding, so a short search outward from the capital across owned regions works it out, cached once per turn.
+- **Disconnected regions cost more:** an upkeep or public order penalty for regions not connected to the capital, applied to everyone, discourages patchwork empires.
+
+Not airtight: a war with a neighbour that owns distant regions can still pull the AI far from home.
+
+### Passive factions
+
+Sweden, Ireland and Scotland rarely act. Which personality a faction starts with lives in the compressed startpos and cannot be read or edited. But script can set a faction's personality directly on turn 1 (force\_change\_cai\_faction\_personality, which MK1212 already uses five times), and aggression, expansion stance and capture behaviour are all personality data. Giving these factions a more active personality is open. Goals then give them something to pursue.
+
+### Regional unification events
+
+The Reconquista pattern repeated elsewhere: a Kalmar Union for the Scandinavian crowns, Rus' unification, Irish high kingship, Scottish independence, an Italian league. A territorial condition triggers a historic payoff, and passive factions gain a reason to move. The MK1212 team is already working in this area, so this comes last and should be coordinated with them. The Reconquista is a confirmed template: its script only detects completion and flips a mission, while the rewards are mission payload data. Roughly 60 lines of script and four data rows per event.
+
+## Extras (v1.3 and later)
+
+Lower-priority additions after v1.2, to be ordered as the earlier versions land.
+
+- **Research after the tree is complete.** By around 1450 everything is researched and research buildings lose their purpose. Options: research feeds great works or administrative capacity; research is lent or traded to other factions as a diplomatic currency (after Empire); a long chain of late technologies. Extra governors were considered and judged weak, since governors matter most early. Unresolved.
+- **More historical events.** Variety on top of what MK1212 already has; candidates to be listed.
+- **Coalitions.** Partly covered by the Imperium diplomatic penalty; a stronger version may fit v1.0.
+- **Overextension.** Pressure from every province beyond a capacity threshold. May overlap with Imperium; to be checked.
+
+## Design decisions
+
+Questions settled during planning, recorded so contributors know why things are built this way.
+
+- **Slaves count toward province population.** They feed density, squalor and recruitment like every class. Slave-specific effects key off their share of the population to avoid double penalties.
+- **AI recruitment manpower stays player-only**, as MK1212 designed it. Considered for slave-gated units and rejected: the AI is already limited by money.
+- **Building resource requirements are faction-wide**, met by production or import.
+- **Population drives growth by write-back**, not full replacement: script converts population growth into an engine growth bundle each turn, leaving upstream's \~440 growth rows untouched.
+- **New goods are building-produced**, not placed on the map, so the compressed startpos is never edited. Raw goods move to province estates in v0.8.
+- **Manufactured goods are split** into distinct goods (cloth, fustian, metalware, ornaments, carpets, paper, lustreware, soap).
+- **Engine trade makes money; the goods model decides effects** (see Design principles).
+- **Distribution is GitHub, not Steam Workshop.** Campaigns started with the submod will not load without it.
+
+## Not feasible
+
+Short notes on what cannot be built, so the ideas are not lost.
+
+1. **New art** (unit models, icons, UI art, settlement visuals): needs CA's assembly kit, unavailable on macOS. Placeholders reuse existing files.
+2. **New agent types or agent actions:** the engine's 7 types and 48 actions are hardcoded in UI and AI. Merchants are a reskinned dignitary.
+3. **Real trade routes between unconnected factions:** `force_make_trade_agreement` is documented as doing nothing when no route exists. Caravan contracts are simulated instead.
+4. **Reading goods quantities:** no script accessor for production, exports or stockpiles. The goods model estimates them from buildings.
+5. **Stepping a building down one tier:** no binding exists; only destroy or raze. Sack consequences use an upgrade lock instead.
+6. **Buildings outside the settlement:** Attila has no province-level slots. Estates approximate it with effect bundles.
+7. **Replacing the engine's politics** (family tree, loyalty, civil war): engine-side. Governance is a layer on top.
+8. **One building per faction in data:** the engine limit is per settlement. Enforced by script instead.
+9. **Changing a region's map resource:** lives in a compressed startpos with no decoder yet. New goods are building-produced, as MK1212 does.
