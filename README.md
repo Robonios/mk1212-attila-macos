@@ -279,13 +279,17 @@ What remains open:
 
 ### After a Workshop update
 
-If a launch fails with `Workshop sources changed; rebuild required`, have Claude Code:
+If a launch fails with `Workshop sources changed; rebuild required`, quit the game and run [`scripts/rebuild-after-workshop-update.sh`](scripts/rebuild-after-workshop-update.sh), which does the steps below. Or have Claude Code:
 
 1. Confirm the game isn't running and the live tree is clean: no converted packs in `data/`, and `manifest.txt` matching `~/mk1212-manifest-original.txt`.
 2. Delete `~/Library/Application Support/MK1212 Mac Launcher` and `TotalWarAttilaData/.mk1212-cache`.
 3. Confirm the local changes are still in `src/mk1212_mac_tool.py`, or reapply them from `~/mk1212-mac-fixes.patch`.
 4. Run `python3 src/mk1212_mac_tool.py install`.
 5. Re-apply the isolation directory.
+
+### Textures an update can't promote
+
+The launcher promotes mod textures smaller than the stock texture they replace, since smaller ones crash the ARM64 port. Some can't be promoted in place: the 5 December 2026 update of `1212models1_v2.pack` ships a 2048x2020 grass texture over a 2048x2048 stock one. The fork now disables such an override, so the game uses the stock texture, instead of refusing to install. Each one is listed in the profile's DDS repairs as "override disabled".
 
 ### Memory
 
