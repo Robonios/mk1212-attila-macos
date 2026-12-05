@@ -1,6 +1,6 @@
 --- a/campaigns/main_attila/common/mk1212_common.lua
 +++ b/campaigns/main_attila/common/mk1212_common.lua
-@@ -25,14 +25,313 @@
+@@ -25,14 +25,317 @@
  local __PENDING_IMMORTALITY_CLEAR = {}
  
  local function __clear_temp_immortality(cqi)
@@ -160,6 +160,10 @@
 +  ["sotr_gw_temple_religion_shia_minor_4"] = "temple",
 +  ["sotr_gw_temple_religion_sunni_major_4"] = "temple",
 +  ["sotr_gw_temple_religion_sunni_minor_4"] = "temple",
++  ["sotr_gw_temple_religion_zoro_temple_major_4"] = "temple",
++  ["sotr_gw_temple_religion_zoro_temple_minor_4"] = "temple",
++  ["sotr_gw_temple_religion_zoroastrian_major_fire_4"] = "temple",
++  ["sotr_gw_temple_religion_zoroastrian_major_fire_4_faction"] = "temple",
 +  ["sotr_gw_theatre_itakingdoms_civic_major_opera_4"] = "theatre",
 +  ["sotr_gw_theatre_itakingdoms_civic_minor_opera_4"] = "theatre",
 +  ["sotr_gw_theatre_weskingdoms_civic_major_theater_3"] = "theatre",
@@ -316,7 +320,7 @@
  	cm:add_listener(
  		"FactionTurnStart_Global",
  		"FactionTurnStart",
-@@ -127,7 +426,7 @@
+@@ -127,7 +430,7 @@
  end
  
  function FactionTurnStart_Global(context)

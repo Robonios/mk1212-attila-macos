@@ -16,7 +16,7 @@ import struct
 from dataclasses import dataclass
 
 SOTR_NAME = "State of the Realm"
-SOTR_VERSION = "0.3.3"
+SOTR_VERSION = "0.3.4"
 
 
 class PatchError(RuntimeError):
@@ -1092,6 +1092,9 @@ GREAT_WORKS = {
         **{f"mk_bld_religion_{faith}_{size}_4": "Great Mosque" for faith in ("sunni", "shia", "ibadi")
            for size in ("major", "minor")},
         **{f"mk_bld_religion_jewish_{size}_synagogue_4": "Grand Synagogue" for size in ("major", "minor")},
+        **{b: "Great Fire Temple of Zoroaster" for b in (
+            "mk_bld_religion_zoro_temple_major_4", "mk_bld_religion_zoro_temple_minor_4",
+            "att_bld_religion_zoroastrian_major_fire_4", "att_bld_religion_zoroastrian_major_fire_4_faction")},
     }, "A great work of faith: its glass and its lamps are known across the realm."),
     "university": (WAX, {b: ("Great Madrasah" if "madrasa" in b else "Great University") for b in SCHOOLS},
                    "Scholars come from every land; their candles burn through the night."),

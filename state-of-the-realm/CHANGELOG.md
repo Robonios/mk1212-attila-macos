@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.4 — 5 December 2026
+
+- New religious great work: the Great Fire Temple of Zoroaster, on top of the Zoroastrian fire temple's final tier (MK1212's own and Attila's), needing Glass like the other religious great works: +2 public order and +2 Zoroastrian conversion in its province, +1 across the faction.
+
 ## 0.3.3 — 5 December 2026
 
 - Great works: a faction may now build one great work in all, not one of each kind. Starting one hides every other great work from that faction at once, so two can no longer be started side by side; the AI is held to the same limit from the turn its great work stands. If a faction loses the great work it built, it may build another. Captured great works still work for their new owner and do not count. The script writes a short log, `sotr_great_works_log.txt`, in the game folder.
