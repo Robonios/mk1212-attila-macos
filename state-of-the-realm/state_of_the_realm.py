@@ -16,7 +16,7 @@ import struct
 from dataclasses import dataclass
 
 SOTR_NAME = "State of the Realm"
-SOTR_VERSION = "0.3.5"
+SOTR_VERSION = "0.3.6"
 
 
 class PatchError(RuntimeError):
@@ -418,7 +418,7 @@ ORDER_CASTLES = tuple(levels[-1] for levels in ORDER_LEVELS.values()) + tuple(
 REQUIREMENTS = ([(key, BEESWAX, "beeswax-churches") for key in GREAT_CHRISTIAN_BUILDINGS]
                 + [(key, HORSES, "horses-barracks") for key in ROYAL_BARRACKS]
                 + [(key, HORSES, "horses-order-castles") for key in ORDER_CASTLES]
-                + [(key, WOOL, "wool-carpets") for key in CARPET_MAKERS]
+                + [(key, "res_sotr_cotton", "cotton-carpets") for key in CARPET_MAKERS]  # tier III needs cotton too
                 + [("mk_bld_all_resources_silver_3", SILVER, "silver-mint"),
                    ("mk_bld_all_resources_silver_4", GOLD, "silver-mint")])
 
@@ -1293,7 +1293,7 @@ def _great_works(t: _Tables):
 
 def _great_works_lua() -> bytes:
     entries = ",\n".join(f'  ["{key}"] = "{kind}"' for key, kind in sorted(GREAT_WORK_LEVELS.items()))
-    return ('''-- State of the Realm v0.3.5: great works, one built per faction.
+    return ('''-- State of the Realm v0.3.6: great works, one built per faction.
 SOTR_GW_LEVELS = {
 ''' + entries + '''
 };
@@ -1410,27 +1410,59 @@ function SotR_Great_Works_Turn(faction)
   local pending = SOTR_GW_PENDING[faction_name]
   if own then pending = nil elseif pending then pending = pending - 1; if pending <= 0 then pending = nil end end
   SOTR_GW_PENDING[faction_name] = pending
-  if sotr_gw_is_human(faction) then
+  local okl, local_name = pcall(function() return cm:get_local_faction() end)
+  if sotr_gw_is_human(faction) or (okl and local_name == faction_name) then
     sotr_gw_log("turn " .. faction_name .. ": " .. found .. " great works held, own=" .. tostring(own)
                 .. ", pending=" .. tostring(pending))
   end
   sotr_gw_restrict(faction_name, own or pending ~= nil)
 end
 
+SOTR_GW_CLICKS = {}   -- the last few interface components the player clicked, newest last
+SOTR_GW_TESTED = false
+
+local function sotr_gw_context_methods(context)
+  local names = {}
+  pcall(function()
+    local mt = getmetatable(context)
+    local index = mt and (type(mt.__index) == "table" and mt.__index or mt)
+    if type(index) == "table" then
+      for k, _ in pairs(index) do table.insert(names, tostring(k)) end
+    end
+  end)
+  table.sort(names)
+  return table.concat(names, ",")
+end
+
 local function sotr_gw_probe(context, label)
   local found = {}
   local probes = {
+    {"string", function() return context.string end},
     {"building()", function() return context:building() end},
     {"building():name()", function() return context:building():name() end},
     {"building_level()", function() return context:building_level() end},
     {"building_key()", function() return context:building_key() end},
-    {"slot():building():name()", function() return context:slot():building():name() end},
+    {"garrison_residence():region():name()", function() return context:garrison_residence():region():name() end},
   }
   for _, p in ipairs(probes) do
     local ok, value = pcall(p[2])
     if ok and value ~= nil then table.insert(found, p[1] .. "=" .. tostring(value)) end
   end
-  sotr_gw_log(label .. " fired: " .. (#found > 0 and table.concat(found, ", ") or "no building readable"))
+  sotr_gw_log(label .. " fired: " .. (#found > 0 and table.concat(found, ", ") or "no building readable")
+              .. "; methods: " .. sotr_gw_context_methods(context)
+              .. "; recent clicks: " .. table.concat(SOTR_GW_CLICKS, " "))
+end
+
+-- A great work's key inside a clicked component's name, if any.
+local function sotr_gw_level_in(text)
+  if type(text) ~= "string" then return nil end
+  if SOTR_GW_LEVELS[text] then return text end
+  local key = string.match(text, "(sotr_gw_[%w_]+)")
+  while key do
+    if SOTR_GW_LEVELS[key] then return key end
+    key = string.match(key, "^(.*)_[^_]*$")
+  end
+  return nil
 end
 
 local function sotr_gw_issued_level(context)
@@ -1439,11 +1471,14 @@ local function sotr_gw_issued_level(context)
     function() return context:building():name() end,
     function() return context:building_level() end,
     function() return context:building_key() end,
-    function() return context:slot():building():name() end,
   }
   for _, try in ipairs(tries) do
     local ok, value = pcall(try)
     if ok and type(value) == "string" and SOTR_GW_LEVELS[value] then return value end
+  end
+  for i = #SOTR_GW_CLICKS, 1, -1 do
+    local level = sotr_gw_level_in(SOTR_GW_CLICKS[i])
+    if level then return level end
   end
   return nil
 end
@@ -1452,7 +1487,7 @@ local function sotr_gw_issuing_faction(context)
   local tries = {
     function() return context:garrison_residence():faction():name() end,
     function() return context:faction():name() end,
-    function() return context:region():owning_faction():name() end,
+    function() return context:garrison_residence():region():owning_faction():name() end,
     function() return cm:get_local_faction() end,
   }
   for _, try in ipairs(tries) do
@@ -1462,9 +1497,34 @@ local function sotr_gw_issuing_faction(context)
   return nil
 end
 
+-- Checks once whether the game accepts the restriction call, and logs the answer.
+local function sotr_gw_self_test()
+  if SOTR_GW_TESTED then return end
+  SOTR_GW_TESTED = true
+  local ok_name, faction_name = pcall(function() return cm:get_local_faction() end)
+  if not ok_name or type(faction_name) ~= "string" then sotr_gw_log("self-test: no local faction"); return end
+  local level = next(SOTR_GW_LEVELS)
+  local ok, err = sotr_gw_call(level, faction_name, true)
+  sotr_gw_log("self-test restrict " .. level .. " for " .. faction_name .. ": " .. tostring(ok) .. " " .. tostring(err or ""))
+  if ok and not SOTR_GW_RESTRICTED[faction_name] then
+    local ok2, err2 = sotr_gw_call(level, faction_name, false)
+    sotr_gw_log("self-test release: " .. tostring(ok2) .. " " .. tostring(err2 or ""))
+  end
+end
+
+function SotR_Great_Works_Clicked(context)
+  local ok, id = pcall(function() return context.string end)
+  if not ok or type(id) ~= "string" then return end
+  table.insert(SOTR_GW_CLICKS, id)
+  while #SOTR_GW_CLICKS > 6 do table.remove(SOTR_GW_CLICKS, 1) end
+  if sotr_gw_level_in(id) then sotr_gw_log("clicked great work: " .. id) end
+end
+
 function SotR_Great_Works_Issued(context, label)
+  sotr_gw_self_test()
   sotr_gw_probe(context, label)
   local level = sotr_gw_issued_level(context)
+  SOTR_GW_CLICKS = {}
   if not level then return end
   local faction_name = sotr_gw_issuing_faction(context)
   sotr_gw_log("great work started: " .. level .. " by " .. tostring(faction_name))
@@ -1476,13 +1536,16 @@ function SotR_Great_Works_Issued(context, label)
 end
 
 function SotR_Great_Works_Add_Listeners()
-  sotr_gw_log("great works script loaded; " .. #sotr_gw_interfaces() .. " game interfaces found")
-  for _, event in ipairs({"BuildingConstructionIssuedByPlayer", "RegionBuildingConstructionIssued"}) do
-    local ok, err = pcall(function()
-      cm:add_listener("SotR_GreatWorks_" .. event, event, true,
-        function(context) pcall(SotR_Great_Works_Issued, context, event) end, true)
-    end)
-    if not ok then sotr_gw_log("listener " .. event .. " failed: " .. tostring(err)) end
+  sotr_gw_log("great works script loaded (v0.3.6); " .. #sotr_gw_interfaces() .. " game interfaces found")
+  local events = {
+    {"BuildingConstructionIssuedByPlayer", function(context) pcall(SotR_Great_Works_Issued, context, "BuildingConstructionIssuedByPlayer") end},
+    {"ComponentLClickUp", function(context) pcall(SotR_Great_Works_Clicked, context) end},
+    {"ComponentLClickDown", function(context) pcall(SotR_Great_Works_Clicked, context) end},
+    {"FirstTickAfterWorldCreated", function(context) pcall(sotr_gw_self_test) end},
+  }
+  for _, e in ipairs(events) do
+    local ok, err = pcall(function() cm:add_listener("SotR_GreatWorks_" .. e[1], e[1], true, e[2], true) end)
+    if not ok then sotr_gw_log("listener " .. e[1] .. " failed: " .. tostring(err)) end
   end
 end
 

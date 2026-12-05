@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.6 — 5 December 2026
+
+- Great-work limit: the 0.3.5 log showed the game reports each construction order but not which building was ordered, so the limit never applied. The script now notes which great work the player clicks in the construction panel and matches it to the order that follows. When a save loads it also checks once whether the game accepts the call that hides buildings, and logs the result.
+- Carpet makers (Arab, African, Crusader, Eastern and Moorish) now need Cotton at tier IV as well as tier III, in every variant; tier IV needed Wool, and a building level can need only one good.
+
 ## 0.3.5 — 5 December 2026
 
 - Great-work limit: in testing, the one-great-work limit did not apply, and the log went to the game folder, which is hard to reach. The script now writes `sotr_great_works_log.txt` to `~/attila-diag/sotr-check/` when that folder exists, logs each step (script loaded, which construction events fire and what they report, each restriction call and its error), listens to a second construction event, reads the building and faction from more places on the event, and looks for the restriction call on the game interface as well as on the campaign manager.
