@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.3.2 — 5 December 2026
+
+Great works.
+
+- Eight great works, each an optional tier V on top of a finished tier IV, at three times its cost and at least 10 turns to build, each needing a good nothing below it needs:
+
+  | Great work | Builds on | Good | Local effect (its province) | Faction-wide effect |
+  | --- | --- | --- | --- | --- |
+  | Great Cathedral, Great Church, Great Mosque, Grand Synagogue | The main church, mosque or synagogue | Glass | +2 public order, +2 religious conversion | +1 religious conversion |
+  | Great University, Great Madrasah | University or Great Madrasah | Beeswax | Half as much again in culture wealth | +8% research |
+  | Royal Arsenal | Military Port | Iron | Ships 20% cheaper, +1 naval recruitment | Ships 5% cheaper |
+  | Royal Exchequer | Royal Mint | Copper | +10% commerce wealth | +3% commerce wealth, 3% less corruption |
+  | Fondaco, Grand Bazaar | The top market or bazaar | Spices | Half as much again in trade wealth | +5% tariffs |
+  | Royal Palace | The top palace or noble estate | Silk | +4 public order | 5% less corruption |
+  | Great Hospital, Great Bimaristan | Hospital or Bimaristan | Sugar | +4 sanitation | +2% replenishment in your own territory |
+  | Royal Theatre (Western and Italian) | Grand Theater | Wine | +4 public order, half as much again in culture wealth | +1 public order |
+
+- One built per faction: a campaign script hides each kind of great work from a faction once it holds the one it built, for players and AI alike. If that one is lost, the faction may build it again. Great works taken by conquest keep working for their new owner and do not count against its own build.
+- Tier III and IV trading and military ports now need Timber.
+- Fixed: Italian universities are a tier later than other cultures'; the Paper requirement moves from the Italian School to the University.
+
 ## 0.3.1 — 5 December 2026
 
 - Export branches now produce goods in whole tens (for example 90, 100 or 120 rather than 93 or 124). Rounding moves each Export building's premium over the original to between 10% and 22%, around the 15% target; Local branches are unchanged.

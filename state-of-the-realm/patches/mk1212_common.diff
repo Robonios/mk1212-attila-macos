@@ -1,13 +1,15 @@
 --- a/campaigns/main_attila/common/mk1212_common.lua
 +++ b/campaigns/main_attila/common/mk1212_common.lua
-@@ -26,5 +26,5 @@
+@@ -25,13 +25,267 @@
+ local __PENDING_IMMORTALITY_CLEAR = {}
  
  local function __clear_temp_immortality(cqi)
 -  local char = cm:get_character_by_cqi(cqi)
 +  local char = cm:model():character_for_command_queue_index(cqi)
    if char and not char:is_null_interface() then
      cm:set_character_immortality("character_cqi:"..cqi, false)
-@@ -33,4 +33,62 @@
+   end
+   __PENDING_IMMORTALITY_CLEAR[cqi] = nil
  end
  
 +-- State of the Realm v0.1: release governors left immortal by region transfers.
@@ -68,12 +70,211 @@
 +  end
 +)
 +
++-- State of the Realm v0.3.2: great works, one built per faction.
++SOTR_GW_LEVELS = {
++  ["sotr_gw_arsenal_all_resources_port_military_4"] = "arsenal",
++  ["sotr_gw_arsenal_barbarian_port_military_4"] = "arsenal",
++  ["sotr_gw_arsenal_eastern_sassanid_port_military_4"] = "arsenal",
++  ["sotr_gw_arsenal_roman_east_port_military_4"] = "arsenal",
++  ["sotr_gw_arsenal_roman_west_port_military_4"] = "arsenal",
++  ["sotr_gw_bazaar_afrkingdoms_civic_major_market_3"] = "bazaar",
++  ["sotr_gw_bazaar_afrkingdoms_civic_minor_market_3"] = "bazaar",
++  ["sotr_gw_bazaar_arakingdoms_civic_major_bazaar_3"] = "bazaar",
++  ["sotr_gw_bazaar_arakingdoms_civic_minor_bazaar_3"] = "bazaar",
++  ["sotr_gw_bazaar_cenkingdoms_civic_major_market_3"] = "bazaar",
++  ["sotr_gw_bazaar_cenkingdoms_civic_minor_market_3"] = "bazaar",
++  ["sotr_gw_bazaar_crukingdoms_civic_major_market_3"] = "bazaar",
++  ["sotr_gw_bazaar_crukingdoms_civic_minor_market_3"] = "bazaar",
++  ["sotr_gw_bazaar_easkingdoms_civic_major_bazaar_3"] = "bazaar",
++  ["sotr_gw_bazaar_easkingdoms_civic_minor_bazaar_3"] = "bazaar",
++  ["sotr_gw_bazaar_ibekingdoms_civic_major_market_3"] = "bazaar",
++  ["sotr_gw_bazaar_ibekingdoms_civic_minor_market_3"] = "bazaar",
++  ["sotr_gw_bazaar_itakingdoms_civic_major_market_4"] = "bazaar",
++  ["sotr_gw_bazaar_itakingdoms_civic_minor_market_4"] = "bazaar",
++  ["sotr_gw_bazaar_mookingdoms_civic_major_bazaar_3"] = "bazaar",
++  ["sotr_gw_bazaar_mookingdoms_civic_minor_bazaar_3"] = "bazaar",
++  ["sotr_gw_bazaar_nomkingdoms_civic_major_market_3"] = "bazaar",
++  ["sotr_gw_bazaar_nomkingdoms_civic_minor_market_3"] = "bazaar",
++  ["sotr_gw_bazaar_ortkingdoms_civic_major_market_3"] = "bazaar",
++  ["sotr_gw_bazaar_ortkingdoms_civic_minor_market_3"] = "bazaar",
++  ["sotr_gw_bazaar_slakingdoms_civic_major_market_3"] = "bazaar",
++  ["sotr_gw_bazaar_slakingdoms_civic_minor_market_3"] = "bazaar",
++  ["sotr_gw_bazaar_weskingdoms_civic_major_market_3"] = "bazaar",
++  ["sotr_gw_bazaar_weskingdoms_civic_minor_market_3"] = "bazaar",
++  ["sotr_gw_hospital_afrkingdoms_water_major_4"] = "hospital",
++  ["sotr_gw_hospital_afrkingdoms_water_minor_4"] = "hospital",
++  ["sotr_gw_hospital_arakingdoms_water_major_4"] = "hospital",
++  ["sotr_gw_hospital_arakingdoms_water_minor_4"] = "hospital",
++  ["sotr_gw_hospital_cenkingdoms_water_major_4"] = "hospital",
++  ["sotr_gw_hospital_cenkingdoms_water_minor_4"] = "hospital",
++  ["sotr_gw_hospital_easkingdoms_water_major_4"] = "hospital",
++  ["sotr_gw_hospital_easkingdoms_water_minor_4"] = "hospital",
++  ["sotr_gw_hospital_ibekingdoms_water_major_4"] = "hospital",
++  ["sotr_gw_hospital_ibekingdoms_water_minor_4"] = "hospital",
++  ["sotr_gw_hospital_itakingdoms_water_major_4"] = "hospital",
++  ["sotr_gw_hospital_itakingdoms_water_minor_4"] = "hospital",
++  ["sotr_gw_hospital_mookingdoms_water_major_4"] = "hospital",
++  ["sotr_gw_hospital_mookingdoms_water_minor_4"] = "hospital",
++  ["sotr_gw_hospital_weskingdoms_water_major_4"] = "hospital",
++  ["sotr_gw_hospital_weskingdoms_water_minor_4"] = "hospital",
++  ["sotr_gw_mint_all_resources_silver_4"] = "mint",
++  ["sotr_gw_palace_afrkingdoms_civic_major_palace_3"] = "palace",
++  ["sotr_gw_palace_afrkingdoms_civic_minor_palace_3"] = "palace",
++  ["sotr_gw_palace_arakingdoms_civic_major_estate_3"] = "palace",
++  ["sotr_gw_palace_arakingdoms_civic_minor_estate_3"] = "palace",
++  ["sotr_gw_palace_cenkingdoms_civic_major_estate_3"] = "palace",
++  ["sotr_gw_palace_cenkingdoms_civic_minor_estate_3"] = "palace",
++  ["sotr_gw_palace_crukingdoms_civic_major_estate_3"] = "palace",
++  ["sotr_gw_palace_crukingdoms_civic_minor_estate_3"] = "palace",
++  ["sotr_gw_palace_easkingdoms_civic_major_palace_3"] = "palace",
++  ["sotr_gw_palace_easkingdoms_civic_minor_palace_3"] = "palace",
++  ["sotr_gw_palace_ibekingdoms_civic_major_estate_3"] = "palace",
++  ["sotr_gw_palace_ibekingdoms_civic_minor_estate_3"] = "palace",
++  ["sotr_gw_palace_itakingdoms_civic_major_palace_4"] = "palace",
++  ["sotr_gw_palace_itakingdoms_civic_major_sic_estate_4"] = "palace",
++  ["sotr_gw_palace_itakingdoms_civic_minor_palace_4"] = "palace",
++  ["sotr_gw_palace_itakingdoms_civic_minor_sic_estate_4"] = "palace",
++  ["sotr_gw_palace_mookingdoms_civic_major_estate_3"] = "palace",
++  ["sotr_gw_palace_mookingdoms_civic_minor_estate_3"] = "palace",
++  ["sotr_gw_palace_ortkingdoms_civic_major_arm_estate_3"] = "palace",
++  ["sotr_gw_palace_ortkingdoms_civic_major_palace_3"] = "palace",
++  ["sotr_gw_palace_ortkingdoms_civic_minor_arm_estate_3"] = "palace",
++  ["sotr_gw_palace_ortkingdoms_civic_minor_palace_3"] = "palace",
++  ["sotr_gw_palace_slakingdoms_civic_major_palace_3"] = "palace",
++  ["sotr_gw_palace_slakingdoms_civic_minor_palace_3"] = "palace",
++  ["sotr_gw_palace_weskingdoms_civic_major_estate_3"] = "palace",
++  ["sotr_gw_palace_weskingdoms_civic_minor_estate_3"] = "palace",
++  ["sotr_gw_temple_eos_religion_east_church_major_4"] = "temple",
++  ["sotr_gw_temple_eos_religion_east_church_major_faction_4"] = "temple",
++  ["sotr_gw_temple_religion_bogomilism_major_church_4"] = "temple",
++  ["sotr_gw_temple_religion_cathar_major_church_4"] = "temple",
++  ["sotr_gw_temple_religion_catholic_major_church_4"] = "temple",
++  ["sotr_gw_temple_religion_eastern_major_church_3"] = "temple",
++  ["sotr_gw_temple_religion_ibadi_major_4"] = "temple",
++  ["sotr_gw_temple_religion_ibadi_minor_4"] = "temple",
++  ["sotr_gw_temple_religion_jewish_major_synagogue_4"] = "temple",
++  ["sotr_gw_temple_religion_jewish_minor_synagogue_4"] = "temple",
++  ["sotr_gw_temple_religion_orthodox_major_church_4"] = "temple",
++  ["sotr_gw_temple_religion_shia_major_4"] = "temple",
++  ["sotr_gw_temple_religion_shia_minor_4"] = "temple",
++  ["sotr_gw_temple_religion_sunni_major_4"] = "temple",
++  ["sotr_gw_temple_religion_sunni_minor_4"] = "temple",
++  ["sotr_gw_theatre_itakingdoms_civic_major_opera_4"] = "theatre",
++  ["sotr_gw_theatre_itakingdoms_civic_minor_opera_4"] = "theatre",
++  ["sotr_gw_theatre_weskingdoms_civic_major_theater_3"] = "theatre",
++  ["sotr_gw_theatre_weskingdoms_civic_minor_theater_3"] = "theatre",
++  ["sotr_gw_university_afrkingdoms_civic_major_school_3"] = "university",
++  ["sotr_gw_university_afrkingdoms_civic_minor_school_3"] = "university",
++  ["sotr_gw_university_arakingdoms_civic_major_madrasa_3"] = "university",
++  ["sotr_gw_university_arakingdoms_civic_minor_madrasa_3"] = "university",
++  ["sotr_gw_university_cenkingdoms_civic_major_school_3"] = "university",
++  ["sotr_gw_university_cenkingdoms_civic_minor_school_3"] = "university",
++  ["sotr_gw_university_crukingdoms_civic_major_school_3"] = "university",
++  ["sotr_gw_university_crukingdoms_civic_minor_school_3"] = "university",
++  ["sotr_gw_university_easkingdoms_civic_major_madrasa_3"] = "university",
++  ["sotr_gw_university_easkingdoms_civic_minor_madrasa_3"] = "university",
++  ["sotr_gw_university_ibekingdoms_civic_major_school_3"] = "university",
++  ["sotr_gw_university_ibekingdoms_civic_minor_school_3"] = "university",
++  ["sotr_gw_university_itakingdoms_civic_major_school_4"] = "university",
++  ["sotr_gw_university_itakingdoms_civic_minor_school_4"] = "university",
++  ["sotr_gw_university_mookingdoms_civic_major_madrasa_3"] = "university",
++  ["sotr_gw_university_mookingdoms_civic_minor_madrasa_3"] = "university",
++  ["sotr_gw_university_nomkingdoms_civic_major_school_3"] = "university",
++  ["sotr_gw_university_nomkingdoms_civic_minor_school_3"] = "university",
++  ["sotr_gw_university_ortkingdoms_civic_major_school_3"] = "university",
++  ["sotr_gw_university_ortkingdoms_civic_major_school_3_arm"] = "university",
++  ["sotr_gw_university_ortkingdoms_civic_minor_school_3"] = "university",
++  ["sotr_gw_university_slakingdoms_civic_major_school_3"] = "university",
++  ["sotr_gw_university_slakingdoms_civic_minor_school_3"] = "university",
++  ["sotr_gw_university_weskingdoms_civic_major_school_3"] = "university",
++  ["sotr_gw_university_weskingdoms_civic_minor_school_3"] = "university"
++};
++SOTR_GW_KINDS = { "temple", "university", "arsenal", "mint", "bazaar", "palace", "hospital", "theatre" };
++SOTR_GW_BUILT = SOTR_GW_BUILT or {};   -- faction|kind -> region of the one it built
++SOTR_GW_SEEN = SOTR_GW_SEEN or {};     -- region|kind -> faction that held it when first seen
++SOTR_GW_RESTRICTED = {};               -- not saved: restrictions are re-applied after a load
++
++local function sotr_gw_restrict(faction_name, kind, on)
++  local state_key = faction_name .. "|" .. kind
++  if SOTR_GW_RESTRICTED[state_key] == on then return end
++  for level, level_kind in pairs(SOTR_GW_LEVELS) do
++    if level_kind == kind then
++      if on then
++        pcall(function() cm:add_event_restricted_building_record_for_faction(level, faction_name) end)
++      else
++        pcall(function() cm:remove_event_restricted_building_record_for_faction(level, faction_name) end)
++      end
++    end
++  end
++  SOTR_GW_RESTRICTED[state_key] = on
++end
++
++function SotR_Great_Works_Turn(faction)
++  local faction_name = faction:name()
++  local held = {}
++  local regions = faction:region_list()
++  for i = 0, regions:num_items() - 1 do
++    local region = regions:item_at(i)
++    local ok, buildings = pcall(function() return region:garrison_residence():buildings() end)
++    if ok and buildings then
++      for j = 0, buildings:num_items() - 1 do
++        local kind = SOTR_GW_LEVELS[buildings:item_at(j):name()]
++        if kind then
++          local seen_key = region:name() .. "|" .. kind
++          if SOTR_GW_SEEN[seen_key] == nil then SOTR_GW_SEEN[seen_key] = faction_name end
++          held[kind] = held[kind] or {}
++          held[kind][region:name()] = true
++        end
++      end
++    end
++  end
++  for _, kind in ipairs(SOTR_GW_KINDS) do
++    local built_key = faction_name .. "|" .. kind
++    local built = SOTR_GW_BUILT[built_key]
++    if built and not (held[kind] and held[kind][built]) then built = nil end
++    if built == nil and held[kind] then
++      for region_name, _ in pairs(held[kind]) do
++        if SOTR_GW_SEEN[region_name .. "|" .. kind] == faction_name then built = region_name; break end
++      end
++    end
++    SOTR_GW_BUILT[built_key] = built
++    sotr_gw_restrict(faction_name, kind, built ~= nil)
++  end
++end
++
++local function sotr_gw_pack(map)
++  local parts = {}
++  for k, v in pairs(map) do table.insert(parts, k .. "=" .. v) end
++  return table.concat(parts, ";")
++end
++
++local function sotr_gw_unpack(text, map)
++  for k, v in string.gmatch(text, "([^;=]+)=([^;]+)") do map[k] = v end
++end
++
++cm:register_saving_game_callback(
++  function(context)
++    cm:save_value("SOTR_GW_BUILT", sotr_gw_pack(SOTR_GW_BUILT), context)
++    cm:save_value("SOTR_GW_SEEN", sotr_gw_pack(SOTR_GW_SEEN), context)
++  end
++)
++
++cm:register_loading_game_callback(
++  function(context)
++    sotr_gw_unpack(cm:load_value("SOTR_GW_BUILT", "", context), SOTR_GW_BUILT)
++    sotr_gw_unpack(cm:load_value("SOTR_GW_SEEN", "", context), SOTR_GW_SEEN)
++  end
++)
++
  function Add_MK1212_Common_Listeners()
  	cm:add_listener(
-@@ -128,5 +186,5 @@
+ 		"FactionTurnStart_Global",
+@@ -127,7 +381,7 @@
+ end
  
  function FactionTurnStart_Global(context)
 -	FACTION_TURN = context:faction():name();
-+	FACTION_TURN = context:faction():name(); SotR_Drain_Pending_Immortality();
++	FACTION_TURN = context:faction():name(); SotR_Drain_Pending_Immortality(); pcall(SotR_Great_Works_Turn, context:faction());
  	SACKED_SETTLEMENTS = {}; -- Array is reset every faction turn.
  
+ 	-- Crash fix by postponing AI region transfers by 1 turn.

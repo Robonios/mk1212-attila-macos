@@ -16,7 +16,7 @@ import struct
 from dataclasses import dataclass
 
 SOTR_NAME = "State of the Realm"
-SOTR_VERSION = "0.3.1"
+SOTR_VERSION = "0.3.2"
 
 
 class PatchError(RuntimeError):
@@ -637,11 +637,11 @@ def _copy_levels(t: _Tables, mapping: dict, chain=None, effects=None, label="", 
     t.append("building_levels", new_levels, label=label)
     t.append("building_upgrades_junction", ups, (0, 1), label)
     t.append("building_downgrade_junctions", downs, (0, 1), label)
-    t.append("building_culture_variants", variants, (0, 1, 2, 7), label)
+    t.append("building_culture_variants", variants, (0, 1, 2, 7, 8), label)
     if sets:
         t.append("building_set_to_building_junctions", sets, (0, 1, 2), label)
     if displays:
-        t.append("campaign_settlement_display_building_ids", displays, (0,), label)
+        t.append("campaign_settlement_display_building_ids", displays, tuple(range(9)), label)
     t.append("building_effects_junction", fx, (0, 1, 2), label)
     techs = [[mapping[level], tech] for level, tech in t.get("building_level_required_technology_junctions")
              if level in mapping]
@@ -866,7 +866,9 @@ PAPER_TEXT = "Paper, made from linen rags."
 PAPER_ICONS = ("mk_bld_cenkingdoms_civic_print_1", "mk_bld_cenkingdoms_civic_print_2", "mk_bld_cenkingdoms_civic_print_3")
 
 WEAVERS = [f"mk_bld_{k}kingdoms_industry_{size}_3" for k in ("afr", "ara", "cru", "eas", "moo") for size in ("major", "minor")]
-SCHOOLS = ([f"mk_bld_{k}kingdoms_civic_{size}_school_3" for k in ("afr", "cen", "cru", "ibe", "ita", "nom", "ort", "sla", "wes")
+# Italian civic branches run one tier longer: their University is school_4.
+SCHOOLS = ([f"mk_bld_{k}kingdoms_civic_{size}_school_{4 if k == 'ita' else 3}"
+            for k in ("afr", "cen", "cru", "ibe", "ita", "nom", "ort", "sla", "wes")
             for size in ("major", "minor")] + ["mk_bld_ortkingdoms_civic_major_school_3_arm"]
            + [f"mk_bld_{k}kingdoms_civic_{size}_madrasa_3" for k in ("ara", "eas", "moo") for size in ("major", "minor")])
 GREAT_TEMPLES = ([f"mk_bld_religion_{faith}_{size}_{branch}4" for faith in ("sunni", "shia", "ibadi")
@@ -1064,6 +1066,269 @@ def _chain_variants(t: _Tables):
            f"{len(VARIANT_RESOURCE_CHAINS) + len(VARIANT_INDUSTRY_CHAINS)} chains")
 
 
+# --- v0.3.2: great works -------------------------------------------------------
+# A great work is an optional tier V on top of a finished tier IV. Each needs a
+# good that nothing below it needs. Each faction may build each kind once (a
+# campaign script hides the option once it holds the one it built; it may build
+# again if that one is lost). Captured great works keep working for their new
+# owner, so great works can be collected by conquest.
+GW_COST, GW_TURNS = 3, 10
+WINE, SILK, SPICES, SUGAR, COPPER, WAX = ("res_rom_wine", "res_rom_textiles", "res_att_spices", "res_mk_sugar",
+                                          "res_att_dye", "res_att_gems")   # MK1212: dye = Copper, gems = Beeswax
+_CIVIC = lambda branch, cultures: [f"mk_bld_{k}kingdoms_civic_{size}_{branch}_{4 if k == 'ita' else 3}"
+                                   for k in cultures for size in ("major", "minor")]
+GREAT_WORKS = {
+    # kind: (good, {base level: great-work name}, short description)
+    "temple": (GLASS, {
+        **{b: "Great Cathedral" for b in ("att_bld_religion_catholic_major_church_4",)},
+        **{b: "Great Church" for b in ("att_bld_religion_orthodox_major_church_4", "mk_bld_religion_eastern_major_church_3",
+                                       "att_bld_eos_religion_east_church_major_4",
+                                       "att_bld_eos_religion_east_church_major_faction_4",
+                                       "mk_bld_religion_bogomilism_major_church_4", "mk_bld_religion_cathar_major_church_4")},
+        **{f"mk_bld_religion_{faith}_{size}_4": "Great Mosque" for faith in ("sunni", "shia", "ibadi")
+           for size in ("major", "minor")},
+        **{f"mk_bld_religion_jewish_{size}_synagogue_4": "Grand Synagogue" for size in ("major", "minor")},
+    }, "A great work of faith: its glass and its lamps are known across the realm."),
+    "university": (WAX, {b: ("Great Madrasah" if "madrasa" in b else "Great University") for b in SCHOOLS},
+                   "Scholars come from every land; their candles burn through the night."),
+    "arsenal": (IRON, {b: "Royal Arsenal" for b in (
+        "att_bld_all_resources_port_military_4", "att_bld_barbarian_port_military_4",
+        "att_bld_eastern_sassanid_port_military_4", "att_bld_roman_east_port_military_4",
+        "att_bld_roman_west_port_military_4")}, "The realm's shipyard, with iron for anchors, nails and fittings."),
+    "mint": (COPPER, {"mk_bld_all_resources_silver_4": "Royal Exchequer"},
+             "The crown's own mint and treasury, striking copper coin for every market."),
+    "bazaar": (SPICES, {**{b: "Fondaco" for b in _CIVIC("market", ("wes", "cen", "ibe", "ita", "cru"))},
+                        **{b: "Grand Bazaar" for b in _CIVIC("market", ("afr", "ort", "sla", "nom"))},
+                        **{b: "Grand Bazaar" for b in _CIVIC("bazaar", ("ara", "eas", "moo"))}},
+               "Merchants from across the known world trade spices under one roof."),
+    "palace": (SILK, {b: "Royal Palace" for b in _CIVIC("palace", ("afr", "eas", "ort", "sla", "ita"))
+                      + _CIVIC("estate", ("ara", "cen", "cru", "ibe", "wes", "moo"))
+                      + _CIVIC("arm_estate", ("ort",)) + _CIVIC("sic_estate", ("ita",))},
+               "The seat of the crown, hung with silk."),
+    "hospital": (SUGAR, {**{f"mk_bld_{k}kingdoms_water_{size}_4": "Great Bimaristan" for k in ("afr", "ara", "eas", "moo")
+                            for size in ("major", "minor")},
+                         **{f"mk_bld_{k}kingdoms_water_{size}_4": "Great Hospital" for k in ("cen", "ibe", "ita", "wes")
+                            for size in ("major", "minor")}},
+                 "Physicians and apothecaries serve the sick and the wounded."),
+    "theatre": (WINE, {b: "Royal Theatre" for b in _CIVIC("theater", ("wes",)) + _CIVIC("opera", ("ita",))},
+                "Players perform before the court and the city."),
+}
+PORT_TIMBER = [f"att_bld_{c}_port_{kind}_{n}" for c in ("all_resources", "barbarian", "eastern_sassanid", "roman_east",
+                                                         "roman_west") for kind in ("military", "trade") for n in (3, 4)
+               if not (kind == "military" and n == 4)]
+
+
+def _gw_key(kind, base):
+    return f"sotr_gw_{kind}_" + base.split("_bld_", 1)[1]
+
+
+GREAT_WORK_LEVELS = {_gw_key(kind, base): kind for kind, (_, bases, _) in GREAT_WORKS.items() for base in bases}
+
+
+def _bump(rows, key, effect, scope, delta):
+    for r in rows:
+        if r[1] == effect and r[2] == scope:
+            r[3], r[4], r[5] = r[3] + delta, r[4] + delta, (r[5] + delta if r[5] else r[5])
+            return
+    rows.append([key, effect, scope, float(delta), float(delta), 0.0])
+
+
+def _scale(rows, prefix, factor):
+    for r in rows:
+        if r[1].startswith(prefix) and r[2] == "building_to_building_own":
+            r[3], r[4] = round(r[3] * factor, 1), round(r[4] * factor, 1)
+
+
+def _gw_effects(kind, key, rows):
+    po_local, po_wide = ("att_effect_public_order_base", "province_to_province_own"), \
+        ("att_effect_public_order_base", "province_to_province_own_factionwide")
+    corruption = ("att_effect_building_corruption", "province_to_province_own_factionwide")
+    if kind == "temple":
+        _bump(rows, key, *po_local, 2)
+        for r in list(rows):
+            if r[1].startswith("att_effect_religion_conversion_") and r[2] == "region_to_region_own":
+                r[3], r[4] = r[3] + 2, r[4] + 2
+                _bump(rows, key, r[1], "region_to_region_own_factionwide", 1)
+    elif kind == "university":
+        _scale(rows, "att_effect_economy_gdp_culture", 1.5)
+        _bump(rows, key, "att_effect_technology_research_points", "faction_to_faction_own", 8)
+    elif kind == "arsenal":
+        _bump(rows, key, "att_effect_force_navy_campaign_recruitment_cost_naval", "province_to_province_own", -20)
+        _bump(rows, key, "att_effect_force_navy_campaign_recruitment_cost_naval", "faction_to_province_own", -5)
+        _bump(rows, key, "att_effect_force_navy_campaign_recruitment_points", "building_to_sea_region_own", 1)
+    elif kind == "mint":
+        _bump(rows, key, "att_effect_economy_gdp_mod_commerce_all", "province_to_region_own", 10)
+        _bump(rows, key, "att_effect_economy_gdp_mod_commerce_all", "province_to_region_own_factionwide", 3)
+        _bump(rows, key, *corruption, -3)
+    elif kind == "bazaar":
+        _scale(rows, "att_effect_economy_gdp_trade", 1.5)
+        _bump(rows, key, "att_effect_economy_trade_tariff_mod", "faction_to_faction_own", 5)
+    elif kind == "palace":
+        _bump(rows, key, *po_local, 4)
+        _bump(rows, key, *corruption, -5)
+    elif kind == "hospital":
+        _bump(rows, key, "att_effect_sanitation_buildings", "region_to_region_own", 4)
+        _bump(rows, key, "att_effect_force_all_campaign_replenishment_rate", "faction_to_region_own", 2)
+    elif kind == "theatre":
+        _bump(rows, key, *po_local, 4)
+        _scale(rows, "att_effect_economy_gdp_culture", 1.5)
+        _bump(rows, key, *po_wide, 1)
+    return rows
+
+
+def _great_works(t: _Tables):
+    levels = {r[0]: r for r in t.get("building_levels")}
+    ups, downs = t.get("building_upgrades_junction"), t.get("building_downgrade_junctions")
+    names = read_loc(t.read("text/db/building_culture_variants.loc"))
+    prefix = "building_culture_variants_name_"
+    fx_by = {}
+    for r in t.get("building_effects_junction"):
+        fx_by.setdefault(r[0], []).append(r)
+    made = 0
+    for kind, (good, bases, text) in GREAT_WORKS.items():
+        for base, name in bases.items():
+            if base not in levels:
+                raise PatchError(f"{SOTR_NAME} {SOTR_VERSION}: {base} no longer exists in MK1212")
+            if any(a == base for a, _ in ups):
+                raise PatchError(f"{SOTR_NAME} {SOTR_VERSION}: {base} is no longer the top of its chain")
+            key = _gw_key(kind, base)
+            fx_rows = [[key, *r[1:]] for r in fx_by.get(base, [])]
+            variants = _copy_levels(t, {base: key}, effects=lambda row: None, label=f"{kind} great works")
+            # _copy_levels links copies like siblings; a great work is the next tier instead.
+            ups[:] = [u for u in ups if key not in u] + [[base, key]]
+            downs[:] = [d for d in downs if key not in d] + [[key, base]]
+            row = next(r for r in t.get("building_levels") if r[0] == key)
+            row[2] = levels[base][2] + 1
+            row[3] = max(GW_TURNS, levels[base][3] + 4)
+            row[4] = levels[base][4] * GW_COST
+            row[LEVEL_RESOURCE] = good
+            t.append("building_effects_junction", _gw_effects(kind, key, fx_rows), (0, 1, 2), f"{kind} great works")
+            for v in variants:
+                v[10] = v[11] = key
+            LOCALISATION[f"building_short_description_texts_short_description_{key}"] = text
+            found = False
+            for loc_key in names:
+                if loc_key.startswith(prefix + base):
+                    suffix = loc_key[len(prefix + base):]
+                    if suffix == "" or suffix.startswith(("att_", "mk_")):
+                        LOCALISATION[prefix + key + suffix] = name
+                        found = True
+            if not found:
+                LOCALISATION[prefix + key] = name
+            made += 1
+    t.note("building_levels", f"[great-works] {made} great-work levels of {len(GREAT_WORKS)} kinds")
+    by_key = {r[0]: r for r in t.get("building_levels")}
+    for key in PORT_TIMBER:
+        row = by_key.get(key)
+        if row is None:
+            raise PatchError(f"{SOTR_NAME} {SOTR_VERSION}: building level {key} no longer exists in MK1212")
+        if row[LEVEL_RESOURCE] not in (None, TIMBER):
+            raise PatchError(f"{SOTR_NAME} {SOTR_VERSION}: {key} already requires {row[LEVEL_RESOURCE]}")
+        row[LEVEL_RESOURCE] = TIMBER
+    t.note("building_levels", f"[timber-ports] tier III and IV trade and military ports need timber ({len(PORT_TIMBER)} levels)")
+
+
+def _great_works_lua() -> bytes:
+    entries = ",\n".join(f'  ["{key}"] = "{kind}"' for key, kind in sorted(GREAT_WORK_LEVELS.items()))
+    kinds = ", ".join(f'"{k}"' for k in GREAT_WORKS)
+    return ('''-- State of the Realm v0.3.2: great works, one built per faction.
+SOTR_GW_LEVELS = {
+''' + entries + '''
+};
+SOTR_GW_KINDS = { ''' + kinds + ''' };
+SOTR_GW_BUILT = SOTR_GW_BUILT or {};   -- faction|kind -> region of the one it built
+SOTR_GW_SEEN = SOTR_GW_SEEN or {};     -- region|kind -> faction that held it when first seen
+SOTR_GW_RESTRICTED = {};               -- not saved: restrictions are re-applied after a load
+
+local function sotr_gw_restrict(faction_name, kind, on)
+  local state_key = faction_name .. "|" .. kind
+  if SOTR_GW_RESTRICTED[state_key] == on then return end
+  for level, level_kind in pairs(SOTR_GW_LEVELS) do
+    if level_kind == kind then
+      if on then
+        pcall(function() cm:add_event_restricted_building_record_for_faction(level, faction_name) end)
+      else
+        pcall(function() cm:remove_event_restricted_building_record_for_faction(level, faction_name) end)
+      end
+    end
+  end
+  SOTR_GW_RESTRICTED[state_key] = on
+end
+
+function SotR_Great_Works_Turn(faction)
+  local faction_name = faction:name()
+  local held = {}
+  local regions = faction:region_list()
+  for i = 0, regions:num_items() - 1 do
+    local region = regions:item_at(i)
+    local ok, buildings = pcall(function() return region:garrison_residence():buildings() end)
+    if ok and buildings then
+      for j = 0, buildings:num_items() - 1 do
+        local kind = SOTR_GW_LEVELS[buildings:item_at(j):name()]
+        if kind then
+          local seen_key = region:name() .. "|" .. kind
+          if SOTR_GW_SEEN[seen_key] == nil then SOTR_GW_SEEN[seen_key] = faction_name end
+          held[kind] = held[kind] or {}
+          held[kind][region:name()] = true
+        end
+      end
+    end
+  end
+  for _, kind in ipairs(SOTR_GW_KINDS) do
+    local built_key = faction_name .. "|" .. kind
+    local built = SOTR_GW_BUILT[built_key]
+    if built and not (held[kind] and held[kind][built]) then built = nil end
+    if built == nil and held[kind] then
+      for region_name, _ in pairs(held[kind]) do
+        if SOTR_GW_SEEN[region_name .. "|" .. kind] == faction_name then built = region_name; break end
+      end
+    end
+    SOTR_GW_BUILT[built_key] = built
+    sotr_gw_restrict(faction_name, kind, built ~= nil)
+  end
+end
+
+local function sotr_gw_pack(map)
+  local parts = {}
+  for k, v in pairs(map) do table.insert(parts, k .. "=" .. v) end
+  return table.concat(parts, ";")
+end
+
+local function sotr_gw_unpack(text, map)
+  for k, v in string.gmatch(text, "([^;=]+)=([^;]+)") do map[k] = v end
+end
+
+cm:register_saving_game_callback(
+  function(context)
+    cm:save_value("SOTR_GW_BUILT", sotr_gw_pack(SOTR_GW_BUILT), context)
+    cm:save_value("SOTR_GW_SEEN", sotr_gw_pack(SOTR_GW_SEEN), context)
+  end
+)
+
+cm:register_loading_game_callback(
+  function(context)
+    sotr_gw_unpack(cm:load_value("SOTR_GW_BUILT", "", context), SOTR_GW_BUILT)
+    sotr_gw_unpack(cm:load_value("SOTR_GW_SEEN", "", context), SOTR_GW_SEEN)
+  end
+)
+
+function Add_MK1212_Common_Listeners()''').encode()
+
+
+PATCHES = PATCHES + (
+    Patch(
+        key="great-works",
+        path="campaigns/main_attila/common/mk1212_common.lua",
+        description="great works: each faction may build each kind once; captured ones keep working for their owner",
+        edits=(
+            Edit(b"function Add_MK1212_Common_Listeners()", _great_works_lua()),
+            Edit(b"SotR_Drain_Pending_Immortality();",
+                 b"SotR_Drain_Pending_Immortality(); pcall(SotR_Great_Works_Turn, context:faction());"),
+        ),
+    ),
+)
+
+
 def pack_changes(relative_paths: set[str], read, extra_file=None):
     """Database changes for one source pack.
 
@@ -1085,6 +1350,7 @@ def pack_changes(relative_paths: set[str], read, extra_file=None):
     _teutonic_garrisons(t)
     _wave2(t)
     _chain_variants(t)
+    _great_works(t)
     t.append("resources", NEW_RESOURCES, label="gold, wool and horses")
     t.append("resources_to_campaign_junctions", [["main_attila", GOLD], ["main_attila", WOOL], ["main_attila", HORSES]], (0, 1),
              "gold, wool and horses")
