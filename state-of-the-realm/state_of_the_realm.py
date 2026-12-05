@@ -16,7 +16,7 @@ import struct
 from dataclasses import dataclass
 
 SOTR_NAME = "State of the Realm"
-SOTR_VERSION = "0.2.9"
+SOTR_VERSION = "0.2.10"
 
 
 class PatchError(RuntimeError):
@@ -433,13 +433,16 @@ GOLD_MINE = ["att_bld_all_resources_gold_1"] + [f"att_bld_all_resources_gold_min
 SILVER_MINE = ["sotr_bld_all_resources_silver_1"] + [f"sotr_bld_all_resources_silver_mine_{n}" for n in (2, 3, 4)]
 SILVER_MINE_NAMES = ("Silver Deposit", "Silver Mine", "Silver Workings", "Great Silver Mine")
 SILVER_MINE_TEXTS = (
-    "Where lead and copper are dug, silver is rarely far behind.",
+    "Where copper, iron and gold are dug, silver is rarely far behind.",
     "Silver ore is crushed, washed and roasted at the pithead.",
     "Deep galleries follow the richest veins into the mountain.",
     "A great mine draws miners, smelters and merchants from across the realm.",
 )
-SILVER_TEMPLATES = sorted({f"att_{size}_{metal}" for size in ("major", "minor")
-                           for metal in ("lead", "dyes", "gold", "iron")} | {"att_city_zafar"})
+# MK1212 relabels goods: its "dyes" regions are copper, "marble" is stone and
+# "lead" is glass (0.2.3 to 0.2.9 wrongly offered silver mining in glass regions
+# such as Venice).
+SILVER_TEMPLATES = sorted(f"att_{size}_{metal}" for size in ("major", "minor")
+                          for metal in ("dyes", "gold", "iron", "marble"))
 # Trade value gate: the trade screen shows a good at 1 unless these two
 # resources-table values are set, as they are for every other traded good.
 RESOURCE_VALUE, RESOURCE_SECOND = 3, 5
@@ -640,6 +643,10 @@ def _copy_levels(t: _Tables, mapping: dict, chain=None, effects=None, label="", 
     if displays:
         t.append("campaign_settlement_display_building_ids", displays, (0,), label)
     t.append("building_effects_junction", fx, (0, 1, 2), label)
+    techs = [[mapping[level], tech] for level, tech in t.get("building_level_required_technology_junctions")
+             if level in mapping]
+    if techs:
+        t.append("building_level_required_technology_junctions", techs, (0, 1), f"{label} technologies")
     return variants
 
 
@@ -657,11 +664,6 @@ def _silver_mining(t: _Tables):
         n = int(row[0][-1])
         row[6] = f"mk_bld_resources_silver_0{n}"
         row[10] = row[11] = row[0]
-    techs = [[mapping[level], tech] for level, tech in t.get("building_level_required_technology_junctions")
-             if level in mapping]
-    if not techs:
-        raise PatchError(f"{SOTR_NAME} {SOTR_VERSION}: MK1212's gold mines no longer need technologies")
-    t.append("building_level_required_technology_junctions", techs, (0, 1), "silver mining")
     t.append("building_superchains", [[SILVER_SUPERCHAIN, 1]], label="silver mining")
     t.append("building_chains", [[SILVER_CHAIN, "", "money", True, SILVER_SUPERCHAIN]], label="silver mining")
     t.append("building_chain_to_slots", [[SILVER_CHAIN, "settlement_sho_generic"]], (0, 1))
@@ -743,6 +745,9 @@ def _horse_branch(t: _Tables):
     t.append("building_set_to_building_junctions", sets, (0, 1, 2), "horse branch")
     t.append("campaign_settlement_display_building_ids", displays, (0,), "horse branch")
     t.append("building_effects_junction", effects, (0, 1, 2), "horse branch")
+    techs = [[sheep_to_horse[level], tech] for level, tech in t.get("building_level_required_technology_junctions")
+             if level in sheep_to_horse]
+    t.append("building_level_required_technology_junctions", techs, (0, 1), "horse branch technologies")
 
 
 # --- Military Order garrisons -----------------------------------------------
@@ -889,6 +894,12 @@ def _wave2_levels(good, culture, size=None):
     return [f"sotr_bld_{culture}kingdoms_agriculture_{good}_{n}" for n in (3, 4)]
 
 
+# Cash crops are grown for money, not food: share of a wheat field's food kept,
+# and its farm wealth raised by half.
+CROP_FOOD = {"flax": 0.3, "cotton": 0.15, "incense": 0.1}
+CROP_WEALTH = 1.5
+
+
 def _wave2_branch(t: _Tables, good, mapping, drop_effect, halve_food, names, text, icons=None):
     production = {}
     for old, new in mapping.items():
@@ -899,7 +910,9 @@ def _wave2_branch(t: _Tables, good, mapping, drop_effect, halve_food, names, tex
         if row[1] == drop_effect:
             return None
         if halve_food and row[1].startswith("att_effect_food_production"):
-            row[3], row[4] = row[3] / 2, row[4] / 2   # a cash crop feeds fewer people
+            row[3], row[4] = round(row[3] * CROP_FOOD[good]), round(row[4] * CROP_FOOD[good])
+        elif halve_food and row[1].startswith("att_effect_economy_gdp"):
+            row[3], row[4] = row[3] * CROP_WEALTH, row[4] * CROP_WEALTH
         return row
 
     variants = _copy_levels(t, mapping, effects=effects, label=f"{good} branch", copy_sets=False)

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.10 — 5 December 2026
+
+- Every new building now needs the same technologies as the building it was copied from: stud farms as sheep farms, cash crops as wheat fields, paper mills as the workshop at the same tier, silver mines as gold mines.
+- Cash crops are grown for money, not food. Flax keeps 30% of a wheat field's food, cotton 15% and incense 10%, and each earns half as much again as a wheat field's farm wealth.
+- Fixed: silver mining was offered in glass regions such as Venice. MK1212 shows the lead resource as Glass, so silver mining is now limited to copper, gold, iron and stone regions.
+- Tested against the MK1212 Workshop update of 5 December 2026.
+
 ## 0.2.9 — 5 December 2026
 
 - Fixed: the cotton, flax and incense farms from 0.2.8 never appeared in game, though the data was in place. They were further branches on the farm's first tier. They now branch off the Wheat Field instead: a wheat field can be turned over to a cash crop at tier III (Cotton Farm, Flax Farm, Incense Garden; 40 a turn) and tier IV (Cotton Plantation, Great Flax Farm, Great Incense Garden; 60 a turn).
