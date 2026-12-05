@@ -16,7 +16,7 @@ import struct
 from dataclasses import dataclass
 
 SOTR_NAME = "State of the Realm"
-SOTR_VERSION = "0.2.8"
+SOTR_VERSION = "0.2.9"
 
 
 class PatchError(RuntimeError):
@@ -843,13 +843,15 @@ WAVE2_PIP = {good: f"resource_{good}.png" for good in WAVE2}
 GRAIN_PRODUCTION = "mk_effect_region_resource_grain_production"
 INDUSTRY_PRODUCTION = "mk_effect_region_resource_industry_production"
 
-# Crop branches on the farm (copied from its wheat field): culture prefixes.
+# Crop branches off the farm's Wheat Field (tier II): a wheat field can be
+# turned over to a cash crop at tiers III and IV. (0.2.8 put them on the farm's
+# first tier as further branches, where the game did not show them.)
 CROPS = {
-    "cotton": (("afr", "ara", "cru", "eas", "moo"), ("Cotton Field", "Cotton Farm", "Cotton Plantation"),
+    "cotton": (("afr", "ara", "cru", "eas", "moo", "ibe"), ("Cotton Farm", "Cotton Plantation"),
                "Cotton, picked and ginned for the weavers."),
-    "flax": (("wes", "cen", "sla", "ita", "ara"), ("Flax Field", "Flax Farm", "Great Flax Farm"),
+    "flax": (("wes", "cen", "sla", "ita", "ara", "ibe"), ("Flax Farm", "Great Flax Farm"),
              "Flax, retted and spun into linen."),
-    "incense": (("ara", "afr"), ("Frankincense Grove", "Incense Garden", "Great Incense Garden"),
+    "incense": (("ara", "afr"), ("Incense Garden", "Great Incense Garden"),
                 "Frankincense and myrrh, tapped from the trees."),
 }
 # Paper-mill branch on the workshop chains (copied from the workshop itself).
@@ -884,7 +886,7 @@ WAVE2_REQUIREMENTS = (
 def _wave2_levels(good, culture, size=None):
     if good == "paper":
         return [f"sotr_bld_{culture}kingdoms_industry_{size}_paper_{n}" for n in (2, 3, 4)]
-    return [f"sotr_bld_{culture}kingdoms_agriculture_{good}_{n}" for n in (2, 3, 4)]
+    return [f"sotr_bld_{culture}kingdoms_agriculture_{good}_{n}" for n in (3, 4)]
 
 
 def _wave2_branch(t: _Tables, good, mapping, drop_effect, halve_food, names, text, icons=None):
@@ -912,7 +914,7 @@ def _wave2_branch(t: _Tables, good, mapping, drop_effect, halve_food, names, tex
     t.append("building_effects_junction", list(production.values()), (0, 1, 2), f"{good} production")
     for new in mapping.values():
         n = int(new[-1])
-        LOCALISATION[f"building_culture_variants_name_{new}"] = names[n - 2]
+        LOCALISATION[f"building_culture_variants_name_{new}"] = names[n - 5 + len(names)]
         LOCALISATION[f"building_short_description_texts_short_description_{new}"] = text
 
 
@@ -933,7 +935,7 @@ def _wave2(t: _Tables):
         LOCALISATION[f"effects_description_{WAVE2_EFFECT[g]}"] = f"Resource production: %n {name.lower()}"
     for good, (cultures, names, text) in CROPS.items():
         for k in cultures:
-            mapping = dict(zip([f"mk_bld_{k}kingdoms_agriculture_grain_{n}" for n in (2, 3, 4)],
+            mapping = dict(zip([f"mk_bld_{k}kingdoms_agriculture_grain_{n}" for n in (3, 4)],
                                _wave2_levels(good, k)))
             _wave2_branch(t, good, mapping, GRAIN_PRODUCTION, True, names, text)
     mills = []

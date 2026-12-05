@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.9 — 5 December 2026
+
+- Fixed: the cotton, flax and incense farms from 0.2.8 never appeared in game, though the data was in place. They were further branches on the farm's first tier. They now branch off the Wheat Field instead: a wheat field can be turned over to a cash crop at tier III (Cotton Farm, Flax Farm, Incense Garden; 40 a turn) and tier IV (Cotton Plantation, Great Flax Farm, Great Incense Garden; 60 a turn).
+- Iberian farms can now grow cotton and flax, as al-Andalus and Valencia did.
+
 ## 0.2.8 — 5 December 2026
 
 Second wave of trade goods.
