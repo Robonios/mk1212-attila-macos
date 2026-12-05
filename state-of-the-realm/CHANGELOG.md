@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.2.8 — 5 December 2026
+
+Second wave of trade goods.
+
+- New goods: Cotton, Flax, Incense and Paper, each with its own icon and trade value (10, 8, 18 and 14).
+- New farm branches, copied from the wheat field with half its food: Cotton Field, Cotton Farm, Cotton Plantation (North African, Arab, Crusader, Eastern and Moorish farms); Flax Field, Flax Farm, Great Flax Farm (Western, Central European, Slavic, Italian and Arab farms); Frankincense Grove, Incense Garden, Great Incense Garden (Arab and African farms). They produce 20, 40 and 60.
+- New workshop branch: Paper Maker, Paper Mill, Great Paper Mill on the Western, Central European, Iberian, Italian, Arab, Eastern and Moorish workshop chains. Produces 20, 40 and 60 paper; the Great Paper Mill needs Flax.
+- New requirements: Weavers need Cotton; Universities, Great Madrasahs and their equivalents need Paper; Grand Mosques, Large Khanqahs and Grand Temples need Incense; Military Ports and Carpenters' Guilds need Timber; Blast Furnaces need Iron; Large Mosaic Workshops need Glass.
+
 ## 0.2.7 — 5 December 2026
 
 - Gold is now a new trade good, produced by gold mines and valued at 28. MK1212's own gold is a region specialty whose trade value stayed at 1 through every database change, while new goods such as wool take their value from the database. That region specialty remains, renamed Gold Dust. The Royal Mint now needs the new Gold.

@@ -8,7 +8,7 @@ It is built and tested on the Feral macOS port of ATTILA, but nothing in it is m
 
 ## Status
 
-**v0.2.7 — trade goods.** Builds on v0.1.
+**v0.2.8 — trade goods.** Builds on v0.1.
 
 | Change | Effect in game |
 | --- | --- |
@@ -17,12 +17,15 @@ It is built and tested on the Feral macOS port of ATTILA, but nothing in it is m
 | Horses (new) | A new stud-farm branch on every MK1212 kingdom farm: Horse Pasture, Stud Farm, Royal Stud. Produces 20, 40 and 60 horses and upgrades the horses of cavalry raised in the province. Gives half a sheep farm's food and a wheat field's wealth. |
 | Silver Mining (new tree) | Copied from the gold mine, with the same technology requirements. Produces silver, and can only be built in settlements of lead, copper, gold and iron regions. |
 | The mint | MK1212's "Silver" tree is renamed the Mint (Moneyer's Workshop, Mint, Assay House, Royal Mint) and moves to the Civic category. It keeps its commerce effects but no longer produces silver. Tier 3 needs silver and tier 4 needs gold. |
+| Cotton, Flax, Incense (new) | New farm branches, each copied from the wheat field with half its food, produce 20, 40 and 60. Cotton: North African, Arab, Crusader, Eastern and Moorish farms. Flax: Western, Central European, Slavic, Italian and Arab farms. Incense: Arab and African farms. |
+| Paper (new) | A Paper Maker, Paper Mill and Great Paper Mill branch on the Western, Central European, Iberian, Italian, Arab, Eastern and Moorish workshop chains produces 20, 40 and 60. The Great Paper Mill needs Flax. |
 | Beeswax for great Christian buildings | The final tier of 15 great Christian churches, cathedrals and monasteries needs Beeswax. Other faiths get a matching requirement when incense arrives. |
+| More final-tier requirements | Weavers need Cotton. Universities, Great Madrasahs and their equivalents need Paper. Grand Mosques, Large Khanqahs and Grand Temples need Incense. Military Ports and Carpenters' Guilds need Timber, Blast Furnaces need Iron, and Large Mosaic Workshops need Glass. |
 | Wool for carpet makers | The final tier of MK1212's 10 Carpet Makers needs Wool. |
 | Horses for the royal barracks | The final tier of all 14 MK1212 Military Recruitment chains needs Horses. Armouries, engineers and mercenaries are unaffected. |
 | Military orders | The Military Order Castle (and its Teutonic version) needs Horses. The Priory, Fort and Castle raise a garrison of order troops: 2, 3 and 4 units. Teutonic forts raise 1, 2 and 3 Ritterbruder. |
 
-Wool and Horses have their own placeholder icons, drawn for State of the Realm. The AI has no build preferences for the stud farm or silver mine yet, so it may rarely build them.
+Wool and Horses have their own placeholder icons, drawn for State of the Realm. The AI has no build preferences for the new branches (stud farms, silver mines, cotton, flax, incense and paper) yet, so it may rarely build them and will rely more on trade.
 
 Requirements are checked faction-wide by the game: producing the good anywhere in your empire, or importing it, satisfies them. The AI follows the same rule.
 

@@ -16,7 +16,7 @@ import struct
 from dataclasses import dataclass
 
 SOTR_NAME = "State of the Realm"
-SOTR_VERSION = "0.2.7"
+SOTR_VERSION = "0.2.8"
 
 
 class PatchError(RuntimeError):
@@ -597,7 +597,7 @@ def _mint(t: _Tables):
     t.note("building_effects_junction", "[mint] the mint (MK1212's silver tree) no longer produces silver")
 
 
-def _copy_levels(t: _Tables, mapping: dict, chain=None, effects=None, label=""):
+def _copy_levels(t: _Tables, mapping: dict, chain=None, effects=None, label="", copy_sets=True):
     """Copy building levels and every row that defines them, renaming keys.
 
     ``effects(new_key, effect_row)`` may return a changed row or None to drop it.
@@ -616,7 +616,8 @@ def _copy_levels(t: _Tables, mapping: dict, chain=None, effects=None, label=""):
     ups = [[rename(a), rename(b)] for a, b in t.get("building_upgrades_junction") if a in mapping or b in mapping]
     downs = [[rename(a), rename(b)] for a, b in t.get("building_downgrade_junctions") if a in mapping or b in mapping]
     variants = [[mapping[r[0]], *r[1:]] for r in t.get("building_culture_variants") if r[0] in mapping]
-    sets = [[r[0], mapping[r[1]], *r[2:]] for r in t.get("building_set_to_building_junctions") if r[1] in mapping]
+    sets = [[r[0], mapping[r[1]], *r[2:]] for r in t.get("building_set_to_building_junctions")
+            if copy_sets and r[1] in mapping]
     displays = []
     for r in t.get("campaign_settlement_display_building_ids"):
         if r[0] in mapping:
@@ -817,6 +818,150 @@ def _building_sets(t: _Tables):
              (0, 1, 2), "silver mining")
 
 
+# --- Goods, second wave: cotton, flax, incense and paper ----------------------
+# Each new good comes from a new branch on an existing MK1212 chain, copied from
+# a sibling branch, so it appears wherever that chain does: crops on the farms
+# of the cultures that grew them, paper mills on the workshop chains.
+WAVE2 = {
+    # good: (name, unit, resource values, trade value, description, long description)
+    "cotton": ("Cotton", "bales", (50, 600), 10.0, "Light cloth for hot lands, and the fustian of Lombardy.",
+               "Cotton was grown across Egypt, Syria, Anatolia and the Maghreb. Its cloth clothed the Islamic world, "
+               "and its fibre, woven with linen into fustian, made the fortune of the Lombard towns."),
+    "flax": ("Flax", "bales", (40, 600), 8.0, "Linen for shirts and sails, and rags for paper.",
+             "Flax was retted and spun into linen from Flanders to the Baltic and along the Nile. Worn linen, "
+             "beaten to pulp, was the raw material of medieval paper."),
+    "incense": ("Incense", "sacks", (70, 600), 18.0, "Frankincense and myrrh, burned before God in every faith.",
+                "Frankincense and myrrh came from the trees of southern Arabia and the Horn of Africa. Mosques, "
+                "synagogues and churches alike burned them, and the caravans that carried them grew rich."),
+    "paper": ("Paper", "reams", (50, 600), 14.0, "The memory of courts, counting houses and schools.",
+              "Paper reached the Islamic world from Samarkand and spread through Baghdad, Damascus and al-Andalus. "
+              "By the thirteenth century the mills of Xàtiva and Fabriano made it for Christian Europe."),
+}
+WAVE2_KEY = {good: f"res_sotr_{good}" for good in WAVE2}
+WAVE2_EFFECT = {good: f"sotr_effect_region_resource_{good}_production" for good in WAVE2}
+WAVE2_PIP = {good: f"resource_{good}.png" for good in WAVE2}
+GRAIN_PRODUCTION = "mk_effect_region_resource_grain_production"
+INDUSTRY_PRODUCTION = "mk_effect_region_resource_industry_production"
+
+# Crop branches on the farm (copied from its wheat field): culture prefixes.
+CROPS = {
+    "cotton": (("afr", "ara", "cru", "eas", "moo"), ("Cotton Field", "Cotton Farm", "Cotton Plantation"),
+               "Cotton, picked and ginned for the weavers."),
+    "flax": (("wes", "cen", "sla", "ita", "ara"), ("Flax Field", "Flax Farm", "Great Flax Farm"),
+             "Flax, retted and spun into linen."),
+    "incense": (("ara", "afr"), ("Frankincense Grove", "Incense Garden", "Great Incense Garden"),
+                "Frankincense and myrrh, tapped from the trees."),
+}
+# Paper-mill branch on the workshop chains (copied from the workshop itself).
+PAPER_CULTURES = ("wes", "cen", "ibe", "ita", "ara", "eas", "moo")
+PAPER_NAMES = ("Paper Maker", "Paper Mill", "Great Paper Mill")
+PAPER_TEXT = "Paper, made from linen rags."
+PAPER_ICONS = ("mk_bld_cenkingdoms_civic_print_1", "mk_bld_cenkingdoms_civic_print_2", "mk_bld_cenkingdoms_civic_print_3")
+
+WEAVERS = [f"mk_bld_{k}kingdoms_industry_{size}_3" for k in ("afr", "ara", "cru", "eas", "moo") for size in ("major", "minor")]
+SCHOOLS = ([f"mk_bld_{k}kingdoms_civic_{size}_school_3" for k in ("afr", "cen", "cru", "ibe", "ita", "nom", "ort", "sla", "wes")
+            for size in ("major", "minor")] + ["mk_bld_ortkingdoms_civic_major_school_3_arm"]
+           + [f"mk_bld_{k}kingdoms_civic_{size}_madrasa_3" for k in ("ara", "eas", "moo") for size in ("major", "minor")])
+GREAT_TEMPLES = ([f"mk_bld_religion_{faith}_{size}_{branch}4" for faith in ("sunni", "shia", "ibadi")
+                  for size in ("major", "minor") for branch in ("", "khanqah_")]
+                 + [f"mk_bld_religion_jewish_{size}_synagogue_4" for size in ("major", "minor")])
+TIMBER, IRON, GLASS = "res_rom_timber", "res_rom_iron", "res_rom_lead"   # MK1212 shows res_rom_lead as Glass
+WAVE2_REQUIREMENTS = (
+    [(key, WAVE2_KEY["cotton"], "cotton-weavers") for key in WEAVERS]
+    + [(key, WAVE2_KEY["paper"], "paper-universities") for key in SCHOOLS]
+    + [(key, WAVE2_KEY["incense"], "incense-great-temples") for key in GREAT_TEMPLES]
+    + [(key, TIMBER, "timber-military-ports") for key in (
+        "att_bld_all_resources_port_military_4", "att_bld_barbarian_port_military_4",
+        "att_bld_eastern_sassanid_port_military_4", "att_bld_roman_east_port_military_4",
+        "att_bld_roman_west_port_military_4")]
+    + [(f"mk_bld_{k}kingdoms_industry_{size}_4", IRON, "iron-blast-furnaces")
+       for k in ("cen", "ibe", "ita", "wes") for size in ("major", "minor")]
+    + [(f"mk_bld_ortkingdoms_industry_{size}_4", GLASS, "glass-mosaics") for size in ("major", "minor")]
+    + [(f"mk_bld_slakingdoms_industry_{size}_4", TIMBER, "timber-carpenters") for size in ("major", "minor")]
+)
+
+
+def _wave2_levels(good, culture, size=None):
+    if good == "paper":
+        return [f"sotr_bld_{culture}kingdoms_industry_{size}_paper_{n}" for n in (2, 3, 4)]
+    return [f"sotr_bld_{culture}kingdoms_agriculture_{good}_{n}" for n in (2, 3, 4)]
+
+
+def _wave2_branch(t: _Tables, good, mapping, drop_effect, halve_food, names, text, icons=None):
+    production = {}
+    for old, new in mapping.items():
+        production[new] = [new, WAVE2_EFFECT[good], "building_to_building_own",
+                           *[float(v) for v in (20 * (int(new[-1]) - 1), 5 * (int(new[-1]) - 1), 0)]]
+
+    def effects(row):
+        if row[1] == drop_effect:
+            return None
+        if halve_food and row[1].startswith("att_effect_food_production"):
+            row[3], row[4] = row[3] / 2, row[4] / 2   # a cash crop feeds fewer people
+        return row
+
+    variants = _copy_levels(t, mapping, effects=effects, label=f"{good} branch", copy_sets=False)
+    for row in t.get("building_levels"):
+        if row[0] in production:
+            row[LEVEL_RESOURCE] = None   # set below, not inherited from the building copied
+    for row in variants:
+        n = int(row[0][-1])
+        if icons:
+            row[6] = icons[n - 2]
+        row[10] = row[11] = row[0]
+    t.append("building_effects_junction", list(production.values()), (0, 1, 2), f"{good} production")
+    for new in mapping.values():
+        n = int(new[-1])
+        LOCALISATION[f"building_culture_variants_name_{new}"] = names[n - 2]
+        LOCALISATION[f"building_short_description_texts_short_description_{new}"] = text
+
+
+def _wave2(t: _Tables):
+    goods = list(WAVE2)
+    t.append("resources", [[WAVE2_KEY[g], WAVE2[g][1], "settlement_castle", WAVE2[g][2][0], PIPS + WAVE2_PIP[g],
+                            WAVE2[g][2][1], True] for g in goods], label="cotton, flax, incense and paper")
+    t.append("resources_to_campaign_junctions", [["main_attila", WAVE2_KEY[g]] for g in goods], (0, 1),
+             "cotton, flax, incense and paper")
+    t.append("commodities", [[WAVE2_KEY[g], WAVE2[g][3], 1.0] for g in goods], label="cotton, flax, incense and paper")
+    t.append("effects", [[WAVE2_EFFECT[g], "resource_positive.png", 1, "resource_negative.png"] for g in goods])
+    t.append("effect_bonus_value_resource_junction", [[WAVE2_EFFECT[g], "production", WAVE2_KEY[g]] for g in goods])
+    for g in goods:
+        name, _, _, _, desc, long_desc = WAVE2[g]
+        LOCALISATION[f"resources_onscreen_text_{WAVE2_KEY[g]}"] = name
+        LOCALISATION[f"resources_description_{WAVE2_KEY[g]}"] = desc
+        LOCALISATION[f"resources_long_description_{WAVE2_KEY[g]}"] = long_desc
+        LOCALISATION[f"effects_description_{WAVE2_EFFECT[g]}"] = f"Resource production: %n {name.lower()}"
+    for good, (cultures, names, text) in CROPS.items():
+        for k in cultures:
+            mapping = dict(zip([f"mk_bld_{k}kingdoms_agriculture_grain_{n}" for n in (2, 3, 4)],
+                               _wave2_levels(good, k)))
+            _wave2_branch(t, good, mapping, GRAIN_PRODUCTION, True, names, text)
+    mills = []
+    for k in PAPER_CULTURES:
+        for size in ("major", "minor"):
+            mapping = dict(zip([f"mk_bld_{k}kingdoms_industry_{size}_{n}" for n in (2, 3, 4)],
+                               _wave2_levels("paper", k, size)))
+            _wave2_branch(t, "paper", mapping, INDUSTRY_PRODUCTION, False, PAPER_NAMES, PAPER_TEXT, PAPER_ICONS)
+            mills.append(mapping[f"mk_bld_{k}kingdoms_industry_{size}_4"])
+    # Requirements, MK1212's buildings and the new paper mills (linen rags).
+    by_key = {row[0]: row for row in t.get("building_levels")}
+    counts = {}
+    for key, resource, label in WAVE2_REQUIREMENTS + [(m, WAVE2_KEY["flax"], "flax-paper-mills") for m in mills]:
+        row = by_key.get(key)
+        if row is None:
+            raise PatchError(f"{SOTR_NAME} {SOTR_VERSION}: building level {key} no longer exists in MK1212")
+        if row[LEVEL_RESOURCE] not in (None, resource):
+            raise PatchError(f"{SOTR_NAME} {SOTR_VERSION}: {key} already requires {row[LEVEL_RESOURCE]}; refusing to replace it")
+        row[LEVEL_RESOURCE] = resource
+        counts[label] = counts.get(label, 0) + 1
+    for label, n in counts.items():
+        t.note("building_levels", f"[{label}] final-tier requirement on {n} building levels")
+
+
+for _good in WAVE2:
+    EXTRA_FILES[f"ui/campaign ui/pips/{WAVE2_PIP[_good]}"] = WAVE2_PIP[_good]
+
+
 def pack_changes(relative_paths: set[str], read, extra_file=None):
     """Database changes for one source pack.
 
@@ -836,6 +981,7 @@ def pack_changes(relative_paths: set[str], read, extra_file=None):
     _building_sets(t)
     _order_garrisons(t)
     _teutonic_garrisons(t)
+    _wave2(t)
     t.append("resources", NEW_RESOURCES, label="gold, wool and horses")
     t.append("resources_to_campaign_junctions", [["main_attila", GOLD], ["main_attila", WOOL], ["main_attila", HORSES]], (0, 1),
              "gold, wool and horses")
@@ -855,7 +1001,7 @@ def pack_changes(relative_paths: set[str], read, extra_file=None):
         if missing:
             raise PatchError(f"{SOTR_NAME} {SOTR_VERSION}: {path} no longer has {missing[0]}; refusing to rename it")
         entries.update(changes)
-        edits.append((path, write_loc(entries), f"{SOTR_NAME} {SOTR_VERSION}: [mint] renamed {len(changes)} texts"))
+        edits.append((path, write_loc(entries), f"{SOTR_NAME} {SOTR_VERSION}: renamed {len(changes)} texts"))
     additions = [("text/db/sotr_state_of_the_realm.loc", write_loc(LOCALISATION),
                   f"{SOTR_NAME} {SOTR_VERSION}: localisation")]
     if extra_file is not None:
