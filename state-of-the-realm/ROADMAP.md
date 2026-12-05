@@ -48,17 +48,18 @@ Five rules, each learned from what the investigation found the engine will and w
 
 ## Roadmap at a glance
 
-v0.1 Upstream fixes (shipped, 0.1.0) → v0.2 Trade goods (shipped, 0.2.10) → v0.3 Buildings (in testing, 0.3.0) → v0.4 Goods model → v0.5 Slavery → v0.6 Population → v0.7 Merchants → v0.8 Province layer (shared panel built here) → v0.9 Class taxes → v1.0 Governance. Data releases (tables only, which the AI follows natively) come first; script releases use the goods and population model; panel releases use the shared custom UI.
+v0.1 Upstream fixes (shipped, 0.1.0) → v0.2 Trade goods (shipped, 0.2.10) → v0.3 Buildings (shipped, 0.3.1) → v0.4 Goods model → v0.5 Slavery → v0.6 Population → v0.7 Merchants → v0.8 Province layer (shared panel built here) → v0.9 Class taxes → v1.0 Governance. Data releases (tables only, which the AI follows natively) come first; script releases use the goods and population model; panel releases use the shared custom UI.
 
 The order runs from most certain to least. Data-only releases come first because they are low risk and the AI follows them without any script. The goods model precedes slavery and merchants, which depend on it. The panel framework is built once at v0.8 and reused by every version after it. Three later releases follow v1.0: religion and local traditions (v1.1), AI behaviour and regional events (v1.2), then religious flavour: patron saints, orders and schools (v1.3). This is a working draft: versions will be reordered and split as discussion continues.
 
 ## Release status
 
-v0.1 and v0.2 have shipped; v0.3.0 is in testing. Every release is in the [GitHub repository](https://github.com/Robonios/mk1212-attila-macos/tree/main/state-of-the-realm), with a changelog.
+v0.1, v0.2 and the first v0.3 releases have shipped. Every release is in the [GitHub repository](https://github.com/Robonios/mk1212-attila-macos/tree/main/state-of-the-realm), with a changelog.
 
 | Version | Date | State | What it holds |
 | --- | --- | --- | --- |
-| 0.3.0 | 5 Dec 2026 | In testing | Local and Export variants on 12 resource chains and the workshop chains of 11 cultures (314 levels) |
+| 0.3.1 | 5 Dec 2026 | Shipped | Export goods in whole tens (90, 100, 110) |
+| 0.3.0 | 5 Dec 2026 | Shipped | Local and Export variants on 12 resource chains and the workshop chains of 11 cultures (314 levels) |
 | 0.2.10 | 5 Dec 2026 | Shipped | Technologies on every new building; cash-crop balance; silver mining off glass regions |
 | 0.2.9 | 5 Dec 2026 | Shipped | Cash crops branch off the wheat field; Iberian cotton and flax |
 | 0.2.8 | 5 Dec 2026 | Shipped | Cotton, flax, incense and paper; requirements on weavers, universities, great temples, ports and workshops |
@@ -68,7 +69,7 @@ v0.1 and v0.2 have shipped; v0.3.0 is in testing. Every release is in the [GitHu
 | 0.2.0 to 0.2.4 | 4 to 5 Dec 2026 | Shipped | Gold, wool, horses, silver mining, the mint; beeswax, wool and horse requirements |
 | 0.1.0 | 4 Dec 2026 | Shipped | Eight fixes to MK1212's campaign scripts |
 
-Next, in order: the Local and Export balance rule (0.3.0, below), great works (0.3.1), AI build preferences for every new building (0.3.2), then the remaining goods (0.3.x). Every release is checked against the current MK1212 Workshop packs; the last check was the update of 5 December 2026.
+Next, in order: great works (0.3.2), AI build preferences for every new building (0.3.3), names of their own for each chain's Local and Export branches in place of the prefixes, then the remaining goods (0.3.x). Every release is checked against the current MK1212 Workshop packs; the last check was the update of 5 December 2026.
 
 ## v0.1 — Upstream fixes
 
@@ -182,13 +183,13 @@ The pattern applies across chains: manufactured goods, silk, candles, wood, ston
 
 **As built (0.3.0).** The domestic and export variants are called **Local** and **Export** in game (for example Local Lumber Camp, Export Vintners' Guild), and branch off each chain's first tier beside the existing branch. They cover 12 resource chains (copper, furs, beeswax and candles, iron, glass, stone, olives, wine, salt, silk, timber, sugar) and the workshop chains of 11 cultures. Each copy keeps its original's technologies and resource requirements: a Local Blast Furnace still needs iron and the Blast Furnace technology.
 
-**Balance rule.** A building's output is its wealth plus its goods at their trade value. Local halves the goods and raises wealth until the total equals the original's: reliable, no extra profit. Export halves the wealth and raises goods until the total is 15% above the original's. The premium pays for vulnerability: goods earn only while exported, and a partner's blockade or a raided route cuts them off from the far end. The 15% is one setting, tuned in play.
+**Balance rule.** A building's output is its wealth plus its goods at their trade value. Local halves the goods and raises wealth until the total equals the original's: reliable, no extra profit. Export halves the wealth and raises goods until the total is 15% above the original's. The premium pays for vulnerability: goods earn only while exported, and a partner's blockade or a raided route cuts them off from the far end. The 15% is one setting, tuned in play. Since 0.3.1 Export goods are rounded to whole tens, which puts each building's premium between 10% and 22%.
 
 | Tier III building | Original | Local | Export |
 | --- | --- | --- | --- |
-| Lumber Camp (timber at 6) | 450 wealth + 60 timber = 810 | 630 + 30 timber = 810 | 225 + 118 timber = 933 |
-| Silk weaver (silk at 16) | 150 wealth + 60 silk = 1,110 | 630 + 30 silk = 1,110 | 75 + 75 silk = 1,275 |
-| Workshop (manufactured goods at 10) | 450 wealth + 30 goods = 750 | 600 + 15 goods = 750 | 225 + 64 goods = 865 |
+| Lumber Camp (timber at 6) | 450 wealth + 60 timber = 810 | 630 + 30 timber = 810 | 225 + 120 timber = 945 |
+| Silk weaver (silk at 16) | 150 wealth + 60 silk = 1,110 | 630 + 30 silk = 1,110 | 75 + 80 silk = 1,355 |
+| Workshop (manufactured goods at 10) | 450 wealth + 30 goods = 750 | 600 + 15 goods = 750 | 225 + 60 goods = 825 |
 
 The rule counts one point of trade value as one point of wealth; the game taxes wealth and pays trade by its own rules, so the trade screen's export totals decide the final premium.
 
@@ -207,7 +208,7 @@ An extra top option at the end of a chain, limited to one per faction, expensive
 
 **Feasibility:** the engine's count limit is one per settlement, not per faction. One per faction needs a small script on `BuildingCompleted` that destroys a duplicate and refunds it. Open, but no listener in the mod uses building completion yet.
 
-Great works are scheduled for 0.3.1, with the `BuildingCompleted` script; AI build preferences for every new building follow in 0.3.2.
+Great works are scheduled for 0.3.2, with the `BuildingCompleted` script; AI build preferences for every new building follow in 0.3.3.
 
 ## v0.4 — The goods model
 
