@@ -8,7 +8,7 @@ It is built and tested on the Feral macOS port of ATTILA, but nothing in it is m
 
 ## Status
 
-**v0.3.0 — trade goods and building variety.** Builds on v0.1.
+**v0.3.1 — trade goods and building variety.** Builds on v0.1.
 
 | Change | Effect in game |
 | --- | --- |
@@ -19,7 +19,7 @@ It is built and tested on the Feral macOS port of ATTILA, but nothing in it is m
 | The mint | MK1212's "Silver" tree is renamed the Mint (Moneyer's Workshop, Mint, Assay House, Royal Mint) and moves to the Civic category. It keeps its commerce effects but no longer produces silver. Tier 3 needs silver and tier 4 needs gold. |
 | Cotton, Flax, Incense (new) | A Wheat Field (tier II) can be turned over to a cash crop at tiers III and IV, producing 40 and 60. They keep only a little of a wheat field's food (flax 30%, cotton 15%, incense 10%) and earn half as much again in farm wealth. Cotton: North African, Arab, Crusader, Eastern, Moorish and Iberian farms. Flax: Western, Central European, Slavic, Italian, Arab and Iberian farms. Incense: Arab and African farms. |
 | Paper (new) | A Paper Maker, Paper Mill and Great Paper Mill branch on the Western, Central European, Iberian, Italian, Arab, Eastern and Moorish workshop chains produces 20, 40 and 60. The Great Paper Mill needs Flax. |
-| Local and Export variants (v0.3) | 12 resource chains and the workshop chains of 11 cultures get two more branches off their first tier. Local halves the goods for wealth that keeps the same total; Export halves the wealth for goods worth 15% more, if they reach a buyer. Same requirements and technologies as the original. |
+| Local and Export variants (v0.3) | 12 resource chains and the workshop chains of 11 cultures get two more branches off their first tier. Local halves the goods for wealth that keeps the same total; Export halves the wealth for goods worth about 15% more, in whole tens, if they reach a buyer. Same requirements and technologies as the original. |
 | Beeswax for great Christian buildings | The final tier of 15 great Christian churches, cathedrals and monasteries needs Beeswax. Other faiths get a matching requirement when incense arrives. |
 | More final-tier requirements | Weavers need Cotton. Universities, Great Madrasahs and their equivalents need Paper. Grand Mosques, Large Khanqahs and Grand Temples need Incense. Military Ports and Carpenters' Guilds need Timber, Blast Furnaces need Iron, and Large Mosaic Workshops need Glass. |
 | Wool for carpet makers | The final tier of MK1212's 10 Carpet Makers needs Wool. |

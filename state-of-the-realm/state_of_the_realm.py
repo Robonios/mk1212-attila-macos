@@ -16,7 +16,7 @@ import struct
 from dataclasses import dataclass
 
 SOTR_NAME = "State of the Realm"
-SOTR_VERSION = "0.3.0"
+SOTR_VERSION = "0.3.1"
 
 
 class PatchError(RuntimeError):
@@ -1041,7 +1041,10 @@ def _chain_variants(t: _Tables):
             def effects(row, scale=scale):
                 w, g = scale[row[0]]
                 if row[1] in production:
-                    row[3], row[4] = float(round(row[3] * g)), float(round(row[4] * g))
+                    amount = row[3] * g
+                    if g > 1:   # Export: whole tens (90, 100, 110), as players read them
+                        amount = max(10.0, round(amount / 10) * 10)
+                    row[3], row[4] = float(round(amount)), float(round(amount * row[4] / row[3])) if row[3] else 0.0
                 elif _is_wealth(row[1]):
                     row[3], row[4] = round(row[3] * w, 1), round(row[4] * w, 1)
                 return row
