@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.5 — 5 December 2026
+
+- Fixed: the database changes in 0.2.1 to 0.2.4 were only partly applied. The launcher hid MK1212's original table files by renaming them, but they stayed inside their table folders, and the game reads every file there whatever its name. MK1212's original rows loaded beside the changed ones: the mint kept producing silver, and gold kept MK1212's resource values and stayed at a trade value of 1. Replaced files are now moved out of the database tree entirely.
+- Fixed: the Silver Mining tree's slot rows used text ids; they now use numeric ids like every other row in that table.
+- Launcher hook: needs the updated `launcher-hook.diff`.
+
 ## 0.2.4 — 5 December 2026
 
 - The final tier of every MK1212 Military Recruitment chain (14 in all) now requires Horses.

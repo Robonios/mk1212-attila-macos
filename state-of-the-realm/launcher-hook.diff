@@ -11,11 +11,33 @@
  APP_ID = "325610"
  TOOL_VERSION = "0.6.1-safe-launcher"
 -PROFILE_COMPATIBILITY_REVISION = "mac-slot-safe-noop-v1"
-+PROFILE_COMPATIBILITY_REVISION = "mac-slot-safe-noop-v1+sotr-0.2.4"
++PROFILE_COMPATIBILITY_REVISION = "mac-slot-safe-noop-v2+sotr-0.2.5"
  SUPPORTED_RUNTIME_EXECUTABLE_SHA256 = (
      "13f5d523019f291f489353fa5d3661bc9a668bb2b0375d6c3201e01d74525c5e"
  )
-@@ -880,6 +883,22 @@
+@@ -818,6 +821,21 @@
+     raise ToolError(f"cannot find unused disabled name for {path}")
+ 
+ 
++def disabled_database_name(path: str, occupied: set[str]) -> str:
++    """Move a database file out of the game's db/ and text/ trees.
++
++    The game loads every file inside a table folder, whatever its name, so a
++    renamed file inside db/<table>_tables/ is still read and its rows merge
++    with the replacement. Changing the first letter of the path keeps the byte
++    length and leaves a loose file the game never loads.
++    """
++    for char in ("~", "!", "#", "$", "%"):
++        candidate = char + path[1:]
++        if candidate.casefold().replace("\\", "/") not in occupied:
++            return candidate
++    raise ToolError(f"cannot find unused disabled name for {path}")
++
++
+ def stock_dds_contracts(data_root: Path, wanted: set[str]) -> dict[str, DDSInfo]:
+     result: dict[str, DDSInfo] = {}
+     for pack in sorted(data_root.glob("*.pack"), key=lambda p: p.name.casefold()):
+@@ -880,6 +898,23 @@
                      repaired_info = parse_dds(transformed)
                      repairs.append({"entry": entry, "data": transformed, "reason": reason,
                                      "source": vars(source_info), "target": vars(repaired_info)})
@@ -39,7 +61,7 @@
          safe = re.sub(r"[^A-Za-z0-9._-]+", "_", pack.stem).lower()[:64]
          content_name = f"{GENERATED_PREFIX}{order:03d}_content_{safe}_movie.pack"
          overlay_name = f"{GENERATED_PREFIX}{order:03d}_repair_{safe}_movie.pack" if repairs else None
-@@ -916,6 +935,9 @@
+@@ -916,8 +951,14 @@
          stream.seek(4)
          stream.write(struct.pack("<I", 4))
          for item in repairs:
@@ -47,9 +69,15 @@
 +                item["disabled_path"] = None
 +                continue
              entry = item["entry"]
-             replacement = disabled_internal_name(entry.internal_path, occupied)
+-            replacement = disabled_internal_name(entry.internal_path, occupied)
++            if item.get("category") == "database":
++                replacement = disabled_database_name(entry.internal_path, occupied)
++            else:
++                replacement = disabled_internal_name(entry.internal_path, occupied)
              old, new = entry.internal_path.encode(), replacement.encode()
-@@ -1686,6 +1708,12 @@
+             if len(old) != len(new):
+                 raise ToolError("disabled pack path changed byte length")
+@@ -1686,6 +1727,12 @@
                                           "relative_path": overlay.name, "size": overlay.stat().st_size,
                                           "sha256": sha256_path(overlay), "pack_order": item["order"]})
                  for repair in item["repairs"]:
@@ -62,7 +90,7 @@
                      profile["dds_repairs"].append({"source_pack": str(source),
                                                     "path": repair["entry"].relative_path,
                                                     "reason": repair["reason"],
-@@ -1696,6 +1724,11 @@
+@@ -1696,6 +1743,11 @@
              with source.open("rb") as stream:
                  data = read_entry(stream, entry)
              data, lua_repairs = apply_lua_compatibility(entry.relative_path, data)

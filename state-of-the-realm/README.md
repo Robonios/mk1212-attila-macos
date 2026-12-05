@@ -8,7 +8,7 @@ It is built and tested on the Feral macOS port of ATTILA, but nothing in it is m
 
 ## Status
 
-**v0.2.4 — trade goods.** Builds on v0.1.
+**v0.2.5 — trade goods.** Builds on v0.1.
 
 | Change | Effect in game |
 | --- | --- |

@@ -16,7 +16,7 @@ import struct
 from dataclasses import dataclass
 
 SOTR_NAME = "State of the Realm"
-SOTR_VERSION = "0.2.4"
+SOTR_VERSION = "0.2.5"
 
 
 class PatchError(RuntimeError):
@@ -636,8 +636,11 @@ def _silver_mining(t: _Tables):
     t.append("building_chains", [[SILVER_CHAIN, "", "money", True, SILVER_SUPERCHAIN]], label="silver mining")
     t.append("building_chain_to_slots", [[SILVER_CHAIN, "settlement_sho_generic"]], (0, 1))
     t.append("building_chain_availability_sets", [[SILVER_CHAIN, "att_bas_resources"]], (0, 1))
+    # The id column holds numbers stored as text; the game reads them as numbers.
+    slots = t.get("slot_template_to_building_superchain_junctions")
+    first_id = max(int(r[1]) for r in slots if r[1].isdigit()) + 1
     t.append("slot_template_to_building_superchain_junctions",
-             [[SILVER_SUPERCHAIN, f"sotr{9000 + i}", template] for i, template in enumerate(SILVER_TEMPLATES)],
+             [[SILVER_SUPERCHAIN, str(first_id + i), template] for i, template in enumerate(SILVER_TEMPLATES)],
              (0, 2), "silver mining regions")
 
 
