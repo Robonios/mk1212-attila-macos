@@ -49,7 +49,7 @@ Five rules, each learned from what the investigation found the engine will and w
 | Version | Theme | Kind of work |
 | --- | --- | --- |
 | v0.1 | Upstream bug fixes (released) | Lua patches |
-| v0.2 | Trade goods expansion (0.2.0 released: gold, Beeswax for great churches) | Data |
+| v0.2 | Trade goods expansion (0.2.1: gold, wool, horses; Beeswax for great churches, Wool for carpet makers) | Data |
 | v0.3 | Building variety and great works | Data |
 | v0.4 | The goods model | Script |
 | v0.5 | Slavery as a population class | Script |

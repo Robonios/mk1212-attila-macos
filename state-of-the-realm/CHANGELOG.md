@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.1 — 5 December 2026
+
+- Gold and silver now have trade values; MK1212 left both at 0, shown in game as 1. Gold is twice silver.
+- New trade good: Wool, produced by sheep farms (tiers 2 to 4).
+- New trade good: Horses, produced by horse ranches (tiers 2 to 4).
+- The final tier of MK1212's 10 Carpet Makers now requires Wool.
+
 ## 0.2.0 — 4 December 2026
 
 First data release: trade goods.

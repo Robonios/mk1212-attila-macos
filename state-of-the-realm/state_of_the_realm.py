@@ -1,8 +1,8 @@
 """State of the Realm: a campaign-mechanics submod for Medieval Kingdoms 1212.
 
 Version 0.1 applies bug fixes to MK1212's campaign Lua at install time.
-Version 0.2 adds database changes: gold as a tradeable good, and resource
-requirements on the final tier of great Christian religious buildings.
+Version 0.2 adds database changes: new and promoted trade goods, and resource
+requirements on the final tier of key buildings.
 
 Every patch is an exact byte substitution with a required match count.
 If MK1212 changes a file so an anchor no longer matches, the patch refuses
@@ -16,7 +16,7 @@ import struct
 from dataclasses import dataclass
 
 SOTR_NAME = "State of the Realm"
-SOTR_VERSION = "0.2.0"
+SOTR_VERSION = "0.2.1"
 
 
 class PatchError(RuntimeError):
@@ -322,7 +322,15 @@ SCHEMAS = {
     "building_effects_junction": "SSSFFF",
 }
 
+RESOURCES = ("db/resources_tables/resources", "SOSISIB")
+RESOURCE_VALUE, RESOURCE_SECOND = 3, 5
+
 GOLD_EFFECT = "sotr_effect_region_resource_gold_production"
+WOOL, HORSES = "res_sotr_wool", "res_sotr_horses"
+WOOL_EFFECT = "sotr_effect_region_resource_wool_production"
+HORSES_EFFECT = "sotr_effect_region_resource_horses_production"
+
+BEESWAX = "res_att_gems"  # MK1212 displays this resource as Beeswax
 GREAT_CHRISTIAN_BUILDINGS = (
     "att_bld_eos_religion_east_church_major_4",
     "att_bld_eos_religion_east_church_major_faction_4",
@@ -340,23 +348,113 @@ GREAT_CHRISTIAN_BUILDINGS = (
     "mk_bld_religion_eastern_major_ikon_3",
     "mk_bld_religion_eastern_major_monastery_3",
 )
-BEESWAX = "res_att_gems"  # MK1212 displays this resource as Beeswax
+CARPET_MAKERS = tuple(f"mk_bld_{culture}kingdoms_industry_{size}_4"
+                      for culture in ("afr", "ara", "cru", "eas", "moo") for size in ("major", "minor"))
+
+# (building level, resource it must require at its final tier, change key)
+REQUIREMENTS = ([(key, BEESWAX, "beeswax-churches") for key in GREAT_CHRISTIAN_BUILDINGS]
+                + [(key, WOOL, "wool-carpets") for key in CARPET_MAKERS])
+
+# (resource, expected current (value, second), new (value, second)). MK1212
+# leaves gold and silver at 0, which the trade screen shows as a value of 1.
+RESOURCE_VALUES = (
+    ("res_att_gold", (0, 0), (80, 600)),
+    ("res_mk_silver", (0, 0), (40, 600)),
+)
+
+NEW_RESOURCES = [
+    [WOOL, "bales", "settlement_castle", 40, "data\\UI\\Campaign UI\\Pips\\resource_textiles.png", 600, True],
+    [HORSES, "hundreds", "settlement_castle", 60, "data\\UI\\Campaign UI\\Pips\\resource_fur.png", 600, True],
+]
+
+
+def _production(levels, effect, amounts):
+    return [[level, effect, "building_to_building_own", float(amount), float(amount) / 4, 0.0]
+            for level, amount in zip(levels, amounts)]
+
 
 ADDITIONS = {
     # table folder: rows
-    "commodities": [["res_att_gold", 28.0, 1.0]],  # silver is 14
-    "effects": [[GOLD_EFFECT, "resource_positive.png", 1, "resource_negative.png"]],
-    "effect_bonus_value_resource_junction": [[GOLD_EFFECT, "production", "res_att_gold"]],
-    "building_effects_junction": [
-        ["att_bld_all_resources_gold_1", GOLD_EFFECT, "building_to_building_own", 20.0, 5.0, 0.0],
-        ["att_bld_all_resources_gold_mine_2", GOLD_EFFECT, "building_to_building_own", 40.0, 10.0, 0.0],
-        ["att_bld_all_resources_gold_mine_3", GOLD_EFFECT, "building_to_building_own", 60.0, 15.0, 0.0],
-        ["att_bld_all_resources_gold_mine_4", GOLD_EFFECT, "building_to_building_own", 80.0, 20.0, 0.0],
-    ],
+    "resources": NEW_RESOURCES,
+    "resources_to_campaign_junctions": [["main_attila", WOOL], ["main_attila", HORSES]],
+    "commodities": [["res_att_gold", 28.0, 1.0],  # silver is 14
+                    [WOOL, 8.0, 1.0], [HORSES, 12.0, 1.0]],
+    "effects": [[effect, "resource_positive.png", 1, "resource_negative.png"]
+                for effect in (GOLD_EFFECT, WOOL_EFFECT, HORSES_EFFECT)],
+    "effect_bonus_value_resource_junction": [[GOLD_EFFECT, "production", "res_att_gold"],
+                                             [WOOL_EFFECT, "production", WOOL],
+                                             [HORSES_EFFECT, "production", HORSES]],
+    "building_effects_junction": (
+        _production(["att_bld_all_resources_gold_1", "att_bld_all_resources_gold_mine_2",
+                     "att_bld_all_resources_gold_mine_3", "att_bld_all_resources_gold_mine_4"],
+                    GOLD_EFFECT, (20, 40, 60, 80))
+        + _production([f"att_bld_all_livestock_sheep_{n}" for n in (2, 3, 4)], WOOL_EFFECT, (20, 40, 60))
+        + _production([f"att_bld_all_livestock_horses_{n}" for n in (2, 3, 4)], HORSES_EFFECT, (20, 40, 60))
+    ),
+}
+SCHEMAS = {
+    "resources": RESOURCES[1],
+    "resources_to_campaign_junctions": "SS",
+    "commodities": "SFF",
+    "effects": "SOIO",
+    "effect_bonus_value_resource_junction": "SSS",
+    "building_effects_junction": "SSSFFF",
 }
 LOCALISATION = {
     f"effects_description_{GOLD_EFFECT}": "Resource production: %n gold",
+    f"effects_description_{WOOL_EFFECT}": "Resource production: %n wool",
+    f"effects_description_{HORSES_EFFECT}": "Resource production: %n horses",
+    f"resources_onscreen_text_{WOOL}": "Wool",
+    f"resources_description_{WOOL}": "The fleece of the flock clothes half of Christendom.",
+    f"resources_long_description_{WOOL}": "Wool was the great raw material of medieval industry. England, Castile and the "
+        "Low Countries grew rich on it, and the looms of Flanders, Florence and the East depended on a steady supply.",
+    f"resources_onscreen_text_{HORSES}": "Horses",
+    f"resources_description_{HORSES}": "A good horse is worth more than a good sword.",
+    f"resources_long_description_{HORSES}": "Warhorses were bred and traded across the medieval world, from the "
+        "Andalusian studs and the Arabian deserts to the Persian plateau and the steppe.",
 }
+
+
+def _edit_building_levels(data: bytes) -> tuple[bytes, list[str]]:
+    path, schema = BUILDING_LEVELS
+    rows = read_table(data, schema)
+    by_key = {row[0]: row for row in rows}
+    counts: dict[str, int] = {}
+    for key, resource, label in REQUIREMENTS:
+        row = by_key.get(key)
+        if row is None:
+            raise PatchError(f"{SOTR_NAME} {SOTR_VERSION}: building level {key} no longer exists in MK1212")
+        if row[BUILDING_LEVELS_RESOURCE] not in (None, resource):
+            raise PatchError(f"{SOTR_NAME} {SOTR_VERSION}: {key} already requires "
+                             f"{row[BUILDING_LEVELS_RESOURCE]}; refusing to replace it")
+        row[BUILDING_LEVELS_RESOURCE] = resource
+        counts[label] = counts.get(label, 0) + 1
+    rebuilt = write_table(data, schema, rows)
+    if read_table(rebuilt, schema) != rows:
+        raise PatchError(f"{SOTR_NAME}: building_levels did not round-trip")
+    notes = [f"{SOTR_NAME} {SOTR_VERSION} [{label}]: final-tier resource requirement on {n} building levels"
+             for label, n in counts.items()]
+    return rebuilt, notes
+
+
+def _edit_resources(data: bytes) -> tuple[bytes, list[str]]:
+    path, schema = RESOURCES
+    rows = read_table(data, schema)
+    by_key = {row[0]: row for row in rows}
+    for key, expected, new in RESOURCE_VALUES:
+        row = by_key.get(key)
+        if row is None:
+            raise PatchError(f"{SOTR_NAME} {SOTR_VERSION}: resource {key} no longer exists in MK1212")
+        current = (row[RESOURCE_VALUE], row[RESOURCE_SECOND])
+        if current not in (expected, new):
+            raise PatchError(f"{SOTR_NAME} {SOTR_VERSION}: {key} values are now {current}, not {expected}; "
+                             "MK1212 has changed this resource, refusing to edit it")
+        row[RESOURCE_VALUE], row[RESOURCE_SECOND] = new
+    rebuilt = write_table(data, schema, rows)
+    return rebuilt, [f"{SOTR_NAME} {SOTR_VERSION} [resource-values]: gold and silver given trade values (gold twice silver)"]
+
+
+EDITORS = {BUILDING_LEVELS[0]: _edit_building_levels, RESOURCES[0]: _edit_resources}
 
 
 def pack_changes(relative_paths: set[str], read) -> tuple[list[tuple[str, bytes, str]], list[tuple[str, bytes, str]]]:
@@ -366,27 +464,14 @@ def pack_changes(relative_paths: set[str], read) -> tuple[list[tuple[str, bytes,
     edits replace an existing file; additions are new files. Only the pack that
     carries MK1212's building_levels table is changed.
     """
-    path, schema = BUILDING_LEVELS
-    if path not in relative_paths:
+    if BUILDING_LEVELS[0] not in relative_paths:
         return [], []
     edits, additions = [], []
-
-    data = read(path)
-    rows = read_table(data, schema)
-    by_key = {row[0]: row for row in rows}
-    for key in GREAT_CHRISTIAN_BUILDINGS:
-        row = by_key.get(key)
-        if row is None:
-            raise PatchError(f"{SOTR_NAME} {SOTR_VERSION}: building level {key} no longer exists in MK1212")
-        if row[BUILDING_LEVELS_RESOURCE] not in (None, BEESWAX):
-            raise PatchError(f"{SOTR_NAME} {SOTR_VERSION}: {key} already requires "
-                             f"{row[BUILDING_LEVELS_RESOURCE]}; refusing to replace it")
-        row[BUILDING_LEVELS_RESOURCE] = BEESWAX
-    rebuilt = write_table(data, schema, rows)
-    if read_table(rebuilt, schema) != rows:
-        raise PatchError(f"{SOTR_NAME}: building_levels did not round-trip")
-    edits.append((path, rebuilt, f"{SOTR_NAME} {SOTR_VERSION} [beeswax-churches]: "
-                  f"{len(GREAT_CHRISTIAN_BUILDINGS)} great Christian religious buildings now need Beeswax at their final tier"))
+    for path, editor in EDITORS.items():
+        if path not in relative_paths:
+            raise PatchError(f"{SOTR_NAME}: {path} is missing from the pack that holds building_levels")
+        rebuilt, notes = editor(read(path))
+        edits.append((path, rebuilt, "; ".join(notes)))
 
     for table, new_rows in ADDITIONS.items():
         template_path = next((p for p in sorted(relative_paths)
@@ -397,7 +482,7 @@ def pack_changes(relative_paths: set[str], read) -> tuple[list[tuple[str, bytes,
         read_table(template, SCHEMAS[table])  # proves the schema still matches MK1212
         additions.append((f"db/{table}_tables/sotr_state_of_the_realm",
                           write_table(template, SCHEMAS[table], new_rows),
-                          f"{SOTR_NAME} {SOTR_VERSION} [gold-trade]: added {len(new_rows)} {table} row(s)"))
+                          f"{SOTR_NAME} {SOTR_VERSION} [trade-goods]: added {len(new_rows)} {table} row(s)"))
     additions.append(("text/db/sotr_state_of_the_realm.loc", write_loc(LOCALISATION),
                       f"{SOTR_NAME} {SOTR_VERSION}: localisation"))
     return edits, additions

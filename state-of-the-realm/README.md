@@ -8,12 +8,18 @@ It is built and tested on the Feral macOS port of ATTILA, but nothing in it is m
 
 ## Status
 
-**v0.2.0 — first trade-goods changes.** Builds on v0.1.
+**v0.2.1 — trade goods.** Builds on v0.1.
 
 | Change | Effect in game |
 | --- | --- |
-| Gold is a trade good | Gold mines (`att_bch_resources_gold_dummy`, mine branch) now produce gold for export: 20, 40, 60 and 80 units at tiers 1 to 4. Gold is valued at 28 per unit, twice silver's 14. The jeweller branch is unchanged and keeps its local wealth. |
-| Beeswax for great Christian buildings | The final tier of 15 great Christian churches, cathedrals and monasteries (Catholic, Orthodox, Church of the East, Cathar, Bogomil) needs Beeswax, produced in the empire or imported. Other faiths get a matching requirement when incense arrives later in v0.2. |
+| Gold is a trade good | Gold mines (mine branch) produce 20, 40, 60 and 80 units at tiers 1 to 4. The goldsmith branch is unchanged and keeps its local wealth. |
+| Gold and silver valued | MK1212 left both with no trade value (shown as 1). Gold now has twice silver's value. |
+| Wool (new) | Sheep farms produce 20, 40 and 60 wool at tiers 2 to 4. |
+| Horses (new) | Horse ranches produce 20, 40 and 60 horses at tiers 2 to 4. |
+| Beeswax for great Christian buildings | The final tier of 15 great Christian churches, cathedrals and monasteries (Catholic, Orthodox, Church of the East, Cathar, Bogomil) needs Beeswax. Other faiths get a matching requirement when incense arrives. |
+| Wool for carpet makers | The final tier of MK1212's 10 Carpet Makers needs Wool. |
+
+New goods use existing icons as placeholders: Wool shares the cloth icon and Horses the fur icon.
 
 Requirements are checked faction-wide by the game: producing the good anywhere in your empire, or importing it, satisfies them. The AI follows the same rule.
 
