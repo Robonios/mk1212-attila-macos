@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.7 — 5 December 2026
+
+- Gold is now a new trade good, produced by gold mines and valued at 28. MK1212's own gold is a region specialty whose trade value stayed at 1 through every database change, while new goods such as wool take their value from the database. That region specialty remains, renamed Gold Dust. The Royal Mint now needs the new Gold.
+- Silver mines need the same technologies as gold mines at tiers 3 and 4.
+- MK1212's Teutonic forts now raise 1, 2 and 3 Ritterbruder at tiers II to IV. They mixed in a Swordbrethren unit most factions cannot field, so only one Ritterbruder ever appeared.
+
 ## 0.2.6 — 5 December 2026
 
 - Fixed: gold still had a trade value of 1. MK1212 never registered gold as a trade good for the main campaign, so the game ignored its price. It is now registered, like every other good.

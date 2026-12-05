@@ -16,7 +16,7 @@ import struct
 from dataclasses import dataclass
 
 SOTR_NAME = "State of the Realm"
-SOTR_VERSION = "0.2.6"
+SOTR_VERSION = "0.2.7"
 
 
 class PatchError(RuntimeError):
@@ -347,6 +347,7 @@ SCHEMAS = {
     "armed_citizenry_unit_groups": "S",
     "armed_citizenry_units_to_unit_groups_junctions": "IIISS",
     "building_level_armed_citizenry_junctions": "SIIS",
+    "building_level_required_technology_junctions": "SS",
 }
 LEVEL_RESOURCE, LEVEL_ID = 17, 18
 BUILDING_LEVELS = ("db/building_levels_tables/building_levels", SCHEMAS["building_levels"])
@@ -362,8 +363,13 @@ def table_path(table: str, relative_paths: set[str]) -> str:
 
 
 # --- Goods ------------------------------------------------------------------
-BEESWAX, GOLD, SILVER = "res_att_gems", "res_att_gold", "res_mk_silver"
-WOOL, HORSES = "res_sotr_wool", "res_sotr_horses"
+BEESWAX, SILVER = "res_att_gems", "res_mk_silver"
+# Gold is a new good. MK1212's own gold (res_att_gold) is a region specialty
+# whose trade value stays at 1 whatever the database says, while new goods such
+# as wool take their value from it. Mines now produce this good instead, and
+# the region specialty is renamed Gold Dust.
+OLD_GOLD = "res_att_gold"
+GOLD, WOOL, HORSES = "res_sotr_gold", "res_sotr_wool", "res_sotr_horses"
 GOLD_EFFECT = "sotr_effect_region_resource_gold_production"
 WOOL_EFFECT = "sotr_effect_region_resource_wool_production"
 HORSES_EFFECT = "sotr_effect_region_resource_horses_production"
@@ -371,10 +377,11 @@ PIPS = "data\\UI\\Campaign UI\\Pips\\"
 KINGDOMS = ("afr", "ara", "cen", "cru", "eas", "ibe", "ita", "moo", "nom", "ort", "sla", "wes")
 
 NEW_RESOURCES = [
+    [GOLD, "chests", "settlement_castle", 80, PIPS + "region_specialty_gold.png", 600, True],
     [WOOL, "bales", "settlement_castle", 40, PIPS + "resource_wool.png", 600, True],
     [HORSES, "hundreds", "settlement_castle", 60, PIPS + "resource_horses.png", 600, True],
 ]
-# Trade values. MK1212 gives gold none, so the trade screen shows it at 1.
+# Trade values. Gold is twice silver.
 COMMODITIES = [[GOLD, 28.0, 1.0], [WOOL, 8.0, 1.0], [HORSES, 12.0, 1.0]]  # silver is 14
 
 # --- Final-tier requirements -------------------------------------------------
@@ -436,7 +443,7 @@ SILVER_TEMPLATES = sorted({f"att_{size}_{metal}" for size in ("major", "minor")
 # Trade value gate: the trade screen shows a good at 1 unless these two
 # resources-table values are set, as they are for every other traded good.
 RESOURCE_VALUE, RESOURCE_SECOND = 3, 5
-RESOURCE_VALUES = (("res_att_gold", (0, 0), (80, 600)), ("res_mk_silver", (0, 0), (40, 600)))
+RESOURCE_VALUES = (("res_mk_silver", (0, 0), (40, 600)),)
 
 
 # --- Production -------------------------------------------------------------
@@ -463,6 +470,10 @@ LOCALISATION = {
     f"effects_description_{GOLD_EFFECT}": "Resource production: %n gold",
     f"effects_description_{WOOL_EFFECT}": "Resource production: %n wool",
     f"effects_description_{HORSES_EFFECT}": "Resource production: %n horses",
+    f"resources_onscreen_text_{GOLD}": "Gold",
+    f"resources_description_{GOLD}": "Gold buys armies, cathedrals and crowns.",
+    f"resources_long_description_{GOLD}": "Mined gold, the most valuable of the metals traded in the medieval world. "
+        "Worth twice its weight in silver, it is struck into coin by the royal mint and worked by goldsmiths.",
     f"resources_onscreen_text_{WOOL}": "Wool",
     f"resources_description_{WOOL}": "The fleece of the flock clothes half of Christendom.",
     f"resources_long_description_{WOOL}": "Wool was the great raw material of medieval industry. England, Castile and the "
@@ -487,6 +498,9 @@ LOCALISATION.update({
 })
 # Renamed in MK1212's own text files (keys MK1212 already defines).
 LOC_OVERRIDES = {
+    "text/db/resources.loc": {
+        f"resources_onscreen_text_{OLD_GOLD}": "Gold Dust",
+    },
     "text/db/building_chains.loc": {
         "building_chains_encyclopedia_name_mk_bch_resources_silver": "Mint",
         "building_chains_chain_tooltip_mk_bch_resources_silver": "Minting",
@@ -642,6 +656,11 @@ def _silver_mining(t: _Tables):
         n = int(row[0][-1])
         row[6] = f"mk_bld_resources_silver_0{n}"
         row[10] = row[11] = row[0]
+    techs = [[mapping[level], tech] for level, tech in t.get("building_level_required_technology_junctions")
+             if level in mapping]
+    if not techs:
+        raise PatchError(f"{SOTR_NAME} {SOTR_VERSION}: MK1212's gold mines no longer need technologies")
+    t.append("building_level_required_technology_junctions", techs, (0, 1), "silver mining")
     t.append("building_superchains", [[SILVER_SUPERCHAIN, 1]], label="silver mining")
     t.append("building_chains", [[SILVER_CHAIN, "", "money", True, SILVER_SUPERCHAIN]], label="silver mining")
     t.append("building_chain_to_slots", [[SILVER_CHAIN, "settlement_sho_generic"]], (0, 1))
@@ -767,6 +786,25 @@ def _order_garrisons(t: _Tables):
     t.append("building_level_armed_citizenry_junctions", rows, (1,), "military order garrisons")
 
 
+TEUTONIC_FORTS = [f"att_bld_religion_catholic_{size}_order_to_{n}" for size in ("major", "minor") for n in (1, 2, 3)]
+RITTERBRUDER, SWORDBRETHREN = "mk_teu_t1_ritterbruder_garrison", "mk_teu_t1_swordbrethren_garrison"
+
+
+def _teutonic_garrisons(t: _Tables):
+    """MK1212's Teutonic forts mix in a Swordbrethren group that most factions
+    cannot field, so they only ever raise one Ritterbruder. Make it 1, 2 and 3."""
+    rows = [r for r in t.get("building_level_armed_citizenry_junctions") if r[0] in TEUTONIC_FORTS]
+    for n in (1, 2, 3):
+        for size in ("major", "minor"):
+            level = f"att_bld_religion_catholic_{size}_order_to_{n}"
+            groups = sorted(r[3] for r in rows if r[0] == level)
+            if len(groups) != n or set(groups) - {RITTERBRUDER, SWORDBRETHREN}:
+                raise PatchError(f"{SOTR_NAME} {SOTR_VERSION}: {level} no longer has the garrison expected")
+    for r in rows:
+        r[3] = RITTERBRUDER
+    t.note("building_level_armed_citizenry_junctions", "[teutonic-garrisons] Teutonic forts raise 1, 2 and 3 Ritterbruder")
+
+
 def _building_sets(t: _Tables):
     """The building browser's categories: silver mining under Resource, the mint under Civic."""
     sets = t.get("building_set_to_building_junctions")
@@ -797,7 +835,8 @@ def pack_changes(relative_paths: set[str], read, extra_file=None):
     _horse_branch(t)
     _building_sets(t)
     _order_garrisons(t)
-    t.append("resources", NEW_RESOURCES, label="wool and horses")
+    _teutonic_garrisons(t)
+    t.append("resources", NEW_RESOURCES, label="gold, wool and horses")
     t.append("resources_to_campaign_junctions", [["main_attila", GOLD], ["main_attila", WOOL], ["main_attila", HORSES]], (0, 1),
              "gold, wool and horses")
     t.append("commodities", COMMODITIES, label="gold, wool and horses")
