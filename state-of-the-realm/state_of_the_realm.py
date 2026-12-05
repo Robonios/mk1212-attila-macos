@@ -16,7 +16,7 @@ import struct
 from dataclasses import dataclass
 
 SOTR_NAME = "State of the Realm"
-SOTR_VERSION = "0.2.10"
+SOTR_VERSION = "0.3.0"
 
 
 class PatchError(RuntimeError):
@@ -977,6 +977,90 @@ for _good in WAVE2:
     EXTRA_FILES[f"ui/campaign ui/pips/{WAVE2_PIP[_good]}"] = WAVE2_PIP[_good]
 
 
+# --- v0.3: chain variants ----------------------------------------------------
+# Each production chain gets two more branches off its first tier, beside the
+# current (balanced) one: a Local branch that sells at home (more wealth, fewer
+# goods) and an Export branch built for foreign buyers (more goods, less local
+# wealth). The copies keep the original's requirements and technologies.
+VARIANT_RESOURCE_CHAINS = (
+    "att_bch_resources_dyes", "att_bch_resources_furs", "att_bch_resources_gems", "att_bch_resources_iron",
+    "att_bch_resources_lead", "att_bch_resources_marble", "att_bch_resources_olives", "att_bch_resources_orchards",
+    "att_bch_resources_salt", "att_bch_resources_silk", "att_bch_resources_wood", "mk_bch_resources_sugar",
+)
+VARIANT_INDUSTRY_CHAINS = tuple(f"mk_bch_{k}kingdoms_industry_{size}" for k in KINGDOMS if k not in ("nom",)
+                                for size in ("major", "minor"))
+# Balance: a building's output = its wealth + its goods at their trade value.
+# Local halves the goods and raises wealth so the total matches the original.
+# Export halves the wealth and raises goods so the total is EXPORT_PREMIUM above
+# it: goods only pay while exported, and trade routes can be cut at either end.
+EXPORT_PREMIUM = 1.15
+VARIANTS = {
+    # variant: (fixed side, its factor, name prefix, short description)
+    "local": ("goods", 0.5, "Local", "Sells mostly at home: steady wealth here, fewer goods for trade."),
+    "export": ("wealth", 0.5, "Export", "Built for foreign buyers: more goods for trade, less wealth here."),
+}
+
+
+def _is_wealth(effect):
+    return effect.startswith("att_effect_economy_gdp") and "_mod_" not in effect
+
+
+def _chain_variants(t: _Tables):
+    levels = t.get("building_levels")
+    production = {r[0]: r[2] for r in t.get("effect_bonus_value_resource_junction") if r[1] == "production"}
+    price = {r[0]: r[1] for r in t.get("commodities")}
+    by_level = {}
+    for r in t.get("building_effects_junction"):
+        by_level.setdefault(r[0], []).append(r)
+    names = read_loc(t.read("text/db/building_culture_variants.loc"))
+    prefix = "building_culture_variants_name_"
+    made = 0
+    for chain in VARIANT_RESOURCE_CHAINS + VARIANT_INDUSTRY_CHAINS:
+        tiers = {}
+        for r in levels:
+            if r[1] == chain and not r[0].startswith("sotr_"):
+                tiers.setdefault(r[2], []).append(r[0])
+        if sorted(tiers) != [0, 1, 2, 3] or any(len(v) != 1 for v in tiers.values()):
+            raise PatchError(f"{SOTR_NAME} {SOTR_VERSION}: {chain} is no longer a single four-tier chain")
+        sources = [tiers[n][0] for n in (1, 2, 3)]
+        for variant, (fixed, factor, label, text) in VARIANTS.items():
+            mapping = {old: "sotr_bld_" + old.split("_bld_", 1)[1] + "_" + variant for old in sources}
+            scale = {}   # new level -> (wealth factor, goods factor)
+            for old, new in mapping.items():
+                rows = by_level.get(old, [])
+                wealth = sum(r[3] for r in rows if _is_wealth(r[1]))
+                goods = sum(r[3] * price.get(production[r[1]], 0) for r in rows if r[1] in production)
+                if wealth <= 0 or goods <= 0:
+                    raise PatchError(f"{SOTR_NAME} {SOTR_VERSION}: {old} no longer has both wealth and goods")
+                total = wealth + goods
+                if fixed == "goods":
+                    scale[new] = ((total - factor * goods) / wealth, factor)
+                else:
+                    scale[new] = (factor, (EXPORT_PREMIUM * total - factor * wealth) / goods)
+
+            def effects(row, scale=scale):
+                w, g = scale[row[0]]
+                if row[1] in production:
+                    row[3], row[4] = float(round(row[3] * g)), float(round(row[4] * g))
+                elif _is_wealth(row[1]):
+                    row[3], row[4] = round(row[3] * w, 1), round(row[4] * w, 1)
+                return row
+
+            variants = _copy_levels(t, mapping, effects=effects, label=f"{variant} variants")
+            for row in variants:
+                row[10] = row[11] = row[0]
+            for old, new in mapping.items():
+                LOCALISATION[f"building_short_description_texts_short_description_{new}"] = text
+                for key, value in names.items():
+                    if key.startswith(prefix + old):
+                        suffix = key[len(prefix + old):]
+                        if suffix == "" or suffix.startswith(("att_", "mk_")):
+                            LOCALISATION[prefix + new + suffix] = f"{label} {value}"
+            made += len(mapping)
+    t.note("building_levels", f"[chain-variants] {made} levels: Local and Export branches on "
+           f"{len(VARIANT_RESOURCE_CHAINS) + len(VARIANT_INDUSTRY_CHAINS)} chains")
+
+
 def pack_changes(relative_paths: set[str], read, extra_file=None):
     """Database changes for one source pack.
 
@@ -997,6 +1081,7 @@ def pack_changes(relative_paths: set[str], read, extra_file=None):
     _order_garrisons(t)
     _teutonic_garrisons(t)
     _wave2(t)
+    _chain_variants(t)
     t.append("resources", NEW_RESOURCES, label="gold, wool and horses")
     t.append("resources_to_campaign_junctions", [["main_attila", GOLD], ["main_attila", WOOL], ["main_attila", HORSES]], (0, 1),
              "gold, wool and horses")

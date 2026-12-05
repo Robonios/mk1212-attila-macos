@@ -1,6 +1,8 @@
-# State of the Realm — Roadmap
+# MK1212 Campaign Submod — Roadmap
 
-A campaign-mechanics submod for Medieval Kingdoms 1212 (Total War: ATTILA). Working draft, last updated 4 December 2026.
+5 December 2026 · Robonios
+
+The live version of this roadmap is a shared Claude doc; this file is a copy kept with the code.
 
 ## Scope
 
@@ -46,22 +48,27 @@ Five rules, each learned from what the investigation found the engine will and w
 
 ## Roadmap at a glance
 
-| Version | Theme | Kind of work |
-| --- | --- | --- |
-| v0.1 | Upstream bug fixes (released) | Lua patches |
-| v0.2 | Trade goods expansion (0.2.3: gold, wool, horses, silver mining; requirements for great churches, carpet makers, the mint) | Data |
-| v0.3 | Building variety and great works | Data |
-| v0.4 | The goods model | Script |
-| v0.5 | Slavery as a population class | Script |
-| v0.6 | Population and settlement tiers | Script, highest risk |
-| v0.7 | Merchants and off-map trade | Script |
-| v0.8 | The province layer (estates, guilds, panel framework) | Script and UI |
-| v0.9 | Class taxation and revolts | Script and UI |
-| v1.0 | Governance | Script and UI |
-| v1.1 | Religion and local traditions | Data and script |
-| v1.2 | AI behaviour and regional events | Script |
+v0.1 Upstream fixes (shipped, 0.1.0) → v0.2 Trade goods (shipped, 0.2.10) → v0.3 Buildings (in testing, 0.3.0) → v0.4 Goods model → v0.5 Slavery → v0.6 Population → v0.7 Merchants → v0.8 Province layer (shared panel built here) → v0.9 Class taxes → v1.0 Governance. Data releases (tables only, which the AI follows natively) come first; script releases use the goods and population model; panel releases use the shared custom UI.
 
-The order runs from most certain to least. Data-only releases come first because they are low risk and the AI follows them without any script. The goods model precedes slavery and merchants, which depend on it. The panel framework is built once at v0.8 and reused by every version after it. Two later releases follow v1.0: religion and local traditions (v1.1), then AI behaviour and regional events (v1.2). This is a working draft: versions will be reordered and split as discussion continues.
+The order runs from most certain to least. Data-only releases come first because they are low risk and the AI follows them without any script. The goods model precedes slavery and merchants, which depend on it. The panel framework is built once at v0.8 and reused by every version after it. Three later releases follow v1.0: religion and local traditions (v1.1), AI behaviour and regional events (v1.2), then religious flavour: patron saints, orders and schools (v1.3). This is a working draft: versions will be reordered and split as discussion continues.
+
+## Release status
+
+v0.1 and v0.2 have shipped; v0.3.0 is in testing. Every release is in the [GitHub repository](https://github.com/Robonios/mk1212-attila-macos/tree/main/state-of-the-realm), with a changelog.
+
+| Version | Date | State | What it holds |
+| --- | --- | --- | --- |
+| 0.3.0 | 5 Dec 2026 | In testing | Local and Export variants on 12 resource chains and the workshop chains of 11 cultures (314 levels) |
+| 0.2.10 | 5 Dec 2026 | Shipped | Technologies on every new building; cash-crop balance; silver mining off glass regions |
+| 0.2.9 | 5 Dec 2026 | Shipped | Cash crops branch off the wheat field; Iberian cotton and flax |
+| 0.2.8 | 5 Dec 2026 | Shipped | Cotton, flax, incense and paper; requirements on weavers, universities, great temples, ports and workshops |
+| 0.2.7 | 5 Dec 2026 | Shipped | Gold as a new trade good; silver-mine technologies; Teutonic garrisons |
+| 0.2.6 | 5 Dec 2026 | Shipped | Mint under Civic; silver mining in the browser; military order garrisons and horses |
+| 0.2.5 | 5 Dec 2026 | Shipped | Launcher: replaced tables no longer load beside the edited ones |
+| 0.2.0 to 0.2.4 | 4 to 5 Dec 2026 | Shipped | Gold, wool, horses, silver mining, the mint; beeswax, wool and horse requirements |
+| 0.1.0 | 4 Dec 2026 | Shipped | Eight fixes to MK1212's campaign scripts |
+
+Next, in order: the Local and Export balance rule (0.3.0, below), great works (0.3.1), AI build preferences for every new building (0.3.2), then the remaining goods (0.3.x). Every release is checked against the current MK1212 Workshop packs; the last check was the update of 5 December 2026.
 
 ## v0.1 — Upstream fixes
 
@@ -91,43 +98,44 @@ A proposed list, grounded in medieval trade and still to be trimmed. Goods split
 
 **Raw goods** (province; settlement resource buildings until the province estates of v0.8 arrive, then moved there)
 
-| Good | Sources | Feeds |
-| --- | --- | --- |
-| Wool | England, Castile, Flanders | Cloth |
-| Linen / flax | Flanders, Egypt, Baltic | Cloth, paper |
-| Cotton | Egypt, Syria, Anatolia, Sicily | Fustian |
-| Hemp | Italy, Baltic | Shipyards |
-| Horses | Andalusia, Arabia, steppe, Persia | Top-tier cavalry stables |
-| Rice | Egypt, Persia, al-Andalus | Food |
-| Dates | North Africa, Mesopotamia, Arabia | Food |
-| Saffron | al-Andalus, Persia | Luxury, dyes |
-| Honey | Rus', Poland, Lithuania | Food, mead |
-| Stockfish | Norway, Iceland | Food |
-| Herring | Baltic, North Sea | Food |
-| Furs | Rus', Volga Bulgaria, Scandinavia | Luxury goods (exists) |
-| Stone | Widespread | Masons' guild, large buildings (exists) |
-| Marble | Carrara, Proconnesus | Great works, luxury; separate from stone |
-| Tin | Cornwall, Bohemia | Bronze, metalware |
-| Alum | Anatolia, Castile, Papal States | Dye mordant; required by dyers and cloth |
-| Sulphur (brimstone) | Sicily, Iceland, Persia | Gunpowder, medicine |
-| Mercury | Almadén | Mining, gilding |
-| Pitch and tar | Baltic, Scandinavia | Shipyards |
-| Amber | Prussia, Baltic | Ornaments |
-| Coral | Sicily, North African coast | Ornaments |
-| Pearls | Persian Gulf | Ornaments |
+| Good | Feeds |
+| --- | --- |
+| Wool | Cloth |
+| Linen / flax | Cloth, paper |
+| Cotton | Fustian |
+| Hemp | Shipyards |
+| Horses | Top-tier cavalry stables |
+| Rice | Food |
+| Dates | Food |
+| Saffron | Luxury, dyes |
+| Honey | Food, mead |
+| Whale oil and whalebone | Lighting, soap, luxury; Atlantic coasts only, from coastal estates (v0.8) |
+| Furs | Luxury goods (exists) |
+| Stone | Masons' guild, large buildings (exists) |
+| Marble | Great works, luxury; separate from stone |
+| Tin | Bronze, metalware |
+| Alum | Dye mordant; required by dyers and cloth |
+| Sulphur (brimstone) | Gunpowder, medicine |
+| Mercury | Mining, gilding |
+| Pitch and tar | Shipyards |
+| Amber | Ornaments |
+| Coral | Ornaments; from coastal estates (v0.8) |
+| Pearls | Ornaments; from coastal estates (v0.8) |
 
 **Manufactured goods** (settlement workshops). The current catch-all "manufactured goods" is split into distinct goods, each with its own effect and inputs.
 
-| Good | Sources | Inputs |
-| --- | --- | --- |
-| Cloth | Flanders, Florence, England | Wool, linen, alum |
-| Fustian | Lombardy, Syria | Cotton |
-| Metalware and utensils | Widespread | Iron, tin, copper |
-| Ornaments | Venice, Constantinople, Cairo | Gold, amber, coral, gems |
-| Carpets | Persia, Anatolia, Central Asia | Wool, dyes |
-| Paper | Samarkand, Damascus, Xàtiva, Fabriano | Linen |
-| Lustreware | Manises, Málaga, Persia | None |
-| Soap | Aleppo, Castile, Marseille | Olive oil |
+| Good | Inputs |
+| --- | --- |
+| Cloth | Wool, linen, alum |
+| Fustian | Cotton |
+| Metalware and utensils | Iron, tin, copper |
+| Ornaments | Gold, amber, coral, gems |
+| Carpets | Wool, dyes |
+| Paper | Linen |
+| Lustreware | None |
+| Soap | Olive oil |
+
+Where each good can be produced is set per culture and per region type when it is built, against the game's own provinces; these tables list goods and what they feed only. Fish is food rather than a trade good, from the coastal estates of v0.8, so stockfish and herring are not separate goods.
 
 **Off-map goods** (v0.7 trade nodes): incense, ivory, porcelain, musk, dyewoods, West African gold, and late New World goods such as tobacco and cacao.
 
@@ -154,7 +162,7 @@ Some chains are too narrow: a large trading port produces no fish at all. Add sm
 
 ### Silver and the royal mint
 
-MK1212's "Silver" tree is really a mint, buildable everywhere, and it also produced silver, so silver was everywhere. In 0.2.3 the two are separated. The mint (Moneyer's Workshop, Mint, Assay House, Royal Mint) keeps its commerce effects but produces nothing; its tier 3 requires silver and its tier 4 requires gold. A new Silver Mining tree, copied from gold's, produces silver and can only be built in settlements of lead, copper, gold and iron regions, since medieval silver was mined alongside those metals.
+MK1212's "Silver" tree is really a mint, buildable everywhere, and it also produced silver, so silver was everywhere. Since 0.2.3 the two are separate. The mint (Moneyer's Workshop, Mint, Assay House, Royal Mint) keeps its commerce effects but produces nothing; its tier 3 requires silver and its tier 4 requires gold. A new Silver Mining tree, copied from gold's, produces silver and can only be built in settlements of copper, gold, iron and stone regions, since medieval silver was mined alongside those metals. MK1212 relabels some goods: its lead resource is Glass, its dyes are Copper and its marble is Stone.
 
 ## v0.3 — Building variety and great works
 
@@ -172,6 +180,18 @@ Each production chain gets two or three variants alongside the current one:
 
 The pattern applies across chains: manufactured goods, silk, candles, wood, stone, wine. Venice, which already gets tariff bonuses and is not built to conquer, should lean to export manufactories. A landlocked conqueror late in the game, trading with few partners, should lean domestic. Early and late campaign optimums differ, which keeps the choice alive.
 
+**As built (0.3.0).** The domestic and export variants are called **Local** and **Export** in game (for example Local Lumber Camp, Export Vintners' Guild), and branch off each chain's first tier beside the existing branch. They cover 12 resource chains (copper, furs, beeswax and candles, iron, glass, stone, olives, wine, salt, silk, timber, sugar) and the workshop chains of 11 cultures. Each copy keeps its original's technologies and resource requirements: a Local Blast Furnace still needs iron and the Blast Furnace technology.
+
+**Balance rule.** A building's output is its wealth plus its goods at their trade value. Local halves the goods and raises wealth until the total equals the original's: reliable, no extra profit. Export halves the wealth and raises goods until the total is 15% above the original's. The premium pays for vulnerability: goods earn only while exported, and a partner's blockade or a raided route cuts them off from the far end. The 15% is one setting, tuned in play.
+
+| Tier III building | Original | Local | Export |
+| --- | --- | --- | --- |
+| Lumber Camp (timber at 6) | 450 wealth + 60 timber = 810 | 630 + 30 timber = 810 | 225 + 118 timber = 933 |
+| Silk weaver (silk at 16) | 150 wealth + 60 silk = 1,110 | 630 + 30 silk = 1,110 | 75 + 75 silk = 1,275 |
+| Workshop (manufactured goods at 10) | 450 wealth + 30 goods = 750 | 600 + 15 goods = 750 | 225 + 64 goods = 865 |
+
+The rule counts one point of trade value as one point of wealth; the game taxes wealth and pays trade by its own rules, so the trade screen's export totals decide the final premium.
+
 ### Great works
 
 An extra top option at the end of a chain, limited to one per faction, expensive and slow to build. It is one of the few things late-game money is genuinely for.
@@ -186,6 +206,8 @@ An extra top option at the end of a chain, limited to one per faction, expensive
 | Royal palace | Civic | Administrative capacity; feeds governance later |
 
 **Feasibility:** the engine's count limit is one per settlement, not per faction. One per faction needs a small script on `BuildingCompleted` that destroys a duplicate and refunds it. Open, but no listener in the mod uses building completion yet.
+
+Great works are scheduled for 0.3.1, with the `BuildingCompleted` script; AI build preferences for every new building follow in 0.3.2.
 
 ## v0.4 — The goods model
 
@@ -316,6 +338,19 @@ In Empire, Napoleon and Shogun, farms and resource sites sat in the province, ou
 
 Raw goods (v0.2) move into estates here: wool, flax, cotton, horses, ores, stone and the rest are grown or mined in the province, while manufactured goods stay in settlement workshops. This makes provinces more varied and breaks the copy-and-paste settlement build.
 
+### Coastal estates
+
+Every coastal province gets a coastal estate beside its farm estate, whether or not its settlements have a port: fisheries for food, and in the right waters whaling, coral or pearls. Navarre shows why: Pamplona is inland, yet the Basque coast at San Sebastián, Zarautz and Irun hunted whales. Settlement ports keep their role for trade and the navy; the coastal estate is the province's fishing coast.
+
+| Coastal estate | Output | Waters |
+| --- | --- | --- |
+| Fishery | Food | Every coastal province |
+| Whaling station | Whale oil and whalebone | Atlantic coasts (the Basque coast, Normandy, Flanders) |
+| Coral fishery | Coral | Western Mediterranean (Sicily, Sardinia, the Maghreb coast) |
+| Pearl fishery | Pearls | Persian Gulf and Red Sea |
+
+Like every estate it is raidable: an enemy army in the province damages it, and a blockade of the province's coast stops it. **Feasibility:** as for farm estates, with a fixed list of which provinces are coastal and which waters they border, kept in the script. Whether an estate's effect bundle can produce a trade good, rather than only food and wealth, is to check; if not, coral, pearls and whale oil come from a small coastal building in the settlement instead.
+
 ### Raiding damage
 
 An enemy army in raiding stance in your province applies a stacking "estates ravaged" penalty to food and income, recovering after it leaves. A heavily defended city can then be worn down by attrition before a siege. MK1212's raiding tracker (`ForceAdoptsStance`, saved and loaded) is the best-built mechanism in the mod and the template for this.
@@ -443,7 +478,71 @@ Sweden, Ireland and Scotland rarely act. Which personality a faction starts with
 
 The Reconquista pattern repeated elsewhere: a Kalmar Union for the Scandinavian crowns, Rus' unification, Irish high kingship, Scottish independence, an Italian league. A territorial condition triggers a historic payoff, and passive factions gain a reason to move. The MK1212 team is already working in this area, so this comes last and should be coordinated with them. The Reconquista is a confirmed template: its script only detects completion and flips a mission, while the rewards are mission payload data. Roughly 60 lines of script and four data rows per event.
 
-## Extras (v1.3 and later)
+## v1.3 — Religious flavour
+
+The last planned release turns each faith's generic tree into choices with a history: which saint a church is dedicated to, which order runs a monastery, which school teaches in a madrasa, which god a temple serves. Options differ by faction and region, and some only appear as history produces them. Effects stay small: they flavour a build, never decide it.
+
+### Patron saints (Catholic and Orthodox)
+
+Each faction gets two or three patron saints, each with a slight bonus. A saint is either a dedication of a church branch or a dedication of the province (see the last subsection).
+
+| Faction | Saint | Bonus |
+| --- | --- | --- |
+| England | St Anselm | Civic research rate |
+| England | St George | Public order |
+| England | St Crispin | Morale for units recruited in the province |
+| Castile and León | Santiago (St James) | Morale against Muslim factions |
+| France | St Denis | Public order in the capital's province |
+| Hungary | St Stephen | Administration: lower corruption |
+| Bohemia | St Wenceslas | Morale for units recruited in the province |
+| Venice | St Mark | Sea trade income |
+| Serbia | St Sava (from his death in 1236) | Religious conversion |
+
+Saints canonised during the campaign arrive when they were canonised: St Stanislaus for Poland in 1253, St Louis for France in 1297.
+
+### Monastic orders and nunneries (Catholic)
+
+A monastery branch asks which order runs it, and the choices grow with time.
+
+| Order | Available | Bonus |
+| --- | --- | --- |
+| Benedictines | From 1212 | Research rate |
+| Cistercians | From 1212 | Farm wealth (they ran granges) |
+| Carthusians | From 1212 | Public order |
+| Franciscans | Early (rule approved 1223) | Public order in large settlements, lower squalor |
+| Dominicans | Early (founded 1216) | Conversion; resistance to heresy |
+| Augustinian Friars | From 1244 | Research rate in cities |
+| Carmelites | From the 1240s in the West | Public order |
+| Jesuits | From 1540, if the campaign reaches it | Research and conversion |
+
+Nunneries mirror them: Poor Clares (founded 1212), Cistercian nuns and, in the Low Countries and the Rhineland, Beguine houses, with growth and public-order bonuses.
+
+### Islam: schools of law, Shia branches and Sufi orders
+
+The madrasa asks which of the four Sunni schools of law it teaches; regions lean to the school they historically followed.
+
+| School | Heartland in 1212 | Bonus |
+| --- | --- | --- |
+| Hanafi | Anatolia, Iraq, Central Asia | Administration: lower corruption |
+| Maliki | Maghreb and al-Andalus | Public order |
+| Shafi'i | Egypt and Syria (the Ayyubids) | Research rate |
+| Hanbali | Pockets in Baghdad and Damascus | Religious conversion |
+
+Shia factions choose among Twelver (Imami), Ismaili (Nizari, until Alamut falls in 1256) and Zaydi (Yemen) institutions. The Khanqah branch, already Sufi in spirit, chooses a Sufi order: Qadiriyya and Suhrawardiyya from the start, then Shadhiliyya (mid-13th century), Mevlevi (after Rumi's death in 1273) and Naqshbandi (14th century). Dynasties differ in what they can choose, so the Abbasids, Ayyubids and Almohads each get their own set.
+
+### Other faiths
+
+- **Baltic pagans:** temples to Perkūnas, or to Dievas, Žemyna or the Prussian gods Patrimpas and Pikuolis, each with its own bonus.
+- **Orthodox:** patron saints as for Catholics, for example St Demetrios and St George for the Byzantine successor states, and St Nino for Georgia.
+- **Tengrism, Judaism and Zoroastrianism:** a smaller set each, scoped once the main faiths are done.
+
+### Branch or province
+
+Two ways to deliver these, decided when the release is designed in detail. Orders and schools fit as **branches of the religious tree**, since they are institutions you build; the Khanqah branch is the model. Patron saints fit better as a **province dedication**, chosen once per province in the v0.8 panel and applied as an effect bundle, so a saint shapes a whole province rather than one building. Emergent options unlock by date or by technology.
+
+**Feasibility:** branches are data, as in v0.2 and v0.3. Options limited to one faction need a per-faction restriction, either a script call that restricts building levels for a faction or one chain variant per faction; which one Attila's scripting supports is to check. Province dedications are script plus the v0.8 panel.
+
+## Extras (after v1.3)
 
 Lower-priority additions after v1.2, to be ordered as the earlier versions land.
 

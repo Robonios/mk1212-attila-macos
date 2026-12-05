@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.3.0 — 5 December 2026
+
+First building-variety release.
+
+- Chain variants: 12 resource chains (copper, furs, beeswax and candles, iron, glass, stone, olives, wine, salt, silk, timber, sugar) and the workshop chains of 11 MK1212 cultures get two new branches off their first tier, beside the existing one: **Local** (for example Local Lumber Camp) and **Export**. Both keep the original's technologies and resource requirements. 314 new building levels in all.
+- Balance: a building's output counts its wealth plus its goods at their trade value. Local halves the goods and raises wealth so the total matches the original: reliable, no extra profit. Export halves the wealth and raises goods so the total is 15% above the original: goods pay only while exported, and trade routes can be cut at either end. At tier III a Lumber Camp makes 810 (450 wealth, 60 timber at 6); Local makes 810 (630 wealth, 30 timber); Export makes 933 (225 wealth, 118 timber).
+- The roadmap copy in this repository is synced with the live roadmap: release status, the balance rule, coastal estates (v0.8) and a new v1.3 on religious flavour.
+- Great works (one per faction) follow in 0.3.1: limiting a building to one per faction needs a campaign script.
+
 ## 0.2.10 — 5 December 2026
 
 - Every new building now needs the same technologies as the building it was copied from: stud farms as sheep farms, cash crops as wheat fields, paper mills as the workshop at the same tier, silver mines as gold mines.
