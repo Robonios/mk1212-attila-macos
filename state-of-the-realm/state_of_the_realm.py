@@ -16,7 +16,7 @@ import struct
 from dataclasses import dataclass
 
 SOTR_NAME = "State of the Realm"
-SOTR_VERSION = "0.3.4"
+SOTR_VERSION = "0.3.5"
 
 
 class PatchError(RuntimeError):
@@ -1293,7 +1293,7 @@ def _great_works(t: _Tables):
 
 def _great_works_lua() -> bytes:
     entries = ",\n".join(f'  ["{key}"] = "{kind}"' for key, kind in sorted(GREAT_WORK_LEVELS.items()))
-    return ('''-- State of the Realm v0.3.3: great works, one built per faction.
+    return ('''-- State of the Realm v0.3.5: great works, one built per faction.
 SOTR_GW_LEVELS = {
 ''' + entries + '''
 };
@@ -1302,35 +1302,95 @@ SOTR_GW_SEEN = SOTR_GW_SEEN or {};       -- region|kind -> faction that held it 
 SOTR_GW_PENDING = SOTR_GW_PENDING or {}; -- faction -> turns left on a great work the player has started
 SOTR_GW_RESTRICTED = {};                 -- not saved: restrictions are re-applied after a load
 SOTR_GW_LOGGED = 0;
+SOTR_GW_ROUTE = nil;                     -- which call restricts buildings in this build of the game
 
-local function sotr_gw_log(text)
-  if SOTR_GW_LOGGED >= 40 then return end
+local function sotr_gw_log_paths()
+  local paths = {}
+  local ok, user = pcall(os.getenv, "USER")
+  if ok and type(user) == "string" and user ~= "" then
+    table.insert(paths, "/Users/" .. user .. "/attila-diag/sotr-check/sotr_great_works_log.txt")
+  end
+  table.insert(paths, "sotr_great_works_log.txt")
+  return paths
+end
+
+function sotr_gw_log(text)
+  if SOTR_GW_LOGGED >= 300 then return end
   SOTR_GW_LOGGED = SOTR_GW_LOGGED + 1
   pcall(function()
-    local f = io.open("sotr_great_works_log.txt", "a")
-    if f then f:write(text .. "\\n"); f:close() end
+    for _, path in ipairs(sotr_gw_log_paths()) do
+      local f = io.open(path, "a")
+      if f then f:write(os.date("%H:%M:%S ") .. text .. "\\n"); f:close(); return end
+    end
   end)
+end
+
+local function sotr_gw_interfaces()
+  local found = {}
+  local ok, gi = pcall(function() return cm:get_game_interface() end)
+  if ok and gi then table.insert(found, {"cm:get_game_interface()", gi}) end
+  ok, gi = pcall(function() return scripting.game_interface end)
+  if ok and gi then table.insert(found, {"scripting.game_interface", gi}) end
+  table.insert(found, {"cm", cm})
+  return found
+end
+
+-- Finds a call that restricts a building for one faction; failing that, one that
+-- restricts it for everyone (used only as a last resort, and logged).
+local function sotr_gw_call(level, faction_name, on)
+  local names = on and {"add_event_restricted_building_record_for_faction", "add_event_restricted_building_record"}
+                    or {"remove_event_restricted_building_record_for_faction", "remove_event_restricted_building_record"}
+  if SOTR_GW_ROUTE then
+    local route = SOTR_GW_ROUTE
+    local fn = route.target[names[route.which]]
+    if route.which == 1 then return pcall(fn, route.target, level, faction_name) end
+    return pcall(fn, route.target, level)
+  end
+  local errors = {}
+  for which, name in ipairs(names) do
+    if which == 2 then break end -- the faction-less call would also block the AI; do not use it
+    for _, pair in ipairs(sotr_gw_interfaces()) do
+      local label, target = pair[1], pair[2]
+      local okget, fn = pcall(function() return target[name] end)
+      if okget and type(fn) == "function" then
+        local ok, err = pcall(fn, target, level, faction_name)
+        if ok then
+          SOTR_GW_ROUTE = {target = target, which = which}
+          sotr_gw_log("restriction works through " .. label .. ":" .. name)
+          return true
+        end
+        table.insert(errors, label .. ":" .. name .. " -> " .. tostring(err))
+      else
+        table.insert(errors, label .. ":" .. name .. " missing (" .. type(fn) .. ")")
+      end
+    end
+  end
+  return false, table.concat(errors, " | ")
 end
 
 local function sotr_gw_restrict(faction_name, on)
   if SOTR_GW_RESTRICTED[faction_name] == on then return end
-  local failed = 0
+  local failed, first_error, count = 0, nil, 0
   for level, _ in pairs(SOTR_GW_LEVELS) do
-    local ok = pcall(function()
-      if on then cm:add_event_restricted_building_record_for_faction(level, faction_name)
-      else cm:remove_event_restricted_building_record_for_faction(level, faction_name) end
-    end)
-    if not ok then failed = failed + 1 end
+    count = count + 1
+    local ok, err = sotr_gw_call(level, faction_name, on)
+    if not ok then failed = failed + 1; first_error = first_error or err end
   end
-  if failed > 0 then sotr_gw_log("restriction call failed " .. failed .. " times for " .. faction_name) end
+  sotr_gw_log((on and "restrict " or "release ") .. faction_name .. ": " .. (count - failed) .. "/" .. count .. " ok"
+              .. (first_error and (" first error: " .. tostring(first_error)) or ""))
   SOTR_GW_RESTRICTED[faction_name] = on
+end
+
+local function sotr_gw_is_human(faction)
+  local ok, human = pcall(function() return faction:is_human() end)
+  return ok and human
 end
 
 -- A faction is blocked while it holds a great work it built itself, or while
 -- the player has one under construction.
 function SotR_Great_Works_Turn(faction)
   local faction_name = faction:name()
-  local own = false
+  local own, found = false, 0
   local regions = faction:region_list()
   for i = 0, regions:num_items() - 1 do
     local region = regions:item_at(i)
@@ -1339,6 +1399,7 @@ function SotR_Great_Works_Turn(faction)
       for j = 0, buildings:num_items() - 1 do
         local kind = SOTR_GW_LEVELS[buildings:item_at(j):name()]
         if kind then
+          found = found + 1
           local seen_key = region:name() .. "|" .. kind
           if SOTR_GW_SEEN[seen_key] == nil then SOTR_GW_SEEN[seen_key] = faction_name end
           if SOTR_GW_SEEN[seen_key] == faction_name then own = true end
@@ -1349,7 +1410,27 @@ function SotR_Great_Works_Turn(faction)
   local pending = SOTR_GW_PENDING[faction_name]
   if own then pending = nil elseif pending then pending = pending - 1; if pending <= 0 then pending = nil end end
   SOTR_GW_PENDING[faction_name] = pending
+  if sotr_gw_is_human(faction) then
+    sotr_gw_log("turn " .. faction_name .. ": " .. found .. " great works held, own=" .. tostring(own)
+                .. ", pending=" .. tostring(pending))
+  end
   sotr_gw_restrict(faction_name, own or pending ~= nil)
+end
+
+local function sotr_gw_probe(context, label)
+  local found = {}
+  local probes = {
+    {"building()", function() return context:building() end},
+    {"building():name()", function() return context:building():name() end},
+    {"building_level()", function() return context:building_level() end},
+    {"building_key()", function() return context:building_key() end},
+    {"slot():building():name()", function() return context:slot():building():name() end},
+  }
+  for _, p in ipairs(probes) do
+    local ok, value = pcall(p[2])
+    if ok and value ~= nil then table.insert(found, p[1] .. "=" .. tostring(value)) end
+  end
+  sotr_gw_log(label .. " fired: " .. (#found > 0 and table.concat(found, ", ") or "no building readable"))
 end
 
 local function sotr_gw_issued_level(context)
@@ -1357,6 +1438,8 @@ local function sotr_gw_issued_level(context)
     function() return context:building() end,
     function() return context:building():name() end,
     function() return context:building_level() end,
+    function() return context:building_key() end,
+    function() return context:slot():building():name() end,
   }
   for _, try in ipairs(tries) do
     local ok, value = pcall(try)
@@ -1369,6 +1452,7 @@ local function sotr_gw_issuing_faction(context)
   local tries = {
     function() return context:garrison_residence():faction():name() end,
     function() return context:faction():name() end,
+    function() return context:region():owning_faction():name() end,
     function() return cm:get_local_faction() end,
   }
   for _, try in ipairs(tries) do
@@ -1378,20 +1462,28 @@ local function sotr_gw_issuing_faction(context)
   return nil
 end
 
-function SotR_Great_Works_Issued(context)
+function SotR_Great_Works_Issued(context, label)
+  sotr_gw_probe(context, label)
   local level = sotr_gw_issued_level(context)
   if not level then return end
   local faction_name = sotr_gw_issuing_faction(context)
   sotr_gw_log("great work started: " .. level .. " by " .. tostring(faction_name))
   if faction_name then
     SOTR_GW_PENDING[faction_name] = SOTR_GW_PENDING_TURNS
+    SOTR_GW_RESTRICTED[faction_name] = nil
     sotr_gw_restrict(faction_name, true)
   end
 end
 
 function SotR_Great_Works_Add_Listeners()
-  cm:add_listener("SotR_GreatWorks_Issued", "BuildingConstructionIssuedByPlayer", true,
-    function(context) pcall(SotR_Great_Works_Issued, context) end, true)
+  sotr_gw_log("great works script loaded; " .. #sotr_gw_interfaces() .. " game interfaces found")
+  for _, event in ipairs({"BuildingConstructionIssuedByPlayer", "RegionBuildingConstructionIssued"}) do
+    local ok, err = pcall(function()
+      cm:add_listener("SotR_GreatWorks_" .. event, event, true,
+        function(context) pcall(SotR_Great_Works_Issued, context, event) end, true)
+    end)
+    if not ok then sotr_gw_log("listener " .. event .. " failed: " .. tostring(err)) end
+  end
 end
 
 local function sotr_gw_pack(map)

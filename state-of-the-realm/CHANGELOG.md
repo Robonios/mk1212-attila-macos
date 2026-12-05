@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.5 — 5 December 2026
+
+- Great-work limit: in testing, the one-great-work limit did not apply, and the log went to the game folder, which is hard to reach. The script now writes `sotr_great_works_log.txt` to `~/attila-diag/sotr-check/` when that folder exists, logs each step (script loaded, which construction events fire and what they report, each restriction call and its error), listens to a second construction event, reads the building and faction from more places on the event, and looks for the restriction call on the game interface as well as on the campaign manager.
+
 ## 0.3.4 — 5 December 2026
 
 - New religious great work: the Great Fire Temple of Zoroaster, on top of the Zoroastrian fire temple's final tier (MK1212's own and Attila's), needing Glass like the other religious great works: +2 public order and +2 Zoroastrian conversion in its province, +1 across the faction.
