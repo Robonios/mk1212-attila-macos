@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.7 — 5 December 2026
+
+- Great-work limit: cancelling a great work now lifts the limit again. The game fires no event on cancelling, so the script records what the great work cost when it was ordered and lifts the limit when that sum is refunded after a click. Merely clicking the queued great work changes nothing. The recorded cost is kept in the save.
+- Great works cost twice the upkeep of the tier IV building they replace (the Great Fire Temple of Zoroaster: 800 instead of 400).
+
 ## 0.3.6 — 5 December 2026
 
 - Great-work limit: the 0.3.5 log showed the game reports each construction order but not which building was ordered, so the limit never applied. The script now notes which great work the player clicks in the construction panel and matches it to the order that follows. When a save loads it also checks once whether the game accepts the call that hides buildings, and logs the result.

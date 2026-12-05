@@ -16,7 +16,7 @@ import struct
 from dataclasses import dataclass
 
 SOTR_NAME = "State of the Realm"
-SOTR_VERSION = "0.3.6"
+SOTR_VERSION = "0.3.7"
 
 
 class PatchError(RuntimeError):
@@ -1076,7 +1076,7 @@ def _chain_variants(t: _Tables):
 # campaign script hides the option once it holds the one it built; it may build
 # again if that one is lost). Captured great works keep working for their new
 # owner, so great works can be collected by conquest.
-GW_COST, GW_TURNS = 3, 10
+GW_COST, GW_TURNS, GW_UPKEEP = 3, 10, 2
 WINE, SILK, SPICES, SUGAR, COPPER, WAX = ("res_rom_wine", "res_rom_textiles", "res_att_spices", "res_mk_sugar",
                                           "res_att_dye", "res_att_gems")   # MK1212: dye = Copper, gems = Beeswax
 _CIVIC = lambda branch, cultures: [f"mk_bld_{k}kingdoms_civic_{size}_{branch}_{4 if k == 'ita' else 3}"
@@ -1263,6 +1263,7 @@ def _great_works(t: _Tables):
             row[2] = levels[base][2] + 1
             row[3] = max(GW_TURNS, levels[base][3] + 4)
             row[4] = levels[base][4] * GW_COST
+            row[5] = levels[base][5] * GW_UPKEEP
             row[LEVEL_RESOURCE] = good
             t.append("building_effects_junction", _gw_effects(kind, key, fx_rows), (0, 1, 2), f"{kind} great works")
             for v in variants:
@@ -1293,7 +1294,7 @@ def _great_works(t: _Tables):
 
 def _great_works_lua() -> bytes:
     entries = ",\n".join(f'  ["{key}"] = "{kind}"' for key, kind in sorted(GREAT_WORK_LEVELS.items()))
-    return ('''-- State of the Realm v0.3.6: great works, one built per faction.
+    return ('''-- State of the Realm v0.3.7: great works, one built per faction.
 SOTR_GW_LEVELS = {
 ''' + entries + '''
 };
@@ -1376,8 +1377,9 @@ local function sotr_gw_restrict(faction_name, on)
     local ok, err = sotr_gw_call(level, faction_name, on)
     if not ok then failed = failed + 1; first_error = first_error or err end
   end
-  sotr_gw_log((on and "restrict " or "release ") .. faction_name .. ": " .. (count - failed) .. "/" .. count .. " ok"
-              .. (first_error and (" first error: " .. tostring(first_error)) or ""))
+  local okl, local_name = pcall(function() return cm:get_local_faction() end)
+  if failed > 0 or (okl and local_name == faction_name) then sotr_gw_log((on and "restrict " or "release ") .. faction_name .. ": " .. (count - failed) .. "/" .. count .. " ok"
+              .. (first_error and (" first error: " .. tostring(first_error)) or "")) end
   SOTR_GW_RESTRICTED[faction_name] = on
 end
 
@@ -1512,11 +1514,44 @@ local function sotr_gw_self_test()
   end
 end
 
+SOTR_GW_PAID = {}        -- faction -> what its pending great work cost, to recognise the refund on cancelling
+SOTR_GW_CLICK_TREASURY = nil
+
+local function sotr_gw_treasury(faction_name)
+  local ok, value = pcall(function() return cm:model():world():faction_by_key(faction_name):treasury() end)
+  if ok and type(value) == "number" then return value end
+  return nil
+end
+
+-- Cancelling a construction fires no event, but it refunds the cost. After each
+-- click while the player has a great work pending, look for that refund.
+local function sotr_gw_watch_cancel(faction_name)
+  local paid = SOTR_GW_PAID[faction_name]
+  local before = sotr_gw_treasury(faction_name)
+  if not paid or not before then return end
+  pcall(function()
+    cm:callback(function()
+      local after = sotr_gw_treasury(faction_name)
+      if after and SOTR_GW_PAID[faction_name] and after - before >= paid * 0.95 then
+        sotr_gw_log("great work cancelled by " .. faction_name .. " (refund " .. (after - before) .. "); limit lifted")
+        SOTR_GW_PENDING[faction_name] = nil
+        SOTR_GW_PAID[faction_name] = nil
+        sotr_gw_restrict(faction_name, false)
+      end
+    end, 0.3)
+  end)
+end
+
 function SotR_Great_Works_Clicked(context)
   local ok, id = pcall(function() return context.string end)
   if not ok or type(id) ~= "string" then return end
   table.insert(SOTR_GW_CLICKS, id)
   while #SOTR_GW_CLICKS > 6 do table.remove(SOTR_GW_CLICKS, 1) end
+  local okl, local_name = pcall(function() return cm:get_local_faction() end)
+  if okl and type(local_name) == "string" then
+    SOTR_GW_CLICK_TREASURY = sotr_gw_treasury(local_name)
+    if SOTR_GW_PENDING[local_name] then sotr_gw_watch_cancel(local_name) end
+  end
   if sotr_gw_level_in(id) then sotr_gw_log("clicked great work: " .. id) end
 end
 
@@ -1530,13 +1565,18 @@ function SotR_Great_Works_Issued(context, label)
   sotr_gw_log("great work started: " .. level .. " by " .. tostring(faction_name))
   if faction_name then
     SOTR_GW_PENDING[faction_name] = SOTR_GW_PENDING_TURNS
+    local now = sotr_gw_treasury(faction_name)
+    if now and SOTR_GW_CLICK_TREASURY and SOTR_GW_CLICK_TREASURY > now then
+      SOTR_GW_PAID[faction_name] = SOTR_GW_CLICK_TREASURY - now
+    end
+    sotr_gw_log("paid " .. tostring(SOTR_GW_PAID[faction_name]))
     SOTR_GW_RESTRICTED[faction_name] = nil
     sotr_gw_restrict(faction_name, true)
   end
 end
 
 function SotR_Great_Works_Add_Listeners()
-  sotr_gw_log("great works script loaded (v0.3.6); " .. #sotr_gw_interfaces() .. " game interfaces found")
+  sotr_gw_log("great works script loaded (v0.3.7); " .. #sotr_gw_interfaces() .. " game interfaces found")
   local events = {
     {"BuildingConstructionIssuedByPlayer", function(context) pcall(SotR_Great_Works_Issued, context, "BuildingConstructionIssuedByPlayer") end},
     {"ComponentLClickUp", function(context) pcall(SotR_Great_Works_Clicked, context) end},
@@ -1563,6 +1603,7 @@ cm:register_saving_game_callback(
   function(context)
     cm:save_value("SOTR_GW_SEEN", sotr_gw_pack(SOTR_GW_SEEN), context)
     cm:save_value("SOTR_GW_PENDING", sotr_gw_pack(SOTR_GW_PENDING), context)
+    cm:save_value("SOTR_GW_PAID", sotr_gw_pack(SOTR_GW_PAID), context)
   end
 )
 
@@ -1570,6 +1611,7 @@ cm:register_loading_game_callback(
   function(context)
     sotr_gw_unpack(cm:load_value("SOTR_GW_SEEN", "", context), SOTR_GW_SEEN, false)
     sotr_gw_unpack(cm:load_value("SOTR_GW_PENDING", "", context), SOTR_GW_PENDING, true)
+    sotr_gw_unpack(cm:load_value("SOTR_GW_PAID", "", context), SOTR_GW_PAID, true)
   end
 )
 
