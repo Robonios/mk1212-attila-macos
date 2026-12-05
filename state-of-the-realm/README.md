@@ -8,18 +8,19 @@ It is built and tested on the Feral macOS port of ATTILA, but nothing in it is m
 
 ## Status
 
-**v0.2.1 — trade goods.** Builds on v0.1.
+**v0.2.2 — trade goods.** Builds on v0.1.
 
 | Change | Effect in game |
 | --- | --- |
-| Gold is a trade good | Gold mines (mine branch) produce 20, 40, 60 and 80 units at tiers 1 to 4. The goldsmith branch is unchanged and keeps its local wealth. |
-| Gold and silver valued | MK1212 left both with no trade value (shown as 1). Gold now has twice silver's value. |
-| Wool (new) | Sheep farms produce 20, 40 and 60 wool at tiers 2 to 4. |
-| Horses (new) | Horse ranches produce 20, 40 and 60 horses at tiers 2 to 4. |
-| Beeswax for great Christian buildings | The final tier of 15 great Christian churches, cathedrals and monasteries (Catholic, Orthodox, Church of the East, Cathar, Bogomil) needs Beeswax. Other faiths get a matching requirement when incense arrives. |
+| Gold is a trade good | Gold mines (mine branch) produce 20, 40, 60 and 80 units at tiers 1 to 4, valued at 28 per unit, twice silver's 14. The goldsmith branch keeps its local wealth. |
+| Wool (new) | Every sheep farm (all 12 MK1212 kingdom farms, plus nomad and migrant herders) produces 20, 40 and 60 wool at tiers 2 to 4. |
+| Horses (new) | A new stud-farm branch on every MK1212 kingdom farm: Horse Pasture, Stud Farm, Royal Stud. Produces 20, 40 and 60 horses, with a sheep farm's food and wealth. |
+| Silver only where it was mined | The silver chain can now only be built in settlements of lead, copper, gold and iron regions. |
+| Royal mint | The Silver Smelter (tier 3) needs silver and the Royal Mint (tier 4) needs gold. |
+| Beeswax for great Christian buildings | The final tier of 15 great Christian churches, cathedrals and monasteries needs Beeswax. Other faiths get a matching requirement when incense arrives. |
 | Wool for carpet makers | The final tier of MK1212's 10 Carpet Makers needs Wool. |
 
-New goods use existing icons as placeholders: Wool shares the cloth icon and Horses the fur icon.
+Wool and Horses have their own placeholder icons, drawn for State of the Realm. The AI has no build preferences for the stud farm yet, so it may rarely build one.
 
 Requirements are checked faction-wide by the game: producing the good anywhere in your empire, or importing it, satisfies them. The AI follows the same rule.
 
@@ -46,7 +47,7 @@ v0.2 changes the database, so start a new campaign to see it reliably. Saves mad
 
 ## Installing
 
-**macOS (Feral port).** State of the Realm is applied by the launcher at install time, as a set of patches on top of MK1212's scripts. It needs the launcher fork documented in this repository's [main README](../README.md). Put `state_of_the_realm.py` beside `mk1212_mac_tool.py`, then rebuild:
+**macOS (Feral port).** State of the Realm is applied by the launcher at install time, as a set of patches on top of MK1212's scripts. It needs the launcher fork documented in this repository's [main README](../README.md). Put `state_of_the_realm.py` and the `state_of_the_realm_files` folder beside `mk1212_mac_tool.py`, then rebuild:
 
 ```bash
 python3 src/mk1212_mac_tool.py install

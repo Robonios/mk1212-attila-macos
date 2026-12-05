@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.2.2 — 5 December 2026
+
+- Fixed: gold showed a trade value of 1. All database changes now go into MK1212's own tables; rows in separate files were not all read by the game.
+- Fixed: sheep farms produced no wool. MK1212 uses its own sheep farm for each of its 12 kingdom cultures; wool now comes from all of them, and from nomad and migrant herders.
+- New: a stud-farm branch on every MK1212 kingdom farm produces Horses. MK1212's kingdoms had no horse farm.
+- New: Wool and Horses have their own placeholder icons.
+- Silver can now only be built in lead, copper, gold and iron regions.
+- The Silver Smelter now requires silver, and the Royal Mint requires gold.
+- Reverted 0.2.1's change to gold and silver in the resources table, which did not set their trade value.
+
 ## 0.2.1 — 5 December 2026
 
 - Gold and silver now have trade values; MK1212 left both at 0, shown in game as 1. Gold is twice silver.

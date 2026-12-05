@@ -16,7 +16,7 @@ import struct
 from dataclasses import dataclass
 
 SOTR_NAME = "State of the Realm"
-SOTR_VERSION = "0.2.1"
+SOTR_VERSION = "0.2.2"
 
 
 class PatchError(RuntimeError):
@@ -312,25 +312,51 @@ def write_loc(entries: dict[str, str]) -> bytes:
 
 
 # Schemas, decoded from MK1212's own tables and checked by exact byte count.
-BUILDING_LEVELS = ("db/building_levels_tables/building_levels",
-                   "SSIII" "IS" "IIIIIBBB" "O" "B" "O" "I" "BOS" "BIIB" "BO")
-BUILDING_LEVELS_RESOURCE = 17
 SCHEMAS = {
+    "building_levels": "SSIII" "IS" "IIIIIBBB" "O" "B" "O" "I" "BOS" "BIIB" "BO",
+    "resources": "SOSISIB",
+    "resources_to_campaign_junctions": "SS",
     "commodities": "SFF",
     "effects": "SOIO",
     "effect_bonus_value_resource_junction": "SSS",
     "building_effects_junction": "SSSFFF",
+    "building_upgrades_junction": "SS",
+    "building_downgrade_junctions": "SS",
+    "building_culture_variants": "SOOOOOOOOBOOB",
+    "building_set_to_building_junctions": "OOSO",
+    "campaign_settlement_display_building_ids": "OOOSIOOSS",
+    "slot_template_to_building_superchain_junctions": "SSS",
 }
+LEVEL_RESOURCE, LEVEL_ID = 17, 18
+BUILDING_LEVELS = ("db/building_levels_tables/building_levels", SCHEMAS["building_levels"])
 
-RESOURCES = ("db/resources_tables/resources", "SOSISIB")
-RESOURCE_VALUE, RESOURCE_SECOND = 3, 5
 
-GOLD_EFFECT = "sotr_effect_region_resource_gold_production"
+def table_path(table: str, relative_paths: set[str]) -> str:
+    """MK1212's own file for a table (the one not added by us)."""
+    candidates = sorted(p for p in relative_paths
+                        if p.startswith(f"db/{table}_tables/") and "sotr_" not in p)
+    if not candidates:
+        raise PatchError(f"{SOTR_NAME}: MK1212 has no {table} table")
+    return candidates[0]
+
+
+# --- Goods ------------------------------------------------------------------
+BEESWAX, GOLD, SILVER = "res_att_gems", "res_att_gold", "res_mk_silver"
 WOOL, HORSES = "res_sotr_wool", "res_sotr_horses"
+GOLD_EFFECT = "sotr_effect_region_resource_gold_production"
 WOOL_EFFECT = "sotr_effect_region_resource_wool_production"
 HORSES_EFFECT = "sotr_effect_region_resource_horses_production"
+PIPS = "data\\UI\\Campaign UI\\Pips\\"
+KINGDOMS = ("afr", "ara", "cen", "cru", "eas", "ibe", "ita", "moo", "nom", "ort", "sla", "wes")
 
-BEESWAX = "res_att_gems"  # MK1212 displays this resource as Beeswax
+NEW_RESOURCES = [
+    [WOOL, "bales", "settlement_castle", 40, PIPS + "resource_wool.png", 600, True],
+    [HORSES, "hundreds", "settlement_castle", 60, PIPS + "resource_horses.png", 600, True],
+]
+# Trade values. MK1212 gives gold none, so the trade screen shows it at 1.
+COMMODITIES = [[GOLD, 28.0, 1.0], [WOOL, 8.0, 1.0], [HORSES, 12.0, 1.0]]  # silver is 14
+
+# --- Final-tier requirements -------------------------------------------------
 GREAT_CHRISTIAN_BUILDINGS = (
     "att_bld_eos_religion_east_church_major_4",
     "att_bld_eos_religion_east_church_major_faction_4",
@@ -348,58 +374,39 @@ GREAT_CHRISTIAN_BUILDINGS = (
     "mk_bld_religion_eastern_major_ikon_3",
     "mk_bld_religion_eastern_major_monastery_3",
 )
-CARPET_MAKERS = tuple(f"mk_bld_{culture}kingdoms_industry_{size}_4"
-                      for culture in ("afr", "ara", "cru", "eas", "moo") for size in ("major", "minor"))
-
-# (building level, resource it must require at its final tier, change key)
+CARPET_MAKERS = tuple(f"mk_bld_{k}kingdoms_industry_{size}_4"
+                      for k in ("afr", "ara", "cru", "eas", "moo") for size in ("major", "minor"))
 REQUIREMENTS = ([(key, BEESWAX, "beeswax-churches") for key in GREAT_CHRISTIAN_BUILDINGS]
-                + [(key, WOOL, "wool-carpets") for key in CARPET_MAKERS])
+                + [(key, WOOL, "wool-carpets") for key in CARPET_MAKERS]
+                + [("mk_bld_all_resources_silver_3", SILVER, "silver-mint"),
+                   ("mk_bld_all_resources_silver_4", GOLD, "silver-mint")])
 
-# (resource, expected current (value, second), new (value, second)). MK1212
-# leaves gold and silver at 0, which the trade screen shows as a value of 1.
-RESOURCE_VALUES = (
-    ("res_att_gold", (0, 0), (80, 600)),
-    ("res_mk_silver", (0, 0), (40, 600)),
-)
-
-NEW_RESOURCES = [
-    [WOOL, "bales", "settlement_castle", 40, "data\\UI\\Campaign UI\\Pips\\resource_textiles.png", 600, True],
-    [HORSES, "hundreds", "settlement_castle", 60, "data\\UI\\Campaign UI\\Pips\\resource_fur.png", 600, True],
-]
+# --- Silver only in metal-mining regions --------------------------------------
+# MK1212 lets every settlement build the silver chain. Historically silver came
+# from lead, copper and gold workings, so keep it only where those are mined.
+SILVER_SUPERCHAIN = "mk_sch_resources_silver"
+SILVER_TEMPLATES = {f"att_{size}_{metal}" for size in ("major", "minor")
+                    for metal in ("lead", "dyes", "gold", "iron")} | {"att_city_zafar"}
 
 
+# --- Production -------------------------------------------------------------
 def _production(levels, effect, amounts):
     return [[level, effect, "building_to_building_own", float(amount), float(amount) / 4, 0.0]
             for level, amount in zip(levels, amounts)]
 
 
-ADDITIONS = {
-    # table folder: rows
-    "resources": NEW_RESOURCES,
-    "resources_to_campaign_junctions": [["main_attila", WOOL], ["main_attila", HORSES]],
-    "commodities": [["res_att_gold", 28.0, 1.0],  # silver is 14
-                    [WOOL, 8.0, 1.0], [HORSES, 12.0, 1.0]],
-    "effects": [[effect, "resource_positive.png", 1, "resource_negative.png"]
-                for effect in (GOLD_EFFECT, WOOL_EFFECT, HORSES_EFFECT)],
-    "effect_bonus_value_resource_junction": [[GOLD_EFFECT, "production", "res_att_gold"],
-                                             [WOOL_EFFECT, "production", WOOL],
-                                             [HORSES_EFFECT, "production", HORSES]],
-    "building_effects_junction": (
-        _production(["att_bld_all_resources_gold_1", "att_bld_all_resources_gold_mine_2",
-                     "att_bld_all_resources_gold_mine_3", "att_bld_all_resources_gold_mine_4"],
-                    GOLD_EFFECT, (20, 40, 60, 80))
-        + _production([f"att_bld_all_livestock_sheep_{n}" for n in (2, 3, 4)], WOOL_EFFECT, (20, 40, 60))
-        + _production([f"att_bld_all_livestock_horses_{n}" for n in (2, 3, 4)], HORSES_EFFECT, (20, 40, 60))
-    ),
-}
-SCHEMAS = {
-    "resources": RESOURCES[1],
-    "resources_to_campaign_junctions": "SS",
-    "commodities": "SFF",
-    "effects": "SOIO",
-    "effect_bonus_value_resource_junction": "SSS",
-    "building_effects_junction": "SSSFFF",
-}
+WOOL_PRODUCERS = ([[f"mk_bld_{k}kingdoms_agriculture_sheep_{n}" for n in (2, 3, 4)] for k in KINGDOMS]
+                  + [[f"att_bld_nomad_herders_sheep_{n}" for n in (2, 3, 4)],
+                     [f"att_bld_barbmigs_herding_sheep_{n}" for n in (2, 3, 4)],
+                     [f"att_bld_all_livestock_sheep_{n}" for n in (2, 3, 4)]])
+HORSE_LEVELS = [[f"sotr_bld_{k}kingdoms_agriculture_horses_{n}" for n in (2, 3, 4)] for k in KINGDOMS]
+PRODUCTION = (_production(["att_bld_all_resources_gold_1", "att_bld_all_resources_gold_mine_2",
+                           "att_bld_all_resources_gold_mine_3", "att_bld_all_resources_gold_mine_4"],
+                          GOLD_EFFECT, (20, 40, 60, 80))
+              + [row for levels in WOOL_PRODUCERS for row in _production(levels, WOOL_EFFECT, (20, 40, 60))]
+              + [row for levels in HORSE_LEVELS for row in _production(levels, HORSES_EFFECT, (20, 40, 60))])
+
+HORSE_NAMES = {2: "Horse Pasture", 3: "Stud Farm", 4: "Royal Stud"}
 LOCALISATION = {
     f"effects_description_{GOLD_EFFECT}": "Resource production: %n gold",
     f"effects_description_{WOOL_EFFECT}": "Resource production: %n wool",
@@ -413,76 +420,158 @@ LOCALISATION = {
     f"resources_long_description_{HORSES}": "Warhorses were bred and traded across the medieval world, from the "
         "Andalusian studs and the Arabian deserts to the Persian plateau and the steppe.",
 }
+for levels in HORSE_LEVELS:
+    for level in levels:
+        LOCALISATION[f"building_culture_variants_name_{level}"] = HORSE_NAMES[int(level[-1])]
+
+EXTRA_FILES = {  # new art, shipped beside the tables
+    "ui/campaign ui/pips/resource_wool.png": "resource_wool.png",
+    "ui/campaign ui/pips/resource_horses.png": "resource_horses.png",
+}
 
 
-def _edit_building_levels(data: bytes) -> tuple[bytes, list[str]]:
-    path, schema = BUILDING_LEVELS
-    rows = read_table(data, schema)
-    by_key = {row[0]: row for row in rows}
-    counts: dict[str, int] = {}
+# --- Table editors ------------------------------------------------------------
+class _Tables:
+    """MK1212's tables for one pack, edited in memory and written back once."""
+
+    def __init__(self, relative_paths, read):
+        self.paths, self.read, self.rows, self.raw, self.notes = relative_paths, read, {}, {}, {}
+
+    def get(self, table):
+        if table not in self.rows:
+            path = table_path(table, self.paths)
+            self.raw[table] = self.read(path)
+            self.rows[table] = read_table(self.raw[table], SCHEMAS[table])
+        return self.rows[table]
+
+    def note(self, table, text):
+        self.notes.setdefault(table, []).append(f"{SOTR_NAME} {SOTR_VERSION}: {text}")
+
+    def append(self, table, new_rows, key_columns=(0,), label=""):
+        rows = self.get(table)
+        existing = {tuple(r[c] for c in key_columns) for r in rows}
+        for row in new_rows:
+            key = tuple(row[c] for c in key_columns)
+            if key in existing:
+                raise PatchError(f"{SOTR_NAME} {SOTR_VERSION}: {table} already has {key}; "
+                                 "MK1212 now defines something State of the Realm adds, refusing to duplicate it")
+            existing.add(key)
+        rows.extend(new_rows)
+        self.note(table, f"added {len(new_rows)} row(s){' for ' + label if label else ''}")
+
+    def edits(self):
+        out = []
+        for table, rows in self.rows.items():
+            if table not in self.notes:
+                continue
+            rebuilt = write_table(self.raw[table], SCHEMAS[table], rows)
+            if read_table(rebuilt, SCHEMAS[table]) != rows:
+                raise PatchError(f"{SOTR_NAME}: {table} did not round-trip")
+            out.append((table_path(table, self.paths), rebuilt, "; ".join(self.notes[table])))
+        return out
+
+
+def _requirements(t: _Tables):
+    by_key = {row[0]: row for row in t.get("building_levels")}
+    counts = {}
     for key, resource, label in REQUIREMENTS:
         row = by_key.get(key)
         if row is None:
             raise PatchError(f"{SOTR_NAME} {SOTR_VERSION}: building level {key} no longer exists in MK1212")
-        if row[BUILDING_LEVELS_RESOURCE] not in (None, resource):
-            raise PatchError(f"{SOTR_NAME} {SOTR_VERSION}: {key} already requires "
-                             f"{row[BUILDING_LEVELS_RESOURCE]}; refusing to replace it")
-        row[BUILDING_LEVELS_RESOURCE] = resource
+        if row[LEVEL_RESOURCE] not in (None, resource):
+            raise PatchError(f"{SOTR_NAME} {SOTR_VERSION}: {key} already requires {row[LEVEL_RESOURCE]}; "
+                             "refusing to replace it")
+        row[LEVEL_RESOURCE] = resource
         counts[label] = counts.get(label, 0) + 1
-    rebuilt = write_table(data, schema, rows)
-    if read_table(rebuilt, schema) != rows:
-        raise PatchError(f"{SOTR_NAME}: building_levels did not round-trip")
-    notes = [f"{SOTR_NAME} {SOTR_VERSION} [{label}]: final-tier resource requirement on {n} building levels"
-             for label, n in counts.items()]
-    return rebuilt, notes
+    for label, n in counts.items():
+        t.note("building_levels", f"[{label}] final-tier requirement on {n} building levels")
 
 
-def _edit_resources(data: bytes) -> tuple[bytes, list[str]]:
-    path, schema = RESOURCES
-    rows = read_table(data, schema)
-    by_key = {row[0]: row for row in rows}
-    for key, expected, new in RESOURCE_VALUES:
-        row = by_key.get(key)
+def _restrict_silver(t: _Tables):
+    rows = t.get("slot_template_to_building_superchain_junctions")
+    keep = [r for r in rows if r[0] != SILVER_SUPERCHAIN or r[2] in SILVER_TEMPLATES]
+    removed = len(rows) - len(keep)
+    if not removed or not any(r[0] == SILVER_SUPERCHAIN for r in keep):
+        raise PatchError(f"{SOTR_NAME} {SOTR_VERSION}: MK1212's silver availability has changed; refusing to edit it")
+    rows[:] = keep
+    t.note("slot_template_to_building_superchain_junctions",
+           f"[silver-regions] silver chain limited to lead, copper, gold and iron regions ({removed} settlement types removed)")
+
+
+def _horse_branch(t: _Tables):
+    """A stud-farm branch on each MK1212 kingdom farm, copied from its sheep branch."""
+    levels = {row[0]: row for row in t.get("building_levels")}
+    next_id = max(row[LEVEL_ID] for row in levels.values()) + 1
+    new_levels, ups, downs, variants, sets, displays = [], [], [], [], [], []
+    sheep_to_horse = {}
+    for kingdom, horse_keys in zip(KINGDOMS, HORSE_LEVELS):
+        for n, horse in zip((2, 3, 4), horse_keys):
+            sheep_to_horse[f"mk_bld_{kingdom}kingdoms_agriculture_sheep_{n}"] = horse
+    for sheep, horse in sheep_to_horse.items():
+        row = levels.get(sheep)
         if row is None:
-            raise PatchError(f"{SOTR_NAME} {SOTR_VERSION}: resource {key} no longer exists in MK1212")
-        current = (row[RESOURCE_VALUE], row[RESOURCE_SECOND])
-        if current not in (expected, new):
-            raise PatchError(f"{SOTR_NAME} {SOTR_VERSION}: {key} values are now {current}, not {expected}; "
-                             "MK1212 has changed this resource, refusing to edit it")
-        row[RESOURCE_VALUE], row[RESOURCE_SECOND] = new
-    rebuilt = write_table(data, schema, rows)
-    return rebuilt, [f"{SOTR_NAME} {SOTR_VERSION} [resource-values]: gold and silver given trade values (gold twice silver)"]
+            raise PatchError(f"{SOTR_NAME} {SOTR_VERSION}: {sheep} no longer exists in MK1212")
+        clone = list(row); clone[0] = horse; clone[LEVEL_ID] = next_id; next_id += 1
+        new_levels.append(clone)
+    rename = lambda key: sheep_to_horse.get(key, key)
+    for a, b in t.get("building_upgrades_junction"):
+        if a in sheep_to_horse or b in sheep_to_horse:
+            ups.append([rename(a), rename(b)])
+    for a, b in t.get("building_downgrade_junctions"):
+        if a in sheep_to_horse or b in sheep_to_horse:
+            downs.append([rename(a), rename(b)])
+    for row in t.get("building_culture_variants"):
+        if row[0] in sheep_to_horse:
+            n = row[0][-1]
+            clone = list(row); clone[0] = sheep_to_horse[row[0]]
+            clone[6] = f"att_bld_roman_east_livestock_horses_{n}"      # vanilla horse-breeder art
+            clone[10] = clone[11] = f"att_bld_all_livestock_horses_{n}"  # vanilla horse descriptions
+            variants.append(clone)
+    for row in t.get("building_set_to_building_junctions"):
+        if row[1] in sheep_to_horse:
+            clone = list(row); clone[1] = sheep_to_horse[row[1]]; sets.append(clone)
+    for row in t.get("campaign_settlement_display_building_ids"):
+        if row[0] in sheep_to_horse:
+            clone = list(row); clone[0] = clone[3] = sheep_to_horse[row[0]]; displays.append(clone)
+    effects = [[sheep_to_horse[r[0]], *r[1:]] for r in t.get("building_effects_junction") if r[0] in sheep_to_horse]
+    expected = len(sheep_to_horse)
+    if len(variants) < expected or len(ups) != expected or len(downs) != expected:
+        raise PatchError(f"{SOTR_NAME} {SOTR_VERSION}: MK1212's sheep farms are no longer laid out as expected")
+    t.append("building_levels", new_levels, label="horse branch")
+    t.append("building_upgrades_junction", ups, (0, 1), "horse branch")
+    t.append("building_downgrade_junctions", downs, (0, 1), "horse branch")
+    t.append("building_culture_variants", variants, (0, 1, 2, 7), "horse branch")
+    t.append("building_set_to_building_junctions", sets, (0, 1, 2), "horse branch")
+    t.append("campaign_settlement_display_building_ids", displays, (0,), "horse branch")
+    t.append("building_effects_junction", effects, (0, 1, 2), "horse branch")
 
 
-EDITORS = {BUILDING_LEVELS[0]: _edit_building_levels, RESOURCES[0]: _edit_resources}
-
-
-def pack_changes(relative_paths: set[str], read) -> tuple[list[tuple[str, bytes, str]], list[tuple[str, bytes, str]]]:
+def pack_changes(relative_paths: set[str], read, extra_file=None):
     """Database changes for one source pack.
 
-    ``read(relative_path)`` returns a file's bytes. Returns (edits, additions):
-    edits replace an existing file; additions are new files. Only the pack that
-    carries MK1212's building_levels table is changed.
+    ``read(relative_path)`` returns a file's bytes; ``extra_file(name)`` returns
+    the bytes of a file shipped with State of the Realm. Returns (edits,
+    additions): edits replace MK1212's own files; additions are new files.
+    Only the pack that carries MK1212's building_levels table is changed.
     """
     if BUILDING_LEVELS[0] not in relative_paths:
         return [], []
-    edits, additions = [], []
-    for path, editor in EDITORS.items():
-        if path not in relative_paths:
-            raise PatchError(f"{SOTR_NAME}: {path} is missing from the pack that holds building_levels")
-        rebuilt, notes = editor(read(path))
-        edits.append((path, rebuilt, "; ".join(notes)))
-
-    for table, new_rows in ADDITIONS.items():
-        template_path = next((p for p in sorted(relative_paths)
-                              if p.startswith(f"db/{table}_tables/")), None)
-        if template_path is None:
-            raise PatchError(f"{SOTR_NAME}: no {table} table to take a header from")
-        template = read(template_path)
-        read_table(template, SCHEMAS[table])  # proves the schema still matches MK1212
-        additions.append((f"db/{table}_tables/sotr_state_of_the_realm",
-                          write_table(template, SCHEMAS[table], new_rows),
-                          f"{SOTR_NAME} {SOTR_VERSION} [trade-goods]: added {len(new_rows)} {table} row(s)"))
-    additions.append(("text/db/sotr_state_of_the_realm.loc", write_loc(LOCALISATION),
-                      f"{SOTR_NAME} {SOTR_VERSION}: localisation"))
-    return edits, additions
+    t = _Tables(relative_paths, read)
+    _requirements(t)
+    _restrict_silver(t)
+    _horse_branch(t)
+    t.append("resources", NEW_RESOURCES, label="wool and horses")
+    t.append("resources_to_campaign_junctions", [["main_attila", WOOL], ["main_attila", HORSES]], (0, 1))
+    t.append("commodities", COMMODITIES, label="gold, wool and horses")
+    t.append("effects", [[e, "resource_positive.png", 1, "resource_negative.png"]
+                         for e in (GOLD_EFFECT, WOOL_EFFECT, HORSES_EFFECT)])
+    t.append("effect_bonus_value_resource_junction", [[GOLD_EFFECT, "production", GOLD],
+                                                      [WOOL_EFFECT, "production", WOOL],
+                                                      [HORSES_EFFECT, "production", HORSES]])
+    t.append("building_effects_junction", PRODUCTION, (0, 1, 2), "gold, wool and horse production")
+    additions = [("text/db/sotr_state_of_the_realm.loc", write_loc(LOCALISATION),
+                  f"{SOTR_NAME} {SOTR_VERSION}: localisation")]
+    if extra_file is not None:
+        for path, name in EXTRA_FILES.items():
+            additions.append((path, extra_file(name), f"{SOTR_NAME} {SOTR_VERSION}: icon {name}"))
+    return t.edits(), additions
