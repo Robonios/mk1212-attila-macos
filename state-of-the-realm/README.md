@@ -8,7 +8,7 @@ It is built and tested on the Feral macOS port of ATTILA, but nothing in it is m
 
 ## Status
 
-**v0.2.5 — trade goods.** Builds on v0.1.
+**v0.2.6 — trade goods.** Builds on v0.1.
 
 | Change | Effect in game |
 | --- | --- |
@@ -16,10 +16,11 @@ It is built and tested on the Feral macOS port of ATTILA, but nothing in it is m
 | Wool (new) | Every sheep farm (all 12 MK1212 kingdom farms, plus nomad and migrant herders) produces 20, 40 and 60 wool at tiers 2 to 4. |
 | Horses (new) | A new stud-farm branch on every MK1212 kingdom farm: Horse Pasture, Stud Farm, Royal Stud. Produces 20, 40 and 60 horses and upgrades the horses of cavalry raised in the province. Gives half a sheep farm's food and a wheat field's wealth. |
 | Silver Mining (new tree) | Copied from the gold mine. Produces silver, and can only be built in settlements of lead, copper, gold and iron regions. |
-| The mint | MK1212's "Silver" tree is renamed the Mint (Moneyer's Workshop, Mint, Assay House, Royal Mint). It keeps its commerce effects but no longer produces silver. Tier 3 needs silver and tier 4 needs gold. |
+| The mint | MK1212's "Silver" tree is renamed the Mint (Moneyer's Workshop, Mint, Assay House, Royal Mint) and moves to the Civic category. It keeps its commerce effects but no longer produces silver. Tier 3 needs silver and tier 4 needs gold. |
 | Beeswax for great Christian buildings | The final tier of 15 great Christian churches, cathedrals and monasteries needs Beeswax. Other faiths get a matching requirement when incense arrives. |
 | Wool for carpet makers | The final tier of MK1212's 10 Carpet Makers needs Wool. |
 | Horses for the royal barracks | The final tier of all 14 MK1212 Military Recruitment chains needs Horses. Armouries, engineers and mercenaries are unaffected. |
+| Military orders | The Military Order Castle (and its Teutonic version) needs Horses. The Priory, Fort and Castle raise a garrison of order troops: 2, 3 and 4 units. |
 
 Wool and Horses have their own placeholder icons, drawn for State of the Realm. The AI has no build preferences for the stud farm or silver mine yet, so it may rarely build them.
 

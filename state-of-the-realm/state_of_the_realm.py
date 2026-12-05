@@ -16,7 +16,7 @@ import struct
 from dataclasses import dataclass
 
 SOTR_NAME = "State of the Realm"
-SOTR_VERSION = "0.2.5"
+SOTR_VERSION = "0.2.6"
 
 
 class PatchError(RuntimeError):
@@ -344,6 +344,9 @@ SCHEMAS = {
     "building_chain_to_slots": "SS",
     "building_chain_availability_sets": "SS",
     "building_superchains": "SI",
+    "armed_citizenry_unit_groups": "S",
+    "armed_citizenry_units_to_unit_groups_junctions": "IIISS",
+    "building_level_armed_citizenry_junctions": "SIIS",
 }
 LEVEL_RESOURCE, LEVEL_ID = 17, 18
 BUILDING_LEVELS = ("db/building_levels_tables/building_levels", SCHEMAS["building_levels"])
@@ -397,8 +400,14 @@ CARPET_MAKERS = tuple(f"mk_bld_{k}kingdoms_industry_{size}_4"
 # Final tier of every MK1212 "Military Recruitment" chain (not armouries, engineers or mercenaries).
 ROYAL_BARRACKS = tuple(f"mk_bld_{k}kingdoms_military_barracks_3" for k in KINGDOMS if k != "cru") + (
     "mk_bld_cenmigs_barracks_4", "mk_bld_moomigs_barracks_4", "mk_bld_nommigs_military_cavalry_3")
+# The Catholic Military Order branch: Priory, Fort, Castle (tiers II to IV of
+# the church chain), in major and minor settlements, plus the Teutonic version.
+ORDER_LEVELS = {size: [f"att_bld_religion_catholic_{size}_order_{n}" for n in (1, 2, 3)] for size in ("major", "minor")}
+ORDER_CASTLES = tuple(levels[-1] for levels in ORDER_LEVELS.values()) + tuple(
+    f"att_bld_religion_catholic_{size}_order_to_3" for size in ("major", "minor"))
 REQUIREMENTS = ([(key, BEESWAX, "beeswax-churches") for key in GREAT_CHRISTIAN_BUILDINGS]
                 + [(key, HORSES, "horses-barracks") for key in ROYAL_BARRACKS]
+                + [(key, HORSES, "horses-order-castles") for key in ORDER_CASTLES]
                 + [(key, WOOL, "wool-carpets") for key in CARPET_MAKERS]
                 + [("mk_bld_all_resources_silver_3", SILVER, "silver-mint"),
                    ("mk_bld_all_resources_silver_4", GOLD, "silver-mint")])
@@ -409,6 +418,7 @@ REQUIREMENTS = ([(key, BEESWAX, "beeswax-churches") for key in GREAT_CHRISTIAN_B
 # production) and a new silver-mining tree, copied from gold's, produces silver
 # only in settlements of lead, copper, gold and iron regions.
 MINT_LEVELS = [f"mk_bld_all_resources_silver_{n}" for n in (1, 2, 3, 4)]
+MINT_CHAIN = "mk_bch_resources_silver"
 MINT_NAMES = {1: "Moneyer's Workshop", 2: "Mint", 3: "Assay House", 4: "Royal Mint"}
 SILVER_PRODUCTION_EFFECT = "mk_effect_region_resource_silver_production"
 SILVER_CHAIN, SILVER_SUPERCHAIN = "sotr_bch_resources_silver", "sotr_sch_resources_silver"
@@ -715,6 +725,60 @@ def _horse_branch(t: _Tables):
     t.append("building_effects_junction", effects, (0, 1, 2), "horse branch")
 
 
+# --- Military Order garrisons -----------------------------------------------
+# Garrison groups of the orders' own units. A faction gets only the units it is
+# allowed to field, so each group pairs a Templar or Hospitaller unit (most
+# Catholic factions) with the Iberian orders' equivalent (Castile and Aragon).
+ORDER_GROUPS = {
+    "sotr_order_spear_sergeants": ["mk_mio_t1_hospitaller_sergeant_spearmen"],
+    "sotr_order_crossbow_sergeants": ["mk_mio_t1_templar_crossbowmen_sergeants", "mk_cas_t1_order_crossbows"],
+    "sotr_order_knights_dismounted": ["mk_mio_t1_templar_knights_dismounted"],
+    "sotr_order_mounted_sergeants": ["mk_mio_t1_hospitaller_mounted_sergeants", "mk_cas_t1_order_knights"],
+}
+# Priory (tier II), Fort (tier III), Castle (tier IV)
+ORDER_GARRISON = [
+    ["sotr_order_spear_sergeants", "sotr_order_crossbow_sergeants"],
+    ["sotr_order_spear_sergeants", "sotr_order_crossbow_sergeants", "sotr_order_knights_dismounted"],
+    ["sotr_order_spear_sergeants", "sotr_order_crossbow_sergeants", "sotr_order_knights_dismounted",
+     "sotr_order_mounted_sergeants"],
+]
+
+
+def _order_garrisons(t: _Tables):
+    garrisons = t.get("building_level_armed_citizenry_junctions")
+    for levels in ORDER_LEVELS.values():
+        if any(r[0] in levels for r in garrisons):
+            raise PatchError(f"{SOTR_NAME} {SOTR_VERSION}: MK1212's military order buildings now have a garrison; "
+                             "refusing to add another")
+    t.append("armed_citizenry_unit_groups", [[g] for g in ORDER_GROUPS], label="military order garrisons")
+    links = t.get("armed_citizenry_units_to_unit_groups_junctions")
+    next_id = max(r[0] for r in links) + 1
+    rows = []
+    for group, units in ORDER_GROUPS.items():
+        for unit in units:
+            rows.append([next_id, 0, 0, unit, group]); next_id += 1
+    t.append("armed_citizenry_units_to_unit_groups_junctions", rows, (3, 4), "military order garrisons")
+    next_id = max(r[1] for r in garrisons) + 1
+    rows = []
+    for levels in ORDER_LEVELS.values():
+        for level, groups in zip(levels, ORDER_GARRISON):
+            for group in groups:
+                rows.append([level, next_id, 0, group]); next_id += 1
+    t.append("building_level_armed_citizenry_junctions", rows, (1,), "military order garrisons")
+
+
+def _building_sets(t: _Tables):
+    """The building browser's categories: silver mining under Resource, the mint under Civic."""
+    sets = t.get("building_set_to_building_junctions")
+    mint = [r for r in sets if r[0] == MINT_CHAIN and r[2] == "att_building_set_resource"]
+    if len(mint) != 1:
+        raise PatchError(f"{SOTR_NAME} {SOTR_VERSION}: the mint is no longer in the Resource category")
+    mint[0][2] = "att_building_set_civic"
+    t.note("building_set_to_building_junctions", "[mint] moved from the Resource category to Civic")
+    t.append("building_set_to_building_junctions", [[SILVER_CHAIN, None, "att_building_set_resource", None]],
+             (0, 1, 2), "silver mining")
+
+
 def pack_changes(relative_paths: set[str], read, extra_file=None):
     """Database changes for one source pack.
 
@@ -731,8 +795,11 @@ def pack_changes(relative_paths: set[str], read, extra_file=None):
     _mint(t)
     _silver_mining(t)
     _horse_branch(t)
+    _building_sets(t)
+    _order_garrisons(t)
     t.append("resources", NEW_RESOURCES, label="wool and horses")
-    t.append("resources_to_campaign_junctions", [["main_attila", WOOL], ["main_attila", HORSES]], (0, 1))
+    t.append("resources_to_campaign_junctions", [["main_attila", GOLD], ["main_attila", WOOL], ["main_attila", HORSES]], (0, 1),
+             "gold, wool and horses")
     t.append("commodities", COMMODITIES, label="gold, wool and horses")
     t.append("effects", [[e, "resource_positive.png", 1, "resource_negative.png"]
                          for e in (GOLD_EFFECT, WOOL_EFFECT, HORSES_EFFECT)])

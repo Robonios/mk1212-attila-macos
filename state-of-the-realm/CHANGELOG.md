@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.6 — 5 December 2026
+
+- Fixed: gold still had a trade value of 1. MK1212 never registered gold as a trade good for the main campaign, so the game ignored its price. It is now registered, like every other good.
+- Fixed: the Silver Mining tree never appeared in the building browser. It had no building category; it is now under Resource.
+- The Mint moves from the Resource category to Civic.
+- The Military Order Castle (the last tier of the Catholic Military Order branch, and its Teutonic version) now requires Horses.
+- The Military Order Priory, Fort and Castle now raise a garrison of order troops, growing with the tier: sergeant spearmen and crossbowmen, then dismounted knights, then mounted sergeants. Iberian factions get their own orders' crossbowmen and knights.
+
 ## 0.2.5 — 5 December 2026
 
 - Fixed: the database changes in 0.2.1 to 0.2.4 were only partly applied. The launcher hid MK1212's original table files by renaming them, but they stayed inside their table folders, and the game reads every file there whatever its name. MK1212's original rows loaded beside the changed ones: the mint kept producing silver, and gold kept MK1212's resource values and stayed at a trade value of 1. Replaced files are now moved out of the database tree entirely.
