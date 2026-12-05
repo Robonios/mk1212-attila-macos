@@ -8,23 +8,24 @@ It is built and tested on the Feral macOS port of ATTILA, but nothing in it is m
 
 ## Status
 
-**v0.2.3 — trade goods.** Builds on v0.1.
+**v0.2.4 — trade goods.** Builds on v0.1.
 
 | Change | Effect in game |
 | --- | --- |
 | Gold is a trade good | Gold mines produce 20, 40, 60 and 80 units at tiers 1 to 4, valued at 28 per unit, twice silver's 14. |
 | Wool (new) | Every sheep farm (all 12 MK1212 kingdom farms, plus nomad and migrant herders) produces 20, 40 and 60 wool at tiers 2 to 4. |
-| Horses (new) | A new stud-farm branch on every MK1212 kingdom farm: Horse Pasture, Stud Farm, Royal Stud. Produces 20, 40 and 60 horses and upgrades the horses of cavalry raised in the province. Gives half a sheep farm's food and three quarters of its wealth. |
+| Horses (new) | A new stud-farm branch on every MK1212 kingdom farm: Horse Pasture, Stud Farm, Royal Stud. Produces 20, 40 and 60 horses and upgrades the horses of cavalry raised in the province. Gives half a sheep farm's food and a wheat field's wealth. |
 | Silver Mining (new tree) | Copied from the gold mine. Produces silver, and can only be built in settlements of lead, copper, gold and iron regions. |
 | The mint | MK1212's "Silver" tree is renamed the Mint (Moneyer's Workshop, Mint, Assay House, Royal Mint). It keeps its commerce effects but no longer produces silver. Tier 3 needs silver and tier 4 needs gold. |
 | Beeswax for great Christian buildings | The final tier of 15 great Christian churches, cathedrals and monasteries needs Beeswax. Other faiths get a matching requirement when incense arrives. |
 | Wool for carpet makers | The final tier of MK1212's 10 Carpet Makers needs Wool. |
+| Horses for the royal barracks | The final tier of all 14 MK1212 Military Recruitment chains needs Horses. Armouries, engineers and mercenaries are unaffected. |
 
 Wool and Horses have their own placeholder icons, drawn for State of the Realm. The AI has no build preferences for the stud farm or silver mine yet, so it may rarely build them.
 
 Requirements are checked faction-wide by the game: producing the good anywhere in your empire, or importing it, satisfies them. The AI follows the same rule.
 
-v0.2 changes the database, so start a new campaign to see it reliably. Saves made with v0.1 still load.
+v0.2 changes the database. Start a new campaign to see it: some data, such as which buildings a settlement can build and the value of goods, is fixed when a campaign begins. Saves made with v0.1 still load.
 
 **v0.1.0 — upstream bug fixes.** Fixes to MK1212's existing campaign scripts, found while investigating the mod. v0.1 on its own adds no new mechanics and no save-game changes.
 

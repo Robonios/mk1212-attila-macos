@@ -16,7 +16,7 @@ import struct
 from dataclasses import dataclass
 
 SOTR_NAME = "State of the Realm"
-SOTR_VERSION = "0.2.3"
+SOTR_VERSION = "0.2.4"
 
 
 class PatchError(RuntimeError):
@@ -394,7 +394,11 @@ GREAT_CHRISTIAN_BUILDINGS = (
 )
 CARPET_MAKERS = tuple(f"mk_bld_{k}kingdoms_industry_{size}_4"
                       for k in ("afr", "ara", "cru", "eas", "moo") for size in ("major", "minor"))
+# Final tier of every MK1212 "Military Recruitment" chain (not armouries, engineers or mercenaries).
+ROYAL_BARRACKS = tuple(f"mk_bld_{k}kingdoms_military_barracks_3" for k in KINGDOMS if k != "cru") + (
+    "mk_bld_cenmigs_barracks_4", "mk_bld_moomigs_barracks_4", "mk_bld_nommigs_military_cavalry_3")
 REQUIREMENTS = ([(key, BEESWAX, "beeswax-churches") for key in GREAT_CHRISTIAN_BUILDINGS]
+                + [(key, HORSES, "horses-barracks") for key in ROYAL_BARRACKS]
                 + [(key, WOOL, "wool-carpets") for key in CARPET_MAKERS]
                 + [("mk_bld_all_resources_silver_3", SILVER, "silver-mint"),
                    ("mk_bld_all_resources_silver_4", GOLD, "silver-mint")])
@@ -680,8 +684,18 @@ def _horse_branch(t: _Tables):
         if row[1].startswith("att_effect_food_production"):
             row[3], row[4] = row[3] / 2, row[4] / 2   # horses eat as much as they give
         elif row[1].startswith("att_effect_economy_gdp"):
-            row[3], row[4] = row[3] * 0.75, row[4] * 0.75
+            continue                                   # wealth comes from the wheat field below
         effects.append(row)
+    grain_wealth = {}
+    for r in t.get("building_effects_junction"):
+        if "_agriculture_grain_" in r[0] and r[1].startswith("att_effect_economy_gdp"):
+            grain_wealth.setdefault(r[0], []).append(r)
+    for sheep, horse in sheep_to_horse.items():  # the same wealth as a wheat field of that tier
+        grain = sheep.replace("_sheep_", "_grain_")
+        matched = grain_wealth.get(grain, [])
+        if not matched:
+            raise PatchError(f"{SOTR_NAME} {SOTR_VERSION}: no wheat field {grain} to take horse-farm wealth from")
+        effects.extend([horse, *r[1:]] for r in matched)
     for horse in sheep_to_horse.values():  # better mounts for cavalry raised in the province
         n = int(horse[-1])
         effects.append([horse, f"att_effect_unit_equipment_cavalry_horse_bonus_{'i' * (n - 1)}",

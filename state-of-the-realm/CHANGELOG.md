@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.4 — 5 December 2026
+
+- The final tier of every MK1212 Military Recruitment chain (14 in all) now requires Horses.
+- Stud farms now earn a wheat field's wealth instead of three quarters of a sheep farm's.
+
 ## 0.2.3 — 5 December 2026
 
 - Fixed: gold still showed a trade value of 1. Gold and silver now carry the resources-table values every other traded good has.
