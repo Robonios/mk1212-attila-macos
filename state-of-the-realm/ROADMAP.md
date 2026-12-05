@@ -49,7 +49,7 @@ Five rules, each learned from what the investigation found the engine will and w
 | Version | Theme | Kind of work |
 | --- | --- | --- |
 | v0.1 | Upstream bug fixes (released) | Lua patches |
-| v0.2 | Trade goods expansion (0.2.2: gold, wool, horses, silver regions; requirements for great churches, carpet makers, royal mint) | Data |
+| v0.2 | Trade goods expansion (0.2.3: gold, wool, horses, silver mining; requirements for great churches, carpet makers, the mint) | Data |
 | v0.3 | Building variety and great works | Data |
 | v0.4 | The goods model | Script |
 | v0.5 | Slavery as a population class | Script |
@@ -152,6 +152,10 @@ Some chains are too narrow: a large trading port produces no fish at all. Add sm
 
 **Requirement scope:** faction-wide. A requirement is met by producing the good anywhere in the empire or importing it, which is what makes requirements push factions to trade.
 
+### Silver and the royal mint
+
+MK1212's "Silver" tree is really a mint, buildable everywhere, and it also produced silver, so silver was everywhere. In 0.2.3 the two are separated. The mint (Moneyer's Workshop, Mint, Assay House, Royal Mint) keeps its commerce effects but produces nothing; its tier 3 requires silver and its tier 4 requires gold. A new Silver Mining tree, copied from gold's, produces silver and can only be built in settlements of lead, copper, gold and iron regions, since medieval silver was mined alongside those metals.
+
 ## v0.3 — Building variety and great works
 
 Late-game settlements converge on one formula per faction (every Ghurid city full of carpet artisans). This version gives the same chain several variants, each trading base wealth against export value, so the right build depends on the faction and the stage of the campaign. Mostly data: new chains, levels and effect junctions, all tables already parsed.
@@ -211,6 +215,12 @@ Each good held domestically (not exported) gives a faction-wide effect, scaled t
 | Gold | Income; corruption past a threshold |
 
 The threshold shape is deliberate: a good that is purely good is a number to maximise, not a decision.
+
+### Dynamic prices
+
+Modelled on Empire: Total War. Every good keeps a base value, but its price moves with supply and demand, locally and across the map. Scarce goods are worth more; as supply grows or demand falls, the price drops, though never to nothing. The goods model already produces both sides: internal consumption is demand, and production is supply.
+
+**Feasibility:** to check. Base values are fixed in the database, so prices would move through effect bundles that raise or lower the income from each good, recalculated each turn from the goods model's supply and demand. Whether the engine has a per-good value modifier is the open question.
 
 ### Monoculture vulnerability
 

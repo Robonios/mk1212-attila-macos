@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.3 — 5 December 2026
+
+- Fixed: gold still showed a trade value of 1. Gold and silver now carry the resources-table values every other traded good has.
+- Silver split from the mint. MK1212's "Silver" tree becomes the Mint: renamed, no silver production, tier 3 needs silver and tier 4 needs gold. It can be built everywhere again.
+- New Silver Mining tree, copied from gold's, produces silver and can only be built in lead, copper, gold and iron regions. This replaces 0.2.2's regional limit on the mint.
+- Horses: stud farms now give half a sheep farm's food and three quarters of its wealth, plus the vanilla cavalry horse upgrades for the province.
+
 ## 0.2.2 — 5 December 2026
 
 - Fixed: gold showed a trade value of 1. All database changes now go into MK1212's own tables; rows in separate files were not all read by the game.

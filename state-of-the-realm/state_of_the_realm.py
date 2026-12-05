@@ -16,7 +16,7 @@ import struct
 from dataclasses import dataclass
 
 SOTR_NAME = "State of the Realm"
-SOTR_VERSION = "0.2.2"
+SOTR_VERSION = "0.2.3"
 
 
 class PatchError(RuntimeError):
@@ -304,6 +304,20 @@ def write_table(template: bytes, schema: str, rows: list[list]) -> bytes:
     return head + struct.pack("<I", len(rows)) + body
 
 
+def read_loc(data: bytes) -> dict[str, str]:
+    if data[:5] != b"\xff\xfeLOC":
+        raise PatchError(f"{SOTR_NAME}: not a localisation file")
+    r = _Reader(data, 6)
+    r.take("<I"); count = r.take("<I")
+    entries = {}
+    for _ in range(count):
+        key = r.wide(); text = r.wide(); r.take("<B")
+        entries[key] = text
+    if r.o != len(data):
+        raise PatchError(f"{SOTR_NAME}: localisation layout not recognised")
+    return entries
+
+
 def write_loc(entries: dict[str, str]) -> bytes:
     out = b"\xff\xfeLOC\x00" + struct.pack("<II", 1, len(entries))
     for key, text in entries.items():
@@ -326,6 +340,10 @@ SCHEMAS = {
     "building_set_to_building_junctions": "OOSO",
     "campaign_settlement_display_building_ids": "OOOSIOOSS",
     "slot_template_to_building_superchain_junctions": "SSS",
+    "building_chains": "SSOBO",
+    "building_chain_to_slots": "SS",
+    "building_chain_availability_sets": "SS",
+    "building_superchains": "SI",
 }
 LEVEL_RESOURCE, LEVEL_ID = 17, 18
 BUILDING_LEVELS = ("db/building_levels_tables/building_levels", SCHEMAS["building_levels"])
@@ -381,12 +399,30 @@ REQUIREMENTS = ([(key, BEESWAX, "beeswax-churches") for key in GREAT_CHRISTIAN_B
                 + [("mk_bld_all_resources_silver_3", SILVER, "silver-mint"),
                    ("mk_bld_all_resources_silver_4", GOLD, "silver-mint")])
 
-# --- Silver only in metal-mining regions --------------------------------------
-# MK1212 lets every settlement build the silver chain. Historically silver came
-# from lead, copper and gold workings, so keep it only where those are mined.
-SILVER_SUPERCHAIN = "mk_sch_resources_silver"
-SILVER_TEMPLATES = {f"att_{size}_{metal}" for size in ("major", "minor")
-                    for metal in ("lead", "dyes", "gold", "iron")} | {"att_city_zafar"}
+# --- Silver: a mining tree separate from the mint -----------------------------
+# MK1212's "Silver" tree is really a mint: every settlement can build it, and it
+# also produced silver, so silver was everywhere. It stays a mint (renamed, no
+# production) and a new silver-mining tree, copied from gold's, produces silver
+# only in settlements of lead, copper, gold and iron regions.
+MINT_LEVELS = [f"mk_bld_all_resources_silver_{n}" for n in (1, 2, 3, 4)]
+MINT_NAMES = {1: "Moneyer's Workshop", 2: "Mint", 3: "Assay House", 4: "Royal Mint"}
+SILVER_PRODUCTION_EFFECT = "mk_effect_region_resource_silver_production"
+SILVER_CHAIN, SILVER_SUPERCHAIN = "sotr_bch_resources_silver", "sotr_sch_resources_silver"
+GOLD_MINE = ["att_bld_all_resources_gold_1"] + [f"att_bld_all_resources_gold_mine_{n}" for n in (2, 3, 4)]
+SILVER_MINE = ["sotr_bld_all_resources_silver_1"] + [f"sotr_bld_all_resources_silver_mine_{n}" for n in (2, 3, 4)]
+SILVER_MINE_NAMES = ("Silver Deposit", "Silver Mine", "Silver Workings", "Great Silver Mine")
+SILVER_MINE_TEXTS = (
+    "Where lead and copper are dug, silver is rarely far behind.",
+    "Silver ore is crushed, washed and roasted at the pithead.",
+    "Deep galleries follow the richest veins into the mountain.",
+    "A great mine draws miners, smelters and merchants from across the realm.",
+)
+SILVER_TEMPLATES = sorted({f"att_{size}_{metal}" for size in ("major", "minor")
+                           for metal in ("lead", "dyes", "gold", "iron")} | {"att_city_zafar"})
+# Trade value gate: the trade screen shows a good at 1 unless these two
+# resources-table values are set, as they are for every other traded good.
+RESOURCE_VALUE, RESOURCE_SECOND = 3, 5
+RESOURCE_VALUES = (("res_att_gold", (0, 0), (80, 600)), ("res_mk_silver", (0, 0), (40, 600)))
 
 
 # --- Production -------------------------------------------------------------
@@ -406,6 +442,8 @@ PRODUCTION = (_production(["att_bld_all_resources_gold_1", "att_bld_all_resource
               + [row for levels in WOOL_PRODUCERS for row in _production(levels, WOOL_EFFECT, (20, 40, 60))]
               + [row for levels in HORSE_LEVELS for row in _production(levels, HORSES_EFFECT, (20, 40, 60))])
 
+PRODUCTION += _production(SILVER_MINE, SILVER_PRODUCTION_EFFECT, (20, 40, 60, 80))
+
 HORSE_NAMES = {2: "Horse Pasture", 3: "Stud Farm", 4: "Royal Stud"}
 LOCALISATION = {
     f"effects_description_{GOLD_EFFECT}": "Resource production: %n gold",
@@ -423,6 +461,28 @@ LOCALISATION = {
 for levels in HORSE_LEVELS:
     for level in levels:
         LOCALISATION[f"building_culture_variants_name_{level}"] = HORSE_NAMES[int(level[-1])]
+for level, name, text in zip(SILVER_MINE, SILVER_MINE_NAMES, SILVER_MINE_TEXTS):
+    for culture in ("att_cult_roman", "att_cult_barbarian", "att_cult_eastern", "att_cult_nomadic"):
+        LOCALISATION[f"building_culture_variants_name_{level}{culture}"] = name
+    LOCALISATION[f"building_short_description_texts_short_description_{level}"] = text
+LOCALISATION.update({
+    f"building_chains_encyclopedia_name_{SILVER_CHAIN}": "Silver Mining",
+    f"building_chains_chain_tooltip_{SILVER_CHAIN}": "Silver Production",
+    f"building_chains_encyclopedia_description_{SILVER_CHAIN}": "Silver is mined where lead, copper, gold and "
+        "iron are worked. The mint needs it to strike coin.",
+})
+# Renamed in MK1212's own text files (keys MK1212 already defines).
+LOC_OVERRIDES = {
+    "text/db/building_chains.loc": {
+        "building_chains_encyclopedia_name_mk_bch_resources_silver": "Mint",
+        "building_chains_chain_tooltip_mk_bch_resources_silver": "Minting",
+    },
+    "text/db/building_culture_variants.loc": {
+        f"building_culture_variants_name_mk_bld_all_resources_silver_{n}{culture}": name
+        for n, name in MINT_NAMES.items()
+        for culture in ("att_cult_roman", "att_cult_barbarian", "att_cult_eastern", "att_cult_nomadic")
+    },
+}
 
 EXTRA_FILES = {  # new art, shipped beside the tables
     "ui/campaign ui/pips/resource_wool.png": "resource_wool.png",
@@ -487,15 +547,94 @@ def _requirements(t: _Tables):
         t.note("building_levels", f"[{label}] final-tier requirement on {n} building levels")
 
 
-def _restrict_silver(t: _Tables):
-    rows = t.get("slot_template_to_building_superchain_junctions")
-    keep = [r for r in rows if r[0] != SILVER_SUPERCHAIN or r[2] in SILVER_TEMPLATES]
-    removed = len(rows) - len(keep)
-    if not removed or not any(r[0] == SILVER_SUPERCHAIN for r in keep):
-        raise PatchError(f"{SOTR_NAME} {SOTR_VERSION}: MK1212's silver availability has changed; refusing to edit it")
+def _resource_values(t: _Tables):
+    by_key = {row[0]: row for row in t.get("resources")}
+    for key, expected, new in RESOURCE_VALUES:
+        row = by_key.get(key)
+        if row is None:
+            raise PatchError(f"{SOTR_NAME} {SOTR_VERSION}: resource {key} no longer exists in MK1212")
+        current = (row[RESOURCE_VALUE], row[RESOURCE_SECOND])
+        if current not in (expected, new):
+            raise PatchError(f"{SOTR_NAME} {SOTR_VERSION}: {key} now has values {current}; refusing to edit it")
+        row[RESOURCE_VALUE], row[RESOURCE_SECOND] = new
+    t.note("resources", "[trade-values] gold and silver given the resource values every traded good has")
+
+
+def _mint(t: _Tables):
+    rows = t.get("building_effects_junction")
+    keep = [r for r in rows if not (r[0] in MINT_LEVELS and r[1] == SILVER_PRODUCTION_EFFECT)]
+    if len(rows) - len(keep) != len(MINT_LEVELS):
+        raise PatchError(f"{SOTR_NAME} {SOTR_VERSION}: MK1212's silver tree no longer produces silver as expected")
     rows[:] = keep
-    t.note("slot_template_to_building_superchain_junctions",
-           f"[silver-regions] silver chain limited to lead, copper, gold and iron regions ({removed} settlement types removed)")
+    t.note("building_effects_junction", "[mint] the mint (MK1212's silver tree) no longer produces silver")
+
+
+def _copy_levels(t: _Tables, mapping: dict, chain=None, effects=None, label=""):
+    """Copy building levels and every row that defines them, renaming keys.
+
+    ``effects(new_key, effect_row)`` may return a changed row or None to drop it.
+    """
+    levels = {row[0]: row for row in t.get("building_levels")}
+    next_id = max(row[LEVEL_ID] for row in levels.values()) + 1
+    new_levels = []
+    for old, new in mapping.items():
+        if old not in levels:
+            raise PatchError(f"{SOTR_NAME} {SOTR_VERSION}: {old} no longer exists in MK1212")
+        clone = list(levels[old]); clone[0] = new; clone[LEVEL_ID] = next_id; next_id += 1
+        if chain:
+            clone[1] = chain
+        new_levels.append(clone)
+    rename = lambda key: mapping.get(key, key)
+    ups = [[rename(a), rename(b)] for a, b in t.get("building_upgrades_junction") if a in mapping or b in mapping]
+    downs = [[rename(a), rename(b)] for a, b in t.get("building_downgrade_junctions") if a in mapping or b in mapping]
+    variants = [[mapping[r[0]], *r[1:]] for r in t.get("building_culture_variants") if r[0] in mapping]
+    sets = [[r[0], mapping[r[1]], *r[2:]] for r in t.get("building_set_to_building_junctions") if r[1] in mapping]
+    displays = []
+    for r in t.get("campaign_settlement_display_building_ids"):
+        if r[0] in mapping:
+            clone = list(r); clone[0] = clone[3] = mapping[r[0]]; displays.append(clone)
+    fx = []
+    for r in t.get("building_effects_junction"):
+        if r[0] in mapping:
+            row = [mapping[r[0]], *r[1:]]
+            row = effects(row) if effects else row
+            if row:
+                fx.append(row)
+    if not variants:
+        raise PatchError(f"{SOTR_NAME} {SOTR_VERSION}: no culture variants found to copy for {label}")
+    t.append("building_levels", new_levels, label=label)
+    t.append("building_upgrades_junction", ups, (0, 1), label)
+    t.append("building_downgrade_junctions", downs, (0, 1), label)
+    t.append("building_culture_variants", variants, (0, 1, 2, 7), label)
+    if sets:
+        t.append("building_set_to_building_junctions", sets, (0, 1, 2), label)
+    if displays:
+        t.append("campaign_settlement_display_building_ids", displays, (0,), label)
+    t.append("building_effects_junction", fx, (0, 1, 2), label)
+    return variants
+
+
+def _silver_mining(t: _Tables):
+    mapping = dict(zip(GOLD_MINE, SILVER_MINE))
+    wealth = {"att_effect_economy_gdp_industry", "att_effect_economy_gdp_trade_local"}
+
+    def effects(row):
+        if row[1] in wealth:  # silver is worth half as much as gold
+            row[3], row[4] = row[3] / 2, row[4] / 2
+        return row
+
+    variants = _copy_levels(t, mapping, chain=SILVER_CHAIN, effects=effects, label="silver mining")
+    for row in variants:  # silver art and the new texts
+        n = int(row[0][-1])
+        row[6] = f"mk_bld_resources_silver_0{n}"
+        row[10] = row[11] = row[0]
+    t.append("building_superchains", [[SILVER_SUPERCHAIN, 1]], label="silver mining")
+    t.append("building_chains", [[SILVER_CHAIN, "", "money", True, SILVER_SUPERCHAIN]], label="silver mining")
+    t.append("building_chain_to_slots", [[SILVER_CHAIN, "settlement_sho_generic"]], (0, 1))
+    t.append("building_chain_availability_sets", [[SILVER_CHAIN, "att_bas_resources"]], (0, 1))
+    t.append("slot_template_to_building_superchain_junctions",
+             [[SILVER_SUPERCHAIN, f"sotr{9000 + i}", template] for i, template in enumerate(SILVER_TEMPLATES)],
+             (0, 2), "silver mining regions")
 
 
 def _horse_branch(t: _Tables):
@@ -533,7 +672,20 @@ def _horse_branch(t: _Tables):
     for row in t.get("campaign_settlement_display_building_ids"):
         if row[0] in sheep_to_horse:
             clone = list(row); clone[0] = clone[3] = sheep_to_horse[row[0]]; displays.append(clone)
-    effects = [[sheep_to_horse[r[0]], *r[1:]] for r in t.get("building_effects_junction") if r[0] in sheep_to_horse]
+    effects = []
+    for r in t.get("building_effects_junction"):
+        if r[0] not in sheep_to_horse:
+            continue
+        row = [sheep_to_horse[r[0]], *r[1:]]
+        if row[1].startswith("att_effect_food_production"):
+            row[3], row[4] = row[3] / 2, row[4] / 2   # horses eat as much as they give
+        elif row[1].startswith("att_effect_economy_gdp"):
+            row[3], row[4] = row[3] * 0.75, row[4] * 0.75
+        effects.append(row)
+    for horse in sheep_to_horse.values():  # better mounts for cavalry raised in the province
+        n = int(horse[-1])
+        effects.append([horse, f"att_effect_unit_equipment_cavalry_horse_bonus_{'i' * (n - 1)}",
+                        "province_to_province_own", 5.0 * (n - 1), 5.0 * (n - 1), 0.0])
     expected = len(sheep_to_horse)
     if len(variants) < expected or len(ups) != expected or len(downs) != expected:
         raise PatchError(f"{SOTR_NAME} {SOTR_VERSION}: MK1212's sheep farms are no longer laid out as expected")
@@ -558,7 +710,9 @@ def pack_changes(relative_paths: set[str], read, extra_file=None):
         return [], []
     t = _Tables(relative_paths, read)
     _requirements(t)
-    _restrict_silver(t)
+    _resource_values(t)
+    _mint(t)
+    _silver_mining(t)
     _horse_branch(t)
     t.append("resources", NEW_RESOURCES, label="wool and horses")
     t.append("resources_to_campaign_junctions", [["main_attila", WOOL], ["main_attila", HORSES]], (0, 1))
@@ -569,9 +723,19 @@ def pack_changes(relative_paths: set[str], read, extra_file=None):
                                                       [WOOL_EFFECT, "production", WOOL],
                                                       [HORSES_EFFECT, "production", HORSES]])
     t.append("building_effects_junction", PRODUCTION, (0, 1, 2), "gold, wool and horse production")
+    edits = t.edits()
+    for path, changes in LOC_OVERRIDES.items():
+        if path not in relative_paths:
+            raise PatchError(f"{SOTR_NAME}: {path} is missing")
+        entries = read_loc(read(path))
+        missing = [k for k in changes if k not in entries]
+        if missing:
+            raise PatchError(f"{SOTR_NAME} {SOTR_VERSION}: {path} no longer has {missing[0]}; refusing to rename it")
+        entries.update(changes)
+        edits.append((path, write_loc(entries), f"{SOTR_NAME} {SOTR_VERSION}: [mint] renamed {len(changes)} texts"))
     additions = [("text/db/sotr_state_of_the_realm.loc", write_loc(LOCALISATION),
                   f"{SOTR_NAME} {SOTR_VERSION}: localisation")]
     if extra_file is not None:
         for path, name in EXTRA_FILES.items():
             additions.append((path, extra_file(name), f"{SOTR_NAME} {SOTR_VERSION}: icon {name}"))
-    return t.edits(), additions
+    return edits, additions
