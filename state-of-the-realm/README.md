@@ -8,7 +8,7 @@ It is built and tested on the Feral macOS port of ATTILA, but nothing in it is m
 
 ## Status
 
-**v0.3.2 — trade goods, building variety and great works.** Builds on v0.1.
+**v0.3.3 — trade goods, building variety and great works.** Builds on v0.1.
 
 | Change | Effect in game |
 | --- | --- |
@@ -20,7 +20,7 @@ It is built and tested on the Feral macOS port of ATTILA, but nothing in it is m
 | Cotton, Flax, Incense (new) | A Wheat Field (tier II) can be turned over to a cash crop at tiers III and IV, producing 40 and 60. They keep only a little of a wheat field's food (flax 30%, cotton 15%, incense 10%) and earn half as much again in farm wealth. Cotton: North African, Arab, Crusader, Eastern, Moorish and Iberian farms. Flax: Western, Central European, Slavic, Italian, Arab and Iberian farms. Incense: Arab and African farms. |
 | Paper (new) | A Paper Maker, Paper Mill and Great Paper Mill branch on the Western, Central European, Iberian, Italian, Arab, Eastern and Moorish workshop chains produces 20, 40 and 60. The Great Paper Mill needs Flax. |
 | Local and Export variants (v0.3) | 12 resource chains and the workshop chains of 11 cultures get two more branches off their first tier. Local halves the goods for wealth that keeps the same total; Export halves the wealth for goods worth about 15% more, in whole tens, if they reach a buyer. Same requirements and technologies as the original. |
-| Great works (v0.3) | Eight great works, each a tier V on a finished tier IV: Great Cathedral (or Church, Mosque, Synagogue), Great University, Royal Arsenal, Royal Exchequer, Fondaco or Grand Bazaar, Royal Palace, Great Hospital and Royal Theatre. Each needs a good nothing below it needs and has a modest faction-wide effect. One built per faction, enforced by a campaign script; captured ones keep working for their new owner. |
+| Great works (v0.3) | Eight great works, each a tier V on a finished tier IV: Great Cathedral (or Church, Mosque, Synagogue), Great University, Royal Arsenal, Royal Exchequer, Fondaco or Grand Bazaar, Royal Palace, Great Hospital and Royal Theatre. Each needs a good nothing below it needs and has a modest faction-wide effect. One great work built per faction in all, enforced by a campaign script; captured ones keep working for their new owner. |
 | Timber for ports | Tier III and IV trading and military ports need Timber. |
 | Beeswax for great Christian buildings | The final tier of 15 great Christian churches, cathedrals and monasteries needs Beeswax. Other faiths get a matching requirement when incense arrives. |
 | More final-tier requirements | Weavers need Cotton. Universities, Great Madrasahs and their equivalents need Paper. Grand Mosques, Large Khanqahs and Grand Temples need Incense. Military Ports and Carpenters' Guilds need Timber, Blast Furnaces need Iron, and Large Mosaic Workshops need Glass. |

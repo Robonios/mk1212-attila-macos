@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.3 — 5 December 2026
+
+- Great works: a faction may now build one great work in all, not one of each kind. Starting one hides every other great work from that faction at once, so two can no longer be started side by side; the AI is held to the same limit from the turn its great work stands. If a faction loses the great work it built, it may build another. Captured great works still work for their new owner and do not count. The script writes a short log, `sotr_great_works_log.txt`, in the game folder.
+- Fixed great-work effects that a building cannot hold twice (the game keeps one entry per effect on a building). Faction-wide effects now use their own twin effects, so they apply and show: Royal Arsenal ships 15% cheaper in its province and 5% across the faction; Royal Palace 5% less corruption and +1 public order across the faction; Royal Exchequer +3% commerce across the faction; the religious great works +1 conversion across the faction; Royal Theatre +1 public order across the faction.
+- Requirements now hold up the chain. A good needed from tier III on is needed at every higher tier of that branch too, so a building cannot skip it by being converted from a sibling branch. The Water-Powered Bellows (tier III before the Blast Furnace) now needs Iron, the Mosaic Workshop Glass, the Carpentry Workshop Timber and the Paper Mill Flax, as their tier IV does.
+- Correction to 0.3.0: the Local and Export variants add 204 building levels, not 314.
+
 ## 0.3.2 — 5 December 2026
 
 Great works.

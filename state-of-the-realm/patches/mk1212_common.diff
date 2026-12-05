@@ -1,6 +1,6 @@
 --- a/campaigns/main_attila/common/mk1212_common.lua
 +++ b/campaigns/main_attila/common/mk1212_common.lua
-@@ -25,13 +25,267 @@
+@@ -25,14 +25,313 @@
  local __PENDING_IMMORTALITY_CLEAR = {}
  
  local function __clear_temp_immortality(cqi)
@@ -12,6 +12,7 @@
    __PENDING_IMMORTALITY_CLEAR[cqi] = nil
  end
  
+-function Add_MK1212_Common_Listeners()
 +-- State of the Realm v0.1: release governors left immortal by region transfers.
 +SOTR_IMMORTALITY_SWEEP_DONE = SOTR_IMMORTALITY_SWEEP_DONE or false;
 +
@@ -70,7 +71,7 @@
 +  end
 +)
 +
-+-- State of the Realm v0.3.2: great works, one built per faction.
++-- State of the Realm v0.3.3: great works, one built per faction.
 +SOTR_GW_LEVELS = {
 +  ["sotr_gw_arsenal_all_resources_port_military_4"] = "arsenal",
 +  ["sotr_gw_arsenal_barbarian_port_military_4"] = "arsenal",
@@ -189,29 +190,40 @@
 +  ["sotr_gw_university_weskingdoms_civic_major_school_3"] = "university",
 +  ["sotr_gw_university_weskingdoms_civic_minor_school_3"] = "university"
 +};
-+SOTR_GW_KINDS = { "temple", "university", "arsenal", "mint", "bazaar", "palace", "hospital", "theatre" };
-+SOTR_GW_BUILT = SOTR_GW_BUILT or {};   -- faction|kind -> region of the one it built
-+SOTR_GW_SEEN = SOTR_GW_SEEN or {};     -- region|kind -> faction that held it when first seen
-+SOTR_GW_RESTRICTED = {};               -- not saved: restrictions are re-applied after a load
++SOTR_GW_PENDING_TURNS = 12;
++SOTR_GW_SEEN = SOTR_GW_SEEN or {};       -- region|kind -> faction that held it when first seen (its builder)
++SOTR_GW_PENDING = SOTR_GW_PENDING or {}; -- faction -> turns left on a great work the player has started
++SOTR_GW_RESTRICTED = {};                 -- not saved: restrictions are re-applied after a load
++SOTR_GW_LOGGED = 0;
 +
-+local function sotr_gw_restrict(faction_name, kind, on)
-+  local state_key = faction_name .. "|" .. kind
-+  if SOTR_GW_RESTRICTED[state_key] == on then return end
-+  for level, level_kind in pairs(SOTR_GW_LEVELS) do
-+    if level_kind == kind then
-+      if on then
-+        pcall(function() cm:add_event_restricted_building_record_for_faction(level, faction_name) end)
-+      else
-+        pcall(function() cm:remove_event_restricted_building_record_for_faction(level, faction_name) end)
-+      end
-+    end
-+  end
-+  SOTR_GW_RESTRICTED[state_key] = on
++local function sotr_gw_log(text)
++  if SOTR_GW_LOGGED >= 40 then return end
++  SOTR_GW_LOGGED = SOTR_GW_LOGGED + 1
++  pcall(function()
++    local f = io.open("sotr_great_works_log.txt", "a")
++    if f then f:write(text .. "\n"); f:close() end
++  end)
 +end
 +
++local function sotr_gw_restrict(faction_name, on)
++  if SOTR_GW_RESTRICTED[faction_name] == on then return end
++  local failed = 0
++  for level, _ in pairs(SOTR_GW_LEVELS) do
++    local ok = pcall(function()
++      if on then cm:add_event_restricted_building_record_for_faction(level, faction_name)
++      else cm:remove_event_restricted_building_record_for_faction(level, faction_name) end
++    end)
++    if not ok then failed = failed + 1 end
++  end
++  if failed > 0 then sotr_gw_log("restriction call failed " .. failed .. " times for " .. faction_name) end
++  SOTR_GW_RESTRICTED[faction_name] = on
++end
++
++-- A faction is blocked while it holds a great work it built itself, or while
++-- the player has one under construction.
 +function SotR_Great_Works_Turn(faction)
 +  local faction_name = faction:name()
-+  local held = {}
++  local own = false
 +  local regions = faction:region_list()
 +  for i = 0, regions:num_items() - 1 do
 +    local region = regions:item_at(i)
@@ -222,54 +234,89 @@
 +        if kind then
 +          local seen_key = region:name() .. "|" .. kind
 +          if SOTR_GW_SEEN[seen_key] == nil then SOTR_GW_SEEN[seen_key] = faction_name end
-+          held[kind] = held[kind] or {}
-+          held[kind][region:name()] = true
++          if SOTR_GW_SEEN[seen_key] == faction_name then own = true end
 +        end
 +      end
 +    end
 +  end
-+  for _, kind in ipairs(SOTR_GW_KINDS) do
-+    local built_key = faction_name .. "|" .. kind
-+    local built = SOTR_GW_BUILT[built_key]
-+    if built and not (held[kind] and held[kind][built]) then built = nil end
-+    if built == nil and held[kind] then
-+      for region_name, _ in pairs(held[kind]) do
-+        if SOTR_GW_SEEN[region_name .. "|" .. kind] == faction_name then built = region_name; break end
-+      end
-+    end
-+    SOTR_GW_BUILT[built_key] = built
-+    sotr_gw_restrict(faction_name, kind, built ~= nil)
++  local pending = SOTR_GW_PENDING[faction_name]
++  if own then pending = nil elseif pending then pending = pending - 1; if pending <= 0 then pending = nil end end
++  SOTR_GW_PENDING[faction_name] = pending
++  sotr_gw_restrict(faction_name, own or pending ~= nil)
++end
++
++local function sotr_gw_issued_level(context)
++  local tries = {
++    function() return context:building() end,
++    function() return context:building():name() end,
++    function() return context:building_level() end,
++  }
++  for _, try in ipairs(tries) do
++    local ok, value = pcall(try)
++    if ok and type(value) == "string" and SOTR_GW_LEVELS[value] then return value end
 +  end
++  return nil
++end
++
++local function sotr_gw_issuing_faction(context)
++  local tries = {
++    function() return context:garrison_residence():faction():name() end,
++    function() return context:faction():name() end,
++    function() return cm:get_local_faction() end,
++  }
++  for _, try in ipairs(tries) do
++    local ok, value = pcall(try)
++    if ok and type(value) == "string" then return value end
++  end
++  return nil
++end
++
++function SotR_Great_Works_Issued(context)
++  local level = sotr_gw_issued_level(context)
++  if not level then return end
++  local faction_name = sotr_gw_issuing_faction(context)
++  sotr_gw_log("great work started: " .. level .. " by " .. tostring(faction_name))
++  if faction_name then
++    SOTR_GW_PENDING[faction_name] = SOTR_GW_PENDING_TURNS
++    sotr_gw_restrict(faction_name, true)
++  end
++end
++
++function SotR_Great_Works_Add_Listeners()
++  cm:add_listener("SotR_GreatWorks_Issued", "BuildingConstructionIssuedByPlayer", true,
++    function(context) pcall(SotR_Great_Works_Issued, context) end, true)
 +end
 +
 +local function sotr_gw_pack(map)
 +  local parts = {}
-+  for k, v in pairs(map) do table.insert(parts, k .. "=" .. v) end
++  for k, v in pairs(map) do table.insert(parts, k .. "=" .. tostring(v)) end
 +  return table.concat(parts, ";")
 +end
 +
-+local function sotr_gw_unpack(text, map)
-+  for k, v in string.gmatch(text, "([^;=]+)=([^;]+)") do map[k] = v end
++local function sotr_gw_unpack(text, map, numeric)
++  for k, v in string.gmatch(text, "([^;=]+)=([^;]+)") do map[k] = numeric and tonumber(v) or v end
 +end
 +
 +cm:register_saving_game_callback(
 +  function(context)
-+    cm:save_value("SOTR_GW_BUILT", sotr_gw_pack(SOTR_GW_BUILT), context)
 +    cm:save_value("SOTR_GW_SEEN", sotr_gw_pack(SOTR_GW_SEEN), context)
++    cm:save_value("SOTR_GW_PENDING", sotr_gw_pack(SOTR_GW_PENDING), context)
 +  end
 +)
 +
 +cm:register_loading_game_callback(
 +  function(context)
-+    sotr_gw_unpack(cm:load_value("SOTR_GW_BUILT", "", context), SOTR_GW_BUILT)
-+    sotr_gw_unpack(cm:load_value("SOTR_GW_SEEN", "", context), SOTR_GW_SEEN)
++    sotr_gw_unpack(cm:load_value("SOTR_GW_SEEN", "", context), SOTR_GW_SEEN, false)
++    sotr_gw_unpack(cm:load_value("SOTR_GW_PENDING", "", context), SOTR_GW_PENDING, true)
 +  end
 +)
 +
- function Add_MK1212_Common_Listeners()
++function Add_MK1212_Common_Listeners()
++	pcall(SotR_Great_Works_Add_Listeners);
  	cm:add_listener(
  		"FactionTurnStart_Global",
-@@ -127,7 +381,7 @@
+ 		"FactionTurnStart",
+@@ -127,7 +426,7 @@
  end
  
  function FactionTurnStart_Global(context)

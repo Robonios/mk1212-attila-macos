@@ -16,7 +16,7 @@ import struct
 from dataclasses import dataclass
 
 SOTR_NAME = "State of the Realm"
-SOTR_VERSION = "0.3.2"
+SOTR_VERSION = "0.3.3"
 
 
 class PatchError(RuntimeError):
@@ -348,6 +348,9 @@ SCHEMAS = {
     "armed_citizenry_units_to_unit_groups_junctions": "IIISS",
     "building_level_armed_citizenry_junctions": "SIIS",
     "building_level_required_technology_junctions": "SS",
+    "effect_bonus_value_basic_junction": "SS",
+    "effect_bonus_value_religion_junction": "SSS",
+    "effect_bonus_value_ids_unit_sets": "SSS",
 }
 LEVEL_RESOURCE, LEVEL_ID = 17, 18
 BUILDING_LEVELS = ("db/building_levels_tables/building_levels", SCHEMAS["building_levels"])
@@ -883,10 +886,11 @@ WAVE2_REQUIREMENTS = (
         "att_bld_all_resources_port_military_4", "att_bld_barbarian_port_military_4",
         "att_bld_eastern_sassanid_port_military_4", "att_bld_roman_east_port_military_4",
         "att_bld_roman_west_port_military_4")]
-    + [(f"mk_bld_{k}kingdoms_industry_{size}_4", IRON, "iron-blast-furnaces")
-       for k in ("cen", "ibe", "ita", "wes") for size in ("major", "minor")]
-    + [(f"mk_bld_ortkingdoms_industry_{size}_4", GLASS, "glass-mosaics") for size in ("major", "minor")]
-    + [(f"mk_bld_slakingdoms_industry_{size}_4", TIMBER, "timber-carpenters") for size in ("major", "minor")]
+    + [(f"mk_bld_{k}kingdoms_industry_{size}_{n}", IRON, "iron-blast-furnaces")
+       for k in ("cen", "ibe", "ita", "wes") for size in ("major", "minor") for n in (3, 4)]
+    + [(f"mk_bld_ortkingdoms_industry_{size}_{n}", GLASS, "glass-mosaics") for size in ("major", "minor") for n in (3, 4)]
+    + [(f"mk_bld_slakingdoms_industry_{size}_{n}", TIMBER, "timber-carpenters") for size in ("major", "minor")
+       for n in (3, 4)]
 )
 
 
@@ -959,7 +963,7 @@ def _wave2(t: _Tables):
             mapping = dict(zip([f"mk_bld_{k}kingdoms_industry_{size}_{n}" for n in (2, 3, 4)],
                                _wave2_levels("paper", k, size)))
             _wave2_branch(t, "paper", mapping, INDUSTRY_PRODUCTION, False, PAPER_NAMES, PAPER_TEXT, PAPER_ICONS)
-            mills.append(mapping[f"mk_bld_{k}kingdoms_industry_{size}_4"])
+            mills += [mapping[f"mk_bld_{k}kingdoms_industry_{size}_{n}"] for n in (3, 4)]
     # Requirements, MK1212's buildings and the new paper mills (linen rags).
     by_key = {row[0]: row for row in t.get("building_levels")}
     counts = {}
@@ -1139,41 +1143,96 @@ def _scale(rows, prefix, factor):
             r[3], r[4] = round(r[3] * factor, 1), round(r[4] * factor, 1)
 
 
+GW_CLONES = set()   # effects that need a faction-wide twin (a building can hold each effect only once)
+
+
+def _fw(effect):
+    return effect + "_sotr_fw"
+
+
+def _local(rows, key, effect, scope, delta):
+    """Add to the building's own row for this effect, whatever its scope, or add one."""
+    for r in rows:
+        if r[1] == effect:
+            r[3], r[4] = r[3] + delta, r[4] + delta
+            return
+    rows.append([key, effect, scope, float(delta), float(delta), 0.0])
+
+
+def _wide(rows, key, effect, scope, delta):
+    """A faction-wide effect: the same effect twice on one building is not allowed,
+    so a twin effect key is used when the building already has this one."""
+    if any(r[1] == effect for r in rows):
+        GW_CLONES.add(effect)
+        effect = _fw(effect)
+    rows.append([key, effect, scope, float(delta), float(delta), 0.0])
+
+
 def _gw_effects(kind, key, rows):
-    po_local, po_wide = ("att_effect_public_order_base", "province_to_province_own"), \
-        ("att_effect_public_order_base", "province_to_province_own_factionwide")
-    corruption = ("att_effect_building_corruption", "province_to_province_own_factionwide")
+    po, corruption, naval = "att_effect_public_order_base", "att_effect_building_corruption", \
+        "att_effect_force_navy_campaign_recruitment_cost_naval"
     if kind == "temple":
-        _bump(rows, key, *po_local, 2)
+        _local(rows, key, po, "province_to_province_own", 2)
         for r in list(rows):
             if r[1].startswith("att_effect_religion_conversion_") and r[2] == "region_to_region_own":
                 r[3], r[4] = r[3] + 2, r[4] + 2
-                _bump(rows, key, r[1], "region_to_region_own_factionwide", 1)
+                _wide(rows, key, r[1], "region_to_region_own_factionwide", 1)
     elif kind == "university":
         _scale(rows, "att_effect_economy_gdp_culture", 1.5)
-        _bump(rows, key, "att_effect_technology_research_points", "faction_to_faction_own", 8)
+        _local(rows, key, "att_effect_technology_research_points", "faction_to_faction_own", 8)
     elif kind == "arsenal":
-        _bump(rows, key, "att_effect_force_navy_campaign_recruitment_cost_naval", "province_to_province_own", -20)
-        _bump(rows, key, "att_effect_force_navy_campaign_recruitment_cost_naval", "faction_to_province_own", -5)
-        _bump(rows, key, "att_effect_force_navy_campaign_recruitment_points", "building_to_sea_region_own", 1)
+        _local(rows, key, naval, "province_to_province_own", -15)
+        _wide(rows, key, naval, "province_to_province_own_factionwide", -5)
+        _local(rows, key, "att_effect_force_navy_campaign_recruitment_points", "building_to_sea_region_own", 1)
     elif kind == "mint":
-        _bump(rows, key, "att_effect_economy_gdp_mod_commerce_all", "province_to_region_own", 10)
-        _bump(rows, key, "att_effect_economy_gdp_mod_commerce_all", "province_to_region_own_factionwide", 3)
-        _bump(rows, key, *corruption, -3)
+        _local(rows, key, "att_effect_economy_gdp_mod_commerce_all", "province_to_region_own", 10)
+        _wide(rows, key, "att_effect_economy_gdp_mod_commerce_all", "province_to_region_own_factionwide", 3)
+        _local(rows, key, corruption, "province_to_province_own_factionwide", -3)
     elif kind == "bazaar":
         _scale(rows, "att_effect_economy_gdp_trade", 1.5)
-        _bump(rows, key, "att_effect_economy_trade_tariff_mod", "faction_to_faction_own", 5)
+        _local(rows, key, "att_effect_economy_trade_tariff_mod", "faction_to_faction_own", 5)
     elif kind == "palace":
-        _bump(rows, key, *po_local, 4)
-        _bump(rows, key, *corruption, -5)
+        _local(rows, key, po, "province_to_province_own", 4)
+        _wide(rows, key, corruption, "province_to_province_own_factionwide", -5)
+        _wide(rows, key, po, "province_to_province_own_factionwide", 1)
     elif kind == "hospital":
-        _bump(rows, key, "att_effect_sanitation_buildings", "region_to_region_own", 4)
-        _bump(rows, key, "att_effect_force_all_campaign_replenishment_rate", "faction_to_region_own", 2)
+        _local(rows, key, "att_effect_sanitation_buildings", "region_to_region_own", 4)
+        _local(rows, key, "att_effect_force_all_campaign_replenishment_rate", "faction_to_region_own", 2)
     elif kind == "theatre":
-        _bump(rows, key, *po_local, 4)
+        _local(rows, key, po, "province_to_province_own", 4)
         _scale(rows, "att_effect_economy_gdp_culture", 1.5)
-        _bump(rows, key, *po_wide, 1)
+        _wide(rows, key, po, "province_to_province_own_factionwide", 1)
+    seen = set()
+    for r in rows:
+        if r[1] in seen:
+            raise PatchError(f"{SOTR_NAME} {SOTR_VERSION}: {key} would hold {r[1]} twice")
+        seen.add(r[1])
     return rows
+
+
+EFFECT_TWIN_TABLES = {   # table: column holding the effect key
+    "effects": 0, "effect_bonus_value_basic_junction": 0, "effect_bonus_value_religion_junction": 0,
+    "effect_bonus_value_ids_unit_sets": 1,
+}
+
+
+def _clone_effects(t: _Tables):
+    texts = read_loc(t.read("text/db/effects.loc"))
+    for effect in sorted(GW_CLONES):
+        twin = _fw(effect)
+        found = False
+        for table, col in EFFECT_TWIN_TABLES.items():
+            rows = [list(r) for r in t.get(table) if r[col] == effect]
+            for r in rows:
+                r[col] = twin
+            if rows:
+                found = True
+                t.append(table, rows, tuple(range(len(SCHEMAS[table]))), "faction-wide twins")
+        if not found:
+            raise PatchError(f"{SOTR_NAME} {SOTR_VERSION}: no definition found for {effect}")
+        description = texts.get(f"effects_description_{effect}")
+        if description:
+            LOCALISATION[f"effects_description_{twin}"] = description
 
 
 def _great_works(t: _Tables):
@@ -1216,6 +1275,7 @@ def _great_works(t: _Tables):
             if not found:
                 LOCALISATION[prefix + key] = name
             made += 1
+    _clone_effects(t)
     t.note("building_levels", f"[great-works] {made} great-work levels of {len(GREAT_WORKS)} kinds")
     by_key = {r[0]: r for r in t.get("building_levels")}
     for key in PORT_TIMBER:
@@ -1230,34 +1290,44 @@ def _great_works(t: _Tables):
 
 def _great_works_lua() -> bytes:
     entries = ",\n".join(f'  ["{key}"] = "{kind}"' for key, kind in sorted(GREAT_WORK_LEVELS.items()))
-    kinds = ", ".join(f'"{k}"' for k in GREAT_WORKS)
-    return ('''-- State of the Realm v0.3.2: great works, one built per faction.
+    return ('''-- State of the Realm v0.3.3: great works, one built per faction.
 SOTR_GW_LEVELS = {
 ''' + entries + '''
 };
-SOTR_GW_KINDS = { ''' + kinds + ''' };
-SOTR_GW_BUILT = SOTR_GW_BUILT or {};   -- faction|kind -> region of the one it built
-SOTR_GW_SEEN = SOTR_GW_SEEN or {};     -- region|kind -> faction that held it when first seen
-SOTR_GW_RESTRICTED = {};               -- not saved: restrictions are re-applied after a load
+SOTR_GW_PENDING_TURNS = ''' + str(GW_TURNS + 2) + ''';
+SOTR_GW_SEEN = SOTR_GW_SEEN or {};       -- region|kind -> faction that held it when first seen (its builder)
+SOTR_GW_PENDING = SOTR_GW_PENDING or {}; -- faction -> turns left on a great work the player has started
+SOTR_GW_RESTRICTED = {};                 -- not saved: restrictions are re-applied after a load
+SOTR_GW_LOGGED = 0;
 
-local function sotr_gw_restrict(faction_name, kind, on)
-  local state_key = faction_name .. "|" .. kind
-  if SOTR_GW_RESTRICTED[state_key] == on then return end
-  for level, level_kind in pairs(SOTR_GW_LEVELS) do
-    if level_kind == kind then
-      if on then
-        pcall(function() cm:add_event_restricted_building_record_for_faction(level, faction_name) end)
-      else
-        pcall(function() cm:remove_event_restricted_building_record_for_faction(level, faction_name) end)
-      end
-    end
-  end
-  SOTR_GW_RESTRICTED[state_key] = on
+local function sotr_gw_log(text)
+  if SOTR_GW_LOGGED >= 40 then return end
+  SOTR_GW_LOGGED = SOTR_GW_LOGGED + 1
+  pcall(function()
+    local f = io.open("sotr_great_works_log.txt", "a")
+    if f then f:write(text .. "\\n"); f:close() end
+  end)
 end
 
+local function sotr_gw_restrict(faction_name, on)
+  if SOTR_GW_RESTRICTED[faction_name] == on then return end
+  local failed = 0
+  for level, _ in pairs(SOTR_GW_LEVELS) do
+    local ok = pcall(function()
+      if on then cm:add_event_restricted_building_record_for_faction(level, faction_name)
+      else cm:remove_event_restricted_building_record_for_faction(level, faction_name) end
+    end)
+    if not ok then failed = failed + 1 end
+  end
+  if failed > 0 then sotr_gw_log("restriction call failed " .. failed .. " times for " .. faction_name) end
+  SOTR_GW_RESTRICTED[faction_name] = on
+end
+
+-- A faction is blocked while it holds a great work it built itself, or while
+-- the player has one under construction.
 function SotR_Great_Works_Turn(faction)
   local faction_name = faction:name()
-  local held = {}
+  local own = false
   local regions = faction:region_list()
   for i = 0, regions:num_items() - 1 do
     local region = regions:item_at(i)
@@ -1268,58 +1338,92 @@ function SotR_Great_Works_Turn(faction)
         if kind then
           local seen_key = region:name() .. "|" .. kind
           if SOTR_GW_SEEN[seen_key] == nil then SOTR_GW_SEEN[seen_key] = faction_name end
-          held[kind] = held[kind] or {}
-          held[kind][region:name()] = true
+          if SOTR_GW_SEEN[seen_key] == faction_name then own = true end
         end
       end
     end
   end
-  for _, kind in ipairs(SOTR_GW_KINDS) do
-    local built_key = faction_name .. "|" .. kind
-    local built = SOTR_GW_BUILT[built_key]
-    if built and not (held[kind] and held[kind][built]) then built = nil end
-    if built == nil and held[kind] then
-      for region_name, _ in pairs(held[kind]) do
-        if SOTR_GW_SEEN[region_name .. "|" .. kind] == faction_name then built = region_name; break end
-      end
-    end
-    SOTR_GW_BUILT[built_key] = built
-    sotr_gw_restrict(faction_name, kind, built ~= nil)
+  local pending = SOTR_GW_PENDING[faction_name]
+  if own then pending = nil elseif pending then pending = pending - 1; if pending <= 0 then pending = nil end end
+  SOTR_GW_PENDING[faction_name] = pending
+  sotr_gw_restrict(faction_name, own or pending ~= nil)
+end
+
+local function sotr_gw_issued_level(context)
+  local tries = {
+    function() return context:building() end,
+    function() return context:building():name() end,
+    function() return context:building_level() end,
+  }
+  for _, try in ipairs(tries) do
+    local ok, value = pcall(try)
+    if ok and type(value) == "string" and SOTR_GW_LEVELS[value] then return value end
   end
+  return nil
+end
+
+local function sotr_gw_issuing_faction(context)
+  local tries = {
+    function() return context:garrison_residence():faction():name() end,
+    function() return context:faction():name() end,
+    function() return cm:get_local_faction() end,
+  }
+  for _, try in ipairs(tries) do
+    local ok, value = pcall(try)
+    if ok and type(value) == "string" then return value end
+  end
+  return nil
+end
+
+function SotR_Great_Works_Issued(context)
+  local level = sotr_gw_issued_level(context)
+  if not level then return end
+  local faction_name = sotr_gw_issuing_faction(context)
+  sotr_gw_log("great work started: " .. level .. " by " .. tostring(faction_name))
+  if faction_name then
+    SOTR_GW_PENDING[faction_name] = SOTR_GW_PENDING_TURNS
+    sotr_gw_restrict(faction_name, true)
+  end
+end
+
+function SotR_Great_Works_Add_Listeners()
+  cm:add_listener("SotR_GreatWorks_Issued", "BuildingConstructionIssuedByPlayer", true,
+    function(context) pcall(SotR_Great_Works_Issued, context) end, true)
 end
 
 local function sotr_gw_pack(map)
   local parts = {}
-  for k, v in pairs(map) do table.insert(parts, k .. "=" .. v) end
+  for k, v in pairs(map) do table.insert(parts, k .. "=" .. tostring(v)) end
   return table.concat(parts, ";")
 end
 
-local function sotr_gw_unpack(text, map)
-  for k, v in string.gmatch(text, "([^;=]+)=([^;]+)") do map[k] = v end
+local function sotr_gw_unpack(text, map, numeric)
+  for k, v in string.gmatch(text, "([^;=]+)=([^;]+)") do map[k] = numeric and tonumber(v) or v end
 end
 
 cm:register_saving_game_callback(
   function(context)
-    cm:save_value("SOTR_GW_BUILT", sotr_gw_pack(SOTR_GW_BUILT), context)
     cm:save_value("SOTR_GW_SEEN", sotr_gw_pack(SOTR_GW_SEEN), context)
+    cm:save_value("SOTR_GW_PENDING", sotr_gw_pack(SOTR_GW_PENDING), context)
   end
 )
 
 cm:register_loading_game_callback(
   function(context)
-    sotr_gw_unpack(cm:load_value("SOTR_GW_BUILT", "", context), SOTR_GW_BUILT)
-    sotr_gw_unpack(cm:load_value("SOTR_GW_SEEN", "", context), SOTR_GW_SEEN)
+    sotr_gw_unpack(cm:load_value("SOTR_GW_SEEN", "", context), SOTR_GW_SEEN, false)
+    sotr_gw_unpack(cm:load_value("SOTR_GW_PENDING", "", context), SOTR_GW_PENDING, true)
   end
 )
 
-function Add_MK1212_Common_Listeners()''').encode()
+function Add_MK1212_Common_Listeners()
+\tpcall(SotR_Great_Works_Add_Listeners);''').encode()
 
 
 PATCHES = PATCHES + (
     Patch(
         key="great-works",
         path="campaigns/main_attila/common/mk1212_common.lua",
-        description="great works: each faction may build each kind once; captured ones keep working for their owner",
+        description="great works: each faction may build one; captured ones keep working for their owner",
         edits=(
             Edit(b"function Add_MK1212_Common_Listeners()", _great_works_lua()),
             Edit(b"SotR_Drain_Pending_Immortality();",
@@ -1327,6 +1431,29 @@ PATCHES = PATCHES + (
         ),
     ),
 )
+
+
+def _propagate_requirements(t: _Tables):
+    """A good required from tier III on stays required up the chain, so a building
+    cannot skip it by being converted from a sibling branch at a higher tier."""
+    levels = {r[0]: r for r in t.get("building_levels")}
+    after = {}
+    for a, b in t.get("building_upgrades_junction"):
+        after.setdefault(a, []).append(b)
+    changed = 0
+    queue = [k for k, r in levels.items() if r[LEVEL_RESOURCE] and r[2] >= 2 and not k.startswith("sotr_gw_")]
+    while queue:
+        key = queue.pop()
+        good = levels[key][LEVEL_RESOURCE]
+        for nxt in after.get(key, []):
+            row = levels.get(nxt)
+            if row is None or nxt.startswith("sotr_gw_") or row[1] != levels[key][1]:
+                continue
+            if row[LEVEL_RESOURCE] is None:
+                row[LEVEL_RESOURCE] = good
+                changed += 1
+                queue.append(nxt)
+    t.note("building_levels", f"[requirements-up-the-chain] {changed} higher tiers now need the good their lower tier needs")
 
 
 def pack_changes(relative_paths: set[str], read, extra_file=None):
@@ -1351,6 +1478,7 @@ def pack_changes(relative_paths: set[str], read, extra_file=None):
     _wave2(t)
     _chain_variants(t)
     _great_works(t)
+    _propagate_requirements(t)
     t.append("resources", NEW_RESOURCES, label="gold, wool and horses")
     t.append("resources_to_campaign_junctions", [["main_attila", GOLD], ["main_attila", WOOL], ["main_attila", HORSES]], (0, 1),
              "gold, wool and horses")
