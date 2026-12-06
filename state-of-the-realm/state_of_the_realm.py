@@ -16,7 +16,7 @@ import struct
 from dataclasses import dataclass
 
 SOTR_NAME = "State of the Realm"
-SOTR_VERSION = "0.3.8"
+SOTR_VERSION = "0.3.9"
 
 
 class PatchError(RuntimeError):
@@ -327,6 +327,7 @@ def write_loc(entries: dict[str, str]) -> bytes:
 
 # Schemas, decoded from MK1212's own tables and checked by exact byte count.
 SCHEMAS = {
+    "cai_construction_system_building_values": "O" * 10 + "I" * 18 + "O",
     "building_levels": "SSIII" "IS" "IIIIIBBB" "O" "B" "O" "I" "BOS" "BIIB" "BO",
     "resources": "SOSISIB",
     "resources_to_campaign_junctions": "SS",
@@ -603,6 +604,9 @@ def _mint(t: _Tables):
     t.note("building_effects_junction", "[mint] the mint (MK1212's silver tree) no longer produces silver")
 
 
+COPY_SOURCE = {}  # new building level -> the MK1212 level it was copied from
+
+
 def _copy_levels(t: _Tables, mapping: dict, chain=None, effects=None, label="", copy_sets=True):
     """Copy building levels and every row that defines them, renaming keys.
 
@@ -612,6 +616,7 @@ def _copy_levels(t: _Tables, mapping: dict, chain=None, effects=None, label="", 
     next_id = max(row[LEVEL_ID] for row in levels.values()) + 1
     new_levels = []
     for old, new in mapping.items():
+        COPY_SOURCE[new] = COPY_SOURCE.get(old, old)
         if old not in levels:
             raise PatchError(f"{SOTR_NAME} {SOTR_VERSION}: {old} no longer exists in MK1212")
         clone = list(levels[old]); clone[0] = new; clone[LEVEL_ID] = next_id; next_id += 1
@@ -1675,6 +1680,75 @@ def _propagate_requirements(t: _Tables):
     t.note("building_levels", f"[requirements-up-the-chain] {changed} higher tiers now need the good their lower tier needs")
 
 
+
+# --- AI build preferences -------------------------------------------------------
+# The construction AI scores each building level through
+# cai_construction_system_building_values: a row names one level, or a range of
+# levels in one chain, with a score (or a score range across the levels). Every
+# new level gets the score its original has; great works score above their tier
+# IV and carry a per-faction limit of one, so the AI does not queue a second.
+CAI = "cai_construction_system_building_values"
+CAI_START, CAI_END, CAI_SCORE_END, CAI_SCORE = 2, 3, 26, 27
+CAI_FACTION_LIMIT = (10, 11)
+CAI_FACTION_DISCOUNT = (12, 13, 14, 15, 16, 17)
+GW_AI_SCORE = 1.25
+
+
+def _ai_values(t: _Tables):
+    levels = {r[0]: r for r in t.get("building_levels")}
+    rows = t.get(CAI)
+    def score_for(base, row):
+        start, end = row[CAI_START], row[CAI_END]
+        if base == start:
+            return row[CAI_SCORE]
+        if end is None or base not in levels or start not in levels or end not in levels:
+            return None
+        chain = levels[start][1]
+        if levels[base][1] != chain or levels[end][1] != chain:
+            return None
+        i0, i1, i = levels[start][2], levels[end][2], levels[base][2]
+        if not i0 <= i <= i1:
+            return None
+        if base == end or i1 == i0:
+            return row[CAI_SCORE_END] if base == end else row[CAI_SCORE]
+        return round(row[CAI_SCORE] + (row[CAI_SCORE_END] - row[CAI_SCORE]) * (i - i0) / (i1 - i0))
+    named = {r[CAI_START] for r in rows if r[CAI_END] is None}
+    added, missing = [], []
+    for new, base in sorted(COPY_SOURCE.items()):
+        if new in named:
+            continue
+        found = False
+        seen = set()
+        for row in sorted(rows, key=lambda r: r[CAI_END] is not None):
+            score = score_for(base, row)
+            if score is None:
+                continue
+            clone = list(row)
+            clone[0] = clone[1] = None
+            clone[CAI_START], clone[CAI_END] = new, None
+            clone[CAI_SCORE], clone[CAI_SCORE_END] = score, 0
+            key = tuple(clone[c] for c in tuple(range(10)) + (28,))
+            if key in seen:
+                continue
+            seen.add(key)
+            if new.startswith("sotr_gw_"):
+                clone[CAI_SCORE] = round(score * GW_AI_SCORE)
+                for c in CAI_FACTION_LIMIT:
+                    clone[c] = 1
+                for c in CAI_FACTION_DISCOUNT:
+                    clone[c] = 100
+            added.append(clone)
+            found = True
+        if not found:
+            missing.append(new)
+    t.append(CAI, added, tuple(range(10)) + (28,), "AI build preferences")
+    t.note(CAI, f"{len(missing)} new levels had no AI value to copy: {', '.join(missing[:8])}")
+    AI_MISSING[:] = missing
+
+
+AI_MISSING = []
+
+
 def pack_changes(relative_paths: set[str], read, extra_file=None):
     """Database changes for one source pack.
 
@@ -1698,6 +1772,7 @@ def pack_changes(relative_paths: set[str], read, extra_file=None):
     _chain_variants(t)
     _great_works(t)
     _propagate_requirements(t)
+    _ai_values(t)
     t.append("resources", NEW_RESOURCES, label="gold, wool and horses")
     t.append("resources_to_campaign_junctions", [["main_attila", GOLD], ["main_attila", WOOL], ["main_attila", HORSES]], (0, 1),
              "gold, wool and horses")
