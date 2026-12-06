@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.4.0 — 6 December 2026
+
+The goods model, first release.
+
+- Production: each turn the script totals what every faction makes of every good, from its buildings. The amounts come from the game's own tables, written into the script when the launcher builds (720 producing building levels).
+- Consumption: a building that requires a good uses it, 20 a turn at tier III and 40 at tier IV and above; a great work uses 40 of its own good and 40 of the good its tier IV needs. Every settlement uses 5 grain, salt, timber and wine per tier.
+- Imports: a faction short of a good is credited a share of its trading partners' surpluses.
+- Prices: one world price per good, set by world demand over world supply, between half and double its base value, moving at most 10% a turn. Each faction gains or loses the difference between price and base value on its surplus, paid into the treasury each turn.
+- Surplus rule: while the player is short of a good after imports, the buildings that need it are hidden. Great works and goods share one record of hidden buildings, so neither undoes the other.
+- A ledger of the player's goods and the world's prices is written each turn to `~/attila-diag/sotr-check/sotr_goods_ledger.txt`, with a log beside it.
+
 ## 0.3.13 — 6 December 2026
 
 - Four new crops, each a branch off the farm's Wheat Field like cotton and flax (tiers III and IV):

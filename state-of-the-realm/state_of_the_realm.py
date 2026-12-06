@@ -16,7 +16,7 @@ import struct
 from dataclasses import dataclass
 
 SOTR_NAME = "State of the Realm"
-SOTR_VERSION = "0.3.13"
+SOTR_VERSION = "0.4.0"
 
 
 class PatchError(RuntimeError):
@@ -209,6 +209,10 @@ def patches_for(relative_path: str) -> list[Patch]:
     return [patch for patch in PATCHES if patch.path.casefold() == folded]
 
 
+GOODS_PLACEHOLDER = b"--[[SOTR_GOODS_DATA]]"
+GOODS_LUA_DATA = b""  # filled by pack_changes, which the launcher runs before the scripts
+
+
 def apply(relative_path: str, data: bytes) -> tuple[bytes, list[str]]:
     """Apply every State of the Realm patch for this file, all-or-nothing per patch."""
     notes: list[str] = []
@@ -222,6 +226,10 @@ def apply(relative_path: str, data: bytes) -> tuple[bytes, list[str]]:
                 )
         for edit in patch.edits:
             data = data.replace(edit.old, edit.new)
+        if GOODS_PLACEHOLDER in data:
+            if not GOODS_LUA_DATA:
+                raise PatchError(f"{SOTR_NAME} {SOTR_VERSION}: goods data was not built before the scripts")
+            data = data.replace(GOODS_PLACEHOLDER, GOODS_LUA_DATA)
         notes.append(f"{SOTR_NAME} {SOTR_VERSION} [{patch.key}]: {patch.description}")
     return data, notes
 
@@ -1481,15 +1489,13 @@ end
 
 local function sotr_gw_restrict(faction_name, on)
   if SOTR_GW_RESTRICTED[faction_name] == on then return end
-  local failed, first_error, count = 0, nil, 0
-  for level, _ in pairs(SOTR_GW_LEVELS) do
-    count = count + 1
-    local ok, err = sotr_gw_call(level, faction_name, on)
-    if not ok then failed = failed + 1; first_error = first_error or err end
-  end
+  local okh, human = pcall(function() return cm:model():world():faction_by_key(faction_name):is_human() end)
+  local changed, failed, first_error = sotr_block(faction_name, "gw", on and SOTR_GW_LEVELS or nil, okh and human)
   local okl, local_name = pcall(function() return cm:get_local_faction() end)
-  if failed > 0 or (okl and local_name == faction_name) then sotr_gw_log((on and "restrict " or "release ") .. faction_name .. ": " .. (count - failed) .. "/" .. count .. " ok"
-              .. (first_error and (" first error: " .. tostring(first_error)) or "")) end
+  if failed > 0 or (okl and local_name == faction_name) then
+    sotr_gw_log((on and "restrict " or "release ") .. faction_name .. ": " .. changed .. " calls, " .. failed .. " failed"
+                .. (first_error and (" first error: " .. tostring(first_error)) or ""))
+  end
   SOTR_GW_RESTRICTED[faction_name] = on
 end
 
@@ -1744,6 +1750,245 @@ cm:register_loading_game_callback(
   end
 )
 
+-- State of the Realm v0.4.0: the goods model.
+-- Production and building use come from the game's own tables (generated
+-- below); settlements consume staples by tier. Each round the script sums
+-- every faction's balance, estimates imports from trading partners, moves one
+-- world price per good with supply and demand, pays each faction the price
+-- difference on its surplus, and hides from the player buildings that need a
+-- good in deficit.
+--[[SOTR_GOODS_DATA]]
+SOTR_PRICE = SOTR_PRICE or {}
+SOTR_GOODS = {}
+SOTR_GOODS_ROUND = -1
+SOTR_GOODS_LOGGED = 0
+SOTR_GOODS_PAY_FAILED = false
+SOTR_GOODS_NEEDS = {}
+for level, uses in pairs(SOTR_GOODS_USE) do
+  for good, _ in pairs(uses) do
+    SOTR_GOODS_NEEDS[good] = SOTR_GOODS_NEEDS[good] or {}
+    SOTR_GOODS_NEEDS[good][level] = true
+  end
+end
+
+local function sotr_goods_path(name)
+  local ok, user = pcall(os.getenv, "USER")
+  if ok and type(user) == "string" and user ~= "" then
+    return {"/Users/" .. user .. "/attila-diag/sotr-check/" .. name, name}
+  end
+  return {name}
+end
+
+function sotr_goods_log(text)
+  if SOTR_GOODS_LOGGED >= 400 then return end
+  SOTR_GOODS_LOGGED = SOTR_GOODS_LOGGED + 1
+  pcall(function()
+    for _, path in ipairs(sotr_goods_path("sotr_goods_log.txt")) do
+      local f = io.open(path, "a")
+      if f then f:write(os.date("%H:%M:%S ") .. text .. "\\n"); f:close(); return end
+    end
+  end)
+end
+
+local function sotr_goods_write(name, text)
+  pcall(function()
+    for _, path in ipairs(sotr_goods_path(name)) do
+      local f = io.open(path, "w")
+      if f then f:write(text); f:close(); return end
+    end
+  end)
+end
+
+local function sotr_add(t, good, n) t[good] = (t[good] or 0) + n end
+
+-- Every building level a faction could have hidden for any reason, so that
+-- restrictions still held by the game after a load can be released.
+SOTR_BLOCKS = {}    -- faction -> reason -> set of levels
+SOTR_APPLIED = {}   -- faction -> set of levels hidden now (not saved)
+
+function sotr_block(faction_name, reason, levels, human)
+  SOTR_BLOCKS[faction_name] = SOTR_BLOCKS[faction_name] or {}
+  SOTR_BLOCKS[faction_name][reason] = levels
+  local want = {}
+  for _, set in pairs(SOTR_BLOCKS[faction_name]) do
+    for level, _ in pairs(set) do want[level] = true end
+  end
+  local have = SOTR_APPLIED[faction_name]
+  local changed, failed, first_error = 0, 0, nil
+  local function call(level, on)
+    local ok, err = sotr_gw_call(level, faction_name, on)
+    changed = changed + 1
+    if not ok then failed = failed + 1; first_error = first_error or err end
+  end
+  if have == nil then
+    have = {}
+    for level, _ in pairs(SOTR_GW_LEVELS) do if not want[level] then call(level, false) end end
+    if human then
+      for level, _ in pairs(SOTR_GOODS_USE) do
+        if not want[level] and not SOTR_GW_LEVELS[level] then call(level, false) end
+      end
+    end
+  end
+  for level, _ in pairs(want) do if not have[level] then call(level, true) end end
+  for level, _ in pairs(have) do if not want[level] then call(level, false) end end
+  SOTR_APPLIED[faction_name] = want
+  return changed, failed, first_error
+end
+
+local function sotr_goods_faction(faction)
+  local prod, use = {}, {}
+  local regions = faction:region_list()
+  for i = 0, regions:num_items() - 1 do
+    local region = regions:item_at(i)
+    local ok, buildings = pcall(function() return region:garrison_residence():buildings() end)
+    if ok and buildings then
+      for j = 0, buildings:num_items() - 1 do
+        local key = buildings:item_at(j):name()
+        local p = SOTR_GOODS_PROD[key]
+        if p then for good, n in pairs(p) do sotr_add(prod, good, n) end end
+        local u = SOTR_GOODS_USE[key]
+        if u then for good, n in pairs(u) do sotr_add(use, good, n) end end
+        local tier = SOTR_GOODS_TIER[key]
+        if tier and tier > 0 then
+          for _, good in ipairs(SOTR_GOODS_STAPLES) do sotr_add(use, good, SOTR_GOODS_STAPLE_RATE * tier) end
+        end
+      end
+    end
+  end
+  return prod, use
+end
+
+function sotr_goods_world()
+  local list = cm:model():world():faction_list()
+  local factions, names, supply, demand = {}, {}, {}, {}
+  for i = 0, list:num_items() - 1 do
+    local f = list:item_at(i)
+    local ok, alive = pcall(function() return (not f:is_dead()) and f:region_list():num_items() > 0 end)
+    if ok and alive then
+      local prod, use = sotr_goods_faction(f)
+      local bal = {}
+      for good, n in pairs(prod) do bal[good] = n; sotr_add(supply, good, n) end
+      for good, n in pairs(use) do bal[good] = (bal[good] or 0) - n; sotr_add(demand, good, n) end
+      factions[f:name()] = {obj = f, prod = prod, use = use, bal = bal, imp = {}}
+      table.insert(names, f:name())
+    end
+  end
+  local partners = {}
+  for _, n in ipairs(names) do partners[n] = {} end
+  for i = 1, #names do
+    for k = i + 1, #names do
+      local a, b = factions[names[i]].obj, factions[names[k]].obj
+      local ok, yes = pcall(function() return a:is_trading_with(b) end)
+      if ok and yes then
+        table.insert(partners[names[i]], names[k]); table.insert(partners[names[k]], names[i])
+      end
+    end
+  end
+  for n, d in pairs(factions) do
+    for good, b in pairs(d.bal) do
+      if b < 0 then
+        local available = 0
+        for _, p in ipairs(partners[n]) do
+          local pb = factions[p].bal[good] or 0
+          if pb > 0 then available = available + pb / #partners[p] end
+        end
+        d.imp[good] = math.min(-b, math.floor(available))
+      end
+    end
+    d.partners = #partners[n]
+  end
+  for good, base in pairs(SOTR_GOODS_BASE) do
+    local s, dm = supply[good] or 0, demand[good] or 0
+    local ratio = 1
+    if s > 0 and dm > 0 then ratio = math.max(SOTR_PRICE_FLOOR, math.min(SOTR_PRICE_CEILING, dm / s))
+    elseif s > 0 then ratio = SOTR_PRICE_FLOOR
+    elseif dm > 0 then ratio = SOTR_PRICE_CEILING end
+    local target, current = base * ratio, SOTR_PRICE[good] or base
+    local step = current * SOTR_PRICE_STEP
+    if target > current + step then current = current + step
+    elseif target < current - step then current = current - step
+    else current = target end
+    SOTR_PRICE[good] = current
+  end
+  SOTR_GOODS, SOTR_GOODS_SUPPLY, SOTR_GOODS_DEMAND = factions, supply, demand
+end
+
+local function sotr_goods_ledger(faction_name, d, pay, round, short)
+  local goods = {}
+  for good, _ in pairs(SOTR_GOODS_BASE) do
+    if (d.prod[good] or 0) ~= 0 or (d.use[good] or 0) ~= 0 then table.insert(goods, good) end
+  end
+  table.sort(goods)
+  local lines = {string.format("Round %s, %s: %d trading partners; price income this turn %d", tostring(round),
+                               faction_name, d.partners or 0, pay),
+                 string.format("%-18s %7s %7s %7s %8s %7s %7s", "good", "made", "used", "import", "balance", "price", "base")}
+  for _, good in ipairs(goods) do
+    local balance = (d.bal[good] or 0) + (d.imp[good] or 0)
+    table.insert(lines, string.format("%-18s %7d %7d %7d %8d %7.1f %7.1f%s", good, d.prod[good] or 0,
+      d.use[good] or 0, d.imp[good] or 0, balance, SOTR_PRICE[good] or 0, SOTR_GOODS_BASE[good],
+      short[good] and "  DEFICIT: buildings needing it hidden" or ""))
+  end
+  table.insert(lines, "")
+  table.insert(lines, "World supply and demand")
+  local all = {}
+  for good, _ in pairs(SOTR_GOODS_BASE) do table.insert(all, good) end
+  table.sort(all)
+  for _, good in ipairs(all) do
+    table.insert(lines, string.format("%-18s supply %7d demand %7d price %6.1f (base %4.1f)", good,
+      SOTR_GOODS_SUPPLY[good] or 0, SOTR_GOODS_DEMAND[good] or 0, SOTR_PRICE[good] or 0, SOTR_GOODS_BASE[good]))
+  end
+  sotr_goods_write("sotr_goods_ledger.txt", table.concat(lines, "\\n") .. "\\n")
+end
+
+function SotR_Goods_Turn(faction)
+  local okr, round = pcall(function() return cm:model():turn_number() end)
+  if okr and round ~= SOTR_GOODS_ROUND then
+    SOTR_GOODS_ROUND = round
+    local ok, err = pcall(sotr_goods_world)
+    if not ok then sotr_goods_log("world pass failed: " .. tostring(err)) end
+  end
+  local faction_name = faction:name()
+  local d = SOTR_GOODS[faction_name]
+  if not d then return end
+  local pay = 0
+  for good, b in pairs(d.bal) do
+    local base = SOTR_GOODS_BASE[good]
+    if base and b > 0 then pay = pay + ((SOTR_PRICE[good] or base) - base) * b end
+  end
+  pay = math.floor(pay + 0.5)
+  if pay ~= 0 then
+    local ok, err = pcall(function() cm:treasury_mod(faction_name, pay) end)
+    if not ok and not SOTR_GOODS_PAY_FAILED then
+      SOTR_GOODS_PAY_FAILED = true
+      sotr_goods_log("treasury_mod failed: " .. tostring(err))
+    end
+  end
+  local okh, human = pcall(function() return faction:is_human() end)
+  if okh and human then
+    local short, hidden = {}, {}
+    for good, b in pairs(d.bal) do
+      if b + (d.imp[good] or 0) < 0 and SOTR_GOODS_NEEDS[good] then
+        short[good] = true
+        for level, _ in pairs(SOTR_GOODS_NEEDS[good]) do hidden[level] = true end
+      end
+    end
+    local changed, failed, first_error = sotr_block(faction_name, "goods", hidden, true)
+    local count = 0
+    for _ in pairs(hidden) do count = count + 1 end
+    sotr_goods_log(string.format("round %s %s: price income %d, %d buildings hidden for deficits (%d calls, %d failed%s)",
+      tostring(round), faction_name, pay, count, changed, failed, first_error and (": " .. tostring(first_error)) or ""))
+    sotr_goods_ledger(faction_name, d, pay, round, short)
+  end
+end
+
+cm:register_saving_game_callback(
+  function(context) cm:save_value("SOTR_PRICE", sotr_gw_pack(SOTR_PRICE), context) end
+)
+
+cm:register_loading_game_callback(
+  function(context) sotr_gw_unpack(cm:load_value("SOTR_PRICE", "", context), SOTR_PRICE, true) end
+)
+
 function Add_MK1212_Common_Listeners()
 \tpcall(SotR_Great_Works_Add_Listeners);''').encode()
 
@@ -1756,7 +2001,7 @@ PATCHES = PATCHES + (
         edits=(
             Edit(b"function Add_MK1212_Common_Listeners()", _great_works_lua()),
             Edit(b"SotR_Drain_Pending_Immortality();",
-                 b"SotR_Drain_Pending_Immortality(); pcall(SotR_Great_Works_Turn, context:faction());"),
+                 b"SotR_Drain_Pending_Immortality(); pcall(SotR_Great_Works_Turn, context:faction()); pcall(SotR_Goods_Turn, context:faction());"),
         ),
     ),
 )
@@ -1895,6 +2140,72 @@ def _ai_values(t: _Tables):
 AI_MISSING = []
 
 
+
+# --- v0.4.0: the goods model's data ----------------------------------------------
+# The script cannot ask the game how much a building produces, so the tables
+# are written into it: what every level produces, what levels that require a
+# good use of it, and the tier of every settlement's main building.
+GOODS_USE = {2: 20, 3: 40}   # building index (tier III = 2) -> use of its required good; IV and above 40
+GOODS_GREAT_WORK_USE = 40     # of each of its two goods
+GOODS_STAPLES = ("res_mk_grain", "res_att_salt", "res_rom_timber", "res_rom_wine")
+GOODS_STAPLE_RATE = 5         # per settlement tier, per staple
+PRICE_FLOOR, PRICE_CEILING, PRICE_STEP = 0.5, 2.0, 0.1
+
+
+def _lua_table(name, mapping):
+    def value(v):
+        if isinstance(v, dict):
+            return "{" + ",".join(f'["{k}"]={value(x)}' for k, x in sorted(v.items())) + "}"
+        if isinstance(v, float):
+            return repr(round(v, 3))
+        return str(v)
+    return f"{name} = {{\n" + ",\n".join(f'  ["{k}"]={value(v)}' for k, v in sorted(mapping.items())) + "\n}\n"
+
+
+def _goods_data(t: _Tables):
+    global GOODS_LUA_DATA
+    levels = {r[0]: r for r in t.get("building_levels")}
+    produces = {r[0]: r[2] for r in t.get("effect_bonus_value_resource_junction") if r[1] == "production"}
+    base = {r[0]: r[1] for r in t.get("commodities")}
+    prod = {}
+    for r in t.get("building_effects_junction"):
+        if r[1] in produces and r[0] in levels and r[3] > 0:
+            good = produces[r[1]]
+            prod.setdefault(r[0], {})
+            prod[r[0]][good] = prod[r[0]].get(good, 0) + int(round(r[3]))
+    use = {}
+    for key, r in levels.items():
+        good = r[LEVEL_RESOURCE]
+        if not good:
+            continue
+        if key.startswith("sotr_gw_"):
+            entry = {good: GOODS_GREAT_WORK_USE}
+            under = levels.get(COPY_SOURCE.get(key, ""), [None] * 30)[LEVEL_RESOURCE]
+            if under:
+                entry[under] = entry.get(under, 0) + GOODS_GREAT_WORK_USE
+            use[key] = entry
+        else:
+            use[key] = {good: GOODS_USE.get(r[2], 40) if r[2] >= 2 else 20}
+    tier = {}
+    for key, r in levels.items():
+        chain = r[1]
+        if chain.endswith(("_castle", "_town")) or "_city" in chain or chain.endswith("_settlement"):
+            if "ruins" not in key and r[2] > 0:
+                tier[key] = r[2]
+    lua = ("-- generated by State of the Realm from the game's tables\n"
+           + _lua_table("SOTR_GOODS_BASE", {g: float(v) for g, v in base.items()})
+           + _lua_table("SOTR_GOODS_PROD", prod)
+           + _lua_table("SOTR_GOODS_USE", use)
+           + _lua_table("SOTR_GOODS_TIER", tier)
+           + "SOTR_GOODS_STAPLES = {" + ", ".join(f'"{g}"' for g in GOODS_STAPLES) + "}\n"
+           + f"SOTR_GOODS_STAPLE_RATE = {GOODS_STAPLE_RATE}\n"
+           + f"SOTR_PRICE_FLOOR, SOTR_PRICE_CEILING, SOTR_PRICE_STEP = {PRICE_FLOOR}, {PRICE_CEILING}, {PRICE_STEP}\n")
+    GOODS_LUA_DATA = lua.encode()
+    GOODS_SUMMARY.update(produce=len(prod), use=len(use), tiers=len(tier), goods=len(base))
+
+
+GOODS_SUMMARY = {}
+
 def pack_changes(relative_paths: set[str], read, extra_file=None):
     """Database changes for one source pack.
 
@@ -1931,6 +2242,7 @@ def pack_changes(relative_paths: set[str], read, extra_file=None):
                                                       [WOOL_EFFECT, "production", WOOL],
                                                       [HORSES_EFFECT, "production", HORSES]])
     t.append("building_effects_junction", PRODUCTION, (0, 1, 2), "gold, wool and horse production")
+    _goods_data(t)
     edits = t.edits()
     for path, changes in LOC_OVERRIDES.items():
         if path not in relative_paths:
