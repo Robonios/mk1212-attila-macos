@@ -2,7 +2,7 @@
 
 ## 0.3.9 — 6 December 2026
 
-- AI build preferences: every new building now has a value for the construction AI, copied from the building it was made from (for a building inside a scored range, the score at its tier). This covers the Local and Export variants, the crops, paper mills, silver mines and 278 great works: 620 rows in all. Great works score 25% above their tier IV and carry the engine's per-faction limit of one, so the AI should not queue a second copy. Six great works on ATTILA buildings that MK1212's AI has no value for are left without one.
+- AI build preferences: every new building now has a value for the construction AI, copied from the building it was made from (for a building inside a scored range, the score at its tier). This covers the Local and Export variants, the crops, paper mills and silver mines (278 levels), and 114 great works: 620 rows in all. Great works score 25% above their tier IV and carry the engine's per-faction limit of one, so the AI should not queue a second copy. Six great works on ATTILA buildings that MK1212's AI has no value for are left without one.
 
 ## 0.3.8 — 6 December 2026
 
