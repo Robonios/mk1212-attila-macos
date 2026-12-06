@@ -1,8 +1,6 @@
 # MK1212 Campaign Submod — Roadmap
 
-5 December 2026 · Robonios
-
-The live version of this roadmap is a shared Claude doc; this file is a copy kept with the code.
+Dec 5, 2026 · @Robert
 
 ## Scope
 
@@ -48,7 +46,7 @@ Five rules, each learned from what the investigation found the engine will and w
 
 ## Roadmap at a glance
 
-v0.1 Upstream fixes (shipped, 0.1.0) → v0.2 Trade goods (shipped, 0.2.10) → v0.3 Buildings (shipped, 0.3.1) → v0.4 Goods model → v0.5 Slavery → v0.6 Population → v0.7 Merchants → v0.8 Province layer (shared panel built here) → v0.9 Class taxes → v1.0 Governance. Data releases (tables only, which the AI follows natively) come first; script releases use the goods and population model; panel releases use the shared custom UI.
+&#91;embedded content: roadmap · 10 versions\]
 
 The order runs from most certain to least. Data-only releases come first because they are low risk and the AI follows them without any script. The goods model precedes slavery and merchants, which depend on it. The panel framework is built once at v0.8 and reused by every version after it. Three later releases follow v1.0: religion and local traditions (v1.1), AI behaviour and regional events (v1.2), then religious flavour: patron saints, orders and schools (v1.3). This is a working draft: versions will be reordered and split as discussion continues.
 
@@ -58,6 +56,13 @@ v0.1, v0.2 and the first v0.3 releases have shipped. Every release is in the [Gi
 
 | Version | Date | State | What it holds |
 | --- | --- | --- | --- |
+| 0.3.9–0.3.11 | 6 Dec 2026 | In testing | AI build preferences for every new building; honey from monasteries (wax only at the top tier); pig farms slow conversion to Islam and Judaism; names of their own for each chain's branches |
+| 0.3.8 | 6 Dec 2026 | Shipped | Great-work limit confirmed in game: ordering one hides the rest in every province; cancelling lifts the limit, detected from the refund |
+| 0.3.7 | 5 Dec 2026 | Shipped | Great works cost twice the upkeep of the tier IV they replace |
+| 0.3.6 | 5 Dec 2026 | Shipped | Great-work orders read from the construction-panel click; carpet makers need cotton at tiers III and IV |
+| 0.3.4–0.3.5 | 5 Dec 2026 | Shipped | Great Fire Temple of Zoroaster; great-works log written to attila-diag |
+| 0.3.3 | 5 Dec 2026 | Shipped | One great work per faction in all; faction-wide effects fixed; a good required from tier III is required at every higher tier |
+| 0.3.2 | 5 Dec 2026 | Shipped | Eight great works, one built per faction; timber for tier III and IV ports |
 | 0.3.1 | 5 Dec 2026 | Shipped | Export goods in whole tens (90, 100, 110) |
 | 0.3.0 | 5 Dec 2026 | Shipped | Local and Export variants on 12 resource chains and the workshop chains of 11 cultures (314 levels) |
 | 0.2.10 | 5 Dec 2026 | Shipped | Technologies on every new building; cash-crop balance; silver mining off glass regions |
@@ -69,7 +74,7 @@ v0.1, v0.2 and the first v0.3 releases have shipped. Every release is in the [Gi
 | 0.2.0 to 0.2.4 | 4 to 5 Dec 2026 | Shipped | Gold, wool, horses, silver mining, the mint; beeswax, wool and horse requirements |
 | 0.1.0 | 4 Dec 2026 | Shipped | Eight fixes to MK1212's campaign scripts |
 
-Next, in order: great works (0.3.2), AI build preferences for every new building (0.3.3), names of their own for each chain's Local and Export branches in place of the prefixes, then the remaining goods (0.3.x). Every release is checked against the current MK1212 Workshop packs; the last check was the update of 5 December 2026.
+Next, in order: testing of 0.3.9 to 0.3.11, then the remaining goods (0.3.x). Every release is checked against the current MK1212 Workshop packs; the last check was the update of 5 December 2026.
 
 ## v0.1 — Upstream fixes
 
@@ -181,7 +186,7 @@ Each production chain gets two or three variants alongside the current one:
 
 The pattern applies across chains: manufactured goods, silk, candles, wood, stone, wine. Venice, which already gets tariff bonuses and is not built to conquer, should lean to export manufactories. A landlocked conqueror late in the game, trading with few partners, should lean domestic. Early and late campaign optimums differ, which keeps the choice alive.
 
-**As built (0.3.0).** The domestic and export variants are called **Local** and **Export** in game (for example Local Lumber Camp, Export Vintners' Guild), and branch off each chain's first tier beside the existing branch. They cover 12 resource chains (copper, furs, beeswax and candles, iron, glass, stone, olives, wine, salt, silk, timber, sugar) and the workshop chains of 11 cultures. Each copy keeps its original's technologies and resource requirements: a Local Blast Furnace still needs iron and the Blast Furnace technology.
+**As built (0.3.0).** The domestic and export variants were first called **Local** and **Export** in game; since 0.3.11 each branch has names of its own (for example Glass: Bottle Blower, Cup and Bottle Works, Tableware Guild for everyday glass; Glazier, Window Glass Works, Glaziers' Guild for window glass; Glass Engraver, Crystal Glass Workshop, Master Glassmakers' Guild for fine glassware), and branch off each chain's first tier beside the existing branch. They cover 12 resource chains (copper, furs, beeswax and candles, iron, glass, stone, olives, wine, salt, silk, timber, sugar) and the workshop chains of 11 cultures. Each copy keeps its original's technologies and resource requirements: a Local Blast Furnace still needs iron and the Blast Furnace technology.
 
 **Balance rule.** A building's output is its wealth plus its goods at their trade value. Local halves the goods and raises wealth until the total equals the original's: reliable, no extra profit. Export halves the wealth and raises goods until the total is 15% above the original's. The premium pays for vulnerability: goods earn only while exported, and a partner's blockade or a raided route cuts them off from the far end. The 15% is one setting, tuned in play. Since 0.3.1 Export goods are rounded to whole tens, which puts each building's premium between 10% and 22%.
 
@@ -208,7 +213,7 @@ An extra top option at the end of a chain, limited to one per faction, expensive
 
 **Feasibility:** the engine's count limit is one per settlement, not per faction. One per faction needs a small script on `BuildingCompleted` that destroys a duplicate and refunds it. Open, but no listener in the mod uses building completion yet.
 
-Great works are scheduled for 0.3.2, with the `BuildingCompleted` script; AI build preferences for every new building follow in 0.3.3.
+Built in 0.3.2 and 0.3.3: eight great works (Great Cathedral, Church, Mosque or Synagogue; Great University or Madrasah; Royal Arsenal; Royal Exchequer; Fondaco or Grand Bazaar; Royal Palace; Great Hospital or Bimaristan; Royal Theatre), each a tier V on a finished tier IV needing a good nothing below it needs. Each faction builds one great work in all, through `a script run at each faction's turn star`t, which hides every great work once the faction has started or holds its own; captured great works keep working for their new owner. Royal Stud and Great Armoury are held for later. The limit is enforced since 0.3.8: the script reads which great work the player ordered from the construction-panel click, hides every other one with the engine's per-faction building restriction, and lifts the limit again when it sees the refund of a cancelled great work. AI build preferences for every new building follow in 0.3.9.
 
 ## v0.4 — The goods model
 
@@ -351,6 +356,18 @@ Every coastal province gets a coastal estate beside its farm estate, whether or 
 | Pearl fishery | Pearls | Persian Gulf and Red Sea |
 
 Like every estate it is raidable: an enemy army in the province damages it, and a blockade of the province's coast stops it. **Feasibility:** as for farm estates, with a fixed list of which provinces are coastal and which waters they border, kept in the script. Whether an estate's effect bundle can produce a trade good, rather than only food and wealth, is to check; if not, coral, pearls and whale oil come from a small coastal building in the settlement instead.
+
+### Special resource per province
+
+Every province keeps its two farm slots and gains a third: a special resource slot, shown in the province view rather than the settlement. It holds one building, so a province makes one special good, chosen once.
+
+- **Metals and stone stay fixed by geology.** Iron, copper, gold, silver and stone come from the land, as now; mines move out of the settlement into this slot.
+- **Agricultural specials are a choice by zone.** Each region belongs to a crop zone offering two or three options, as Empire's regions did. Indicative zones: Mediterranean (wine, olives or silk), Atlantic and northern (flax, wool or honey), Iberia and the Maghreb (wine, olives or sugar), the Levant and Egypt (cotton, sugar or incense). A province grows olives or wine, never both. The zone list is drafted region by region and reviewed on the map.
+- **Location-specific goods go,** except metals and stone. Many provinces can then turn to the same crop, which is what gives the dynamic prices of v0.4 something to work on.
+- **Wax chain retired.** Once monasteries are province estates (v1.3) and keep bees, the settlement wax chain is removed; wax comes from finished monasteries.
+- **Salt from the coast.** Coastal settlements and coastal estates make a little salt; with internal consumption there is no large surplus. Inland salt stays only where a deep salt mine is historical, and may go later.
+
+**Feasibility:** in Attila the resource slot is already a building slot whose chains are set by data per region, so the choice of two or three is a slot template per zone. Whether MK1212 places mines in the main settlement or the minor towns is to check; the slot must sit where the province view shows it.
 
 ### Raiding damage
 
@@ -541,7 +558,13 @@ Shia factions choose among Twelver (Imami), Ismaili (Nizari, until Alamut falls 
 
 Two ways to deliver these, decided when the release is designed in detail. Orders and schools fit as **branches of the religious tree**, since they are institutions you build; the Khanqah branch is the model. Patron saints fit better as a **province dedication**, chosen once per province in the v0.8 panel and applied as an effect bundle, so a saint shapes a whole province rather than one building. Emergent options unlock by date or by technology.
 
-**Feasibility:** branches are data, as in v0.2 and v0.3. Options limited to one faction need a per-faction restriction, either a script call that restricts building levels for a faction or one chain variant per faction; which one Attila's scripting supports is to check. Province dedications are script plus the v0.8 panel.
+**Feasibility:** branches are data, as in v0.2 and v0.3. Options limited to one faction need a per-faction restriction, which Attila's scripting supports: the per-faction building restriction call, proven by the great-work limit in 0.3.8. Province dedications are script plus the v0.8 panel.
+
+### Monasteries move to the province
+
+Monasteries and nunneries belong in the countryside, so the abbey line leaves the settlement and becomes a province estate (v0.8), where the order chosen above runs it. The settlement keeps two religious lines: the cathedral line, and the military orders, which need a town's centralisation. A province can then hold both, so conversion power in a province rises well above the base game's.
+
+**Balance:** to keep religion a live problem, unrest from a non-state religion rises in step. Factions convert faster, but a province that is not yet converted is harder to hold. The size of both changes is set together, in play.
 
 ## Extras (after v1.3)
 
