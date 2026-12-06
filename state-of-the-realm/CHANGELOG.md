@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.10 — 6 December 2026
+
+- Christian monasteries (Catholic, Irish, Orthodox, Eastern, Bogomil and Cathar) make a little wax instead of wine: 10, 15 and 20 by tier, where they made 20, 35 and 50 wine. Wine no longer comes from any Christian land whatever its climate.
+- Pig farms (Western, Central European, Slavic and Orthodox cultures, and ATTILA's own pig farm) give -1 conversion to Sunni, Shia and Ibadi Islam and to Judaism in their region, at tiers II to IV.
+
 ## 0.3.9 — 6 December 2026
 
 - AI build preferences: every new building now has a value for the construction AI, copied from the building it was made from (for a building inside a scored range, the score at its tier). This covers the Local and Export variants, the crops, paper mills and silver mines (278 levels), and 114 great works: 620 rows in all. Great works score 25% above their tier IV and carry the engine's per-faction limit of one, so the AI should not queue a second copy. Six great works on ATTILA buildings that MK1212's AI has no value for are left without one.

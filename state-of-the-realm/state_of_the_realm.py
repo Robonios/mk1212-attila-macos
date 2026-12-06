@@ -16,7 +16,7 @@ import struct
 from dataclasses import dataclass
 
 SOTR_NAME = "State of the Realm"
-SOTR_VERSION = "0.3.9"
+SOTR_VERSION = "0.3.10"
 
 
 class PatchError(RuntimeError):
@@ -1681,6 +1681,43 @@ def _propagate_requirements(t: _Tables):
 
 
 
+# --- v0.3.10: monasteries make wax, not wine; pig farms and conversion -------
+# Every Christian monastery made wine, so wine came from anywhere a Christian
+# faction ruled, whatever the climate. They now make a little wax (beeswax and
+# honey) instead. Pig farms in Christian lands slow conversion to Islam and Judaism.
+WINE_EFFECT, WAX_EFFECT = "att_effect_region_resource_wine_production", "att_effect_region_resource_gem_production"
+MONASTERY_WAX = {20.0: 10.0, 35.0: 15.0, 50.0: 20.0}
+PIG_LEVELS = tuple(f"mk_bld_{k}kingdoms_agriculture_pigs_{n}" for k in ("wes", "cen", "sla", "ort") for n in (2, 3, 4)) + tuple(
+    f"att_bld_all_livestock_pigs_{n}" for n in (2, 3, 4))
+PIG_CONVERSION = ("att_effect_religion_conversion_semitic_paganism", "mk_effect_religion_conversion_shia_islam",
+                  "mk_effect_religion_conversion_ibadi_islam", "att_effect_religion_conversion_judaism")
+
+
+def _monastery_wax(t: _Tables):
+    fx = t.get("building_effects_junction")
+    has_wax = {r[0] for r in fx if r[1] == WAX_EFFECT}
+    changed = 0
+    for r in fx:
+        if r[1] == WINE_EFFECT and ("monast" in r[0] or "monest" in r[0]) and "religion" in r[0]:
+            if r[0] in has_wax or r[3] not in MONASTERY_WAX:
+                raise PatchError(f"{SOTR_NAME} {SOTR_VERSION}: {r[0]} no longer makes wine as expected")
+            r[1] = WAX_EFFECT
+            r[3] = MONASTERY_WAX[r[3]]; r[4] = round(r[3] / 2)
+            changed += 1
+    if changed < 30:
+        raise PatchError(f"{SOTR_NAME} {SOTR_VERSION}: only {changed} monastery levels make wine; MK1212 changed them")
+    t.note("building_effects_junction", f"[monastery-wax] {changed} monastery levels make wax instead of wine")
+
+
+def _pig_conversion(t: _Tables):
+    levels = {r[0] for r in t.get("building_levels")}
+    missing = [k for k in PIG_LEVELS if k not in levels]
+    if missing:
+        raise PatchError(f"{SOTR_NAME} {SOTR_VERSION}: {missing[0]} no longer exists in MK1212")
+    rows = [[k, e, "region_to_region_own", -1.0, -1.0, -1.0] for k in PIG_LEVELS for e in PIG_CONVERSION]
+    t.append("building_effects_junction", rows, (0, 1, 2), "pig farms slow conversion to Islam and Judaism")
+
+
 # --- AI build preferences -------------------------------------------------------
 # The construction AI scores each building level through
 # cai_construction_system_building_values: a row names one level, or a range of
@@ -1772,6 +1809,8 @@ def pack_changes(relative_paths: set[str], read, extra_file=None):
     _chain_variants(t)
     _great_works(t)
     _propagate_requirements(t)
+    _monastery_wax(t)
+    _pig_conversion(t)
     _ai_values(t)
     t.append("resources", NEW_RESOURCES, label="gold, wool and horses")
     t.append("resources_to_campaign_junctions", [["main_attila", GOLD], ["main_attila", WOOL], ["main_attila", HORSES]], (0, 1),
