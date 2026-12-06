@@ -16,7 +16,7 @@ import struct
 from dataclasses import dataclass
 
 SOTR_NAME = "State of the Realm"
-SOTR_VERSION = "0.3.7"
+SOTR_VERSION = "0.3.8"
 
 
 class PatchError(RuntimeError):
@@ -1294,7 +1294,7 @@ def _great_works(t: _Tables):
 
 def _great_works_lua() -> bytes:
     entries = ",\n".join(f'  ["{key}"] = "{kind}"' for key, kind in sorted(GREAT_WORK_LEVELS.items()))
-    return ('''-- State of the Realm v0.3.7: great works, one built per faction.
+    return ('''-- State of the Realm v0.3.8: great works, one built per faction.
 SOTR_GW_LEVELS = {
 ''' + entries + '''
 };
@@ -1523,23 +1523,34 @@ local function sotr_gw_treasury(faction_name)
   return nil
 end
 
--- Cancelling a construction fires no event, but it refunds the cost. After each
--- click while the player has a great work pending, look for that refund.
+SOTR_GW_BASE = {}        -- faction -> lowest treasury since it paid for its pending great work
+
+-- Cancelling a construction fires no event, but it refunds the cost. While a
+-- great work is pending, compare the treasury with the lowest it has been since
+-- paying: a rise of the whole cost is the refund.
+local function sotr_gw_check_refund(faction_name, label)
+  local paid, base = SOTR_GW_PAID[faction_name], SOTR_GW_BASE[faction_name]
+  local now = sotr_gw_treasury(faction_name)
+  if not paid or not now then return end
+  if not base or now < base then SOTR_GW_BASE[faction_name] = now; return end
+  if now - base >= paid * 0.95 then
+    sotr_gw_log("great work cancelled by " .. faction_name .. " (refund " .. (now - base) .. ", seen on " .. label .. "); limit lifted")
+    SOTR_GW_PENDING[faction_name] = nil
+    SOTR_GW_PAID[faction_name] = nil
+    SOTR_GW_BASE[faction_name] = nil
+    SOTR_GW_RESTRICTED[faction_name] = nil
+    sotr_gw_restrict(faction_name, false)
+  end
+end
+
 local function sotr_gw_watch_cancel(faction_name)
-  local paid = SOTR_GW_PAID[faction_name]
-  local before = sotr_gw_treasury(faction_name)
-  if not paid or not before then return end
-  pcall(function()
-    cm:callback(function()
-      local after = sotr_gw_treasury(faction_name)
-      if after and SOTR_GW_PAID[faction_name] and after - before >= paid * 0.95 then
-        sotr_gw_log("great work cancelled by " .. faction_name .. " (refund " .. (after - before) .. "); limit lifted")
-        SOTR_GW_PENDING[faction_name] = nil
-        SOTR_GW_PAID[faction_name] = nil
-        sotr_gw_restrict(faction_name, false)
-      end
-    end, 0.3)
-  end)
+  sotr_gw_check_refund(faction_name, "click")
+  pcall(function() cm:callback(function() pcall(sotr_gw_check_refund, faction_name, "callback") end, 0.5) end)
+end
+
+function SotR_Great_Works_Turn_End(context)
+  local faction_name = context:faction():name()
+  if SOTR_GW_PENDING[faction_name] then sotr_gw_check_refund(faction_name, "turn end") end
 end
 
 function SotR_Great_Works_Clicked(context)
@@ -1569,6 +1580,7 @@ function SotR_Great_Works_Issued(context, label)
     if now and SOTR_GW_CLICK_TREASURY and SOTR_GW_CLICK_TREASURY > now then
       SOTR_GW_PAID[faction_name] = SOTR_GW_CLICK_TREASURY - now
     end
+    SOTR_GW_BASE[faction_name] = now
     sotr_gw_log("paid " .. tostring(SOTR_GW_PAID[faction_name]))
     SOTR_GW_RESTRICTED[faction_name] = nil
     sotr_gw_restrict(faction_name, true)
@@ -1576,11 +1588,16 @@ function SotR_Great_Works_Issued(context, label)
 end
 
 function SotR_Great_Works_Add_Listeners()
-  sotr_gw_log("great works script loaded (v0.3.7); " .. #sotr_gw_interfaces() .. " game interfaces found")
+  sotr_gw_log("great works script loaded (v0.3.8); " .. #sotr_gw_interfaces() .. " game interfaces found")
   local events = {
     {"BuildingConstructionIssuedByPlayer", function(context) pcall(SotR_Great_Works_Issued, context, "BuildingConstructionIssuedByPlayer") end},
     {"ComponentLClickUp", function(context) pcall(SotR_Great_Works_Clicked, context) end},
     {"ComponentLClickDown", function(context) pcall(SotR_Great_Works_Clicked, context) end},
+    {"FactionTurnEnd", function(context) pcall(SotR_Great_Works_Turn_End, context) end},
+    {"ComponentMouseOn", function(context)
+      local okl, local_name = pcall(function() return cm:get_local_faction() end)
+      if okl and SOTR_GW_PENDING[local_name] then pcall(sotr_gw_check_refund, local_name, "mouse") end
+    end},
     {"FirstTickAfterWorldCreated", function(context) pcall(sotr_gw_self_test) end},
   }
   for _, e in ipairs(events) do
@@ -1604,6 +1621,7 @@ cm:register_saving_game_callback(
     cm:save_value("SOTR_GW_SEEN", sotr_gw_pack(SOTR_GW_SEEN), context)
     cm:save_value("SOTR_GW_PENDING", sotr_gw_pack(SOTR_GW_PENDING), context)
     cm:save_value("SOTR_GW_PAID", sotr_gw_pack(SOTR_GW_PAID), context)
+    cm:save_value("SOTR_GW_BASE", sotr_gw_pack(SOTR_GW_BASE), context)
   end
 )
 
@@ -1612,6 +1630,7 @@ cm:register_loading_game_callback(
     sotr_gw_unpack(cm:load_value("SOTR_GW_SEEN", "", context), SOTR_GW_SEEN, false)
     sotr_gw_unpack(cm:load_value("SOTR_GW_PENDING", "", context), SOTR_GW_PENDING, true)
     sotr_gw_unpack(cm:load_value("SOTR_GW_PAID", "", context), SOTR_GW_PAID, true)
+    sotr_gw_unpack(cm:load_value("SOTR_GW_BASE", "", context), SOTR_GW_BASE, true)
   end
 )
 

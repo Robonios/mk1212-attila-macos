@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.8 — 6 December 2026
+
+- Great-work limit: in 0.3.7 the refund check ran too early or not at all, so cancelling left the limit in place. The script now remembers the treasury after paying (lowered whenever money is spent) and checks for the refund on every click, every mouse-over and at the end of the player's turn.
+
 ## 0.3.7 — 5 December 2026
 
 - Great-work limit: cancelling a great work now lifts the limit again. The game fires no event on cancelling, so the script records what the great work cost when it was ordered and lifts the limit when that sum is refunded after a click. Merely clicking the queued great work changes nothing. The recorded cost is kept in the save.
