@@ -16,7 +16,7 @@ import struct
 from dataclasses import dataclass
 
 SOTR_NAME = "State of the Realm"
-SOTR_VERSION = "0.4.1"
+SOTR_VERSION = "0.4.2"
 
 
 class PatchError(RuntimeError):
@@ -1836,7 +1836,7 @@ function sotr_block(faction_name, reason, levels, human)
 end
 
 local function sotr_goods_faction(faction)
-  local prod, use = {}, {}
+  local prod, use, staples = {}, {}, {}
   local regions = faction:region_list()
   for i = 0, regions:num_items() - 1 do
     local region = regions:item_at(i)
@@ -1850,12 +1850,12 @@ local function sotr_goods_faction(faction)
         if u then for good, n in pairs(u) do sotr_add(use, good, n) end end
         local tier = SOTR_GOODS_TIER[key]
         if tier and tier > 0 then
-          for _, good in ipairs(SOTR_GOODS_STAPLES) do sotr_add(use, good, SOTR_GOODS_STAPLE_RATE * tier) end
+          for _, good in ipairs(SOTR_GOODS_STAPLES) do sotr_add(staples, good, SOTR_GOODS_STAPLE_RATE * tier) end
         end
       end
     end
   end
-  return prod, use
+  return prod, use, staples
 end
 
 function sotr_goods_world()
@@ -1865,11 +1865,14 @@ function sotr_goods_world()
     local f = list:item_at(i)
     local ok, alive = pcall(function() return (not f:is_dead()) and f:region_list():num_items() > 0 end)
     if ok and alive then
-      local prod, use = sotr_goods_faction(f)
+      local prod, use, staples = sotr_goods_faction(f)
       local bal = {}
       for good, n in pairs(prod) do bal[good] = n; sotr_add(supply, good, n) end
       for good, n in pairs(use) do bal[good] = (bal[good] or 0) - n; sotr_add(demand, good, n) end
-      factions[f:name()] = {obj = f, prod = prod, use = use, bal = bal, imp = {}}
+      -- Until the province layer spreads timber and salt, settlements' staples
+      -- move world prices only; they do not count against the faction's balance.
+      for good, n in pairs(staples) do sotr_add(demand, good, n) end
+      factions[f:name()] = {obj = f, prod = prod, use = use, staples = staples, bal = bal, imp = {}}
       table.insert(names, f:name())
     end
   end
@@ -1916,16 +1919,16 @@ end
 local function sotr_goods_ledger(faction_name, d, pay, round, short)
   local goods = {}
   for good, _ in pairs(SOTR_GOODS_BASE) do
-    if (d.prod[good] or 0) ~= 0 or (d.use[good] or 0) ~= 0 then table.insert(goods, good) end
+    if (d.prod[good] or 0) ~= 0 or (d.use[good] or 0) ~= 0 or (d.staples[good] or 0) ~= 0 then table.insert(goods, good) end
   end
   table.sort(goods)
   local lines = {string.format("Round %s, %s: %d trading partners; price income this turn %d", tostring(round),
                                faction_name, d.partners or 0, pay),
-                 string.format("%-18s %7s %7s %7s %8s %7s %7s", "good", "made", "used", "import", "balance", "price", "base")}
+                 string.format("%-18s %7s %7s %7s %8s %7s %7s %11s", "good", "made", "used", "import", "balance", "price", "base", "settlements")}
   for _, good in ipairs(goods) do
     local balance = (d.bal[good] or 0) + (d.imp[good] or 0)
-    table.insert(lines, string.format("%-18s %7d %7d %7d %8d %7.1f %7.1f%s", good, d.prod[good] or 0,
-      d.use[good] or 0, d.imp[good] or 0, balance, SOTR_PRICE[good] or 0, SOTR_GOODS_BASE[good],
+    table.insert(lines, string.format("%-18s %7d %7d %7d %8d %7.1f %7.1f %11d%s", good, d.prod[good] or 0,
+      d.use[good] or 0, d.imp[good] or 0, balance, SOTR_PRICE[good] or 0, SOTR_GOODS_BASE[good], d.staples[good] or 0,
       short[good] and "  DEFICIT: buildings needing it hidden" or ""))
   end
   table.insert(lines, "")

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.2 — 6 December 2026
+
+- Settlements' grain, salt and timber now count only toward world demand, moving prices, and no longer against the faction's own balance. Timber and salt are still rare on the map, and many factions start without grain or timber, so counting them would have left most factions in permanent deficit and hidden their buildings. They will count against the faction once the province layer spreads these goods. The ledger shows settlements' needs in a column of their own.
+
 ## 0.4.1 — 6 December 2026
 
 - Settlements no longer consume wine: Muslim factions do not drink it and can grow little of it, so a wine staple would have weighed on them unfairly. Settlements consume grain, salt and timber, 5 each per tier. Wine is used only by buildings that need it, such as finished monasteries.
