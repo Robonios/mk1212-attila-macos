@@ -56,7 +56,7 @@ v0.1, v0.2 and the first v0.3 releases have shipped. Every release is in the [Gi
 
 | Version | Date | State | What it holds |
 | --- | --- | --- | --- |
-| 0.3.9–0.3.11 | 6 Dec 2026 | In testing | AI build preferences for every new building; honey from monasteries (wax only at the top tier); pig farms slow conversion to Islam and Judaism; names of their own for each chain's branches |
+| 0.3.9–0.3.13 | 6 Dec 2026 | In testing | AI build preferences for every new building; honey from monasteries (wax only at the top tier); pig farms slow conversion to Islam and Judaism; names of their own for each chain's branches; finished monasteries need wine; hemp, rice, saffron and dates |
 | 0.3.8 | 6 Dec 2026 | Shipped | Great-work limit confirmed in game: ordering one hides the rest in every province; cancelling lifts the limit, detected from the refund |
 | 0.3.7 | 5 Dec 2026 | Shipped | Great works cost twice the upkeep of the tier IV they replace |
 | 0.3.6 | 5 Dec 2026 | Shipped | Great-work orders read from the construction-panel click; carpet makers need cotton at tiers III and IV |
@@ -74,7 +74,7 @@ v0.1, v0.2 and the first v0.3 releases have shipped. Every release is in the [Gi
 | 0.2.0 to 0.2.4 | 4 to 5 Dec 2026 | Shipped | Gold, wool, horses, silver mining, the mint; beeswax, wool and horse requirements |
 | 0.1.0 | 4 Dec 2026 | Shipped | Eight fixes to MK1212's campaign scripts |
 
-Next, in order: testing of 0.3.9 to 0.3.11, then the remaining goods (0.3.x). Every release is checked against the current MK1212 Workshop packs; the last check was the update of 5 December 2026.
+Next, in order: testing of 0.3.9 to 0.3.13, then the remaining goods (0.3.x). Every release is checked against the current MK1212 Workshop packs; the last check was the update of 5 December 2026.
 
 ## v0.1 — Upstream fixes
 
@@ -361,7 +361,7 @@ Like every estate it is raidable: an enemy army in the province damages it, and 
 
 Every province keeps its two farm slots and gains a third: a special resource slot, shown in the province view rather than the settlement. It holds one building, so a province makes one special good, chosen once.
 
-- **Metals and stone stay fixed by geology.** Iron, copper, gold, silver and stone come from the land, as now; mines move out of the settlement into this slot.
+- **Metals and stone stay fixed by geology.** Iron, copper, gold, silver and stone come from the land, as now; mines move out of the settlement into this slot. Timber belongs here too: not a mine, but logging is a special-slot option in forested regions.
 - **Agricultural specials are a choice by zone.** Each region belongs to a crop zone offering two or three options, as Empire's regions did. Indicative zones: Mediterranean (wine, olives or silk), Atlantic and northern (flax, wool or honey), Iberia and the Maghreb (wine, olives or sugar), the Levant and Egypt (cotton, sugar or incense). A province grows olives or wine, never both. The zone list is drafted region by region and reviewed on the map.
 - **Location-specific goods go,** except metals and stone. Many provinces can then turn to the same crop, which is what gives the dynamic prices of v0.4 something to work on.
 - **Wax chain retired.** Once monasteries are province estates (v1.3) and keep bees, the settlement wax chain is removed; wax comes from finished monasteries.
