@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.3.13 — 6 December 2026
+
+- Four new crops, each a branch off the farm's Wheat Field like cotton and flax (tiers III and IV):
+  - Hemp (trade value 6): Western, Central European, Slavic and Italian farms; 40 and 60.
+  - Rice (6): Iberian, Arab, Eastern and Moorish farms; 20 and 30, keeping three quarters of the field's food.
+  - Saffron (24): Iberian, Arab and Eastern farms; 10 and 15.
+  - Dates (8): African, Arab and Moorish farms; 20 and 30, keeping 60% of the field's food.
+
+## 0.3.12 — 6 December 2026
+
+- Finished monasteries (Catholic, Irish, Orthodox, Eastern, Bogomil and Cathar) need wine instead of wax, for the daily Mass. They make wax themselves, and will be its only source once the wax chain is retired, so a wax requirement would have locked them.
+
 ## 0.3.11 — 6 December 2026
 
 - New good: Honey (trade value 6). Christian monasteries now keep bees instead of making wine or wax at every tier: 10 honey at their first producing tier, 20 at the next, and 20 honey plus 10 wax at the top. Wax stays scarce, since only finished monasteries make it. This replaces the 0.3.10 wax amounts.

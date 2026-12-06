@@ -16,7 +16,7 @@ import struct
 from dataclasses import dataclass
 
 SOTR_NAME = "State of the Realm"
-SOTR_VERSION = "0.3.11"
+SOTR_VERSION = "0.3.13"
 
 
 class PatchError(RuntimeError):
@@ -392,18 +392,22 @@ COMMODITIES = [[GOLD, 28.0, 1.0], [WOOL, 8.0, 1.0], [HORSES, 12.0, 1.0]]  # silv
 GREAT_CHRISTIAN_BUILDINGS = (
     "att_bld_eos_religion_east_church_major_4",
     "att_bld_eos_religion_east_church_major_faction_4",
-    "att_bld_religion_catholic_irish_major_monestary_4",
     "att_bld_religion_catholic_major_church_4",
-    "att_bld_religion_catholic_major_monestary_4",
     "att_bld_religion_orthodox_major_church_4",
     "att_bld_religion_orthodox_major_ikon_4",
-    "att_bld_religion_orthodox_major_monestary_4",
     "mk_bld_religion_bogomilism_major_church_4",
-    "mk_bld_religion_bogomilism_major_monastery_4",
     "mk_bld_religion_cathar_major_church_4",
-    "mk_bld_religion_cathar_major_monastery_4",
     "mk_bld_religion_eastern_major_church_3",
     "mk_bld_religion_eastern_major_ikon_3",
+)
+# Finished monasteries need wine, for the daily Mass, not wax: they make the wax
+# themselves, and will be its only source once the wax chain is retired.
+MONASTERY_TOPS = (
+    "att_bld_religion_catholic_irish_major_monestary_4",
+    "att_bld_religion_catholic_major_monestary_4",
+    "att_bld_religion_orthodox_major_monestary_4",
+    "mk_bld_religion_bogomilism_major_monastery_4",
+    "mk_bld_religion_cathar_major_monastery_4",
     "mk_bld_religion_eastern_major_monastery_3",
 )
 CARPET_MAKERS = tuple(f"mk_bld_{k}kingdoms_industry_{size}_4"
@@ -417,6 +421,7 @@ ORDER_LEVELS = {size: [f"att_bld_religion_catholic_{size}_order_{n}" for n in (1
 ORDER_CASTLES = tuple(levels[-1] for levels in ORDER_LEVELS.values()) + tuple(
     f"att_bld_religion_catholic_{size}_order_to_3" for size in ("major", "minor"))
 REQUIREMENTS = ([(key, BEESWAX, "beeswax-churches") for key in GREAT_CHRISTIAN_BUILDINGS]
+                + [(key, "res_rom_wine", "wine-monasteries") for key in MONASTERY_TOPS]
                 + [(key, HORSES, "horses-barracks") for key in ROYAL_BARRACKS]
                 + [(key, HORSES, "horses-order-castles") for key in ORDER_CASTLES]
                 + [(key, "res_sotr_cotton", "cotton-carpets") for key in CARPET_MAKERS]  # tier III needs cotton too
@@ -852,6 +857,19 @@ WAVE2 = {
     "honey": ("Honey", "jars", (40, 600), 6.0, "The sweetness of the cloister, before sugar reached the North.",
               "Honey sweetened the medieval table wherever sugar was too dear, and fermented into mead. Monasteries "
               "kept bees for both honey and the wax of their altar candles."),
+    "hemp": ("Hemp", "bales", (40, 600), 6.0, "Rope, sailcloth and sacking.",
+             "Hemp was grown across Europe for its tough fibre. Every ship needed miles of hemp rope, and the "
+             "ropewalks of the ports bought all the countryside could grow."),
+    "rice": ("Rice", "sacks", (40, 600), 6.0, "A grain of the irrigated south.",
+             "Rice came west with the Arabs, to the irrigated huertas of Valencia and Murcia, the Nile and the "
+             "rivers of Iraq and Persia. Christian Europe bought it as a costly import for the sick and the rich."),
+    "saffron": ("Saffron", "pouches", (80, 600), 24.0, "Worth more than its weight in silver.",
+                "Saffron, the dried stigmas of a crocus, was picked by hand, flower by flower. Grown in Persia, "
+                "al-Andalus and later Aragon and Tuscany, it coloured and flavoured the food of the rich and "
+                "dyed cloth gold."),
+    "dates": ("Dates", "baskets", (50, 600), 8.0, "Food of the oasis and the caravan.",
+              "The date palm fed the oases of the Sahara, Arabia and Iraq. Dried dates kept for months and "
+              "travelled with every caravan."),
 }
 WAVE2_KEY = {good: f"res_sotr_{good}" for good in WAVE2}
 WAVE2_EFFECT = {good: f"sotr_effect_region_resource_{good}_production" for good in WAVE2}
@@ -869,6 +887,14 @@ CROPS = {
              "Flax, retted and spun into linen."),
     "incense": (("ara", "afr"), ("Incense Garden", "Great Incense Garden"),
                 "Frankincense and myrrh, tapped from the trees."),
+    "hemp": (("wes", "cen", "sla", "ita"), ("Hemp Field", "Great Hemp Field"),
+             "Hemp, retted and broken for rope and sailcloth."),
+    "rice": (("ibe", "ara", "eas", "moo"), ("Rice Paddy", "Irrigated Rice Fields"),
+             "Rice, grown in flooded, irrigated fields."),
+    "saffron": (("ibe", "ara", "eas"), ("Saffron Field", "Great Saffron Field"),
+                "Saffron, picked by hand from the crocus."),
+    "dates": (("afr", "ara", "moo"), ("Date Grove", "Great Date Palm Grove"),
+              "Dates, from the palm groves of the oases."),
 }
 # Paper-mill branch on the workshop chains (copied from the workshop itself).
 PAPER_CULTURES = ("wes", "cen", "ibe", "ita", "ara", "eas", "moo")
@@ -910,15 +936,20 @@ def _wave2_levels(good, culture, size=None):
 
 # Cash crops are grown for money, not food: share of a wheat field's food kept,
 # and its farm wealth raised by half.
-CROP_FOOD = {"flax": 0.3, "cotton": 0.15, "incense": 0.1}
-CROP_WEALTH = 1.5
+CROP_FOOD = {"flax": 0.3, "cotton": 0.15, "incense": 0.1, "hemp": 0.3, "rice": 0.75, "saffron": 0.1, "dates": 0.6}
+# Share of the standard crop output (20 per tier above I): saffron is precious
+# and picked by hand; rice and dates are mostly eaten where they grow.
+CROP_AMOUNT = {"saffron": 0.25, "rice": 0.5, "dates": 0.5}
+# Food crops (rice, dates) keep most of the food, so their wealth rises less.
+CROP_WEALTH = {"flax": 1.5, "cotton": 1.5, "incense": 1.5, "hemp": 1.5, "rice": 1.1, "saffron": 1.5, "dates": 1.2}
 
 
 def _wave2_branch(t: _Tables, good, mapping, drop_effect, halve_food, names, text, icons=None):
     production = {}
     for old, new in mapping.items():
+        amount = CROP_AMOUNT.get(good, 1.0)
         production[new] = [new, WAVE2_EFFECT[good], "building_to_building_own",
-                           *[float(v) for v in (20 * (int(new[-1]) - 1), 5 * (int(new[-1]) - 1), 0)]]
+                           *[float(round(v * amount)) for v in (20 * (int(new[-1]) - 1), 5 * (int(new[-1]) - 1), 0)]]
 
     def effects(row):
         if row[1] == drop_effect:
@@ -926,7 +957,7 @@ def _wave2_branch(t: _Tables, good, mapping, drop_effect, halve_food, names, tex
         if halve_food and row[1].startswith("att_effect_food_production"):
             row[3], row[4] = round(row[3] * CROP_FOOD[good]), round(row[4] * CROP_FOOD[good])
         elif halve_food and row[1].startswith("att_effect_economy_gdp"):
-            row[3], row[4] = row[3] * CROP_WEALTH, row[4] * CROP_WEALTH
+            row[3], row[4] = float(round(row[3] * CROP_WEALTH[good])), float(round(row[4] * CROP_WEALTH[good]))
         return row
 
     variants = _copy_levels(t, mapping, effects=effects, label=f"{good} branch", copy_sets=False)
