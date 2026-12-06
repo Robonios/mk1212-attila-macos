@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.11 — 6 December 2026
+
+- New good: Honey (trade value 6). Christian monasteries now keep bees instead of making wine or wax at every tier: 10 honey at their first producing tier, 20 at the next, and 20 honey plus 10 wax at the top. Wax stays scarce, since only finished monasteries make it. This replaces the 0.3.10 wax amounts.
+- The Local and Export branches have names of their own in place of the prefixes, by chain (tiers II, III, IV): for example Glass has Bottle Blower, Cup and Bottle Works, Tableware Guild (Local) and Glass Engraver, Crystal Glass Workshop, Master Glassmakers' Guild (Export). Glass's and Timber's own branches are renamed too: Glazier, Window Glass Works, Glaziers' Guild; and Timber Yard, Builders' Yard, Builders' Timber Guild, with firewood (Firewood Cutter, Charcoal Burner, Woodmongers' Guild) as Timber's Local branch.
+
 ## 0.3.10 — 6 December 2026
 
 - Christian monasteries (Catholic, Irish, Orthodox, Eastern, Bogomil and Cathar) make a little wax instead of wine: 10, 15 and 20 by tier, where they made 20, 35 and 50 wine. Wine no longer comes from any Christian land whatever its climate.

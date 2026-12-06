@@ -16,7 +16,7 @@ import struct
 from dataclasses import dataclass
 
 SOTR_NAME = "State of the Realm"
-SOTR_VERSION = "0.3.10"
+SOTR_VERSION = "0.3.11"
 
 
 class PatchError(RuntimeError):
@@ -849,6 +849,9 @@ WAVE2 = {
     "paper": ("Paper", "reams", (50, 600), 14.0, "The memory of courts, counting houses and schools.",
               "Paper reached the Islamic world from Samarkand and spread through Baghdad, Damascus and al-Andalus. "
               "By the thirteenth century the mills of Xàtiva and Fabriano made it for Christian Europe."),
+    "honey": ("Honey", "jars", (40, 600), 6.0, "The sweetness of the cloister, before sugar reached the North.",
+              "Honey sweetened the medieval table wherever sugar was too dear, and fermented into mead. Monasteries "
+              "kept bees for both honey and the wax of their altar candles."),
 }
 WAVE2_KEY = {good: f"res_sotr_{good}" for good in WAVE2}
 WAVE2_EFFECT = {good: f"sotr_effect_region_resource_{good}_production" for good in WAVE2}
@@ -1012,6 +1015,65 @@ VARIANTS = {
 }
 
 
+# Names of their own for each chain's three branches (tiers II, III, IV): Local
+# for everyday goods sold at home, the original (middle) branch, and Export for
+# fine goods. A middle entry renames MK1212's own branch; None keeps its names.
+_CARPETS = {"local": ("Mat Weaver", "Rug Workshop", "Rug Market"), "middle": None,
+            "export": ("Fine Knotter", "Silk Carpet Workshop", "Court Carpet Atelier")}
+_IRONWORKS = {"local": ("Nail Mill", "Wire Drawing Mill", "Ironmongery"), "middle": None,
+              "export": ("Hammer Mill", "Plate Mill", "Armour Workshops")}
+BRANCH_NAMES = {
+    "att_bch_resources_lead": {  # Glass
+        "local": ("Bottle Blower", "Cup and Bottle Works", "Tableware Guild"),
+        "middle": ("Glazier", "Window Glass Works", "Glaziers' Guild"),
+        "export": ("Glass Engraver", "Crystal Glass Workshop", "Master Glassmakers' Guild")},
+    "att_bch_resources_orchards": {  # Wine
+        "local": ("Vinegar Maker", "Common Wine Cellar", "Taverners' Guild"), "middle": None,
+        "export": ("Wine Estate", "Fine Wine Cellars", "Wine Merchants' Guild")},
+    "att_bch_resources_wood": {  # Timber
+        "local": ("Firewood Cutter", "Charcoal Burner", "Woodmongers' Guild"),
+        "middle": ("Timber Yard", "Builders' Yard", "Builders' Timber Guild"),
+        "export": ("Wood Carver", "Joinery Workshop", "Master Carvers' Guild")},
+    "att_bch_resources_iron": {
+        "local": ("Nailsmith", "Toolsmith", "Ironmongers' Guild"), "middle": None,
+        "export": ("Bladesmith", "Armourer", "Armourers' Guild")},
+    "att_bch_resources_dyes": {  # Copper
+        "local": ("Shallow Copper Pit", "Coppersmith", "Cauldron Makers' Guild"), "middle": None,
+        "export": ("Brass Founder", "Bell Foundry", "Brassworkers' Guild")},
+    "att_bch_resources_marble": {  # Stone
+        "local": ("Rubble Pit", "Lime Kiln", "Builders' Guild"), "middle": None,
+        "export": ("Marble Quarry", "Stone Carver", "Sculptors' Workshop")},
+    "att_bch_resources_gems": {  # Wax
+        "local": ("Honey Gatherer", "Mead Brewer", "Meadery"), "middle": None,
+        "export": ("Wax Bleacher", "Church Candle Workshop", "Wax Merchants' Guild")},
+    "att_bch_resources_furs": {
+        "local": ("Hide Trapper", "Tanner", "Leatherworkers' Guild"), "middle": None,
+        "export": ("Sable Trapper", "Furrier", "Furriers' Guild")},
+    "att_bch_resources_olives": {
+        "local": ("Olive Grove", "Lamp Oil Press", "Soap Boilers"), "middle": None,
+        "export": ("Old Olive Grove", "Cold Press", "Oil Merchants' Guild")},
+    "att_bch_resources_salt": {
+        "local": ("Salt Pans", "Brine Boilery", "Salters' Guild"), "middle": None,
+        "export": ("Deep Salt Galleries", "White Salt Refinery", "Salt Road Merchants")},
+    "att_bch_resources_silk": {
+        "local": ("Thread Spinner", "Plain Silk Weaver", "Drapers' Guild"), "middle": None,
+        "export": ("Silk Dyer", "Brocade Workshop", "Samite Weavers' Guild")},
+    "mk_bch_resources_sugar": {
+        "local": ("Cane Patch", "Syrup Boilery", "Confectioners"), "middle": None,
+        "export": ("Sugar Estate", "Sugar Press", "Loaf Sugar Refinery")},
+    **{f"mk_bch_{k}kingdoms_industry_{size}": _CARPETS for k in ("afr", "ara", "cru", "eas", "moo")
+       for size in ("major", "minor")},
+    **{f"mk_bch_{k}kingdoms_industry_{size}": _IRONWORKS for k in ("wes", "cen", "ibe", "ita")
+       for size in ("major", "minor")},
+    **{f"mk_bch_ortkingdoms_industry_{size}": {  # Mosaics
+        "local": ("Potter", "Tile Works", "Ceramics Guild"), "middle": None,
+        "export": ("Enameller", "Cloisonné Workshop", "Enamellers' Guild")} for size in ("major", "minor")},
+    **{f"mk_bch_slakingdoms_industry_{size}": {  # Carpentry
+        "local": ("Cooper", "Wheelwright", "Coopers' Guild"), "middle": None,
+        "export": ("Woodpainter", "Iconostasis Workshop", "Master Woodworkers' Guild")} for size in ("major", "minor")},
+}
+
+
 def _is_wealth(effect):
     return effect.startswith("att_effect_economy_gdp") and "_mod_" not in effect
 
@@ -1063,13 +1125,25 @@ def _chain_variants(t: _Tables):
             variants = _copy_levels(t, mapping, effects=effects, label=f"{variant} variants")
             for row in variants:
                 row[10] = row[11] = row[0]
-            for old, new in mapping.items():
+            own = BRANCH_NAMES.get(chain, {}).get(variant)
+            if chain not in BRANCH_NAMES:
+                raise PatchError(f"{SOTR_NAME} {SOTR_VERSION}: no branch names for {chain}")
+            for tier, (old, new) in enumerate(mapping.items()):
                 LOCALISATION[f"building_short_description_texts_short_description_{new}"] = text
                 for key, value in names.items():
                     if key.startswith(prefix + old):
                         suffix = key[len(prefix + old):]
                         if suffix == "" or suffix.startswith(("att_", "mk_")):
-                            LOCALISATION[prefix + new + suffix] = f"{label} {value}"
+                            LOCALISATION[prefix + new + suffix] = own[tier] if own else f"{label} {value}"
+        middle = BRANCH_NAMES[chain].get("middle")
+        if middle:
+            overrides = LOC_OVERRIDES["text/db/building_culture_variants.loc"]
+            for tier, old in enumerate(sources):
+                for key in names:
+                    if key.startswith(prefix + old):
+                        suffix = key[len(prefix + old):]
+                        if suffix == "" or suffix.startswith(("att_", "mk_")):
+                            overrides[key] = middle[tier]
             made += len(mapping)
     t.note("building_levels", f"[chain-variants] {made} levels: Local and Export branches on "
            f"{len(VARIANT_RESOURCE_CHAINS) + len(VARIANT_INDUSTRY_CHAINS)} chains")
@@ -1681,32 +1755,36 @@ def _propagate_requirements(t: _Tables):
 
 
 
-# --- v0.3.10: monasteries make wax, not wine; pig farms and conversion -------
+# --- v0.3.10: monasteries keep bees; pig farms and conversion -----------------
 # Every Christian monastery made wine, so wine came from anywhere a Christian
-# faction ruled, whatever the climate. They now make a little wax (beeswax and
-# honey) instead. Pig farms in Christian lands slow conversion to Islam and Judaism.
+# faction ruled, whatever the climate. They now keep bees: honey at every tier,
+# and wax for candles only at the top tier, so wax stays scarce. Pig farms in
+# Christian lands slow conversion to Islam and Judaism.
 WINE_EFFECT, WAX_EFFECT = "att_effect_region_resource_wine_production", "att_effect_region_resource_gem_production"
-MONASTERY_WAX = {20.0: 10.0, 35.0: 15.0, 50.0: 20.0}
+MONASTERY_HONEY = {20.0: (10.0, 0.0), 35.0: (20.0, 0.0), 50.0: (20.0, 10.0)}  # wine it made -> (honey, wax)
 PIG_LEVELS = tuple(f"mk_bld_{k}kingdoms_agriculture_pigs_{n}" for k in ("wes", "cen", "sla", "ort") for n in (2, 3, 4)) + tuple(
     f"att_bld_all_livestock_pigs_{n}" for n in (2, 3, 4))
 PIG_CONVERSION = ("att_effect_religion_conversion_semitic_paganism", "mk_effect_religion_conversion_shia_islam",
                   "mk_effect_religion_conversion_ibadi_islam", "att_effect_religion_conversion_judaism")
 
 
-def _monastery_wax(t: _Tables):
+def _monastery_bees(t: _Tables):
     fx = t.get("building_effects_junction")
     has_wax = {r[0] for r in fx if r[1] == WAX_EFFECT}
-    changed = 0
+    wax_rows, changed = [], 0
     for r in fx:
         if r[1] == WINE_EFFECT and ("monast" in r[0] or "monest" in r[0]) and "religion" in r[0]:
-            if r[0] in has_wax or r[3] not in MONASTERY_WAX:
+            if r[0] in has_wax or r[3] not in MONASTERY_HONEY:
                 raise PatchError(f"{SOTR_NAME} {SOTR_VERSION}: {r[0]} no longer makes wine as expected")
-            r[1] = WAX_EFFECT
-            r[3] = MONASTERY_WAX[r[3]]; r[4] = round(r[3] / 2)
+            honey, wax = MONASTERY_HONEY[r[3]]
+            r[1], r[3], r[4], r[5] = WAVE2_EFFECT["honey"], honey, round(honey / 2), 0.0
+            if wax:
+                wax_rows.append([r[0], WAX_EFFECT, r[2], wax, round(wax / 2), 0.0])
             changed += 1
     if changed < 30:
         raise PatchError(f"{SOTR_NAME} {SOTR_VERSION}: only {changed} monastery levels make wine; MK1212 changed them")
-    t.note("building_effects_junction", f"[monastery-wax] {changed} monastery levels make wax instead of wine")
+    t.append("building_effects_junction", wax_rows, (0, 1, 2), "wax from top-tier monasteries")
+    t.note("building_effects_junction", f"[monastery-bees] {changed} monastery levels make honey instead of wine")
 
 
 def _pig_conversion(t: _Tables):
@@ -1809,7 +1887,7 @@ def pack_changes(relative_paths: set[str], read, extra_file=None):
     _chain_variants(t)
     _great_works(t)
     _propagate_requirements(t)
-    _monastery_wax(t)
+    _monastery_bees(t)
     _pig_conversion(t)
     _ai_values(t)
     t.append("resources", NEW_RESOURCES, label="gold, wool and horses")
