@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.1 — 6 December 2026
+
+- Settlements no longer consume wine: Muslim factions do not drink it and can grow little of it, so a wine staple would have weighed on them unfairly. Settlements consume grain, salt and timber, 5 each per tier. Wine is used only by buildings that need it, such as finished monasteries.
+
 ## 0.4.0 — 6 December 2026
 
 The goods model, first release.

@@ -2175,7 +2175,7 @@
 +  ["mk_bld_weskingdoms_town_3"]=3,
 +  ["mk_bld_weskingdoms_town_4"]=4
 +}
-+SOTR_GOODS_STAPLES = {"res_mk_grain", "res_att_salt", "res_rom_timber", "res_rom_wine"}
++SOTR_GOODS_STAPLES = {"res_mk_grain", "res_att_salt", "res_rom_timber"}
 +SOTR_GOODS_STAPLE_RATE = 5
 +SOTR_PRICE_FLOOR, SOTR_PRICE_CEILING, SOTR_PRICE_STEP = 0.5, 2.0, 0.1
 +

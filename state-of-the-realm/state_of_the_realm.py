@@ -16,7 +16,7 @@ import struct
 from dataclasses import dataclass
 
 SOTR_NAME = "State of the Realm"
-SOTR_VERSION = "0.4.0"
+SOTR_VERSION = "0.4.1"
 
 
 class PatchError(RuntimeError):
@@ -2147,7 +2147,9 @@ AI_MISSING = []
 # good use of it, and the tier of every settlement's main building.
 GOODS_USE = {2: 20, 3: 40}   # building index (tier III = 2) -> use of its required good; IV and above 40
 GOODS_GREAT_WORK_USE = 40     # of each of its two goods
-GOODS_STAPLES = ("res_mk_grain", "res_att_salt", "res_rom_timber", "res_rom_wine")
+# Wine is not a staple: Muslim lands do not drink it and grow little of it. It
+# is used only by buildings that need it, such as finished monasteries.
+GOODS_STAPLES = ("res_mk_grain", "res_att_salt", "res_rom_timber")
 GOODS_STAPLE_RATE = 5         # per settlement tier, per staple
 PRICE_FLOOR, PRICE_CEILING, PRICE_STEP = 0.5, 2.0, 0.1
 
