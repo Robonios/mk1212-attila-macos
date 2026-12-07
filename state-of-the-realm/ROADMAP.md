@@ -266,6 +266,62 @@ Each good held domestically (not exported) gives a faction-wide effect, scaled t
 
 The threshold shape is deliberate: a good that is purely good is a number to maximise, not a decision.
 
+**Full list (agreed 7 December 2026, open points marked).** Each good held in surplus gives a faction-wide bonus at two levels, a small and a large surplus; a few carry a drawback past a threshold. Population-class growth (peasants, burghers, nobles, tribesmen) runs through MK1212's population script and is checked before it is built; if it cannot be changed cleanly, those goods use plain growth until v0.6.
+
+| Good | Small surplus | Large surplus | Past a threshold |
+| --- | --- | --- | --- |
+| Grain | Peasant growth +0.01% | +0.05% |  |
+| Rice | Peasant growth +0.01% | +0.03% |  |
+| Dates | Desert attrition −25% | −50% |  |
+| Salt | Siege holdout +1 turn | +2 turns |  |
+| Olive oil | Wealth from subsistence +5% | +10% |  |
+| Wine | Public order +1 | +2 | Religious tension in Muslim-majority regions |
+| Honey | Agent recruitment cost −5% | −10% |  |
+| Sugar | Public order in cities +1 | +2 |  |
+| Spices | Wealth from all commerce +5% | +10% |  |
+| Saffron | Noble growth +0.01% | +0.05% |  |
+| Silk | Wealth from culture buildings +5% | +10% |  |
+| Wax | Religious building upkeep −5% | −10% |  |
+| Incense | Penalty from other religions −10% | −20% |  |
+| Furs | Snow attrition −25% | −50% |  |
+| Gold | Wealth from all sources +10% |  | Corruption +2% |
+| Silver | Wealth from all sources +5% |  | Corruption +1% |
+| Timber | Construction cost −10% for farm, industrial and port buildings (open: the engine sets costs by building type, not tier) | −20% |  |
+| Stone and marble | Construction cost −10% for settlement, civic and religious buildings (open, as timber) | −20% |  |
+| Iron | Heavy unit upkeep −5% | −10% |  |
+| Copper | Wealth from industry +5% | +10% |  |
+| Glass | State religion conversion +1 | +2 |  |
+| Horses | Noble unit cost −5%; tribesmen growth +0.01% | Noble unit cost −10%; +0.05% |  |
+| Hemp | Ship upkeep −5% | −10% |  |
+| Slaves | Farming and herding wealth +10% | +20% | Public order −1 faction-wide |
+| Wool | Wealth from local commerce +5% | +10% |  |
+| Cotton | Wealth from industry +5% | +10% |  |
+| Flax | Sanitation building upkeep −5% | −10% |  |
+| Paper | Research rate +5% | +10% |  |
+| Manufactured goods (until the split) | Wealth from industry +5% | +10% |  |
+| Cloth (later) | Burgher growth +0.01% | +0.05% |  |
+| Fustian (later) | Burgher growth +0.01% | +0.03% |  |
+| Carpets (later) | Cheaper diplomatic gifts for the same gain in relations (open: no engine effect, script only if gifts can be detected); otherwise diplomatic standing +5 | +10 (if standing) |  |
+| Metalware (later) | Military unit cost −5% | −10% |  |
+| Soap (later) | Sanitation +1 | +2 |  |
+| Lustreware (later) | Wealth from culture buildings +5% | +10% |  |
+| Ornaments (later) | Noble growth +0.01% | +0.05% |  |
+| Tin (later) | Missile and siege unit cost −5% | −10% |  |
+| Alum (later) | Wealth from industry +5% | +10% |  |
+| Sulphur (later) | Sanitation +1 | +2 |  |
+| Mercury (later) | Wealth from mining +5% | +10% |  |
+| Pitch and tar (later) | Ship recruitment cost −5% | −10% |  |
+| Whale oil (later) | Wealth from maritime commerce +5% (raw material for soap, so no sanitation of its own) | +10% |  |
+| Amber (later) | Political action cost −5% personal influence (open) | −10% |  |
+| Coral (later) | Personal influence +1 a turn for female members of the ruling dynasty (script, through a hidden trait; open) | +2 |  |
+| Pearls (later) | Wealth from culture buildings +5% | +10% |  |
+| Ivory (off-map) | Personal influence +1 a turn for male members of the ruling dynasty (script, through a hidden trait; open) | +2 |  |
+| Musk (off-map) | Diplomatic standing +5 with all factions (tunable) | +10 |  |
+| Porcelain (off-map) | Wealth from culture buildings +5% | +10% |  |
+| Dyewoods (off-map) | Wealth from industry +5% | +10% |  |
+
+Manufactured goods are not lost at tiers III and IV: the workshops keep producing them until the split, when each chain's output becomes its own good (carpet makers carpets, weavers cloth or fustian, iron works metalware, and so on). The paper mill branch already makes paper in their place.
+
 ### Dynamic prices
 
 Modelled on Empire: Total War. Every good keeps a base value, but its price moves with supply and demand, locally and across the map. Scarce goods are worth more; as supply grows or demand falls, the price drops, though never to nothing. The goods model already produces both sides: internal consumption is demand, and production is supply.
