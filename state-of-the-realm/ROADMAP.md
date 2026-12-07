@@ -56,6 +56,7 @@ v0.1, v0.2 and the first v0.3 releases have shipped. Every release is in the [Gi
 
 | Version | Date | State | What it holds |
 | --- | --- | --- | --- |
+| 0.4.0 | 6 Dec 2026 | In testing | Goods model: production from buildings, consumption by buildings and settlements (grain, salt and timber; not wine, since 0.4.1; since 0.4.2 settlements move world prices only, and count against the faction's balance once the province layer spreads timber and salt), estimated imports, world prices paid to the treasury, buildings hidden while the player is short of their good; turn ledger |
 | 0.3.9–0.3.13 | 6 Dec 2026 | In testing | AI build preferences for every new building; honey from monasteries (wax only at the top tier); pig farms slow conversion to Islam and Judaism; names of their own for each chain's branches; finished monasteries need wine; hemp, rice, saffron and dates |
 | 0.3.8 | 6 Dec 2026 | Shipped | Great-work limit confirmed in game: ordering one hides the rest in every province; cancelling lifts the limit, detected from the refund |
 | 0.3.7 | 5 Dec 2026 | Shipped | Great works cost twice the upkeep of the tier IV they replace |
@@ -74,7 +75,7 @@ v0.1, v0.2 and the first v0.3 releases have shipped. Every release is in the [Gi
 | 0.2.0 to 0.2.4 | 4 to 5 Dec 2026 | Shipped | Gold, wool, horses, silver mining, the mint; beeswax, wool and horse requirements |
 | 0.1.0 | 4 Dec 2026 | Shipped | Eight fixes to MK1212's campaign scripts |
 
-Next, in order: testing of 0.3.9 to 0.3.13, then the remaining goods (0.3.x). Every release is checked against the current MK1212 Workshop packs; the last check was the update of 5 December 2026.
+Next, in order: testing and tuning of the goods model (0.4.0) from its ledger, then global effects per good (0.4.3). Every release is checked against the current MK1212 Workshop packs; the last check was the update of 5 December 2026.
 
 ## v0.1 — Upstream fixes
 
@@ -219,6 +220,27 @@ Built in 0.3.2 and 0.3.3: eight great works (Great Cathedral, Church, Mosque or 
 
 The script-side layer that gives goods consumption and consequence. It is the foundation for slavery, merchants and the export slider, so it comes before them. Feasible, but simulated: script can see which regions have a resource (`resource_exists`) and who trades with whom (`is_trading_with`), never quantities.
 
+### The trade model (agreed 7 December 2026)
+
+**The engine's trade stays as the base.** Attila pays three kinds of trade income: exports through trade agreements, capped by port capacity; tariffs on each agreement, pegged to the partners' combined wealth (1.3 times their combined GDP, building up 2.5% a turn and decaying by 0.9), which is why a faction with no goods still earns; and 10% of the value of goods produced but not exported. A faction never imports a good it produces; that rule is in the engine and stays. The engine's trade settings also hold Empire-era price variables (demand multiplier, background supply, price-change thresholds), but resource values do not appear to move in play.
+
+**Our layer sits on top and sets what goods are worth.**
+
+- One world price per good, from world demand over world supply, between half and double its base value, moving at most 10% a turn.
+- Supply is what every faction's buildings produce. Demand is buildings that need the good, plus settlements' staples (grain, salt, timber) as a market signal.
+- Each faction earns or loses the difference between price and base value on its surplus, paid to the treasury each turn. Flooding the map with a good lowers what it is worth to everyone; growing cities and workshops raise it again.
+- Imports work as in Empire, not Attila: a faction that uses more of a good than it makes is credited imports from its trading partners' surpluses, even if it produces some itself.
+- Surplus, not access, unlocks buildings: a building's own use counts (20 at tier III, 40 at tier IV, 40 of each of a great work's two goods), and while a faction is short after imports, buildings needing the good are hidden.
+
+**Built in 0.4.0 to 0.4.2:** all of the above, with the surplus rule for the player only and settlements' staples counting toward world demand only.
+
+**Still to come:**
+
+- The surplus rule for the AI, once the ledger shows the numbers are fair.
+- Tuning, in order: building use and staple rates; the price cap and step; then, only if our payout proves small beside engine trade income, raising the engine's 10% share for unsold goods so that producing for home use pays more.
+- Settlements' staples count against each faction's own balance once the province layer (v0.8) spreads timber, salt and grain.
+- Global effects per good (0.4.3), internal supply lines (below), and merchants and the export slider (v0.7, v0.8), which steer how much of a surplus is exported or kept.
+
 ### Internal consumption
 
 Every settlement consumes each good the empire produces, scaled by its tier: a tier 4 settlement consumes 4 units, a tier 1 settlement 1. Export capacity is production minus consumption. A large empire with one wheat field now has a grain deficit, and conquest brings a bill as well as income.
@@ -248,7 +270,7 @@ The threshold shape is deliberate: a good that is purely good is a number to max
 
 Modelled on Empire: Total War. Every good keeps a base value, but its price moves with supply and demand, locally and across the map. Scarce goods are worth more; as supply grows or demand falls, the price drops, though never to nothing. The goods model already produces both sides: internal consumption is demand, and production is supply.
 
-**Feasibility:** to check. Base values are fixed in the database, so prices would move through effect bundles that raise or lower the income from each good, recalculated each turn from the goods model's supply and demand. Whether the engine has a per-good value modifier is the open question.
+**Feasibility:** to check. Base values are fixed in the database, so prices would move through effect bundles that raise or lower the income from each good, recalculated each turn from the goods model's supply and demand. Built in 0.4.0 another way: there is no per-good value modifier, so the script pays each faction the difference between world price and base value on its surplus through the treasury, each turn.
 
 ### Monoculture vulnerability
 
