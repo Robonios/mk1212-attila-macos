@@ -11,7 +11,7 @@
  APP_ID = "325610"
  TOOL_VERSION = "0.6.1-safe-launcher"
 -PROFILE_COMPATIBILITY_REVISION = "mac-slot-safe-noop-v1"
-+PROFILE_COMPATIBILITY_REVISION = "mac-slot-safe-noop-v4+sotr-0.4.4"
++PROFILE_COMPATIBILITY_REVISION = "mac-slot-safe-noop-v5+sotr-0.4.5"
  SUPPORTED_RUNTIME_EXECUTABLE_SHA256 = (
      "13f5d523019f291f489353fa5d3661bc9a668bb2b0375d6c3201e01d74525c5e"
  )
@@ -193,21 +193,77 @@
  def stock_dds_contracts(data_root: Path, wanted: set[str]) -> dict[str, DDSInfo]:
      result: dict[str, DDSInfo] = {}
      for pack in sorted(data_root.glob("*.pack"), key=lambda p: p.name.casefold()):
-@@ -876,10 +1036,33 @@
-                     try:
-                         transformed, reason = transform_dds(source_data, stock)
-                     except ToolError as exc:
+@@ -843,6 +1003,30 @@
+     return result
+ 
+ 
++def _dds_job(job):
++    data, stock = job
++    try:
++        transformed, reason = transform_dds(data, stock)
++        return transformed, reason, None
++    except ToolError as exc:
++        return None, None, str(exc)
++
++
++def run_dds_transforms(jobs: list) -> list:
++    """Transform DDS textures on every core; the work is pure Python and slow."""
++    if len(jobs) < 4:
++        return [_dds_job(job) for job in jobs]
++    try:
++        import concurrent.futures
++        import multiprocessing
++        workers = max(1, (os.cpu_count() or 2) - 1)
++        with concurrent.futures.ProcessPoolExecutor(max_workers=workers,
++                                                    mp_context=multiprocessing.get_context("fork")) as pool:
++            return list(pool.map(_dds_job, jobs, chunksize=1))
++    except (OSError, ValueError, RuntimeError, ImportError):
++        return [_dds_job(job) for job in jobs]
++
++
+ def plan_compatibility(game_root: Path, packs: list[Path]) -> tuple[list[dict], dict[str, tuple[Path, PackEntry]]]:
+     parsed = []
+     wanted: set[str] = set()
+@@ -862,24 +1046,49 @@
+     for order, (pack, metadata, entries, dds_entries) in enumerate(parsed, 1):
+         repairs = []
+         with pack.open("rb") as stream:
++            jobs = []
+             for entry in dds_entries:
+                 key = entry.relative_path.casefold()
+                 stock = stock_contracts.get(key)
++                if stock is None:
++                    continue
+                 try:
+                     source_data = read_entry(stream, entry)
+                     source_info = parse_dds(source_data)
+                 except ToolError as exc:
+-                    if stock is not None:
+-                        raise ToolError(f"unsafe DDS override cannot be validated: {entry.relative_path} in {pack.name}: {exc}")
++                    raise ToolError(f"unsafe DDS override cannot be validated: {entry.relative_path} in {pack.name}: {exc}")
++                if source_info.width < stock.width or source_info.height < stock.height or source_info.effective_mips < stock.effective_mips:
++                    jobs.append((entry, source_data, source_info, stock))
++            for (entry, _, source_info, stock), (transformed, reason, error) in zip(jobs, run_dds_transforms(
++                    [(job[1], job[3]) for job in jobs])):
++                if error is not None:
++                    # No safe in-place promotion (for example 2048x2020 over a
++                    # 2048x2048 stock texture). Disable the mod's override so
++                    # the game uses the stock texture, which meets the contract.
++                    repairs.append({"entry": entry, "data": None, "drop": True,
++                                    "reason": f"override disabled, stock texture used ({error})",
++                                    "source": vars(source_info), "target": vars(stock)})
+                     continue
+-                if stock is not None and (source_info.width < stock.width or source_info.height < stock.height or source_info.effective_mips < stock.effective_mips):
+-                    try:
+-                        transformed, reason = transform_dds(source_data, stock)
+-                    except ToolError as exc:
 -                        raise ToolError(f"unsafe DDS override needs unsupported transformation: {entry.relative_path} in {pack.name}: {exc}") from exc
-+                        # No safe in-place promotion (for example 2048x2020 over a
-+                        # 2048x2048 stock texture). Disable the mod's override so
-+                        # the game uses the stock texture, which meets the contract.
-+                        repairs.append({"entry": entry, "data": None, "drop": True,
-+                                        "reason": f"override disabled, stock texture used ({exc})",
-+                                        "source": vars(source_info), "target": vars(stock)})
-+                        continue
-                     repaired_info = parse_dds(transformed)
-                     repairs.append({"entry": entry, "data": transformed, "reason": reason,
-                                     "source": vars(source_info), "target": vars(repaired_info)})
+-                    repaired_info = parse_dds(transformed)
+-                    repairs.append({"entry": entry, "data": transformed, "reason": reason,
+-                                    "source": vars(source_info), "target": vars(repaired_info)})
++                repaired_info = parse_dds(transformed)
++                repairs.append({"entry": entry, "data": transformed, "reason": reason,
++                                "source": vars(source_info), "target": vars(repaired_info)})
 +            # State of the Realm database changes: edits replace a file through
 +            # the same disable-and-overlay route as DDS repairs; additions are
 +            # new files carried only in the overlay.
@@ -228,7 +284,57 @@
          safe = re.sub(r"[^A-Za-z0-9._-]+", "_", pack.stem).lower()[:64]
          content_name = f"{GENERATED_PREFIX}{order:03d}_content_{safe}_movie.pack"
          overlay_name = f"{GENERATED_PREFIX}{order:03d}_repair_{safe}_movie.pack" if repairs else None
-@@ -916,8 +1099,14 @@
+@@ -909,15 +1118,63 @@
+     os.chmod(path, 0o644)
+ 
+ 
++def _index_key(path: str) -> str:
++    """The order of a pack's index: case-insensitive, either slash."""
++    return path.casefold().replace("\\", "/")
++
++
++def disabled_ordered_name(path: str, database: bool, before: str | None, after: str | None, occupied: set[str]) -> str:
++    """A same-length name the game will not load that keeps the pack index in order.
++
++    The game looks files up in a pack's index, which is sorted (case-insensitive);
++    a renamed entry that falls out of order hides its neighbours, and the game
++    then draws its blue-and-white missing-texture pattern in their place. So the
++    name changes only near its end: a texture's extension (.dds -> .ddr), a
++    localisation file's extension (.loc -> .lob), or a database table's folder
++    (db/<table>_tables/ -> db/<table>_tabler/), each checked against the entries
++    on either side.
++    """
++    norm = path.replace("\\", "/")
++    if norm.casefold().endswith((".dds", ".loc", ".png", ".lua", ".txt", ".xml")) or not database:
++        spot = len(path) - 1                         # last character of the extension
++    else:
++        parts = norm.split("/")
++        if len(parts) < 3 or not parts[1].casefold().endswith("_tables"):
++            raise ToolError(f"cannot disable unexpected database path: {path}")
++        spot = len(parts[0]) + 1 + len(parts[1]) - 1   # last character of the table folder
++    original = path[spot]
++    for char in "rqpontuvwxyz":
++        if char == original.casefold():
++            continue
++        candidate = path[:spot] + char + path[spot + 1:]
++        key = _index_key(candidate)
++        if key in occupied:
++            continue
++        if before is not None and _index_key(before) > key:
++            continue
++        if after is not None and key > _index_key(after):
++            continue
++        return candidate
++    raise ToolError(f"cannot find an in-order disabled name for {path}")
++
++
+ def write_content_clone(source: Path, destination: Path, metadata: dict, entries: list[PackEntry], repairs: list[dict]) -> None:
+     clonefile(source, destination)
+-    occupied = {e.relative_path.casefold() for e in entries}
++    names = [e.internal_path for e in entries]
++    position = {id(e): i for i, e in enumerate(entries)}
++    occupied = {_index_key(n) for n in names}
+     with destination.open("r+b") as stream:
          stream.seek(4)
          stream.write(struct.pack("<I", 4))
          for item in repairs:
@@ -237,14 +343,24 @@
 +                continue
              entry = item["entry"]
 -            replacement = disabled_internal_name(entry.internal_path, occupied)
-+            if item.get("category") == "database":
-+                replacement = disabled_database_name(entry.internal_path, occupied)
-+            else:
-+                replacement = disabled_internal_name(entry.internal_path, occupied)
++            i = position[id(entry)]
++            replacement = disabled_ordered_name(entry.internal_path, item.get("category") == "database",
++                                                names[i - 1] if i > 0 else None,
++                                                names[i + 1] if i + 1 < len(names) else None, occupied)
              old, new = entry.internal_path.encode(), replacement.encode()
              if len(old) != len(new):
                  raise ToolError("disabled pack path changed byte length")
-@@ -1678,14 +1867,22 @@
+@@ -926,6 +1183,9 @@
+                 raise ToolError(f"pack index changed while patching {entry.internal_path}")
+             stream.seek(entry.path_offset)
+             stream.write(new)
++            occupied.discard(_index_key(entry.internal_path))
++            occupied.add(_index_key(replacement))
++            names[i] = replacement
+             item["disabled_path"] = replacement
+         stream.flush()
+         os.fsync(stream.fileno())
+@@ -1678,14 +1938,22 @@
                                       "relative_path": content.name, "size": content.stat().st_size,
                                       "quick_fingerprint": quick_fingerprint(content), "source": str(source),
                                       "pack_order": item["order"]})
@@ -269,7 +385,7 @@
                      profile["dds_repairs"].append({"source_pack": str(source),
                                                     "path": repair["entry"].relative_path,
                                                     "reason": repair["reason"],
-@@ -1696,6 +1893,11 @@
+@@ -1696,6 +1964,11 @@
              with source.open("rb") as stream:
                  data = read_entry(stream, entry)
              data, lua_repairs = apply_lua_compatibility(entry.relative_path, data)

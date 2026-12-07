@@ -1,5 +1,10 @@
 # Changelog
 
+## Launcher — 7 December 2026, later
+
+- Blue-and-white textures: the launcher disabled a mod file in its copy of a pack by changing the first letter of its name to "~". A pack's index is kept in alphabetical order (checked: all 21,777 entries of MK1212's main pack), which the game relies on to find files, so each renamed entry fell out of order and hid the files around it; the game drew its missing-texture pattern in their place, on the same trees, settlement buildings, decals and props the launcher had repaired. Disabled files now change only near the end of their name, checked against their neighbours: a texture's extension (.dds to .ddr), a localisation file's (.loc to .lor), or a database table's folder (_tables to _tabler).
+- Textures are repaired on every core but one, so a rebuild takes minutes rather than most of an hour. The profile revision moves to v5, so the next launch rebuilds.
+
 ## 0.4.5 — 7 December 2026
 
 - The goods model watches and records only. In play under 0.4.4 the price payout cost the player between 1,555 and 5,309 a turn: the model knows demand only from buildings that need a good and from settlements' staples, so goods with no modelled use (manufactured goods, spices, slaves, furs, oil, stone) fell to the price floor. The surplus rule also hid up to 100 buildings for shortfalls the engine was covering, because imports and other factions' production are not yet counted reliably. Both stay off until demand and imports are modelled for every good; the ledger still marks deficits and now lists each good's main producers, so the counts can be checked.
