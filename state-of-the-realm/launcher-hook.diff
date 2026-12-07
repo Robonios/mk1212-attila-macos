@@ -11,11 +11,167 @@
  APP_ID = "325610"
  TOOL_VERSION = "0.6.1-safe-launcher"
 -PROFILE_COMPATIBILITY_REVISION = "mac-slot-safe-noop-v1"
-+PROFILE_COMPATIBILITY_REVISION = "mac-slot-safe-noop-v3+sotr-0.3.4"
++PROFILE_COMPATIBILITY_REVISION = "mac-slot-safe-noop-v4+sotr-0.4.4"
  SUPPORTED_RUNTIME_EXECUTABLE_SHA256 = (
      "13f5d523019f291f489353fa5d3661bc9a668bb2b0375d6c3201e01d74525c5e"
  )
-@@ -818,6 +821,21 @@
+@@ -398,6 +401,146 @@
+     return bytes(out), width * 2, height * 2
+ 
+ 
++# --- Block-compressed mip synthesis -----------------------------------------
++# Some MK1212 textures ship without their smaller mip levels. The Mac renderer
++# needs the full chain, so each missing level is made from the one above:
++# decode the 2x2 parent blocks, average each 2x2 group of texels, and encode
++# the result as one block (bounding-box endpoints, nearest palette entry).
++
++def _rgb565(value: int) -> tuple[int, int, int]:
++    r, g, b = (value >> 11) & 31, (value >> 5) & 63, value & 31
++    return (r << 3) | (r >> 2), (g << 2) | (g >> 4), (b << 3) | (b >> 2)
++
++
++def _to565(r: int, g: int, b: int) -> int:
++    return ((r * 31 + 127) // 255) << 11 | ((g * 63 + 127) // 255) << 5 | ((b * 31 + 127) // 255)
++
++
++def _decode_color(block: bytes, offset: int, one_bit_alpha: bool) -> list[tuple[int, int, int, int]]:
++    c0, c1 = int.from_bytes(block[offset:offset + 2], "little"), int.from_bytes(block[offset + 2:offset + 4], "little")
++    p0, p1 = _rgb565(c0), _rgb565(c1)
++    if c0 > c1 or not one_bit_alpha:
++        p2 = tuple((2 * a + b) // 3 for a, b in zip(p0, p1))
++        p3 = tuple((a + 2 * b) // 3 for a, b in zip(p0, p1))
++        palette = [p0 + (255,), p1 + (255,), p2 + (255,), p3 + (255,)]
++    else:
++        p2 = tuple((a + b) // 2 for a, b in zip(p0, p1))
++        palette = [p0 + (255,), p1 + (255,), p2 + (255,), (0, 0, 0, 0)]
++    bits = int.from_bytes(block[offset + 4:offset + 8], "little")
++    return [palette[(bits >> (2 * i)) & 3] for i in range(16)]
++
++
++def _decode_dxt5_alpha(block: bytes) -> list[int]:
++    a0, a1 = block[0], block[1]
++    if a0 > a1:
++        palette = [a0, a1] + [((7 - i) * a0 + i * a1) // 7 for i in range(1, 7)]
++    else:
++        palette = [a0, a1] + [((5 - i) * a0 + i * a1) // 5 for i in range(1, 5)] + [0, 255]
++    bits = int.from_bytes(block[2:8], "little")
++    return [palette[(bits >> (3 * i)) & 7] for i in range(16)]
++
++
++def _decode_block(block: bytes, fourcc: str) -> list[tuple[int, int, int, int]]:
++    if fourcc == "DXT1":
++        return _decode_color(block, 0, True)
++    colors = _decode_color(block, 8, False)
++    if fourcc == "DXT3":
++        bits = int.from_bytes(block[:8], "little")
++        alphas = [((bits >> (4 * i)) & 15) * 17 for i in range(16)]
++    else:
++        alphas = _decode_dxt5_alpha(block)
++    return [c[:3] + (a,) for c, a in zip(colors, alphas)]
++
++
++def _encode_color(texels: list[tuple[int, int, int, int]], allow_transparent: bool) -> bytes:
++    transparent = allow_transparent and any(t[3] < 128 for t in texels)
++    solid = [t for t in texels if not transparent or t[3] >= 128] or texels
++    lo = (min(t[0] for t in solid), min(t[1] for t in solid), min(t[2] for t in solid))
++    hi = (max(t[0] for t in solid), max(t[1] for t in solid), max(t[2] for t in solid))
++    c_hi, c_lo = _to565(*hi), _to565(*lo)
++    if transparent:
++        c0, c1 = min(c_hi, c_lo), max(c_hi, c_lo)        # c0 <= c1: three colours and transparent
++        p0, p1 = _rgb565(c0), _rgb565(c1)
++        palette = [p0, p1, tuple((a + b) // 2 for a, b in zip(p0, p1))]
++    else:
++        if c_hi == c_lo:
++            return c_hi.to_bytes(2, "little") + c_lo.to_bytes(2, "little") + bytes(4)
++        c0, c1 = max(c_hi, c_lo), min(c_hi, c_lo)        # c0 > c1: four colours
++        p0, p1 = _rgb565(c0), _rgb565(c1)
++        palette = [p0, p1, tuple((2 * a + b) // 3 for a, b in zip(p0, p1)),
++                   tuple((a + 2 * b) // 3 for a, b in zip(p0, p1))]
++    bits = 0
++    for i, t in enumerate(texels):
++        if transparent and t[3] < 128:
++            index = 3
++        else:
++            best, index = None, 0
++            for j, p in enumerate(palette):
++                d = (t[0] - p[0]) ** 2 + (t[1] - p[1]) ** 2 + (t[2] - p[2]) ** 2
++                if best is None or d < best:
++                    best, index = d, j
++        bits |= index << (2 * i)
++    return c0.to_bytes(2, "little") + c1.to_bytes(2, "little") + bits.to_bytes(4, "little")
++
++
++def _encode_dxt5_alpha(alphas: list[int]) -> bytes:
++    a0, a1 = max(alphas), min(alphas)
++    if a0 == a1:
++        return bytes((a0, a1)) + bytes(6)
++    palette = [a0, a1] + [((7 - i) * a0 + i * a1) // 7 for i in range(1, 7)]
++    bits = 0
++    for i, a in enumerate(alphas):
++        index = min(range(8), key=lambda j: abs(palette[j] - a))
++        bits |= index << (3 * i)
++    return bytes((a0, a1)) + bits.to_bytes(6, "little")
++
++
++def _encode_block(texels: list[tuple[int, int, int, int]], fourcc: str) -> bytes:
++    if fourcc == "DXT1":
++        return _encode_color(texels, True)
++    color = _encode_color(texels, False)
++    if fourcc == "DXT3":
++        bits = 0
++        for i, t in enumerate(texels):
++            bits |= (t[3] >> 4) << (4 * i)
++        return bits.to_bytes(8, "little") + color
++    return _encode_dxt5_alpha([t[3] for t in texels]) + color
++
++
++def downsample_dxt(raw: bytes, width: int, height: int, fourcc: str) -> bytes:
++    """The next mip level of a DXT1/3/5 level of the given size."""
++    block_size = 8 if fourcc == "DXT1" else 16
++    src_bw, src_bh = max(1, (width + 3) // 4), max(1, (height + 3) // 4)
++    if len(raw) < src_bw * src_bh * block_size:
++        raise ToolError(f"truncated {fourcc} level")
++    next_w, next_h = max(1, width // 2), max(1, height // 2)
++    out_bw, out_bh = max(1, (next_w + 3) // 4), max(1, (next_h + 3) // 4)
++    cache: dict[tuple[int, int], list] = {}
++
++    def parent(bx: int, by: int) -> list:
++        key = (min(bx, src_bw - 1), min(by, src_bh - 1))
++        if key not in cache:
++            pos = (key[1] * src_bw + key[0]) * block_size
++            cache[key] = _decode_block(raw[pos:pos + block_size], fourcc)
++        return cache[key]
++
++    out = bytearray()
++    for oby in range(out_bh):
++        cache.clear()
++        for obx in range(out_bw):
++            texels = []
++            for y in range(4):
++                for x in range(4):
++                    px, py = obx * 8 + x * 2, oby * 8 + y * 2   # parent texel of this child texel
++                    block = parent(px // 4, py // 4)
++                    lx, ly = px % 4, py % 4
++                    group = (block[ly * 4 + lx], block[ly * 4 + lx + 1], block[(ly + 1) * 4 + lx], block[(ly + 1) * 4 + lx + 1])
++                    texels.append(tuple(sum(c[k] for c in group) // 4 for k in range(4)))
++            out += _encode_block(texels, fourcc)
++    return bytes(out)
++
++
++
+ def transform_dds(data: bytes, target: DDSInfo) -> tuple[bytes, str]:
+     info = parse_dds(data)
+     levels = split_dds_levels(data, info)
+@@ -431,6 +574,8 @@
+             # smallest available block is structurally valid and affects only
+             # the last, sub-pixel mip used for distant filtering.
+             new = combined[-1][:8 if info.fourcc == "DXT1" else 16]
++        elif info.fourcc in ("DXT1", "DXT3", "DXT5"):
++            new = downsample_dxt(combined[-1], last_w, last_h, info.fourcc)
+         else:
+             raise ToolError(f"cannot synthesize missing {info.format_name} mip levels")
+         combined.append(new)
+@@ -818,6 +963,21 @@
      raise ToolError(f"cannot find unused disabled name for {path}")
  
  
@@ -37,7 +193,7 @@
  def stock_dds_contracts(data_root: Path, wanted: set[str]) -> dict[str, DDSInfo]:
      result: dict[str, DDSInfo] = {}
      for pack in sorted(data_root.glob("*.pack"), key=lambda p: p.name.casefold()):
-@@ -876,10 +894,33 @@
+@@ -876,10 +1036,33 @@
                      try:
                          transformed, reason = transform_dds(source_data, stock)
                      except ToolError as exc:
@@ -72,7 +228,7 @@
          safe = re.sub(r"[^A-Za-z0-9._-]+", "_", pack.stem).lower()[:64]
          content_name = f"{GENERATED_PREFIX}{order:03d}_content_{safe}_movie.pack"
          overlay_name = f"{GENERATED_PREFIX}{order:03d}_repair_{safe}_movie.pack" if repairs else None
-@@ -916,8 +957,14 @@
+@@ -916,8 +1099,14 @@
          stream.seek(4)
          stream.write(struct.pack("<I", 4))
          for item in repairs:
@@ -88,7 +244,7 @@
              old, new = entry.internal_path.encode(), replacement.encode()
              if len(old) != len(new):
                  raise ToolError("disabled pack path changed byte length")
-@@ -1678,14 +1725,22 @@
+@@ -1678,14 +1867,22 @@
                                       "relative_path": content.name, "size": content.stat().st_size,
                                       "quick_fingerprint": quick_fingerprint(content), "source": str(source),
                                       "pack_order": item["order"]})
@@ -113,7 +269,7 @@
                      profile["dds_repairs"].append({"source_pack": str(source),
                                                     "path": repair["entry"].relative_path,
                                                     "reason": repair["reason"],
-@@ -1696,6 +1751,11 @@
+@@ -1696,6 +1893,11 @@
              with source.open("rb") as stream:
                  data = read_entry(stream, entry)
              data, lua_repairs = apply_lua_compatibility(entry.relative_path, data)

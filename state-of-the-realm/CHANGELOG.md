@@ -1,5 +1,9 @@
 # Changelog
 
+## Launcher — 7 December 2026
+
+- Missing mip levels are now made, not dropped. Since the 5 December Workshop update, 457 MK1212 textures (DXT1, DXT3 and DXT5) ship without their smaller mip levels, which the Mac renderer needs; the launcher could not create them, so it disabled those textures and the game showed its own stock textures on MK1212's models instead (striped elephants and camels on the campaign map, blue specks among battle-map trees and decals). The launcher now makes each missing level from the one above: it decodes the blocks, averages each 2x2 group of texels and encodes the result again. 15 textures whose size cannot be promoted safely are still replaced by stock ones. The profile revision moves to v4, so the launcher rebuilds its cache on the next launch; the first launch takes a few minutes longer.
+
 ## 0.4.4 — 7 December 2026
 
 - Correction to 0.4.3: the engine does not move resource values in play. Gold and grain show exactly their base values on the trade screen and nothing changed over 11 turns, so the 0.4.3 reading (that the engine already prices by supply and demand) was wrong. The script's world-price payout is switched back on and is the game's only moving price.
