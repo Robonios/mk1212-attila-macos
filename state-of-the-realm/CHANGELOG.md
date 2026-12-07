@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.5 — 7 December 2026
+
+- The goods model watches and records only. In play under 0.4.4 the price payout cost the player between 1,555 and 5,309 a turn: the model knows demand only from buildings that need a good and from settlements' staples, so goods with no modelled use (manufactured goods, spices, slaves, furs, oil, stone) fell to the price floor. The surplus rule also hid up to 100 buildings for shortfalls the engine was covering, because imports and other factions' production are not yet counted reliably. Both stay off until demand and imports are modelled for every good; the ledger still marks deficits and now lists each good's main producers, so the counts can be checked.
+- New read-only script, `scripts/texture-scan.py`: lists the texture formats in every pack the launcher uses, to find textures the Mac renderer cannot read.
+
 ## Launcher — 7 December 2026
 
 - Missing mip levels are now made, not dropped. Since the 5 December Workshop update, 457 MK1212 textures (DXT1, DXT3 and DXT5) ship without their smaller mip levels, which the Mac renderer needs; the launcher could not create them, so it disabled those textures and the game showed its own stock textures on MK1212's models instead (striped elephants and camels on the campaign map, blue specks among battle-map trees and decals). The launcher now makes each missing level from the one above: it decodes the blocks, averages each 2x2 group of texels and encodes the result again. 15 textures whose size cannot be promoted safely are still replaced by stock ones. The profile revision moves to v4, so the launcher rebuilds its cache on the next launch; the first launch takes a few minutes longer.

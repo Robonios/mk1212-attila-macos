@@ -16,7 +16,7 @@ import struct
 from dataclasses import dataclass
 
 SOTR_NAME = "State of the Realm"
-SOTR_VERSION = "0.4.4"
+SOTR_VERSION = "0.4.5"
 
 
 class PatchError(RuntimeError):
@@ -1777,10 +1777,12 @@ SOTR_GOODS = {}
 SOTR_GOODS_ROUND = -1
 SOTR_GOODS_LOGGED = 0
 SOTR_GOODS_PAY_FAILED = false
--- Resource values on the trade screen do not move in play (checked over 11
--- turns), so the script's world price is the only dynamic price: it pays
--- each faction the difference from base value on its surplus.
-SOTR_GOODS_PAYOUT = true
+-- Watch-only until demand and imports are modelled for every good: in play
+-- (0.4.4), goods with no modelled use fell to the price floor and the payout
+-- cost producers thousands a turn, and imports the engine provides were missed,
+-- so the surplus rule hid buildings the engine still allows.
+SOTR_GOODS_PAYOUT = false
+SOTR_GOODS_ENFORCE = false
 SOTR_GOODS_NEEDS = {}
 for level, uses in pairs(SOTR_GOODS_USE) do
   for good, _ in pairs(uses) do
@@ -1950,7 +1952,7 @@ local function sotr_goods_ledger(faction_name, d, pay, round, short)
     local balance = (d.bal[good] or 0) + (d.imp[good] or 0)
     table.insert(lines, string.format("%-18s %7d %7d %7d %8d %7.1f %7.1f %11d%s", good, d.prod[good] or 0,
       d.use[good] or 0, d.imp[good] or 0, balance, SOTR_PRICE[good] or 0, SOTR_GOODS_BASE[good], d.staples[good] or 0,
-      short[good] and "  DEFICIT: buildings needing it hidden" or ""))
+      short[good] and (SOTR_GOODS_ENFORCE and "  DEFICIT: buildings needing it hidden" or "  deficit (not enforced)") or ""))
   end
   table.insert(lines, "")
   table.insert(lines, "World supply and demand")
@@ -1958,8 +1960,16 @@ local function sotr_goods_ledger(faction_name, d, pay, round, short)
   for good, _ in pairs(SOTR_GOODS_BASE) do table.insert(all, good) end
   table.sort(all)
   for _, good in ipairs(all) do
-    table.insert(lines, string.format("%-18s supply %7d demand %7d price %6.1f (base %4.1f)", good,
-      SOTR_GOODS_SUPPLY[good] or 0, SOTR_GOODS_DEMAND[good] or 0, SOTR_PRICE[good] or 0, SOTR_GOODS_BASE[good]))
+    local producers = {}
+    for name, fd in pairs(SOTR_GOODS) do
+      if (fd.prod[good] or 0) > 0 then table.insert(producers, {name, fd.prod[good]}) end
+    end
+    table.sort(producers, function(a, b) return a[2] > b[2] end)
+    local top = {}
+    for i = 1, math.min(4, #producers) do table.insert(top, producers[i][1]:gsub("^mk_fact_", "") .. " " .. producers[i][2]) end
+    table.insert(lines, string.format("%-18s supply %7d demand %7d price %6.1f (base %4.1f)  %d producers: %s", good,
+      SOTR_GOODS_SUPPLY[good] or 0, SOTR_GOODS_DEMAND[good] or 0, SOTR_PRICE[good] or 0, SOTR_GOODS_BASE[good],
+      #producers, table.concat(top, ", ")))
   end
   sotr_goods_write("sotr_goods_ledger.txt", table.concat(lines, "\\n") .. "\\n")
 end
@@ -2001,7 +2011,7 @@ function SotR_Goods_Turn(faction)
         for level, _ in pairs(SOTR_GOODS_NEEDS[good]) do hidden[level] = true end
       end
     end
-    local changed, failed, first_error = sotr_block(faction_name, "goods", hidden, true)
+    local changed, failed, first_error = sotr_block(faction_name, "goods", SOTR_GOODS_ENFORCE and hidden or {}, true)
     local count = 0
     for _ in pairs(hidden) do count = count + 1 end
     sotr_goods_log(string.format("round %s %s: price income %d, %d buildings hidden for deficits (%d calls, %d failed%s)",
