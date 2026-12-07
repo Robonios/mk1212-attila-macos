@@ -16,7 +16,7 @@ import struct
 from dataclasses import dataclass
 
 SOTR_NAME = "State of the Realm"
-SOTR_VERSION = "0.4.2"
+SOTR_VERSION = "0.4.3"
 
 
 class PatchError(RuntimeError):
@@ -394,7 +394,9 @@ NEW_RESOURCES = [
     [HORSES, "hundreds", "settlement_castle", 60, PIPS + "resource_horses.png", 600, True],
 ]
 # Trade values. Gold is twice silver.
-COMMODITIES = [[GOLD, 28.0, 1.0], [WOOL, 8.0, 1.0], [HORSES, 12.0, 1.0]]  # silver is 14
+COMMODITIES = [[GOLD, 28.0, 1.0], [WOOL, 8.0, 1.0], [HORSES, 12.0, 1.0],
+               # Charlemagne-era goods MK1212 still uses with no price row, so priced at 1
+               ["res_cha_cloth", 12.0, 1.0], ["res_rom_glass", 12.0, 1.0]]  # silver is 14
 
 # --- Final-tier requirements -------------------------------------------------
 GREAT_CHRISTIAN_BUILDINGS = (
@@ -891,7 +893,7 @@ INDUSTRY_PRODUCTION = "mk_effect_region_resource_industry_production"
 CROPS = {
     "cotton": (("afr", "ara", "cru", "eas", "moo", "ibe"), ("Cotton Farm", "Cotton Plantation"),
                "Cotton, picked and ginned for the weavers."),
-    "flax": (("wes", "cen", "sla", "ita", "ara", "ibe"), ("Flax Farm", "Great Flax Farm"),
+    "flax": (("wes", "cen", "sla", "ita", "ara", "ibe", "eas", "moo", "afr"), ("Flax Farm", "Great Flax Farm"),
              "Flax, retted and spun into linen."),
     "incense": (("ara", "afr"), ("Incense Garden", "Great Incense Garden"),
                 "Frankincense and myrrh, tapped from the trees."),
@@ -1525,6 +1527,7 @@ function SotR_Great_Works_Turn(faction)
       end
     end
   end
+  if SOTR_GW_FRESH then SOTR_GW_FRESH[faction_name] = nil end
   local pending = SOTR_GW_PENDING[faction_name]
   if own then pending = nil elseif pending then pending = pending - 1; if pending <= 0 then pending = nil end end
   SOTR_GW_PENDING[faction_name] = pending
@@ -1644,12 +1647,23 @@ SOTR_GW_BASE = {}        -- faction -> lowest treasury since it paid for its pen
 -- Cancelling a construction fires no event, but it refunds the cost. While a
 -- great work is pending, compare the treasury with the lowest it has been since
 -- paying: a rise of the whole cost is the refund.
+-- The baseline is taken again at the first check of each turn and after a
+-- load, so a turn's income is never mistaken for a refund; and a refund must
+-- match the great work's cost within 5%.
+SOTR_GW_FRESH = {}   -- faction -> baseline taken this turn (not saved)
+
 local function sotr_gw_check_refund(faction_name, label)
   local paid, base = SOTR_GW_PAID[faction_name], SOTR_GW_BASE[faction_name]
   local now = sotr_gw_treasury(faction_name)
   if not paid or not now then return end
-  if not base or now < base then SOTR_GW_BASE[faction_name] = now; return end
-  if now - base >= paid * 0.95 then
+  if not SOTR_GW_FRESH[faction_name] or not base or now < base then
+    SOTR_GW_BASE[faction_name] = now
+    SOTR_GW_FRESH[faction_name] = true
+    SOTR_GW_FRESH[faction_name] = true
+    return
+  end
+  local rise = now - base
+  if rise >= paid * 0.95 and rise <= paid * 1.05 then
     sotr_gw_log("great work cancelled by " .. faction_name .. " (refund " .. (now - base) .. ", seen on " .. label .. "); limit lifted")
     SOTR_GW_PENDING[faction_name] = nil
     SOTR_GW_PAID[faction_name] = nil
@@ -1763,6 +1777,10 @@ SOTR_GOODS = {}
 SOTR_GOODS_ROUND = -1
 SOTR_GOODS_LOGGED = 0
 SOTR_GOODS_PAY_FAILED = false
+-- The engine already prices goods by supply and demand (commodities: base
+-- price and price elasticity), so the script's own price payout is off; its
+-- prices are kept in the ledger for comparison with the trade screen.
+SOTR_GOODS_PAYOUT = false
 SOTR_GOODS_NEEDS = {}
 for level, uses in pairs(SOTR_GOODS_USE) do
   for good, _ in pairs(uses) do
@@ -1863,7 +1881,7 @@ function sotr_goods_world()
   local factions, names, supply, demand = {}, {}, {}, {}
   for i = 0, list:num_items() - 1 do
     local f = list:item_at(i)
-    local ok, alive = pcall(function() return (not f:is_dead()) and f:region_list():num_items() > 0 end)
+    local ok, alive = pcall(function() return f:region_list():num_items() > 0 end)
     if ok and alive then
       local prod, use, staples = sotr_goods_faction(f)
       local bal = {}
@@ -1914,6 +1932,9 @@ function sotr_goods_world()
     SOTR_PRICE[good] = current
   end
   SOTR_GOODS, SOTR_GOODS_SUPPLY, SOTR_GOODS_DEMAND = factions, supply, demand
+  local pairs_count = 0
+  for _, list_ in pairs(partners) do pairs_count = pairs_count + #list_ end
+  sotr_goods_log(string.format("world pass: %d factions with regions, %d trading links", #names, pairs_count / 2))
 end
 
 local function sotr_goods_ledger(faction_name, d, pay, round, short)
@@ -1952,13 +1973,18 @@ function SotR_Goods_Turn(faction)
   end
   local faction_name = faction:name()
   local d = SOTR_GOODS[faction_name]
-  if not d then return end
+  if not d then
+    local okh0, human0 = pcall(function() return faction:is_human() end)
+    if okh0 and human0 then sotr_goods_log("no goods data for " .. faction_name .. " this round") end
+    return
+  end
   local pay = 0
   for good, b in pairs(d.bal) do
     local base = SOTR_GOODS_BASE[good]
     if base and b > 0 then pay = pay + ((SOTR_PRICE[good] or base) - base) * b end
   end
   pay = math.floor(pay + 0.5)
+  if not SOTR_GOODS_PAYOUT then pay = 0 end
   if pay ~= 0 then
     local ok, err = pcall(function() cm:treasury_mod(faction_name, pay) end)
     if not ok and not SOTR_GOODS_PAY_FAILED then

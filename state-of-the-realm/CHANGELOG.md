@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.4.3 — 7 December 2026
+
+- Great-work limit: a turn's income was taken for the refund of a cancelled great work, so the limit lapsed the turn after a great work was ordered. The treasury baseline is now taken again at the start of each turn and after a load, and only a rise matching the great work's cost within 5% counts as a refund.
+- Goods model: it never ran in play. It skipped every faction because it asked the engine whether a faction was dead, which Attila's scripting does not offer. It now counts every faction that holds regions, and logs each round's world pass.
+- The script's own price payout is switched off. The engine already prices goods by supply and demand (each good has a base price and a price elasticity in the commodities table), which is why silver, base 14, shows about 24 on the trade screen. Paying a second, script-made price difference on top would count it twice. The script's prices stay in the ledger for comparison; consumption, imports and the surplus rule are unchanged.
+- Cloth and Glassware, left over from the Charlemagne campaign with no price row, showed a value of 1. Both now have a base price of 12.
+- Flax can be grown on Eastern (Persian), Moorish and African farms, so their paper mills, and through them their universities, are no longer stuck.
+
 ## 0.4.2 — 6 December 2026
 
 - Settlements' grain, salt and timber now count only toward world demand, moving prices, and no longer against the faction's own balance. Timber and salt are still rare on the map, and many factions start without grain or timber, so counting them would have left most factions in permanent deficit and hidden their buildings. They will count against the faction once the province layer spreads these goods. The ledger shows settlements' needs in a column of their own.
