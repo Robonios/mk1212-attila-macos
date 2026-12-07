@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.4 — 7 December 2026
+
+- Correction to 0.4.3: the engine does not move resource values in play. Gold and grain show exactly their base values on the trade screen and nothing changed over 11 turns, so the 0.4.3 reading (that the engine already prices by supply and demand) was wrong. The script's world-price payout is switched back on and is the game's only moving price.
+- Base values recalibrated, grain 4 to gold 28: rice and timber 5; olive oil, hemp, honey, salt, stone, wool, flax and dates 6; wine and wax 8; copper, iron, cotton, slaves, manufactured goods and sugar 10; cloth, glass and horses 12; paper and silver 14; furs and silk 16; incense and spices 18; saffron 24; gold 28.
+
 ## 0.4.3 — 7 December 2026
 
 - Great-work limit: a turn's income was taken for the refund of a cancelled great work, so the limit lapsed the turn after a great work was ordered. The treasury baseline is now taken again at the start of each turn and after a load, and only a rise matching the great work's cost within 5% counts as a refund.

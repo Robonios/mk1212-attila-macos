@@ -552,34 +552,34 @@
 +  ["res_att_dye"]=10.0,
 +  ["res_att_gems"]=8.0,
 +  ["res_att_industry"]=10.0,
-+  ["res_att_salt"]=8.0,
++  ["res_att_salt"]=6.0,
 +  ["res_att_slaves"]=10.0,
 +  ["res_att_spices"]=18.0,
 +  ["res_cha_cloth"]=12.0,
 +  ["res_mk_grain"]=4.0,
 +  ["res_mk_silver"]=14.0,
-+  ["res_mk_sugar"]=14.0,
++  ["res_mk_sugar"]=10.0,
 +  ["res_rom_glass"]=12.0,
 +  ["res_rom_iron"]=10.0,
 +  ["res_rom_lead"]=12.0,
 +  ["res_rom_leather"]=16.0,
-+  ["res_rom_marble"]=8.0,
++  ["res_rom_marble"]=6.0,
 +  ["res_rom_oil"]=6.0,
 +  ["res_rom_textiles"]=16.0,
-+  ["res_rom_timber"]=6.0,
++  ["res_rom_timber"]=5.0,
 +  ["res_rom_wine"]=8.0,
 +  ["res_sotr_cotton"]=10.0,
-+  ["res_sotr_dates"]=8.0,
-+  ["res_sotr_flax"]=8.0,
++  ["res_sotr_dates"]=6.0,
++  ["res_sotr_flax"]=6.0,
 +  ["res_sotr_gold"]=28.0,
 +  ["res_sotr_hemp"]=6.0,
 +  ["res_sotr_honey"]=6.0,
 +  ["res_sotr_horses"]=12.0,
 +  ["res_sotr_incense"]=18.0,
 +  ["res_sotr_paper"]=14.0,
-+  ["res_sotr_rice"]=6.0,
++  ["res_sotr_rice"]=5.0,
 +  ["res_sotr_saffron"]=24.0,
-+  ["res_sotr_wool"]=8.0
++  ["res_sotr_wool"]=6.0
 +}
 +SOTR_GOODS_PROD = {
 +  ["att_bld_all_livestock_sheep_2"]={["res_sotr_wool"]=20},
@@ -2204,10 +2204,10 @@
 +SOTR_GOODS_ROUND = -1
 +SOTR_GOODS_LOGGED = 0
 +SOTR_GOODS_PAY_FAILED = false
-+-- The engine already prices goods by supply and demand (commodities: base
-+-- price and price elasticity), so the script's own price payout is off; its
-+-- prices are kept in the ledger for comparison with the trade screen.
-+SOTR_GOODS_PAYOUT = false
++-- Resource values on the trade screen do not move in play (checked over 11
++-- turns), so the script's world price is the only dynamic price: it pays
++-- each faction the difference from base value on its surplus.
++SOTR_GOODS_PAYOUT = true
 +SOTR_GOODS_NEEDS = {}
 +for level, uses in pairs(SOTR_GOODS_USE) do
 +  for good, _ in pairs(uses) do

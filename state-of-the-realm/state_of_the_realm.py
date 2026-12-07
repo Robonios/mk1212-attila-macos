@@ -16,7 +16,7 @@ import struct
 from dataclasses import dataclass
 
 SOTR_NAME = "State of the Realm"
-SOTR_VERSION = "0.4.3"
+SOTR_VERSION = "0.4.4"
 
 
 class PatchError(RuntimeError):
@@ -1777,10 +1777,10 @@ SOTR_GOODS = {}
 SOTR_GOODS_ROUND = -1
 SOTR_GOODS_LOGGED = 0
 SOTR_GOODS_PAY_FAILED = false
--- The engine already prices goods by supply and demand (commodities: base
--- price and price elasticity), so the script's own price payout is off; its
--- prices are kept in the ledger for comparison with the trade screen.
-SOTR_GOODS_PAYOUT = false
+-- Resource values on the trade screen do not move in play (checked over 11
+-- turns), so the script's world price is the only dynamic price: it pays
+-- each faction the difference from base value on its surplus.
+SOTR_GOODS_PAYOUT = true
 SOTR_GOODS_NEEDS = {}
 for level, uses in pairs(SOTR_GOODS_USE) do
   for good, _ in pairs(uses) do
@@ -2170,6 +2170,36 @@ AI_MISSING = []
 
 
 
+
+# --- v0.4.4: base values ------------------------------------------------------------
+# Base value per unit (commodities.baseline_price_per_unit), wheat 4 to gold 28.
+BASE_VALUES = {
+    "res_mk_grain": 4.0, "res_sotr_rice": 5.0, "res_rom_timber": 5.0,
+    "res_rom_oil": 6.0, "res_sotr_hemp": 6.0, "res_sotr_honey": 6.0, "res_att_salt": 6.0, "res_rom_marble": 6.0,
+    "res_sotr_wool": 6.0, "res_sotr_flax": 6.0, "res_sotr_dates": 6.0,
+    "res_rom_wine": 8.0, "res_att_gems": 8.0,
+    "res_att_dye": 10.0, "res_rom_iron": 10.0, "res_sotr_cotton": 10.0, "res_att_slaves": 10.0,
+    "res_att_industry": 10.0, "res_mk_sugar": 10.0,
+    "res_cha_cloth": 12.0, "res_rom_lead": 12.0, "res_rom_glass": 12.0, "res_sotr_horses": 12.0,
+    "res_sotr_paper": 14.0, "res_mk_silver": 14.0,
+    "res_rom_leather": 16.0, "res_rom_textiles": 16.0,
+    "res_sotr_incense": 18.0, "res_att_spices": 18.0,
+    "res_sotr_saffron": 24.0, "res_sotr_gold": 28.0,
+}
+
+
+def _base_values(t: _Tables):
+    rows = {r[0]: r for r in t.get("commodities")}
+    missing = [k for k in BASE_VALUES if k not in rows]
+    if missing:
+        raise PatchError(f"{SOTR_NAME} {SOTR_VERSION}: no commodity row for {missing[0]}")
+    changed = 0
+    for key, value in BASE_VALUES.items():
+        if rows[key][1] != value:
+            rows[key][1] = value
+            changed += 1
+    t.note("commodities", f"[base-values] {changed} base values set")
+
 # --- v0.4.0: the goods model's data ----------------------------------------------
 # The script cannot ask the game how much a building produces, so the tables
 # are written into it: what every level produces, what levels that require a
@@ -2273,6 +2303,7 @@ def pack_changes(relative_paths: set[str], read, extra_file=None):
                                                       [WOOL_EFFECT, "production", WOOL],
                                                       [HORSES_EFFECT, "production", HORSES]])
     t.append("building_effects_junction", PRODUCTION, (0, 1, 2), "gold, wool and horse production")
+    _base_values(t)
     _goods_data(t)
     edits = t.edits()
     for path, changes in LOC_OVERRIDES.items():
