@@ -16,7 +16,7 @@ import struct
 from dataclasses import dataclass
 
 SOTR_NAME = "State of the Realm"
-SOTR_VERSION = "0.4.6"
+SOTR_VERSION = "0.4.7"
 
 
 class PatchError(RuntimeError):
@@ -335,6 +335,8 @@ def write_loc(entries: dict[str, str]) -> bytes:
 
 # Schemas, decoded from MK1212's own tables and checked by exact byte count.
 SCHEMAS = {
+    "effect_bundles": "SSSSS",
+    "effect_bundles_to_effects_junctions": "SSSFO",
     "cai_construction_system_building_values": "O" * 10 + "I" * 18 + "O",
     "building_levels": "SSIII" "IS" "IIIIIBBB" "O" "B" "O" "I" "BOS" "BIIB" "BO",
     "resources": "SOSISIB",
@@ -1976,7 +1978,8 @@ local function sotr_goods_ledger(faction_name, d, pay, round, short)
     local balance = (d.bal[good] or 0) + (d.imp[good] or 0)
     table.insert(lines, string.format("%-18s %7d %7d %7d %8d %7.1f %7.1f %11d%s", good, d.prod[good] or 0,
       d.use[good] or 0, d.imp[good] or 0, balance, SOTR_PRICE[good] or 0, SOTR_GOODS_BASE[good], d.staples[good] or 0,
-      short[good] and (SOTR_GOODS_ENFORCE and "  DEFICIT: buildings needing it hidden" or "  deficit (not enforced)") or ""))
+      (short[good] and (SOTR_GOODS_ENFORCE and "  DEFICIT: buildings needing it hidden" or "  deficit (not enforced)") or "")
+      .. ((SOTR_GOODS_BUNDLES[good] and sotr_goods_level(d, good) > 0) and ("  bonus: " .. (sotr_goods_level(d, good) == 2 and "great surplus" or "surplus")) or "")))
   end
   table.insert(lines, "")
   table.insert(lines, "World supply and demand")
@@ -1996,6 +1999,40 @@ local function sotr_goods_ledger(faction_name, d, pay, round, short)
       #producers, table.concat(top, ", ")))
   end
   sotr_goods_write("sotr_goods_ledger.txt", table.concat(lines, "\\n") .. "\\n")
+end
+
+-- Surplus bonuses: one bundle per good, by the size of the faction's surplus
+-- (what it makes beyond what its own buildings use). Bundles stay in a save, so
+-- the first pass after a load clears any this session has not set itself.
+SOTR_GOODS_EFFECTS = true
+SOTR_GOODS_APPLIED = {}   -- faction -> good -> level applied this session (not saved)
+
+function sotr_goods_level(d, good)
+  local surplus = d.bal[good] or 0
+  if surplus >= SOTR_SURPLUS_LARGE then return 2 elseif surplus >= SOTR_SURPLUS_SMALL then return 1 end
+  return 0
+end
+
+function sotr_goods_apply_bundles(faction_name, d)
+  if not SOTR_GOODS_EFFECTS then return end
+  local applied = SOTR_GOODS_APPLIED[faction_name]
+  local fresh = applied == nil
+  if fresh then applied = {}; SOTR_GOODS_APPLIED[faction_name] = applied end
+  for good, keys in pairs(SOTR_GOODS_BUNDLES) do
+    local want = sotr_goods_level(d, good)
+    local have = applied[good] or 0
+    if fresh or want ~= have then
+      for level = 1, 2 do
+        if level ~= want and (fresh or level == have) then
+          pcall(function() cm:remove_effect_bundle(keys[level], faction_name) end)
+        end
+      end
+      if want > 0 and want ~= have then
+        pcall(function() cm:apply_effect_bundle(keys[want], faction_name, 0) end)
+      end
+      applied[good] = want
+    end
+  end
 end
 
 function SotR_Goods_Turn(faction)
@@ -2026,6 +2063,7 @@ function SotR_Goods_Turn(faction)
       sotr_goods_log("treasury_mod failed: " .. tostring(err))
     end
   end
+  pcall(sotr_goods_apply_bundles, faction_name, d)
   local okh, human = pcall(function() return faction:is_human() end)
   if okh and human then
     local short, hidden = {}, {}
@@ -2240,6 +2278,79 @@ def _base_values(t: _Tables):
             changed += 1
     t.note("commodities", f"[base-values] {changed} base values set")
 
+
+# --- v0.4.7: global effects per good ---------------------------------------------
+# A faction holding a surplus of a good (what it makes beyond what its own
+# buildings use) gets a faction-wide bonus: a small one from SURPLUS_SMALL units,
+# a large one from SURPLUS_LARGE, where a few goods also carry a drawback. The
+# script applies one bundle per good each turn. Bonuses that need population
+# classes (v0.6) or effects the engine lacks wait (saffron, flax, wax).
+SURPLUS_SMALL, SURPLUS_LARGE = 20, 100
+F_FACTION, F_REGION, F_PROVINCE, F_FORCE = ("faction_to_faction_own", "faction_to_region_own",
+                                            "faction_to_province_own", "faction_to_force_own")
+GOOD_EFFECTS = {
+    # good: (name, [(effect, scope, small, large)], [large-surplus drawbacks (effect, scope, value)])
+    "res_mk_grain": ("Grain", [("att_effect_growth_all", F_PROVINCE, 1, 2)], []),
+    "res_sotr_rice": ("Rice", [("att_effect_growth_all", F_PROVINCE, 1, 1)], []),
+    "res_sotr_dates": ("Dates", [("att_effect_force_army_campaign_attrition_desert_resistance", F_FORCE, -25, -50)], []),
+    "res_att_salt": ("Salt", [("att_effect_force_army_campaign_siege_defend_holdout_time", F_FORCE, 1, 2)], []),
+    "res_rom_oil": ("Olive Oil", [("att_effect_economy_gdp_mod_subsistence", F_REGION, 5, 10)], []),
+    "res_rom_wine": ("Wine", [("att_effect_public_order_base", F_PROVINCE, 1, 2)], []),
+    "res_sotr_honey": ("Honey", [("att_effect_agent_recruitment_cost_mod", F_PROVINCE, -5, -10)], []),
+    "res_mk_sugar": ("Sugar", [("att_effect_public_order_base", F_PROVINCE, 1, 2)], []),
+    "res_att_spices": ("Spices", [("att_effect_economy_gdp_mod_commerce_all", F_REGION, 5, 10)], []),
+    "res_rom_textiles": ("Silk", [("att_effect_economy_gdp_mod_culture", F_REGION, 5, 10)], []),
+    "res_sotr_incense": ("Incense", [("att_effect_public_order_penalty_other_religions", F_PROVINCE, -10, -20)], []),
+    "res_rom_leather": ("Furs", [("att_effect_force_army_campaign_attrition_snow_resistance", F_FORCE, -25, -50)], []),
+    "res_sotr_gold": ("Gold", [("att_effect_economy_gdp_mod_all", F_REGION, 10, 10)],
+                      [("att_effect_economy_corruption_mod", F_FACTION, 2)]),
+    "res_mk_silver": ("Silver", [("att_effect_economy_gdp_mod_all", F_REGION, 5, 5)],
+                      [("att_effect_economy_corruption_mod", F_FACTION, 1)]),
+    "res_rom_timber": ("Timber", [("att_effect_building_construction_cost_mod_industry_and_agriculture", F_REGION, -10, -20),
+                                  ("att_effect_building_construction_cost_mod_ports", F_REGION, -10, -20)], []),
+    "res_rom_marble": ("Stone", [("att_effect_building_construction_cost_mod_settlements", F_REGION, -10, -20),
+                                 ("att_effect_building_construction_cost_mod_civic", F_REGION, -10, -20),
+                                 ("att_effect_building_construction_cost_mod_religious", F_REGION, -10, -20)], []),
+    "res_rom_iron": ("Iron", [("att_effect_force_army_campaign_upkeep_cost_melee_infantry", F_FORCE, -5, -10)], []),
+    "res_att_dye": ("Copper", [("att_effect_economy_gdp_mod_industry", F_REGION, 5, 10)], []),
+    "res_rom_lead": ("Glass", [("att_effect_religion_conversion_state", F_REGION, 1, 2)], []),
+    "res_sotr_horses": ("Horses", [("att_effect_force_army_campaign_recruitment_cost_cavalry", F_FORCE, -5, -10)], []),
+    "res_sotr_hemp": ("Hemp", [("att_effect_force_navy_campaign_upkeep_naval", F_FORCE, -5, -10)], []),
+    "res_att_slaves": ("Slaves", [("att_effect_economy_gdp_mod_agriculture_and_livestock", F_REGION, 10, 20)],
+                       [("att_effect_public_order_base", F_PROVINCE, -1)]),
+    "res_sotr_wool": ("Wool", [("att_effect_economy_gdp_mod_commerce_land", F_REGION, 5, 10)], []),
+    "res_sotr_cotton": ("Cotton", [("att_effect_economy_gdp_mod_industry", F_REGION, 5, 10)], []),
+    "res_sotr_paper": ("Paper", [("att_effect_technology_research_points_mod", F_FACTION, 5, 10)], []),
+    "res_att_industry": ("Manufactured Goods", [("att_effect_economy_gdp_mod_industry", F_REGION, 5, 10)], []),
+}
+
+
+def _good_bundle(good: str, level: int) -> str:
+    return f"sotr_bundle_goods_{good.split('_', 2)[2]}_{level}"
+
+
+def _goods_effects(t: _Tables):
+    known = {r[0] for r in t.get("effects")}
+    bundles, rows = [], []
+    for good, (name, effects, drawbacks) in GOOD_EFFECTS.items():
+        for effect, *_ in effects + drawbacks:
+            if effect not in known:
+                raise PatchError(f"{SOTR_NAME} {SOTR_VERSION}: effect {effect} no longer exists in MK1212")
+        for level in (1, 2):
+            key = _good_bundle(good, level)
+            title = (f"Surplus: {name}" if level == 1 else f"Great surplus: {name}")
+            text = (f"{name} is plentiful in the realm." if level == 1 else f"{name} is abundant in the realm.")
+            bundles.append([key, text, title, "wealth_positive.png", "faction"])
+            for effect, scope, small, large in effects:
+                rows.append([key, effect, scope, float(small if level == 1 else large), "start_turn_completed"])
+            if level == 2:
+                for effect, scope, value in drawbacks:
+                    rows.append([key, effect, scope, float(value), "start_turn_completed"])
+            LOCALISATION[f"effect_bundles_localised_title_{key}"] = title
+            LOCALISATION[f"effect_bundles_localised_description_{key}"] = text
+    t.append("effect_bundles", bundles, (0,), "surplus bonuses per good")
+    t.append("effect_bundles_to_effects_junctions", rows, (0, 1, 2), "surplus bonuses per good")
+
 # --- v0.4.0: the goods model's data ----------------------------------------------
 # The script cannot ask the game how much a building produces, so the tables
 # are written into it: what every level produces, what levels that require a
@@ -2320,6 +2431,9 @@ def _goods_data(t: _Tables):
            + _lua_table("SOTR_GOODS_BASKET", {g: {"rate": float(r), "from": f, "halal": 0 if g in GOODS_NOT_FOR_MUSLIMS else 1}
                                               for g, (r, f) in GOODS_BASKET.items()})
            + _lua_table("SOTR_GOODS_MUSLIM", {r: 1 for r in MUSLIM_RELIGIONS})
+           + "SOTR_GOODS_BUNDLES = {\n" + ",\n".join(f'  ["{g}"]={{"{_good_bundle(g, 1)}", "{_good_bundle(g, 2)}"}}'
+                                                     for g in sorted(GOOD_EFFECTS)) + "\n}\n"
+           + f"SOTR_SURPLUS_SMALL, SOTR_SURPLUS_LARGE = {SURPLUS_SMALL}, {SURPLUS_LARGE}\n"
            + f"SOTR_PRICE_FLOOR, SOTR_PRICE_CEILING, SOTR_PRICE_STEP = {PRICE_FLOOR}, {PRICE_CEILING}, {PRICE_STEP}\n")
     GOODS_LUA_DATA = lua.encode()
     GOODS_SUMMARY.update(produce=len(prod), use=len(use), tiers=len(tier), goods=len(base))
@@ -2364,6 +2478,7 @@ def pack_changes(relative_paths: set[str], read, extra_file=None):
                                                       [HORSES_EFFECT, "production", HORSES]])
     t.append("building_effects_junction", PRODUCTION, (0, 1, 2), "gold, wool and horse production")
     _base_values(t)
+    _goods_effects(t)
     _goods_data(t)
     edits = t.edits()
     for path, changes in LOC_OVERRIDES.items():

@@ -1,6 +1,6 @@
 --- a/campaigns/main_attila/common/mk1212_common.lua
 +++ b/campaigns/main_attila/common/mk1212_common.lua
-@@ -25,14 +25,2524 @@
+@@ -25,14 +25,2589 @@
  local __PENDING_IMMORTALITY_CLEAR = {}
  
  local function __clear_temp_immortality(cqi)
@@ -2234,6 +2234,35 @@
 +  ["mk_rel_ibadi_islam"]=1,
 +  ["mk_rel_shia_islam"]=1
 +}
++SOTR_GOODS_BUNDLES = {
++  ["res_att_dye"]={"sotr_bundle_goods_dye_1", "sotr_bundle_goods_dye_2"},
++  ["res_att_industry"]={"sotr_bundle_goods_industry_1", "sotr_bundle_goods_industry_2"},
++  ["res_att_salt"]={"sotr_bundle_goods_salt_1", "sotr_bundle_goods_salt_2"},
++  ["res_att_slaves"]={"sotr_bundle_goods_slaves_1", "sotr_bundle_goods_slaves_2"},
++  ["res_att_spices"]={"sotr_bundle_goods_spices_1", "sotr_bundle_goods_spices_2"},
++  ["res_mk_grain"]={"sotr_bundle_goods_grain_1", "sotr_bundle_goods_grain_2"},
++  ["res_mk_silver"]={"sotr_bundle_goods_silver_1", "sotr_bundle_goods_silver_2"},
++  ["res_mk_sugar"]={"sotr_bundle_goods_sugar_1", "sotr_bundle_goods_sugar_2"},
++  ["res_rom_iron"]={"sotr_bundle_goods_iron_1", "sotr_bundle_goods_iron_2"},
++  ["res_rom_lead"]={"sotr_bundle_goods_lead_1", "sotr_bundle_goods_lead_2"},
++  ["res_rom_leather"]={"sotr_bundle_goods_leather_1", "sotr_bundle_goods_leather_2"},
++  ["res_rom_marble"]={"sotr_bundle_goods_marble_1", "sotr_bundle_goods_marble_2"},
++  ["res_rom_oil"]={"sotr_bundle_goods_oil_1", "sotr_bundle_goods_oil_2"},
++  ["res_rom_textiles"]={"sotr_bundle_goods_textiles_1", "sotr_bundle_goods_textiles_2"},
++  ["res_rom_timber"]={"sotr_bundle_goods_timber_1", "sotr_bundle_goods_timber_2"},
++  ["res_rom_wine"]={"sotr_bundle_goods_wine_1", "sotr_bundle_goods_wine_2"},
++  ["res_sotr_cotton"]={"sotr_bundle_goods_cotton_1", "sotr_bundle_goods_cotton_2"},
++  ["res_sotr_dates"]={"sotr_bundle_goods_dates_1", "sotr_bundle_goods_dates_2"},
++  ["res_sotr_gold"]={"sotr_bundle_goods_gold_1", "sotr_bundle_goods_gold_2"},
++  ["res_sotr_hemp"]={"sotr_bundle_goods_hemp_1", "sotr_bundle_goods_hemp_2"},
++  ["res_sotr_honey"]={"sotr_bundle_goods_honey_1", "sotr_bundle_goods_honey_2"},
++  ["res_sotr_horses"]={"sotr_bundle_goods_horses_1", "sotr_bundle_goods_horses_2"},
++  ["res_sotr_incense"]={"sotr_bundle_goods_incense_1", "sotr_bundle_goods_incense_2"},
++  ["res_sotr_paper"]={"sotr_bundle_goods_paper_1", "sotr_bundle_goods_paper_2"},
++  ["res_sotr_rice"]={"sotr_bundle_goods_rice_1", "sotr_bundle_goods_rice_2"},
++  ["res_sotr_wool"]={"sotr_bundle_goods_wool_1", "sotr_bundle_goods_wool_2"}
++}
++SOTR_SURPLUS_SMALL, SOTR_SURPLUS_LARGE = 20, 100
 +SOTR_PRICE_FLOOR, SOTR_PRICE_CEILING, SOTR_PRICE_STEP = 0.5, 2.0, 0.1
 +
 +SOTR_PRICE = SOTR_PRICE or {}
@@ -2440,7 +2469,8 @@
 +    local balance = (d.bal[good] or 0) + (d.imp[good] or 0)
 +    table.insert(lines, string.format("%-18s %7d %7d %7d %8d %7.1f %7.1f %11d%s", good, d.prod[good] or 0,
 +      d.use[good] or 0, d.imp[good] or 0, balance, SOTR_PRICE[good] or 0, SOTR_GOODS_BASE[good], d.staples[good] or 0,
-+      short[good] and (SOTR_GOODS_ENFORCE and "  DEFICIT: buildings needing it hidden" or "  deficit (not enforced)") or ""))
++      (short[good] and (SOTR_GOODS_ENFORCE and "  DEFICIT: buildings needing it hidden" or "  deficit (not enforced)") or "")
++      .. ((SOTR_GOODS_BUNDLES[good] and sotr_goods_level(d, good) > 0) and ("  bonus: " .. (sotr_goods_level(d, good) == 2 and "great surplus" or "surplus")) or "")))
 +  end
 +  table.insert(lines, "")
 +  table.insert(lines, "World supply and demand")
@@ -2460,6 +2490,40 @@
 +      #producers, table.concat(top, ", ")))
 +  end
 +  sotr_goods_write("sotr_goods_ledger.txt", table.concat(lines, "\n") .. "\n")
++end
++
++-- Surplus bonuses: one bundle per good, by the size of the faction's surplus
++-- (what it makes beyond what its own buildings use). Bundles stay in a save, so
++-- the first pass after a load clears any this session has not set itself.
++SOTR_GOODS_EFFECTS = true
++SOTR_GOODS_APPLIED = {}   -- faction -> good -> level applied this session (not saved)
++
++function sotr_goods_level(d, good)
++  local surplus = d.bal[good] or 0
++  if surplus >= SOTR_SURPLUS_LARGE then return 2 elseif surplus >= SOTR_SURPLUS_SMALL then return 1 end
++  return 0
++end
++
++function sotr_goods_apply_bundles(faction_name, d)
++  if not SOTR_GOODS_EFFECTS then return end
++  local applied = SOTR_GOODS_APPLIED[faction_name]
++  local fresh = applied == nil
++  if fresh then applied = {}; SOTR_GOODS_APPLIED[faction_name] = applied end
++  for good, keys in pairs(SOTR_GOODS_BUNDLES) do
++    local want = sotr_goods_level(d, good)
++    local have = applied[good] or 0
++    if fresh or want ~= have then
++      for level = 1, 2 do
++        if level ~= want and (fresh or level == have) then
++          pcall(function() cm:remove_effect_bundle(keys[level], faction_name) end)
++        end
++      end
++      if want > 0 and want ~= have then
++        pcall(function() cm:apply_effect_bundle(keys[want], faction_name, 0) end)
++      end
++      applied[good] = want
++    end
++  end
 +end
 +
 +function SotR_Goods_Turn(faction)
@@ -2490,6 +2554,7 @@
 +      sotr_goods_log("treasury_mod failed: " .. tostring(err))
 +    end
 +  end
++  pcall(sotr_goods_apply_bundles, faction_name, d)
 +  local okh, human = pcall(function() return faction:is_human() end)
 +  if okh and human then
 +    local short, hidden = {}, {}
@@ -2527,7 +2592,7 @@
  	cm:add_listener(
  		"FactionTurnStart_Global",
  		"FactionTurnStart",
-@@ -127,7 +2637,7 @@
+@@ -127,7 +2702,7 @@
  end
  
  function FactionTurnStart_Global(context)

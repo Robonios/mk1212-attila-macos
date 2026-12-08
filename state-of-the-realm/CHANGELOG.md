@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.7 — 8 December 2026
+
+- Global effects per good, for the goods already in the game. A faction with a surplus of a good (what it makes beyond what its own buildings use) gets a faction-wide bonus: the small one from 20 units, the large one from 100. Gold and silver add corruption at a great surplus, slaves a point of public order. As agreed: grain and rice growth; dates and furs desert and snow attrition; salt siege holdout; olive oil subsistence wealth; wine and sugar public order; honey agent cost; spices commerce wealth; silk culture wealth; incense the penalty from other religions; gold and silver wealth from all buildings; timber cheaper farm, industrial and port buildings; stone cheaper settlement, civic and religious buildings; iron melee infantry upkeep; copper, cotton and manufactured goods industry wealth; glass state religion; horses cavalry cost; hemp naval upkeep; slaves farming and herding wealth; wool commerce wealth; paper research. They show as "Surplus: Wine" or "Great surplus: Wine" among the faction's effects.
+- Waiting: saffron (noble growth needs population classes), flax and wax (the engine has no upkeep effect for sanitation or religious buildings alone), and grain and rice use plain growth until population classes exist.
+- The ledger marks each good's bonus.
+
 ## Launcher — 8 December 2026
 
 - Blue-and-white textures, the likely cause: MK1212's models name their textures by path, and 48,794 of those paths match a real texture only when capital letters are ignored (for example a model asking for VariantMeshes/_VariantModels/... where the pack holds variantmeshes/_variantmodels/...; the Ghurid elephant armour is among them). Windows finds a file whatever its capitals; the Mac game evidently does not, and draws its missing-texture pattern. The launcher now corrects those letters inside its copy of each pack: same bytes and length, only the capitals change, and only where the texture exists. The count of corrected paths is listed by `scripts/sotr-diagnose.py`. Profile revision v7.
