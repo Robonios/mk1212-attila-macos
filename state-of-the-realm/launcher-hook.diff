@@ -11,7 +11,7 @@
  APP_ID = "325610"
  TOOL_VERSION = "0.6.1-safe-launcher"
 -PROFILE_COMPATIBILITY_REVISION = "mac-slot-safe-noop-v1"
-+PROFILE_COMPATIBILITY_REVISION = "mac-slot-safe-noop-v5+sotr-0.4.5"
++PROFILE_COMPATIBILITY_REVISION = "mac-slot-safe-noop-v5+sotr-0.4.6"
  SUPPORTED_RUNTIME_EXECUTABLE_SHA256 = (
      "13f5d523019f291f489353fa5d3661bc9a668bb2b0375d6c3201e01d74525c5e"
  )
@@ -284,7 +284,7 @@
          safe = re.sub(r"[^A-Za-z0-9._-]+", "_", pack.stem).lower()[:64]
          content_name = f"{GENERATED_PREFIX}{order:03d}_content_{safe}_movie.pack"
          overlay_name = f"{GENERATED_PREFIX}{order:03d}_repair_{safe}_movie.pack" if repairs else None
-@@ -909,15 +1118,63 @@
+@@ -909,15 +1118,75 @@
      os.chmod(path, 0o644)
  
  
@@ -313,6 +313,12 @@
 +            raise ToolError(f"cannot disable unexpected database path: {path}")
 +        spot = len(parts[0]) + 1 + len(parts[1]) - 1   # last character of the table folder
 +    original = path[spot]
++    own = _index_key(path)
++    # A neighbour with the same name (a pack can list a file twice) says nothing
++    # about where the new name belongs, so it is not a bound.
++    low = _index_key(before) if before is not None and _index_key(before) != own else None
++    high = _index_key(after) if after is not None and _index_key(after) != own else None
++    fallback = None
 +    for char in "rqpontuvwxyz":
 +        if char == original.casefold():
 +            continue
@@ -320,12 +326,18 @@
 +        key = _index_key(candidate)
 +        if key in occupied:
 +            continue
-+        if before is not None and _index_key(before) > key:
++        if fallback is None:
++            fallback = candidate
++        if low is not None and low > key:
 +            continue
-+        if after is not None and key > _index_key(after):
++        if high is not None and key > high:
 +            continue
 +        return candidate
-+    raise ToolError(f"cannot find an in-order disabled name for {path}")
++    if fallback is not None:
++        # The neighbours are themselves out of order here; the nearest free name
++        # changes only the last character, so the rest of the index is unaffected.
++        return fallback
++    raise ToolError(f"cannot find a disabled name for {path}")
 +
 +
  def write_content_clone(source: Path, destination: Path, metadata: dict, entries: list[PackEntry], repairs: list[dict]) -> None:
@@ -350,7 +362,7 @@
              old, new = entry.internal_path.encode(), replacement.encode()
              if len(old) != len(new):
                  raise ToolError("disabled pack path changed byte length")
-@@ -926,6 +1183,9 @@
+@@ -926,6 +1195,9 @@
                  raise ToolError(f"pack index changed while patching {entry.internal_path}")
              stream.seek(entry.path_offset)
              stream.write(new)
@@ -360,7 +372,7 @@
              item["disabled_path"] = replacement
          stream.flush()
          os.fsync(stream.fileno())
-@@ -1678,14 +1938,22 @@
+@@ -1678,14 +1950,22 @@
                                       "relative_path": content.name, "size": content.stat().st_size,
                                       "quick_fingerprint": quick_fingerprint(content), "source": str(source),
                                       "pack_order": item["order"]})
@@ -385,7 +397,7 @@
                      profile["dds_repairs"].append({"source_pack": str(source),
                                                     "path": repair["entry"].relative_path,
                                                     "reason": repair["reason"],
-@@ -1696,6 +1964,11 @@
+@@ -1696,6 +1976,11 @@
              with source.open("rb") as stream:
                  data = read_entry(stream, entry)
              data, lua_repairs = apply_lua_compatibility(entry.relative_path, data)

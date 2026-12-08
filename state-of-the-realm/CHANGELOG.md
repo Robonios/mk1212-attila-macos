@@ -8,6 +8,7 @@
 
 ## Launcher — 7 December 2026, later
 
+- Fix (8 December): a pack can list the same file twice, and the in-order rename refused one of MK1212's sky textures because its neighbour had the same name, which stopped the launcher. A neighbour with the same name no longer bounds the new name, and where the neighbours are already out of order the nearest free name is used.
 - Blue-and-white textures: the launcher disabled a mod file in its copy of a pack by changing the first letter of its name to "~". A pack's index is kept in alphabetical order (checked: all 21,777 entries of MK1212's main pack), which the game relies on to find files, so each renamed entry fell out of order and hid the files around it; the game drew its missing-texture pattern in their place, on the same trees, settlement buildings, decals and props the launcher had repaired. Disabled files now change only near the end of their name, checked against their neighbours: a texture's extension (.dds to .ddr), a localisation file's (.loc to .lor), or a database table's folder (_tables to _tabler).
 - Textures are repaired on every core but one, so a rebuild takes minutes rather than most of an hour. The profile revision moves to v5, so the next launch rebuilds.
 
