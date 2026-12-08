@@ -2,15 +2,10 @@
 
 ## 0.4.6 — 8 December 2026
 
-- Demand for every good. Every settlement now consumes a basket by tier: staples (grain, salt, timber, rice) and everyday goods (manufactured goods, wool, flax, cotton, hemp, oil, honey, dates, wine, iron, copper, stone, wax, cloth) from tier I; fine goods (sugar, glass, paper, horses, slaves) from tier II; luxuries (spices, silk, furs, saffron, incense, gold, silver) from tier III. Muslim realms do not drink wine.
-- Calibration: in the first round of a campaign, or the first after loading a save from before 0.4.6, each good's basket is scaled so that world demand starts near world supply, and prices start near base value. Base values carry each good's scarcity; the market carries the change from there. The scales are kept in the save.
-- Still watch-only. The ledger shows what the market would pay and, beside it, the engine's trade value for the player, for comparison.
-
-## Launcher — 7 December 2026, later
-
-- Fix (8 December): a pack can list the same file twice, and the in-order rename refused one of MK1212's sky textures because its neighbour had the same name, which stopped the launcher. A neighbour with the same name no longer bounds the new name, and where the neighbours are already out of order the nearest free name is used.
-- Blue-and-white textures: the launcher disabled a mod file in its copy of a pack by changing the first letter of its name to "~". A pack's index is kept in alphabetical order (checked: all 21,777 entries of MK1212's main pack), which the game relies on to find files, so each renamed entry fell out of order and hid the files around it; the game drew its missing-texture pattern in their place, on the same trees, settlement buildings, decals and props the launcher had repaired. Disabled files now change only near the end of their name, checked against their neighbours: a texture's extension (.dds to .ddr), a localisation file's (.loc to .lor), or a database table's folder (_tables to _tabler).
-- Textures are repaired on every core but one, so a rebuild takes minutes rather than most of an hour. The profile revision moves to v5, so the next launch rebuilds.
+- Demand for every good. Every settlement consumes a basket each turn by its tier (I to IV), as agreed: staples 5/10/15/20 (grain) and 4/8/12/16 (salt, timber, rice); everyday goods 3/6/9/12 (manufactured goods, wool, flax, cotton, hemp, oil, honey, dates, wine, iron, copper, stone, wax, cloth); fine goods 2/4/6/8 (sugar, glass, paper, horses, slaves); luxuries 1/2/3/4 (spices, silk, furs, saffron, incense, gold, silver). Muslim realms do not drink wine.
+- No calibration: the numbers apply as written, so goods the map makes too little of (salt and timber today) sit at the price cap until the province layer adds supply. A calibration step is built in but switched off.
+- Still watch-only. The ledger shows what the market would pay and, beside it, the engine's trade value for the player.
+- New read-only script, `scripts/texture-check.py`: checks that the launcher's pack copies keep their index in order and copies a few repaired textures, with MK1212's originals, for inspection.
 
 ## 0.4.5 — 7 December 2026
 

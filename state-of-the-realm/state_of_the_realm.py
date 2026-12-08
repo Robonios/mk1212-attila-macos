@@ -1773,7 +1773,8 @@ cm:register_loading_game_callback(
 -- good in deficit.
 --[[SOTR_GOODS_DATA]]
 SOTR_PRICE = SOTR_PRICE or {}
-SOTR_GOODS_SCALE = SOTR_GOODS_SCALE or {}   -- good -> basket scale set at the first round (saved)
+SOTR_GOODS_SCALE = SOTR_GOODS_SCALE or {}   -- good -> basket scale (saved); unused while calibration is off
+SOTR_GOODS_CALIBRATE = false                -- off: the agreed per-tier demand is meant as written
 SOTR_GOODS = {}
 SOTR_GOODS_ROUND = -1
 SOTR_GOODS_LOGGED = 0
@@ -1906,14 +1907,14 @@ function sotr_goods_world()
   -- Calibrate once per campaign: scale each good's basket so that world
   -- demand starts near world supply. A good with no supply yet keeps its basket.
   for good, raw in pairs(basket) do
-    if SOTR_GOODS_SCALE[good] == nil then
+    if SOTR_GOODS_SCALE[good] == nil and SOTR_GOODS_CALIBRATE then
       local s_, u_ = supply[good] or 0, demand[good] or 0
       local scale = 1
       if s_ > 0 and raw > 0 then scale = math.max(0.05, math.min(20, math.max(s_ - u_, 0.25 * s_) / raw)) end
       SOTR_GOODS_SCALE[good] = scale
       sotr_goods_log(string.format("calibrated %s: supply %d, building use %d, basket %d, scale %.3f", good, s_, u_, raw, scale))
     end
-    sotr_add(demand, good, raw * SOTR_GOODS_SCALE[good])
+    sotr_add(demand, good, raw * (SOTR_GOODS_SCALE[good] or 1))
   end
   for _, fd in pairs(factions) do
     for good, n in pairs(fd.staples) do fd.staples[good] = n * (SOTR_GOODS_SCALE[good] or 1) end
@@ -2247,25 +2248,24 @@ GOODS_USE = {2: 20, 3: 40}   # building index (tier III = 2) -> use of its requi
 GOODS_GREAT_WORK_USE = 40     # of each of its two goods
 # Wine is not a staple: Muslim lands do not drink it and grow little of it. It
 # is used only by buildings that need it, such as finished monasteries.
-# What every settlement consumes, per tier from a starting tier: rate x (tier -
-# from + 1). Staples and everyday goods from tier I, fine goods from tier II,
-# luxuries from tier III. Wine is not drunk in Muslim realms. The first round
-# scales each good so world demand starts near world supply (prices start at
-# base value); the rates set how demand moves as settlements grow and change hands.
+# What every settlement consumes each turn, by its tier (I to IV): rate x tier.
+# Agreed 8 December 2026: staples 5/10/15/20 (grain) and 4/8/12/16 (salt,
+# timber, rice); everyday goods 3/6/9/12; fine goods 2/4/6/8; luxuries 1/2/3/4.
+# No calibration: the numbers are meant as written, so goods the map makes too
+# little of (salt, timber today) sit at the price cap until supply grows.
 GOODS_BASKET = {
     # staples
-    "res_mk_grain": (5, 1), "res_att_salt": (3, 1), "res_rom_timber": (3, 1), "res_sotr_rice": (1, 1),
+    "res_mk_grain": (5, 1), "res_att_salt": (4, 1), "res_rom_timber": (4, 1), "res_sotr_rice": (4, 1),
     # everyday goods
-    "res_att_industry": (2, 1), "res_sotr_wool": (1, 1), "res_sotr_flax": (1, 1), "res_sotr_cotton": (1, 1),
-    "res_sotr_hemp": (0.5, 1), "res_rom_oil": (1, 1), "res_sotr_honey": (0.5, 1), "res_sotr_dates": (0.5, 1),
-    "res_rom_wine": (1, 1), "res_rom_iron": (1, 1), "res_att_dye": (0.5, 1), "res_rom_marble": (1, 1),
-    "res_att_gems": (0.5, 1), "res_cha_cloth": (1, 1),
+    **{g: (3, 1) for g in ("res_att_industry", "res_sotr_wool", "res_sotr_flax", "res_sotr_cotton", "res_sotr_hemp",
+                           "res_rom_oil", "res_sotr_honey", "res_sotr_dates", "res_rom_wine", "res_rom_iron",
+                           "res_att_dye", "res_rom_marble", "res_att_gems", "res_cha_cloth")},
     # fine goods
-    "res_mk_sugar": (0.5, 2), "res_rom_lead": (0.5, 2), "res_sotr_paper": (0.5, 2), "res_sotr_horses": (0.5, 2),
-    "res_att_slaves": (0.5, 2), "res_rom_glass": (0.5, 2),
+    **{g: (2, 1) for g in ("res_mk_sugar", "res_rom_lead", "res_sotr_paper", "res_sotr_horses", "res_att_slaves",
+                           "res_rom_glass")},
     # luxuries
-    "res_att_spices": (0.5, 3), "res_rom_textiles": (0.5, 3), "res_rom_leather": (0.5, 3),
-    "res_sotr_saffron": (0.25, 3), "res_sotr_incense": (0.25, 3), "res_sotr_gold": (0.25, 3), "res_mk_silver": (0.5, 3),
+    **{g: (1, 1) for g in ("res_att_spices", "res_rom_textiles", "res_rom_leather", "res_sotr_saffron",
+                           "res_sotr_incense", "res_sotr_gold", "res_mk_silver")},
 }
 GOODS_NOT_FOR_MUSLIMS = ("res_rom_wine",)
 MUSLIM_RELIGIONS = ("att_rel_semitic_paganism", "mk_rel_shia_islam", "mk_rel_ibadi_islam", "cha_rel_islam")
