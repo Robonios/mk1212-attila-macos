@@ -16,7 +16,7 @@ import struct
 from dataclasses import dataclass
 
 SOTR_NAME = "State of the Realm"
-SOTR_VERSION = "0.4.5"
+SOTR_VERSION = "0.4.6"
 
 
 class PatchError(RuntimeError):
@@ -1773,6 +1773,7 @@ cm:register_loading_game_callback(
 -- good in deficit.
 --[[SOTR_GOODS_DATA]]
 SOTR_PRICE = SOTR_PRICE or {}
+SOTR_GOODS_SCALE = SOTR_GOODS_SCALE or {}   -- good -> basket scale set at the first round (saved)
 SOTR_GOODS = {}
 SOTR_GOODS_ROUND = -1
 SOTR_GOODS_LOGGED = 0
@@ -1857,6 +1858,8 @@ end
 
 local function sotr_goods_faction(faction)
   local prod, use, staples = {}, {}, {}
+  local okr, religion = pcall(function() return faction:state_religion() end)
+  local muslim = okr and SOTR_GOODS_MUSLIM[religion] ~= nil
   local regions = faction:region_list()
   for i = 0, regions:num_items() - 1 do
     local region = regions:item_at(i)
@@ -1870,7 +1873,11 @@ local function sotr_goods_faction(faction)
         if u then for good, n in pairs(u) do sotr_add(use, good, n) end end
         local tier = SOTR_GOODS_TIER[key]
         if tier and tier > 0 then
-          for _, good in ipairs(SOTR_GOODS_STAPLES) do sotr_add(staples, good, SOTR_GOODS_STAPLE_RATE * tier) end
+          for good, b in pairs(SOTR_GOODS_BASKET) do
+            if tier >= b.from and (b.halal == 1 or not muslim) then
+              sotr_add(staples, good, b.rate * (tier - b.from + 1))
+            end
+          end
         end
       end
     end
@@ -1880,7 +1887,7 @@ end
 
 function sotr_goods_world()
   local list = cm:model():world():faction_list()
-  local factions, names, supply, demand = {}, {}, {}, {}
+  local factions, names, supply, demand, basket = {}, {}, {}, {}, {}
   for i = 0, list:num_items() - 1 do
     local f = list:item_at(i)
     local ok, alive = pcall(function() return f:region_list():num_items() > 0 end)
@@ -1891,10 +1898,25 @@ function sotr_goods_world()
       for good, n in pairs(use) do bal[good] = (bal[good] or 0) - n; sotr_add(demand, good, n) end
       -- Until the province layer spreads timber and salt, settlements' staples
       -- move world prices only; they do not count against the faction's balance.
-      for good, n in pairs(staples) do sotr_add(demand, good, n) end
+      for good, n in pairs(staples) do sotr_add(basket, good, n) end
       factions[f:name()] = {obj = f, prod = prod, use = use, staples = staples, bal = bal, imp = {}}
       table.insert(names, f:name())
     end
+  end
+  -- Calibrate once per campaign: scale each good's basket so that world
+  -- demand starts near world supply. A good with no supply yet keeps its basket.
+  for good, raw in pairs(basket) do
+    if SOTR_GOODS_SCALE[good] == nil then
+      local s_, u_ = supply[good] or 0, demand[good] or 0
+      local scale = 1
+      if s_ > 0 and raw > 0 then scale = math.max(0.05, math.min(20, math.max(s_ - u_, 0.25 * s_) / raw)) end
+      SOTR_GOODS_SCALE[good] = scale
+      sotr_goods_log(string.format("calibrated %s: supply %d, building use %d, basket %d, scale %.3f", good, s_, u_, raw, scale))
+    end
+    sotr_add(demand, good, raw * SOTR_GOODS_SCALE[good])
+  end
+  for _, fd in pairs(factions) do
+    for good, n in pairs(fd.staples) do fd.staples[good] = n * (SOTR_GOODS_SCALE[good] or 1) end
   end
   local partners = {}
   for _, n in ipairs(names) do partners[n] = {} end
@@ -1945,9 +1967,10 @@ local function sotr_goods_ledger(faction_name, d, pay, round, short)
     if (d.prod[good] or 0) ~= 0 or (d.use[good] or 0) ~= 0 or (d.staples[good] or 0) ~= 0 then table.insert(goods, good) end
   end
   table.sort(goods)
-  local lines = {string.format("Round %s, %s: %d trading partners; price income this turn %d", tostring(round),
-                               faction_name, d.partners or 0, pay),
-                 string.format("%-18s %7s %7s %7s %8s %7s %7s %11s", "good", "made", "used", "import", "balance", "price", "base", "settlements")}
+  local okt, trade = pcall(function() return d.obj:trade_value() end)
+  local lines = {string.format("Round %s, %s: %d trading partners; market income this turn %d (not paid while watch-only); engine trade value %s",
+                               tostring(round), faction_name, d.partners or 0, pay, okt and tostring(trade) or "unavailable"),
+                 string.format("%-18s %7s %7s %7s %8s %7s %7s %11s", "good", "made", "used", "import", "balance", "price", "base", "towns use")}
   for _, good in ipairs(goods) do
     local balance = (d.bal[good] or 0) + (d.imp[good] or 0)
     table.insert(lines, string.format("%-18s %7d %7d %7d %8d %7.1f %7.1f %11d%s", good, d.prod[good] or 0,
@@ -2021,11 +2044,17 @@ function SotR_Goods_Turn(faction)
 end
 
 cm:register_saving_game_callback(
-  function(context) cm:save_value("SOTR_PRICE", sotr_gw_pack(SOTR_PRICE), context) end
+  function(context)
+    cm:save_value("SOTR_PRICE", sotr_gw_pack(SOTR_PRICE), context)
+    cm:save_value("SOTR_GOODS_SCALE", sotr_gw_pack(SOTR_GOODS_SCALE), context)
+  end
 )
 
 cm:register_loading_game_callback(
-  function(context) sotr_gw_unpack(cm:load_value("SOTR_PRICE", "", context), SOTR_PRICE, true) end
+  function(context)
+    sotr_gw_unpack(cm:load_value("SOTR_PRICE", "", context), SOTR_PRICE, true)
+    sotr_gw_unpack(cm:load_value("SOTR_GOODS_SCALE", "", context), SOTR_GOODS_SCALE, true)
+  end
 )
 
 function Add_MK1212_Common_Listeners()
@@ -2218,8 +2247,28 @@ GOODS_USE = {2: 20, 3: 40}   # building index (tier III = 2) -> use of its requi
 GOODS_GREAT_WORK_USE = 40     # of each of its two goods
 # Wine is not a staple: Muslim lands do not drink it and grow little of it. It
 # is used only by buildings that need it, such as finished monasteries.
-GOODS_STAPLES = ("res_mk_grain", "res_att_salt", "res_rom_timber")
-GOODS_STAPLE_RATE = 5         # per settlement tier, per staple
+# What every settlement consumes, per tier from a starting tier: rate x (tier -
+# from + 1). Staples and everyday goods from tier I, fine goods from tier II,
+# luxuries from tier III. Wine is not drunk in Muslim realms. The first round
+# scales each good so world demand starts near world supply (prices start at
+# base value); the rates set how demand moves as settlements grow and change hands.
+GOODS_BASKET = {
+    # staples
+    "res_mk_grain": (5, 1), "res_att_salt": (3, 1), "res_rom_timber": (3, 1), "res_sotr_rice": (1, 1),
+    # everyday goods
+    "res_att_industry": (2, 1), "res_sotr_wool": (1, 1), "res_sotr_flax": (1, 1), "res_sotr_cotton": (1, 1),
+    "res_sotr_hemp": (0.5, 1), "res_rom_oil": (1, 1), "res_sotr_honey": (0.5, 1), "res_sotr_dates": (0.5, 1),
+    "res_rom_wine": (1, 1), "res_rom_iron": (1, 1), "res_att_dye": (0.5, 1), "res_rom_marble": (1, 1),
+    "res_att_gems": (0.5, 1), "res_cha_cloth": (1, 1),
+    # fine goods
+    "res_mk_sugar": (0.5, 2), "res_rom_lead": (0.5, 2), "res_sotr_paper": (0.5, 2), "res_sotr_horses": (0.5, 2),
+    "res_att_slaves": (0.5, 2), "res_rom_glass": (0.5, 2),
+    # luxuries
+    "res_att_spices": (0.5, 3), "res_rom_textiles": (0.5, 3), "res_rom_leather": (0.5, 3),
+    "res_sotr_saffron": (0.25, 3), "res_sotr_incense": (0.25, 3), "res_sotr_gold": (0.25, 3), "res_mk_silver": (0.5, 3),
+}
+GOODS_NOT_FOR_MUSLIMS = ("res_rom_wine",)
+MUSLIM_RELIGIONS = ("att_rel_semitic_paganism", "mk_rel_shia_islam", "mk_rel_ibadi_islam", "cha_rel_islam")
 PRICE_FLOOR, PRICE_CEILING, PRICE_STEP = 0.5, 2.0, 0.1
 
 
@@ -2268,8 +2317,9 @@ def _goods_data(t: _Tables):
            + _lua_table("SOTR_GOODS_PROD", prod)
            + _lua_table("SOTR_GOODS_USE", use)
            + _lua_table("SOTR_GOODS_TIER", tier)
-           + "SOTR_GOODS_STAPLES = {" + ", ".join(f'"{g}"' for g in GOODS_STAPLES) + "}\n"
-           + f"SOTR_GOODS_STAPLE_RATE = {GOODS_STAPLE_RATE}\n"
+           + _lua_table("SOTR_GOODS_BASKET", {g: {"rate": float(r), "from": f, "halal": 0 if g in GOODS_NOT_FOR_MUSLIMS else 1}
+                                              for g, (r, f) in GOODS_BASKET.items()})
+           + _lua_table("SOTR_GOODS_MUSLIM", {r: 1 for r in MUSLIM_RELIGIONS})
            + f"SOTR_PRICE_FLOOR, SOTR_PRICE_CEILING, SOTR_PRICE_STEP = {PRICE_FLOOR}, {PRICE_CEILING}, {PRICE_STEP}\n")
     GOODS_LUA_DATA = lua.encode()
     GOODS_SUMMARY.update(produce=len(prod), use=len(use), tiers=len(tier), goods=len(base))

@@ -1,6 +1,6 @@
 --- a/campaigns/main_attila/common/mk1212_common.lua
 +++ b/campaigns/main_attila/common/mk1212_common.lua
-@@ -25,14 +25,2457 @@
+@@ -25,14 +25,2523 @@
  local __PENDING_IMMORTALITY_CLEAR = {}
  
  local function __clear_temp_immortality(cqi)
@@ -2195,11 +2195,49 @@
 +  ["mk_bld_weskingdoms_town_3"]=3,
 +  ["mk_bld_weskingdoms_town_4"]=4
 +}
-+SOTR_GOODS_STAPLES = {"res_mk_grain", "res_att_salt", "res_rom_timber"}
-+SOTR_GOODS_STAPLE_RATE = 5
++SOTR_GOODS_BASKET = {
++  ["res_att_dye"]={["from"]=1,["halal"]=1,["rate"]=0.5},
++  ["res_att_gems"]={["from"]=1,["halal"]=1,["rate"]=0.5},
++  ["res_att_industry"]={["from"]=1,["halal"]=1,["rate"]=2.0},
++  ["res_att_salt"]={["from"]=1,["halal"]=1,["rate"]=3.0},
++  ["res_att_slaves"]={["from"]=2,["halal"]=1,["rate"]=0.5},
++  ["res_att_spices"]={["from"]=3,["halal"]=1,["rate"]=0.5},
++  ["res_cha_cloth"]={["from"]=1,["halal"]=1,["rate"]=1.0},
++  ["res_mk_grain"]={["from"]=1,["halal"]=1,["rate"]=5.0},
++  ["res_mk_silver"]={["from"]=3,["halal"]=1,["rate"]=0.5},
++  ["res_mk_sugar"]={["from"]=2,["halal"]=1,["rate"]=0.5},
++  ["res_rom_glass"]={["from"]=2,["halal"]=1,["rate"]=0.5},
++  ["res_rom_iron"]={["from"]=1,["halal"]=1,["rate"]=1.0},
++  ["res_rom_lead"]={["from"]=2,["halal"]=1,["rate"]=0.5},
++  ["res_rom_leather"]={["from"]=3,["halal"]=1,["rate"]=0.5},
++  ["res_rom_marble"]={["from"]=1,["halal"]=1,["rate"]=1.0},
++  ["res_rom_oil"]={["from"]=1,["halal"]=1,["rate"]=1.0},
++  ["res_rom_textiles"]={["from"]=3,["halal"]=1,["rate"]=0.5},
++  ["res_rom_timber"]={["from"]=1,["halal"]=1,["rate"]=3.0},
++  ["res_rom_wine"]={["from"]=1,["halal"]=0,["rate"]=1.0},
++  ["res_sotr_cotton"]={["from"]=1,["halal"]=1,["rate"]=1.0},
++  ["res_sotr_dates"]={["from"]=1,["halal"]=1,["rate"]=0.5},
++  ["res_sotr_flax"]={["from"]=1,["halal"]=1,["rate"]=1.0},
++  ["res_sotr_gold"]={["from"]=3,["halal"]=1,["rate"]=0.25},
++  ["res_sotr_hemp"]={["from"]=1,["halal"]=1,["rate"]=0.5},
++  ["res_sotr_honey"]={["from"]=1,["halal"]=1,["rate"]=0.5},
++  ["res_sotr_horses"]={["from"]=2,["halal"]=1,["rate"]=0.5},
++  ["res_sotr_incense"]={["from"]=3,["halal"]=1,["rate"]=0.25},
++  ["res_sotr_paper"]={["from"]=2,["halal"]=1,["rate"]=0.5},
++  ["res_sotr_rice"]={["from"]=1,["halal"]=1,["rate"]=1.0},
++  ["res_sotr_saffron"]={["from"]=3,["halal"]=1,["rate"]=0.25},
++  ["res_sotr_wool"]={["from"]=1,["halal"]=1,["rate"]=1.0}
++}
++SOTR_GOODS_MUSLIM = {
++  ["att_rel_semitic_paganism"]=1,
++  ["cha_rel_islam"]=1,
++  ["mk_rel_ibadi_islam"]=1,
++  ["mk_rel_shia_islam"]=1
++}
 +SOTR_PRICE_FLOOR, SOTR_PRICE_CEILING, SOTR_PRICE_STEP = 0.5, 2.0, 0.1
 +
 +SOTR_PRICE = SOTR_PRICE or {}
++SOTR_GOODS_SCALE = SOTR_GOODS_SCALE or {}   -- good -> basket scale set at the first round (saved)
 +SOTR_GOODS = {}
 +SOTR_GOODS_ROUND = -1
 +SOTR_GOODS_LOGGED = 0
@@ -2284,6 +2322,8 @@
 +
 +local function sotr_goods_faction(faction)
 +  local prod, use, staples = {}, {}, {}
++  local okr, religion = pcall(function() return faction:state_religion() end)
++  local muslim = okr and SOTR_GOODS_MUSLIM[religion] ~= nil
 +  local regions = faction:region_list()
 +  for i = 0, regions:num_items() - 1 do
 +    local region = regions:item_at(i)
@@ -2297,7 +2337,11 @@
 +        if u then for good, n in pairs(u) do sotr_add(use, good, n) end end
 +        local tier = SOTR_GOODS_TIER[key]
 +        if tier and tier > 0 then
-+          for _, good in ipairs(SOTR_GOODS_STAPLES) do sotr_add(staples, good, SOTR_GOODS_STAPLE_RATE * tier) end
++          for good, b in pairs(SOTR_GOODS_BASKET) do
++            if tier >= b.from and (b.halal == 1 or not muslim) then
++              sotr_add(staples, good, b.rate * (tier - b.from + 1))
++            end
++          end
 +        end
 +      end
 +    end
@@ -2307,7 +2351,7 @@
 +
 +function sotr_goods_world()
 +  local list = cm:model():world():faction_list()
-+  local factions, names, supply, demand = {}, {}, {}, {}
++  local factions, names, supply, demand, basket = {}, {}, {}, {}, {}
 +  for i = 0, list:num_items() - 1 do
 +    local f = list:item_at(i)
 +    local ok, alive = pcall(function() return f:region_list():num_items() > 0 end)
@@ -2318,10 +2362,25 @@
 +      for good, n in pairs(use) do bal[good] = (bal[good] or 0) - n; sotr_add(demand, good, n) end
 +      -- Until the province layer spreads timber and salt, settlements' staples
 +      -- move world prices only; they do not count against the faction's balance.
-+      for good, n in pairs(staples) do sotr_add(demand, good, n) end
++      for good, n in pairs(staples) do sotr_add(basket, good, n) end
 +      factions[f:name()] = {obj = f, prod = prod, use = use, staples = staples, bal = bal, imp = {}}
 +      table.insert(names, f:name())
 +    end
++  end
++  -- Calibrate once per campaign: scale each good's basket so that world
++  -- demand starts near world supply. A good with no supply yet keeps its basket.
++  for good, raw in pairs(basket) do
++    if SOTR_GOODS_SCALE[good] == nil then
++      local s_, u_ = supply[good] or 0, demand[good] or 0
++      local scale = 1
++      if s_ > 0 and raw > 0 then scale = math.max(0.05, math.min(20, math.max(s_ - u_, 0.25 * s_) / raw)) end
++      SOTR_GOODS_SCALE[good] = scale
++      sotr_goods_log(string.format("calibrated %s: supply %d, building use %d, basket %d, scale %.3f", good, s_, u_, raw, scale))
++    end
++    sotr_add(demand, good, raw * SOTR_GOODS_SCALE[good])
++  end
++  for _, fd in pairs(factions) do
++    for good, n in pairs(fd.staples) do fd.staples[good] = n * (SOTR_GOODS_SCALE[good] or 1) end
 +  end
 +  local partners = {}
 +  for _, n in ipairs(names) do partners[n] = {} end
@@ -2372,9 +2431,10 @@
 +    if (d.prod[good] or 0) ~= 0 or (d.use[good] or 0) ~= 0 or (d.staples[good] or 0) ~= 0 then table.insert(goods, good) end
 +  end
 +  table.sort(goods)
-+  local lines = {string.format("Round %s, %s: %d trading partners; price income this turn %d", tostring(round),
-+                               faction_name, d.partners or 0, pay),
-+                 string.format("%-18s %7s %7s %7s %8s %7s %7s %11s", "good", "made", "used", "import", "balance", "price", "base", "settlements")}
++  local okt, trade = pcall(function() return d.obj:trade_value() end)
++  local lines = {string.format("Round %s, %s: %d trading partners; market income this turn %d (not paid while watch-only); engine trade value %s",
++                               tostring(round), faction_name, d.partners or 0, pay, okt and tostring(trade) or "unavailable"),
++                 string.format("%-18s %7s %7s %7s %8s %7s %7s %11s", "good", "made", "used", "import", "balance", "price", "base", "towns use")}
 +  for _, good in ipairs(goods) do
 +    local balance = (d.bal[good] or 0) + (d.imp[good] or 0)
 +    table.insert(lines, string.format("%-18s %7d %7d %7d %8d %7.1f %7.1f %11d%s", good, d.prod[good] or 0,
@@ -2448,11 +2508,17 @@
 +end
 +
 +cm:register_saving_game_callback(
-+  function(context) cm:save_value("SOTR_PRICE", sotr_gw_pack(SOTR_PRICE), context) end
++  function(context)
++    cm:save_value("SOTR_PRICE", sotr_gw_pack(SOTR_PRICE), context)
++    cm:save_value("SOTR_GOODS_SCALE", sotr_gw_pack(SOTR_GOODS_SCALE), context)
++  end
 +)
 +
 +cm:register_loading_game_callback(
-+  function(context) sotr_gw_unpack(cm:load_value("SOTR_PRICE", "", context), SOTR_PRICE, true) end
++  function(context)
++    sotr_gw_unpack(cm:load_value("SOTR_PRICE", "", context), SOTR_PRICE, true)
++    sotr_gw_unpack(cm:load_value("SOTR_GOODS_SCALE", "", context), SOTR_GOODS_SCALE, true)
++  end
 +)
 +
 +function Add_MK1212_Common_Listeners()
@@ -2460,7 +2526,7 @@
  	cm:add_listener(
  		"FactionTurnStart_Global",
  		"FactionTurnStart",
-@@ -127,7 +2570,7 @@
+@@ -127,7 +2636,7 @@
  end
  
  function FactionTurnStart_Global(context)
