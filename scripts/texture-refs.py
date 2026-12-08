@@ -27,6 +27,11 @@ for pack in packs + stock:
             exact.add(norm(e.relative_path)); folded.add(norm(e.relative_path).casefold())
 pattern = re.compile(rb"[A-Za-z0-9_/\\ .()-]{6,250}\.dds", re.I)
 counts = collections.Counter()
+by_folder = collections.Counter()
+by_pair = collections.Counter()
+spelled = {}
+for x in exact:
+    spelled.setdefault(x.casefold(), x)
 examples = collections.defaultdict(list)
 for pack in packs:
     if not pack.exists():
@@ -46,9 +51,23 @@ for pack in packs:
                 else:
                     kind = "not found anywhere"
                 counts[kind] += 1
+                if kind == "found only with different capitals":
+                    by_folder["/".join(norm(e.relative_path).split("/")[:3]).lower()] += 1
+                    actual = spelled.get(ref.casefold(), "")
+                    diff = next((i for i, (a, b) in enumerate(zip(ref, actual)) if a != b), 0)
+                    start = ref.rfind("/", 0, diff) + 1
+                    end = ref.find("/", diff)
+                    end = len(ref) if end < 0 else end
+                    by_pair[f"{ref[start:end]} -> {actual[start:end]}"] += 1
                 if kind != "found exactly" and len(examples[kind]) < 60:
                     examples[kind].append(f"{ref}   (in {e.relative_path} of {pack.name})")
 lines = [f"{n:8d}  {k}" for k, n in counts.most_common()]
+lines.append("-- references with different capitals, by the folder of the model that holds them:")
+for folder, n in by_folder.most_common(25):
+    lines.append(f"    {n:7d}  {folder}")
+lines.append("-- how the spellings differ (model's spelling -> file's spelling), most common:")
+for pair, n in by_pair.most_common(15):
+    lines.append(f"    {n:7d}  {pair}")
 for k, ex in examples.items():
     lines.append(f"-- {k}, first {len(ex)}:")
     lines += ["    " + x for x in ex]

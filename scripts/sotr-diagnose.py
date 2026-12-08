@@ -18,6 +18,8 @@ for key, prof in profiles.items():
     p("profile", key, prof.get("compatibility_revision"), prof.get("created_at"))
 prof = sorted(profiles.values(), key=lambda x: x.get("created_at", ""))[-1]
 p("newest profile", prof["key"], prof.get("compatibility_revision"))
+for r in prof.get("texture_case_fixes", []):
+    p("  texture paths corrected:", r["pack"], r["models"], "models,", r["paths"], "paths")
 for r in prof.get("dds_repairs", []):
     p("  dds_repair", r["path"], "|", r["reason"][:200])
 for r in prof.get("db_repairs", []):

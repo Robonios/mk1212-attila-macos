@@ -2,6 +2,7 @@
 
 ## Launcher — 8 December 2026
 
+- Blue-and-white textures, the likely cause: MK1212's models name their textures by path, and 48,794 of those paths match a real texture only when capital letters are ignored (for example a model asking for VariantMeshes/_VariantModels/... where the pack holds variantmeshes/_variantmodels/...; the Ghurid elephant armour is among them). Windows finds a file whatever its capitals; the Mac game evidently does not, and draws its missing-texture pattern. The launcher now corrects those letters inside its copy of each pack: same bytes and length, only the capitals change, and only where the texture exists. The count of corrected paths is listed by `scripts/sotr-diagnose.py`. Profile revision v7.
 - Correction: the pack-order theory for the blue textures was wrong. MK1212's own packs are not strictly in that order either, and the renamed files sit where they were. The in-order renaming stays, as it is harmless.
 - The repaired textures were checked against MK1212's originals and render the same, so repairing them is not the cause of the blue either.
 - Fix: repaired uncompressed textures declared their whole size where the header expects one row's width (for example 524,288 bytes for a 128-pixel-wide image instead of 512). The row width is now written correctly. Profile revision v6, so the next launch rebuilds.

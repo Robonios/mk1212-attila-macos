@@ -11,7 +11,7 @@
  APP_ID = "325610"
  TOOL_VERSION = "0.6.1-safe-launcher"
 -PROFILE_COMPATIBILITY_REVISION = "mac-slot-safe-noop-v1"
-+PROFILE_COMPATIBILITY_REVISION = "mac-slot-safe-noop-v6+sotr-0.4.6"
++PROFILE_COMPATIBILITY_REVISION = "mac-slot-safe-noop-v7+sotr-0.4.6"
  SUPPORTED_RUNTIME_EXECUTABLE_SHA256 = (
      "13f5d523019f291f489353fa5d3661bc9a668bb2b0375d6c3201e01d74525c5e"
  )
@@ -210,10 +210,60 @@
  def stock_dds_contracts(data_root: Path, wanted: set[str]) -> dict[str, DDSInfo]:
      result: dict[str, DDSInfo] = {}
      for pack in sorted(data_root.glob("*.pack"), key=lambda p: p.name.casefold()):
-@@ -843,6 +1011,30 @@
+@@ -843,6 +1011,80 @@
      return result
  
  
++# --- Texture paths spelled with different capitals ---------------------------
++# MK1212's models name their textures by path, and the same folder is spelled
++# with different capitals in different packs (VariantMeshes/_VariantModels and
++# variantmeshes/_variantmodels). Windows finds a file whatever its capitals; the
++# Mac game does not, and draws its blue-and-white missing-texture pattern
++# instead. Where a model's texture path matches a real texture only when
++# capitals are ignored, the launcher corrects those letters in its copy of the
++# pack: same bytes, same length, nothing else changes.
++TEXTURE_REFERENCE = re.compile(rb"[A-Za-z0-9_/\\ .()-]{6,250}\.dds", re.I)
++
++
++def texture_spellings(packs: list[Path], data_root: Path) -> dict[str, str]:
++    """casefolded texture path (forward slashes) -> its exact spelling in a pack."""
++    spellings: dict[str, str] = {}
++    stock = [p for p in sorted(data_root.glob("*.pack"), key=lambda p: p.name.casefold()) if p.name in STOCK_PACK_NAMES]
++    for pack in list(packs) + stock:
++        try:
++            _, entries = read_pack(pack)
++        except ToolError:
++            continue
++        for e in entries:
++            if e.relative_path.casefold().endswith(".dds"):
++                exact = e.relative_path.replace("\\", "/")
++                spellings.setdefault(exact.casefold(), exact)
++    return spellings
++
++
++def texture_case_patches(data: bytes, spellings: dict[str, str], exact: set[str]) -> list[tuple[int, bytes]]:
++    """(offset, corrected bytes) for each texture path in a model that is spelled wrongly."""
++    patches = []
++    for match in TEXTURE_REFERENCE.finditer(data):
++        raw = match.group(0)
++        try:
++            text = raw.decode("ascii")
++        except UnicodeDecodeError:
++            continue
++        ref = text.replace("\\", "/")
++        lead = len(ref) - len(ref.lstrip("/"))
++        ref = ref[lead:]
++        if ref in exact:
++            continue
++        actual = spellings.get(ref.casefold())
++        if actual is None or len(actual) != len(ref):
++            continue
++        fixed = text[:lead] + "".join(c if c in "/\\" else a for c, a in zip(text[lead:], actual))
++        if fixed != text:
++            patches.append((match.start(), fixed.encode("ascii")))
++    return patches
++
++
 +def _dds_job(job):
 +    data, stock = job
 +    try:
@@ -241,10 +291,26 @@
  def plan_compatibility(game_root: Path, packs: list[Path]) -> tuple[list[dict], dict[str, tuple[Path, PackEntry]]]:
      parsed = []
      wanted: set[str] = set()
-@@ -862,24 +1054,49 @@
+@@ -854,6 +1096,8 @@
+         wanted.update(e.relative_path.casefold() for e in dds_entries)
+         parsed.append((pack, metadata, entries, dds_entries))
+     stock_contracts = stock_dds_contracts(game_root / "TotalWarAttilaData/data", wanted)
++    spellings = texture_spellings([p[0] for p in parsed], game_root / "TotalWarAttilaData/data")
++    exact_spellings = set(spellings.values())
+     # The confirmed ARM64 failures violate same-path stock asset contracts.
+     # Check each override independently against that immutable contract.  Do
+     # not coerce intentional mod-to-mod replacements: those may differ in DDS
+@@ -861,30 +1105,62 @@
+     plan: list[dict] = []
      for order, (pack, metadata, entries, dds_entries) in enumerate(parsed, 1):
          repairs = []
++        case_patches = []
          with pack.open("rb") as stream:
++            for entry in entries:
++                if entry.relative_path.casefold().endswith(".rigid_model_v2"):
++                    found = texture_case_patches(read_entry(stream, entry), spellings, exact_spellings)
++                    if found:
++                        case_patches.append((entry, found))
 +            jobs = []
              for entry in dds_entries:
                  key = entry.relative_path.casefold()
@@ -301,10 +367,18 @@
          safe = re.sub(r"[^A-Za-z0-9._-]+", "_", pack.stem).lower()[:64]
          content_name = f"{GENERATED_PREFIX}{order:03d}_content_{safe}_movie.pack"
          overlay_name = f"{GENERATED_PREFIX}{order:03d}_repair_{safe}_movie.pack" if repairs else None
-@@ -909,15 +1126,75 @@
+         plan.append({"order": order, "source": pack, "metadata": metadata, "entries": entries,
+-                     "repairs": repairs, "content_name": content_name, "overlay_name": overlay_name})
++                     "repairs": repairs, "content_name": content_name, "overlay_name": overlay_name,
++                     "case_patches": case_patches})
+     lua_winners: dict[str, tuple[Path, PackEntry]] = {}
+     for pack, _, entries, _ in parsed:
+         for entry in entries:
+@@ -909,15 +1185,76 @@
      os.chmod(path, 0o644)
  
  
+-def write_content_clone(source: Path, destination: Path, metadata: dict, entries: list[PackEntry], repairs: list[dict]) -> None:
 +def _index_key(path: str) -> str:
 +    """The order of a pack's index: case-insensitive, either slash."""
 +    return path.casefold().replace("\\", "/")
@@ -357,7 +431,8 @@
 +    raise ToolError(f"cannot find a disabled name for {path}")
 +
 +
- def write_content_clone(source: Path, destination: Path, metadata: dict, entries: list[PackEntry], repairs: list[dict]) -> None:
++def write_content_clone(source: Path, destination: Path, metadata: dict, entries: list[PackEntry], repairs: list[dict],
++                        case_patches: list | None = None) -> None:
      clonefile(source, destination)
 -    occupied = {e.relative_path.casefold() for e in entries}
 +    names = [e.internal_path for e in entries]
@@ -379,7 +454,7 @@
              old, new = entry.internal_path.encode(), replacement.encode()
              if len(old) != len(new):
                  raise ToolError("disabled pack path changed byte length")
-@@ -926,6 +1203,9 @@
+@@ -926,7 +1263,18 @@
                  raise ToolError(f"pack index changed while patching {entry.internal_path}")
              stream.seek(entry.path_offset)
              stream.write(new)
@@ -387,9 +462,29 @@
 +            occupied.add(_index_key(replacement))
 +            names[i] = replacement
              item["disabled_path"] = replacement
++        for entry, patches in case_patches or []:
++            for offset, new in patches:
++                stream.seek(entry.offset + offset)
++                old = stream.read(len(new))
++                if old.lower() != new.lower():
++                    raise ToolError(f"model changed while correcting texture paths: {entry.internal_path}")
++                stream.seek(entry.offset + offset)
++                stream.write(new)
          stream.flush()
          os.fsync(stream.fileno())
-@@ -1678,14 +1958,22 @@
+     os.chmod(destination, 0o644)
+@@ -1672,20 +2020,32 @@
+         for item in plan:
+             source = item["source"]
+             content = pack_dir / item["content_name"]
+-            write_content_clone(source, content, item["metadata"], item["entries"], item["repairs"])
++            write_content_clone(source, content, item["metadata"], item["entries"], item["repairs"],
++                                item.get("case_patches"))
++            profile.setdefault("texture_case_fixes", []).append({
++                "pack": content.name, "models": len(item.get("case_patches") or []),
++                "paths": sum(len(p) for _, p in item.get("case_patches") or [])})
+             os.chmod(content, 0o444)
+             profile["files"].append({"kind": "content_pack", "cache_relative_path": f"packs/{content.name}",
                                       "relative_path": content.name, "size": content.stat().st_size,
                                       "quick_fingerprint": quick_fingerprint(content), "source": str(source),
                                       "pack_order": item["order"]})
@@ -414,7 +509,7 @@
                      profile["dds_repairs"].append({"source_pack": str(source),
                                                     "path": repair["entry"].relative_path,
                                                     "reason": repair["reason"],
-@@ -1696,6 +1984,11 @@
+@@ -1696,6 +2056,11 @@
              with source.open("rb") as stream:
                  data = read_entry(stream, entry)
              data, lua_repairs = apply_lua_compatibility(entry.relative_path, data)
