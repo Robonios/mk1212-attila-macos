@@ -11,11 +11,28 @@
  APP_ID = "325610"
  TOOL_VERSION = "0.6.1-safe-launcher"
 -PROFILE_COMPATIBILITY_REVISION = "mac-slot-safe-noop-v1"
-+PROFILE_COMPATIBILITY_REVISION = "mac-slot-safe-noop-v5+sotr-0.4.6"
++PROFILE_COMPATIBILITY_REVISION = "mac-slot-safe-noop-v6+sotr-0.4.6"
  SUPPORTED_RUNTIME_EXECUTABLE_SHA256 = (
      "13f5d523019f291f489353fa5d3661bc9a668bb2b0375d6c3201e01d74525c5e"
  )
-@@ -398,6 +401,146 @@
+@@ -323,7 +326,15 @@
+     struct.pack_into("<I", out, 8, flags)
+     struct.pack_into("<I", out, 12, height)
+     struct.pack_into("<I", out, 16, width)
+-    struct.pack_into("<I", out, 20, linear)
++    # The field at offset 20 is the row pitch when DDSD_PITCH (0x8) is set, as
++    # for uncompressed textures, and the top level's size when DDSD_LINEARSIZE
++    # (0x80000) is set, as for block-compressed ones.
++    pf_flags = struct.unpack_from("<I", out, 80)[0]
++    bits = struct.unpack_from("<I", out, 88)[0]
++    if flags & 0x8 and not pf_flags & 0x4 and bits:
++        struct.pack_into("<I", out, 20, width * bits // 8)
++    else:
++        struct.pack_into("<I", out, 20, linear)
+     struct.pack_into("<I", out, 28, mips)
+     struct.pack_into("<I", out, 108, caps)
+     return bytes(out)
+@@ -398,6 +409,146 @@
      return bytes(out), width * 2, height * 2
  
  
@@ -162,7 +179,7 @@
  def transform_dds(data: bytes, target: DDSInfo) -> tuple[bytes, str]:
      info = parse_dds(data)
      levels = split_dds_levels(data, info)
-@@ -431,6 +574,8 @@
+@@ -431,6 +582,8 @@
              # smallest available block is structurally valid and affects only
              # the last, sub-pixel mip used for distant filtering.
              new = combined[-1][:8 if info.fourcc == "DXT1" else 16]
@@ -171,7 +188,7 @@
          else:
              raise ToolError(f"cannot synthesize missing {info.format_name} mip levels")
          combined.append(new)
-@@ -818,6 +963,21 @@
+@@ -818,6 +971,21 @@
      raise ToolError(f"cannot find unused disabled name for {path}")
  
  
@@ -193,7 +210,7 @@
  def stock_dds_contracts(data_root: Path, wanted: set[str]) -> dict[str, DDSInfo]:
      result: dict[str, DDSInfo] = {}
      for pack in sorted(data_root.glob("*.pack"), key=lambda p: p.name.casefold()):
-@@ -843,6 +1003,30 @@
+@@ -843,6 +1011,30 @@
      return result
  
  
@@ -224,7 +241,7 @@
  def plan_compatibility(game_root: Path, packs: list[Path]) -> tuple[list[dict], dict[str, tuple[Path, PackEntry]]]:
      parsed = []
      wanted: set[str] = set()
-@@ -862,24 +1046,49 @@
+@@ -862,24 +1054,49 @@
      for order, (pack, metadata, entries, dds_entries) in enumerate(parsed, 1):
          repairs = []
          with pack.open("rb") as stream:
@@ -284,7 +301,7 @@
          safe = re.sub(r"[^A-Za-z0-9._-]+", "_", pack.stem).lower()[:64]
          content_name = f"{GENERATED_PREFIX}{order:03d}_content_{safe}_movie.pack"
          overlay_name = f"{GENERATED_PREFIX}{order:03d}_repair_{safe}_movie.pack" if repairs else None
-@@ -909,15 +1118,75 @@
+@@ -909,15 +1126,75 @@
      os.chmod(path, 0o644)
  
  
@@ -362,7 +379,7 @@
              old, new = entry.internal_path.encode(), replacement.encode()
              if len(old) != len(new):
                  raise ToolError("disabled pack path changed byte length")
-@@ -926,6 +1195,9 @@
+@@ -926,6 +1203,9 @@
                  raise ToolError(f"pack index changed while patching {entry.internal_path}")
              stream.seek(entry.path_offset)
              stream.write(new)
@@ -372,7 +389,7 @@
              item["disabled_path"] = replacement
          stream.flush()
          os.fsync(stream.fileno())
-@@ -1678,14 +1950,22 @@
+@@ -1678,14 +1958,22 @@
                                       "relative_path": content.name, "size": content.stat().st_size,
                                       "quick_fingerprint": quick_fingerprint(content), "source": str(source),
                                       "pack_order": item["order"]})
@@ -397,7 +414,7 @@
                      profile["dds_repairs"].append({"source_pack": str(source),
                                                     "path": repair["entry"].relative_path,
                                                     "reason": repair["reason"],
-@@ -1696,6 +1976,11 @@
+@@ -1696,6 +1984,11 @@
              with source.open("rb") as stream:
                  data = read_entry(stream, entry)
              data, lua_repairs = apply_lua_compatibility(entry.relative_path, data)

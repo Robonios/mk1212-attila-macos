@@ -1,5 +1,12 @@
 # Changelog
 
+## Launcher — 8 December 2026
+
+- Correction: the pack-order theory for the blue textures was wrong. MK1212's own packs are not strictly in that order either, and the renamed files sit where they were. The in-order renaming stays, as it is harmless.
+- The repaired textures were checked against MK1212's originals and render the same, so repairing them is not the cause of the blue either.
+- Fix: repaired uncompressed textures declared their whole size where the header expects one row's width (for example 524,288 bytes for a 128-pixel-wide image instead of 512). The row width is now written correctly. Profile revision v6, so the next launch rebuilds.
+- New read-only script, `scripts/texture-refs.py`: lists the texture paths inside MK1212's models and whether each exists exactly, only with different capital letters, or nowhere, across MK1212's packs and the base game.
+
 ## 0.4.6 — 8 December 2026
 
 - Demand for every good. Every settlement consumes a basket each turn by its tier (I to IV), as agreed: staples 5/10/15/20 (grain) and 4/8/12/16 (salt, timber, rice); everyday goods 3/6/9/12 (manufactured goods, wool, flax, cotton, hemp, oil, honey, dates, wine, iron, copper, stone, wax, cloth); fine goods 2/4/6/8 (sugar, glass, paper, horses, slaves); luxuries 1/2/3/4 (spices, silk, furs, saffron, incense, gold, silver). Muslim realms do not drink wine.
