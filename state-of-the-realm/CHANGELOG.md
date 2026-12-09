@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.8 — 9 December 2026
+
+- Surplus bonuses now appear as soon as a save loads. Until now they were worked out only at the start of a turn, so after loading nothing showed until a turn had ended. On loading, the goods model runs once without moving prices, applies the player's bonuses and writes the ledger.
+- The goods log lists the player's active surplus bonuses each turn (for example "surplus bonuses: spices (great), wine"), and any bonus the game refused, with the reason. A refused bonus is tried again the next turn.
+- Profile revision bumped, so the next launch rebuilds.
+
 ## 0.4.7 — 8 December 2026
 
 - Global effects per good, for the goods already in the game. A faction with a surplus of a good (what it makes beyond what its own buildings use) gets a faction-wide bonus: the small one from 20 units, the large one from 100. Gold and silver add corruption at a great surplus, slaves a point of public order. As agreed: grain and rice growth; dates and furs desert and snow attrition; salt siege holdout; olive oil subsistence wealth; wine and sugar public order; honey agent cost; spices commerce wealth; silk culture wealth; incense the penalty from other religions; gold and silver wealth from all buildings; timber cheaper farm, industrial and port buildings; stone cheaper settlement, civic and religious buildings; iron melee infantry upkeep; copper, cotton and manufactured goods industry wealth; glass state religion; horses cavalry cost; hemp naval upkeep; slaves farming and herding wealth; wool commerce wealth; paper research. They show as "Surplus: Wine" or "Great surplus: Wine" among the faction's effects.

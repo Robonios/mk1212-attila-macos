@@ -16,7 +16,7 @@ import struct
 from dataclasses import dataclass
 
 SOTR_NAME = "State of the Realm"
-SOTR_VERSION = "0.4.7"
+SOTR_VERSION = "0.4.8"
 
 
 class PatchError(RuntimeError):
@@ -1730,7 +1730,11 @@ function SotR_Great_Works_Add_Listeners()
       local okl, local_name = pcall(function() return cm:get_local_faction() end)
       if okl and SOTR_GW_PENDING[local_name] then pcall(sotr_gw_check_refund, local_name, "mouse") end
     end},
-    {"FirstTickAfterWorldCreated", function(context) pcall(sotr_gw_self_test) end},
+    {"FirstTickAfterWorldCreated", function(context)
+      pcall(sotr_gw_self_test)
+      local ok, err = pcall(SotR_Goods_Load)
+      if not ok then pcall(sotr_goods_log, "goods on load failed: " .. tostring(err)) end
+    end},
   }
   for _, e in ipairs(events) do
     local ok, err = pcall(function() cm:add_listener("SotR_GreatWorks_" .. e[1], e[1], true, e[2], true) end)
@@ -1888,7 +1892,7 @@ local function sotr_goods_faction(faction)
   return prod, use, staples
 end
 
-function sotr_goods_world()
+function sotr_goods_world(hold_prices)
   local list = cm:model():world():faction_list()
   local factions, names, supply, demand, basket = {}, {}, {}, {}, {}
   for i = 0, list:num_items() - 1 do
@@ -1953,7 +1957,8 @@ function sotr_goods_world()
     elseif dm > 0 then ratio = SOTR_PRICE_CEILING end
     local target, current = base * ratio, SOTR_PRICE[good] or base
     local step = current * SOTR_PRICE_STEP
-    if target > current + step then current = current + step
+    if hold_prices then
+    elseif target > current + step then current = current + step
     elseif target < current - step then current = current - step
     else current = target end
     SOTR_PRICE[good] = current
@@ -1961,7 +1966,7 @@ function sotr_goods_world()
   SOTR_GOODS, SOTR_GOODS_SUPPLY, SOTR_GOODS_DEMAND = factions, supply, demand
   local pairs_count = 0
   for _, list_ in pairs(partners) do pairs_count = pairs_count + #list_ end
-  sotr_goods_log(string.format("world pass: %d factions with regions, %d trading links", #names, pairs_count / 2))
+  sotr_goods_log(string.format("world pass%s: %d factions with regions, %d trading links", hold_prices and " (on load, prices held)" or "", #names, pairs_count / 2))
 end
 
 local function sotr_goods_ledger(faction_name, d, pay, round, short)
@@ -2014,7 +2019,8 @@ function sotr_goods_level(d, good)
 end
 
 function sotr_goods_apply_bundles(faction_name, d)
-  if not SOTR_GOODS_EFFECTS then return end
+  if not SOTR_GOODS_EFFECTS then return "surplus bonuses off" end
+  local active, failed, first_error = {}, 0, nil
   local applied = SOTR_GOODS_APPLIED[faction_name]
   local fresh = applied == nil
   if fresh then applied = {}; SOTR_GOODS_APPLIED[faction_name] = applied end
@@ -2028,11 +2034,23 @@ function sotr_goods_apply_bundles(faction_name, d)
         end
       end
       if want > 0 and want ~= have then
-        pcall(function() cm:apply_effect_bundle(keys[want], faction_name, 0) end)
+        local ok, err = pcall(function() cm:apply_effect_bundle(keys[want], faction_name, 0) end)
+        if not ok then
+          failed = failed + 1
+          first_error = first_error or (keys[want] .. ": " .. tostring(err))
+          want = 0
+        end
       end
       applied[good] = want
     end
+    if (applied[good] or 0) > 0 then
+      table.insert(active, string.gsub(good, "^res_%a+_", "") .. (applied[good] == 2 and " (great)" or ""))
+    end
   end
+  table.sort(active)
+  local text = "surplus bonuses: " .. (#active > 0 and table.concat(active, ", ") or "none")
+  if failed > 0 then text = text .. string.format("; %d failed (%s)", failed, first_error) end
+  return text
 end
 
 function SotR_Goods_Turn(faction)
@@ -2063,7 +2081,8 @@ function SotR_Goods_Turn(faction)
       sotr_goods_log("treasury_mod failed: " .. tostring(err))
     end
   end
-  pcall(sotr_goods_apply_bundles, faction_name, d)
+  local okb, bonus_text = pcall(sotr_goods_apply_bundles, faction_name, d)
+  if not okb then bonus_text = "surplus bonuses failed: " .. tostring(bonus_text) end
   local okh, human = pcall(function() return faction:is_human() end)
   if okh and human then
     local short, hidden = {}, {}
@@ -2078,8 +2097,25 @@ function SotR_Goods_Turn(faction)
     for _ in pairs(hidden) do count = count + 1 end
     sotr_goods_log(string.format("round %s %s: price income %d, %d buildings hidden for deficits (%d calls, %d failed%s)",
       tostring(round), faction_name, pay, count, changed, failed, first_error and (": " .. tostring(first_error)) or ""))
+    sotr_goods_log(tostring(bonus_text))
     sotr_goods_ledger(faction_name, d, pay, round, short)
   end
+end
+
+-- On loading a save: work out the goods and the surplus bonuses for the
+-- player straight away, without moving prices (they move only at turn start).
+function SotR_Goods_Load()
+  local ok, err = pcall(sotr_goods_world, true)
+  if not ok then sotr_goods_log("world pass on load failed: " .. tostring(err)); return end
+  local okl, local_name = pcall(function() return cm:get_local_faction() end)
+  if not okl or type(local_name) ~= "string" then sotr_goods_log("on load: no local faction"); return end
+  local d = SOTR_GOODS[local_name]
+  if not d then sotr_goods_log("on load: no goods data for " .. local_name); return end
+  local okb, bonus_text = pcall(sotr_goods_apply_bundles, local_name, d)
+  if not okb then bonus_text = "surplus bonuses failed: " .. tostring(bonus_text) end
+  sotr_goods_log("on load " .. local_name .. ": " .. tostring(bonus_text))
+  local okr, round = pcall(function() return cm:model():turn_number() end)
+  pcall(sotr_goods_ledger, local_name, d, 0, okr and round or "?", {})
 end
 
 cm:register_saving_game_callback(
