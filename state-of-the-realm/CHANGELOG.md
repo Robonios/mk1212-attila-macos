@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.10 — 9 December 2026
+
+- Fix: nothing State of the Realm set to run on loading a save ever ran. MK1212 adds its scripts' listeners during the game's first tick, after that event has fired, so the 0.4.8 on-load bonuses and the 0.4.9 market button never appeared. Start-up work now runs from a half-second timer, as MK1212's own panels do.
+- Surplus bonuses belong in the market panel: their icons are hidden from the top bar and from the faction summary's traits list (they still apply). The panel's Bonus column says what each bonus does on hover. The goods log records how many icons were hidden and where, so this can be checked.
+
 ## 0.4.9 — 9 December 2026
 
 - The market panel, first version. A small round button beside MK1212's Decisions button opens it (it uses the decision-map button's look for now). It lists every good the realm makes or uses: made, used by buildings, surplus, price, price against base, change since last turn, and whether the surplus bonus is active. Hovering a good's name shows world supply and demand, what the realm's towns use, imports, the last ten prices, and what its surplus bonus does. The footer shows trading partners, what the market would pay this turn (still not paid), and the engine's trade value.

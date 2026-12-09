@@ -1,6 +1,6 @@
 --- a/campaigns/main_attila/common/mk1212_common.lua
 +++ b/campaigns/main_attila/common/mk1212_common.lua
-@@ -25,14 +25,2905 @@
+@@ -25,14 +25,2967 @@
  local __PENDING_IMMORTALITY_CLEAR = {}
  
  local function __clear_temp_immortality(cqi)
@@ -503,11 +503,6 @@
 +    {"ComponentMouseOn", function(context)
 +      local okl, local_name = pcall(function() return cm:get_local_faction() end)
 +      if okl and SOTR_GW_PENDING[local_name] then pcall(sotr_gw_check_refund, local_name, "mouse") end
-+    end},
-+    {"FirstTickAfterWorldCreated", function(context)
-+      pcall(sotr_gw_self_test)
-+      local ok, err = pcall(SotR_Goods_Load)
-+      if not ok then pcall(sotr_goods_log, "goods on load failed: " .. tostring(err)) end
 +    end},
 +  }
 +  for _, e in ipairs(events) do
@@ -2652,6 +2647,7 @@
 +    sotr_goods_log(string.format("round %s %s: price income %d, %d buildings hidden for deficits (%d calls, %d failed%s)",
 +      tostring(round), faction_name, pay, count, changed, failed, first_error and (": " .. tostring(first_error)) or ""))
 +    sotr_goods_log(tostring(bonus_text))
++    pcall(function() cm:add_time_trigger("sotr_hide_bundles", 0.3) end)
 +    sotr_goods_ledger(faction_name, d, pay, round, short)
 +  end
 +end
@@ -2848,6 +2844,8 @@
 +      local c = sotr_market_text(view, "SotR_Mkt_" .. col[1] .. "_" .. good, cells[col[1]], x0 + col[2], y, col[3])
 +      if col[1] == "good" then
 +        c:SetTooltipText(sotr_market_tooltip(good, d))
++      elseif col[1] == "bonus" and SOTR_GOODS_BONUS_TEXT[good] then
++        c:SetTooltipText((level > 0 and "Active: " or "Not active: ") .. SOTR_GOODS_BONUS_TEXT[good])
 +      else
 +        c:SetInteractive(false)
 +      end
@@ -2878,6 +2876,8 @@
 +    SOTR_MARKET_OPEN = true
 +    local ok2, err2 = pcall(sotr_market_refresh)
 +    if not ok2 then sotr_market_log("refresh failed: " .. tostring(err2)) end
++  elseif context.string == "Summary" or context.string == "tab_summary" then
++    pcall(function() cm:add_time_trigger("sotr_hide_bundles", 0.1) end)
 +  elseif SOTR_MARKET_OPEN and (context.string == "root" or context.string == "button_decisions") then
 +    sotr_market_close()
 +  end
@@ -2886,19 +2886,81 @@
 +function SotR_Market_Add_Listeners()
 +  local events = {
 +    {"ComponentLClickUp", function(context) pcall(SotR_Market_Clicked, context) end},
-+    {"PanelOpenedCampaign", function(context) pcall(sotr_market_close) end},
++    {"PanelOpenedCampaign", function(context)
++      pcall(sotr_market_close)
++      pcall(function() cm:add_time_trigger("sotr_hide_bundles", 0.1) end)
++    end},
 +    {"FactionTurnEnd", function(context)
 +      local ok, human = pcall(function() return context:faction():is_human() end)
 +      if ok and human then pcall(sotr_market_close) end
 +    end},
-+    {"FirstTickAfterWorldCreated", function(context)
-+      local ok, err = pcall(sotr_market_create)
-+      if not ok then sotr_market_log("create failed: " .. tostring(err)) end
-+    end},
++    {"TimeTrigger", function(context) pcall(SotR_Market_Timer, context) end},
 +  }
 +  for _, e in ipairs(events) do
 +    local ok, err = pcall(function() cm:add_listener("SotR_Market_" .. e[1], e[1], true, e[2], true) end)
 +    if not ok then sotr_market_log("listener " .. e[1] .. " failed: " .. tostring(err)) end
++  end
++  -- MK1212 adds these listeners during the first tick, after that event has
++  -- fired, so the start-up work runs from a short timer instead.
++  local ok, err = pcall(function() cm:add_time_trigger("sotr_init", 0.5) end)
++  if not ok then sotr_market_log("timer failed: " .. tostring(err)) end
++end
++
++function SotR_Market_Timer(context)
++  if context.string == "sotr_init" then
++    if SOTR_INIT_DONE then return end
++    SOTR_INIT_DONE = true
++    pcall(sotr_gw_self_test)
++    local ok, err = pcall(SotR_Goods_Load)
++    if not ok then sotr_market_log("goods on load failed: " .. tostring(err)) end
++    local ok2, err2 = pcall(sotr_market_create)
++    if not ok2 then sotr_market_log("create failed: " .. tostring(err2)) end
++    pcall(sotr_hide_bundles, "load")
++  elseif context.string == "sotr_hide_bundles" then
++    pcall(sotr_hide_bundles, "panel")
++  end
++end
++
++-- The game shows every faction bonus in the top bar and the traits list; the
++-- surplus bonuses belong in the market panel, so their icons are hidden.
++SOTR_BUNDLE_HOLDERS = {}   -- addresses of components found holding surplus icons
++SOTR_HIDE_LOGGED = 0
++
++local function sotr_hide_walk(c, depth, found)
++  for i = 0, c:ChildCount() - 1 do
++    local child = UIComponent(c:Find(i))
++    local id = child:Id() or ""
++    if string.find(id, "^sotr_bundle_goods_") then
++      child:SetVisible(false)
++      found.n = found.n + 1
++      if not found.holders[c:Id() or "?"] then found.holders[c:Id() or "?"] = true; SOTR_BUNDLE_HOLDERS[c:Address()] = true end
++    else
++      local tip = ""
++      pcall(function() tip = child:GetTooltipText() or "" end)
++      if string.find(tip, "^Surplus: ") or string.find(tip, "^Great surplus: ") then
++        child:SetVisible(false)
++        found.n = found.n + 1
++        if not found.holders[c:Id() or "?"] then found.holders[c:Id() or "?"] = true; SOTR_BUNDLE_HOLDERS[c:Address()] = true end
++      elseif string.find(string.lower(id), "bundle") and #found.clues < 12 then
++        table.insert(found.clues, (c:Id() or "?") .. "/" .. id)
++      end
++      if depth > 0 then sotr_hide_walk(child, depth - 1, found) end
++    end
++  end
++end
++
++function sotr_hide_bundles(why)
++  local found = {n = 0, holders = {}, clues = {}}
++  for address, _ in pairs(SOTR_BUNDLE_HOLDERS) do
++    pcall(sotr_hide_walk, UIComponent(address), 0, found)
++  end
++  if found.n == 0 then pcall(sotr_hide_walk, cm:ui_root(), 40, found) end
++  if SOTR_HIDE_LOGGED < 6 then
++    SOTR_HIDE_LOGGED = SOTR_HIDE_LOGGED + 1
++    local holders = {}
++    for id, _ in pairs(found.holders) do table.insert(holders, id) end
++    sotr_market_log(string.format("hid %d surplus icons (%s) in %s; clues: %s", found.n, why,
++      #holders > 0 and table.concat(holders, ", ") or "nothing", #found.clues > 0 and table.concat(found.clues, ", ") or "none"))
 +  end
 +end
 +
@@ -2908,7 +2970,7 @@
  	cm:add_listener(
  		"FactionTurnStart_Global",
  		"FactionTurnStart",
-@@ -127,7 +3018,7 @@
+@@ -127,7 +3080,7 @@
  end
  
  function FactionTurnStart_Global(context)
