@@ -16,7 +16,7 @@ import struct
 from dataclasses import dataclass
 
 SOTR_NAME = "State of the Realm"
-SOTR_VERSION = "0.4.8"
+SOTR_VERSION = "0.4.9"
 
 
 class PatchError(RuntimeError):
@@ -1414,6 +1414,216 @@ def _great_works(t: _Tables):
     t.note("building_levels", f"[timber-ports] tier III and IV trade and military ports need timber ({len(PORT_TIMBER)} levels)")
 
 
+MARKET_LUA = r'''-- State of the Realm: the market panel. A button beside Decisions opens it;
+-- it lists the goods the realm makes or uses, their prices and surplus bonuses.
+SOTR_PRICE_HIST = SOTR_PRICE_HIST or {}   -- good -> "p1,p2,..." last ten prices (saved)
+SOTR_MARKET_OPEN = false
+SOTR_MARKET_COLS = {{"good", 0, 110}, {"made", 115, 50}, {"used", 170, 50}, {"surplus", 225, 60},
+                    {"price", 290, 50}, {"vsbase", 345, 55}, {"turn", 405, 55}, {"bonus", 465, 70}}
+
+function sotr_market_log(text) pcall(sotr_goods_log, "market panel: " .. text) end
+
+function sotr_market_push_history()
+  for good, price in pairs(SOTR_PRICE) do
+    local list = {}
+    for v in string.gmatch(SOTR_PRICE_HIST[good] or "", "[^,]+") do table.insert(list, v) end
+    table.insert(list, string.format("%.1f", price))
+    while #list > 10 do table.remove(list, 1) end
+    SOTR_PRICE_HIST[good] = table.concat(list, ",")
+  end
+end
+
+local function sotr_market_previous(good)
+  local list = {}
+  for v in string.gmatch(SOTR_PRICE_HIST[good] or "", "[^,]+") do table.insert(list, tonumber(v)) end
+  return list[#list - 1], list
+end
+
+local function sotr_market_text(parent, id, text, x, y, w)
+  parent:CreateComponent(id, "UI/campaign ui/city_info_bar_horde")
+  local c = UIComponent(parent:Find(id))
+  for _, part in ipairs({"mon_frame", "mon_24", "diplomatic_relations_fill"}) do
+    local ok, p = pcall(function() return UIComponent(c:Find(part)) end)
+    if ok and p then pcall(function() p:SetVisible(false) end) end
+  end
+  c:SetMoveable(true); c:MoveTo(x, y); c:SetMoveable(false)
+  c:Resize(w, 22)
+  UIComponent(c:Find("dy_name")):SetStateText(text)
+  return c
+end
+
+function sotr_market_create()
+  local root = cm:ui_root()
+  if root:Find("SotR_Market_Panel") then return end
+  root:CreateComponent("SotR_Market_Panel", "UI/new/objectives_screen")
+  local panel = UIComponent(root:Find("SotR_Market_Panel"))
+  for _, id in ipairs({"TabGroup", "button_info", "button_info_holder", "progress_bar"}) do
+    pcall(function() UIComponent(panel:Find(id)):SetVisible(false) end)
+  end
+  pcall(function() UIComponent(panel:Find("tx_objectives")):SetStateText("Market") end)
+  pcall(function()
+    local title = UIComponent(panel:Find("tx_title"))
+    panel:Adopt(title:Address())
+    local x, y = title:Position()
+    title:SetMoveable(true); title:MoveTo(x, y + 70); title:SetMoveable(false)
+  end)
+  panel:CreateComponent("SotR_Market_View", "UI/campaign ui/script_dummy")
+  local x, y = panel:Position()
+  local _, rh = root:Bounds()
+  panel:SetMoveable(true); panel:MoveTo(x, rh / 3); panel:SetMoveable(false)
+  panel:SetVisible(false)
+
+  -- the button, beside MK1212's Decisions button
+  local decisions = root:Find("button_decisions")
+  local holder = decisions and UIComponent(UIComponent(decisions):Parent()) or root
+  holder:CreateComponent("SotR_Market_Button", "UI/new/button_small_decision_map")
+  local button = UIComponent(holder:Find("SotR_Market_Button"))
+  local note = "no Decisions button found"
+  if decisions then
+    local d = UIComponent(decisions)
+    local dx, dy = d:Position()
+    local dw, dh = d:Bounds()
+    local left = dx
+    for i = 0, holder:ChildCount() - 1 do
+      local child = UIComponent(holder:Find(i))
+      local cx, cy = child:Position()
+      if child:Id() ~= "SotR_Market_Button" and child:Visible() and math.abs(cy - dy) < dh and cx < left then left = cx end
+    end
+    button:Resize(dw, dh)
+    button:SetMoveable(true); button:MoveTo(left - dw - 4, dy); button:SetMoveable(false)
+    note = string.format("Decisions button at %d,%d size %dx%d; market button at %d,%d", dx, dy, dw, dh, left - dw - 4, dy)
+  else
+    local rw = root:Bounds()
+    button:SetMoveable(true); button:MoveTo(rw - 60, 120); button:SetMoveable(false)
+  end
+  button:SetTooltipText("Market: prices and goods of the realm")
+  local pw, ph = panel:Bounds()
+  sotr_market_log(string.format("created; panel at %d,%d size %dx%d; %s", x, rh / 3, pw, ph, note))
+end
+
+function sotr_market_tooltip(good, d)
+  local name = SOTR_GOODS_NAMES[good] or good
+  local _, hist = sotr_market_previous(good)
+  local h = {}
+  for _, v in ipairs(hist) do table.insert(h, string.format("%.1f", v)) end
+  local lines = {name,
+    string.format("World supply %d, world demand %d", SOTR_GOODS_SUPPLY[good] or 0, SOTR_GOODS_DEMAND[good] or 0),
+    string.format("Your towns use %d; imported %d", d.staples[good] or 0, d.imp[good] or 0),
+    "Prices, oldest first: " .. (#h > 0 and table.concat(h, ", ") or "none yet")}
+  if SOTR_GOODS_BONUS_TEXT[good] then
+    table.insert(lines, "Surplus bonus from " .. SOTR_SURPLUS_SMALL .. ", larger from " .. SOTR_SURPLUS_LARGE .. ": " .. SOTR_GOODS_BONUS_TEXT[good])
+  end
+  return table.concat(lines, "\n")
+end
+
+function sotr_market_refresh()
+  local root = cm:ui_root()
+  local panel = UIComponent(root:Find("SotR_Market_Panel"))
+  local view = UIComponent(panel:Find("SotR_Market_View"))
+  view:DestroyChildren()
+  local faction_name = cm:get_local_faction()
+  pcall(function()
+    local t = UIComponent(panel:Find("tx_title"))
+    t:SetStateText(Get_DFN_Localisation and Get_DFN_Localisation(faction_name) or faction_name)
+  end)
+  local px, py = panel:Position()
+  local _, ph = panel:Bounds()
+  local x0, y = px + 140, py + 104
+  local d = SOTR_GOODS[faction_name]
+  if not d then
+    sotr_market_text(view, "SotR_Mkt_none", "The market opens at the start of your next turn.", x0, y, 490)
+    return
+  end
+  local heads = {good = "Good", made = "Made", used = "Buildings", surplus = "Surplus", price = "Price",
+                 vsbase = "vs base", turn = "Last turn", bonus = "Bonus"}
+  for _, col in ipairs(SOTR_MARKET_COLS) do
+    sotr_market_text(view, "SotR_Mkt_head_" .. col[1], heads[col[1]], x0 + col[2], y, col[3])
+  end
+  y = y + 26
+  local goods = {}
+  for good, _ in pairs(SOTR_GOODS_BASE) do
+    if (d.prod[good] or 0) ~= 0 or (d.use[good] or 0) ~= 0 or (d.staples[good] or 0) ~= 0 then table.insert(goods, good) end
+  end
+  table.sort(goods, function(a, b) return (SOTR_GOODS_NAMES[a] or a) < (SOTR_GOODS_NAMES[b] or b) end)
+  local room = math.floor((py + ph - 90 - y) / 22)
+  local shown = 0
+  for _, good in ipairs(goods) do
+    if shown >= room then break end
+    shown = shown + 1
+    local price, base = SOTR_PRICE[good] or SOTR_GOODS_BASE[good], SOTR_GOODS_BASE[good]
+    local previous = sotr_market_previous(good)
+    local surplus = (d.bal[good] or 0) + (d.imp[good] or 0)
+    local level = SOTR_GOODS_BUNDLES[good] and sotr_goods_level(d, good) or 0
+    local cells = {
+      good = SOTR_GOODS_NAMES[good] or good,
+      made = tostring(d.prod[good] or 0),
+      used = tostring(d.use[good] or 0),
+      surplus = tostring(surplus),
+      price = string.format("%.1f", price),
+      vsbase = string.format("%+d%%", math.floor((price / base - 1) * 100 + 0.5)),
+      turn = previous and string.format("%+d%%", math.floor((price / previous - 1) * 100 + 0.5)) or "-",
+      bonus = level == 2 and "Great" or (level == 1 and "Yes" or (SOTR_GOODS_BUNDLES[good] and "-" or "")),
+    }
+    for _, col in ipairs(SOTR_MARKET_COLS) do
+      local c = sotr_market_text(view, "SotR_Mkt_" .. col[1] .. "_" .. good, cells[col[1]], x0 + col[2], y, col[3])
+      if col[1] == "good" then
+        c:SetTooltipText(sotr_market_tooltip(good, d))
+      else
+        c:SetInteractive(false)
+      end
+    end
+    y = y + 22
+  end
+  local footer = string.format("Trading partners %d.  Market income this turn %d (not paid yet).", d.partners or 0, d.pay or 0)
+  local okt, trade = pcall(function() return d.obj:trade_value() end)
+  if okt then footer = footer .. string.format("  Engine trade value %s.", tostring(trade)) end
+  if shown < #goods then footer = footer .. string.format("  %d more goods in the ledger.", #goods - shown) end
+  local f = sotr_market_text(view, "SotR_Mkt_footer", footer, x0, y + 8, 540)
+  f:SetInteractive(false)
+end
+
+function sotr_market_close()
+  local root = cm:ui_root()
+  local p = root:Find("SotR_Market_Panel")
+  if p then UIComponent(p):SetVisible(false) end
+  SOTR_MARKET_OPEN = false
+end
+
+function SotR_Market_Clicked(context)
+  if context.string == "SotR_Market_Button" then
+    if SOTR_MARKET_OPEN then sotr_market_close() return end
+    local ok, err = pcall(sotr_market_create)
+    if not ok then sotr_market_log("create failed: " .. tostring(err)) return end
+    UIComponent(cm:ui_root():Find("SotR_Market_Panel")):SetVisible(true)
+    SOTR_MARKET_OPEN = true
+    local ok2, err2 = pcall(sotr_market_refresh)
+    if not ok2 then sotr_market_log("refresh failed: " .. tostring(err2)) end
+  elseif SOTR_MARKET_OPEN and (context.string == "root" or context.string == "button_decisions") then
+    sotr_market_close()
+  end
+end
+
+function SotR_Market_Add_Listeners()
+  local events = {
+    {"ComponentLClickUp", function(context) pcall(SotR_Market_Clicked, context) end},
+    {"PanelOpenedCampaign", function(context) pcall(sotr_market_close) end},
+    {"FactionTurnEnd", function(context)
+      local ok, human = pcall(function() return context:faction():is_human() end)
+      if ok and human then pcall(sotr_market_close) end
+    end},
+    {"FirstTickAfterWorldCreated", function(context)
+      local ok, err = pcall(sotr_market_create)
+      if not ok then sotr_market_log("create failed: " .. tostring(err)) end
+    end},
+  }
+  for _, e in ipairs(events) do
+    local ok, err = pcall(function() cm:add_listener("SotR_Market_" .. e[1], e[1], true, e[2], true) end)
+    if not ok then sotr_market_log("listener " .. e[1] .. " failed: " .. tostring(err)) end
+  end
+end
+'''
+
+
 def _great_works_lua() -> bytes:
     entries = ",\n".join(f'  ["{key}"] = "{kind}"' for key, kind in sorted(GREAT_WORK_LEVELS.items()))
     return ('''-- State of the Realm v0.3.8: great works, one built per faction.
@@ -1964,6 +2174,7 @@ function sotr_goods_world(hold_prices)
     SOTR_PRICE[good] = current
   end
   SOTR_GOODS, SOTR_GOODS_SUPPLY, SOTR_GOODS_DEMAND = factions, supply, demand
+  if not hold_prices then pcall(sotr_market_push_history) end
   local pairs_count = 0
   for _, list_ in pairs(partners) do pairs_count = pairs_count + #list_ end
   sotr_goods_log(string.format("world pass%s: %d factions with regions, %d trading links", hold_prices and " (on load, prices held)" or "", #names, pairs_count / 2))
@@ -2073,6 +2284,7 @@ function SotR_Goods_Turn(faction)
     if base and b > 0 then pay = pay + ((SOTR_PRICE[good] or base) - base) * b end
   end
   pay = math.floor(pay + 0.5)
+  d.pay = pay
   if not SOTR_GOODS_PAYOUT then pay = 0 end
   if pay ~= 0 then
     local ok, err = pcall(function() cm:treasury_mod(faction_name, pay) end)
@@ -2111,6 +2323,12 @@ function SotR_Goods_Load()
   if not okl or type(local_name) ~= "string" then sotr_goods_log("on load: no local faction"); return end
   local d = SOTR_GOODS[local_name]
   if not d then sotr_goods_log("on load: no goods data for " .. local_name); return end
+  local pay = 0
+  for good, b in pairs(d.bal) do
+    local base = SOTR_GOODS_BASE[good]
+    if base and b > 0 then pay = pay + ((SOTR_PRICE[good] or base) - base) * b end
+  end
+  d.pay = math.floor(pay + 0.5)
   local okb, bonus_text = pcall(sotr_goods_apply_bundles, local_name, d)
   if not okb then bonus_text = "surplus bonuses failed: " .. tostring(bonus_text) end
   sotr_goods_log("on load " .. local_name .. ": " .. tostring(bonus_text))
@@ -2122,6 +2340,7 @@ cm:register_saving_game_callback(
   function(context)
     cm:save_value("SOTR_PRICE", sotr_gw_pack(SOTR_PRICE), context)
     cm:save_value("SOTR_GOODS_SCALE", sotr_gw_pack(SOTR_GOODS_SCALE), context)
+    cm:save_value("SOTR_PRICE_HIST", sotr_gw_pack(SOTR_PRICE_HIST), context)
   end
 )
 
@@ -2129,11 +2348,14 @@ cm:register_loading_game_callback(
   function(context)
     sotr_gw_unpack(cm:load_value("SOTR_PRICE", "", context), SOTR_PRICE, true)
     sotr_gw_unpack(cm:load_value("SOTR_GOODS_SCALE", "", context), SOTR_GOODS_SCALE, true)
+    sotr_gw_unpack(cm:load_value("SOTR_PRICE_HIST", "", context), SOTR_PRICE_HIST, false)
   end
 )
 
+''' + MARKET_LUA + '''
 function Add_MK1212_Common_Listeners()
-\tpcall(SotR_Great_Works_Add_Listeners);''').encode()
+\tpcall(SotR_Great_Works_Add_Listeners);
+\tpcall(SotR_Market_Add_Listeners);''').encode()
 
 
 PATCHES = PATCHES + (
@@ -2429,6 +2651,71 @@ def _lua_table(name, mapping):
     return f"{name} = {{\n" + ",\n".join(f'  ["{k}"]={value(v)}' for k, v in sorted(mapping.items())) + "\n}\n"
 
 
+EFFECT_WORDS = {
+    "att_effect_growth_all": ("growth", False),
+    "att_effect_force_army_campaign_attrition_desert_resistance": ("desert attrition", True),
+    "att_effect_force_army_campaign_attrition_snow_resistance": ("snow attrition", True),
+    "att_effect_force_army_campaign_siege_defend_holdout_time": ("turns holding out under siege", False),
+    "att_effect_economy_gdp_mod_subsistence": ("subsistence wealth", True),
+    "att_effect_public_order_base": ("public order", False),
+    "att_effect_agent_recruitment_cost_mod": ("agent cost", True),
+    "att_effect_economy_gdp_mod_commerce_all": ("commerce wealth", True),
+    "att_effect_economy_gdp_mod_culture": ("culture wealth", True),
+    "att_effect_public_order_penalty_other_religions": ("unrest from other religions", True),
+    "att_effect_economy_gdp_mod_all": ("wealth", True),
+    "att_effect_economy_corruption_mod": ("corruption", True),
+    "att_effect_building_construction_cost_mod_industry_and_agriculture": ("farm and industry building cost", True),
+    "att_effect_building_construction_cost_mod_ports": ("port building cost", True),
+    "att_effect_building_construction_cost_mod_settlements": ("settlement building cost", True),
+    "att_effect_building_construction_cost_mod_civic": ("civic building cost", True),
+    "att_effect_building_construction_cost_mod_religious": ("religious building cost", True),
+    "att_effect_force_army_campaign_upkeep_cost_melee_infantry": ("melee infantry upkeep", True),
+    "att_effect_economy_gdp_mod_industry": ("industry wealth", True),
+    "att_effect_religion_conversion_state": ("state religion conversion", False),
+    "att_effect_force_army_campaign_recruitment_cost_cavalry": ("cavalry cost", True),
+    "att_effect_force_navy_campaign_upkeep_naval": ("navy upkeep", True),
+    "att_effect_economy_gdp_mod_agriculture_and_livestock": ("farming and herding wealth", True),
+    "att_effect_economy_gdp_mod_commerce_land": ("land trade wealth", True),
+    "att_effect_technology_research_points_mod": ("research", True),
+}
+
+
+def _bonus_text(good):
+    _, effects, drawbacks = GOOD_EFFECTS[good]
+    parts = []
+    for effect, _, small, large in effects:
+        words, pct = EFFECT_WORDS.get(effect, (effect, False))
+        unit = "%" if pct else ""
+        values = f"{small:+d}{unit}" if small == large else f"{small:+d}{unit} / {large:+d}{unit}"
+        parts.append(f"{values} {words}")
+    text = "; ".join(parts)
+    for effect, _, value in drawbacks:
+        words, pct = EFFECT_WORDS.get(effect, (effect, False))
+        text += f"; a great surplus also brings {value:+d}{'%' if pct else ''} {words}"
+    return text
+
+
+def _good_names(t, goods):
+    names = {}
+    try:
+        names.update(read_loc(t.read("text/db/resources.loc")))
+    except Exception:
+        pass
+    names.update(LOC_OVERRIDES.get("text/db/resources.loc", {}))
+    names.update(LOCALISATION)
+    out = {}
+    for good in goods:
+        out[good] = (GOOD_EFFECTS.get(good, (None,))[0] or names.get(f"resources_onscreen_text_{good}")
+                     or good.split("_", 2)[-1].replace("_", " ").title())
+    return out
+
+
+def _lua_strings(name, mapping):
+    def q(text):
+        return '"' + str(text).replace("\\", "\\\\").replace('"', '\\"').replace("\n", " ") + '"'
+    return f"{name} = {{\n" + ",\n".join(f'  ["{k}"]={q(v)}' for k, v in sorted(mapping.items())) + "\n}\n"
+
+
 def _goods_data(t: _Tables):
     global GOODS_LUA_DATA
     levels = {r[0]: r for r in t.get("building_levels")}
@@ -2467,6 +2754,8 @@ def _goods_data(t: _Tables):
            + _lua_table("SOTR_GOODS_BASKET", {g: {"rate": float(r), "from": f, "halal": 0 if g in GOODS_NOT_FOR_MUSLIMS else 1}
                                               for g, (r, f) in GOODS_BASKET.items()})
            + _lua_table("SOTR_GOODS_MUSLIM", {r: 1 for r in MUSLIM_RELIGIONS})
+           + _lua_strings("SOTR_GOODS_NAMES", _good_names(t, base))
+           + _lua_strings("SOTR_GOODS_BONUS_TEXT", {g: _bonus_text(g) for g in GOOD_EFFECTS})
            + "SOTR_GOODS_BUNDLES = {\n" + ",\n".join(f'  ["{g}"]={{"{_good_bundle(g, 1)}", "{_good_bundle(g, 2)}"}}'
                                                      for g in sorted(GOOD_EFFECTS)) + "\n}\n"
            + f"SOTR_SURPLUS_SMALL, SOTR_SURPLUS_LARGE = {SURPLUS_SMALL}, {SURPLUS_LARGE}\n"

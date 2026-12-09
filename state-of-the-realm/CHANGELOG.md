@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.9 — 9 December 2026
+
+- The market panel, first version. A small round button beside MK1212's Decisions button opens it (it uses the decision-map button's look for now). It lists every good the realm makes or uses: made, used by buildings, surplus, price, price against base, change since last turn, and whether the surplus bonus is active. Hovering a good's name shows world supply and demand, what the realm's towns use, imports, the last ten prices, and what its surplus bonus does. The footer shows trading partners, what the market would pay this turn (still not paid), and the engine's trade value.
+- Price history: the last ten prices of every good are kept in the save, from this version on.
+- The panel closes on clicking the map, opening Decisions or another panel, or ending the turn. Where the button was placed is written to the goods log, so its position can be adjusted.
+
 ## 0.4.8 — 9 December 2026
 
 - Surplus bonuses now appear as soon as a save loads. Until now they were worked out only at the start of a turn, so after loading nothing showed until a turn had ended. On loading, the goods model runs once without moving prices, applies the player's bonuses and writes the ledger.
