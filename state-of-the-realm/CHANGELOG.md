@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.13 — 10 December 2026
+
+- Market panel redesign, first pass. Text is plain parchment text (MK1212's HRE parchment style) instead of framed labels. The goods table sits on the parchment and lists only goods the realm makes or uses. The summary (income, partners, surplus bonuses) has a parchment of its own on the left; the price charts a full-width parchment. The tabs are labelled Goods and Prices in every state; the HRE layout's other tabs are hidden.
+- The market button moves to the right-hand end of the row of buttons beside Decisions; it was hidden behind the faction emblem.
+- Fix: surplus icons were found in the top bar but not hidden; the match is now a plain comparison, and the log says what it saw if one is missed.
+
 ## 0.4.12 — 10 December 2026
 
 - Fix: 0.4.11 crashed the game a second after loading a save, while creating the market panel and its button. The button is no longer placed inside the game's own button bar (the engine lays that bar out itself); it sits on its own beside the Decisions button. The panel is no longer built while a save loads: it is built the first time the button is clicked. Each step is written to the goods log before it runs, so a failure shows where it happened.
