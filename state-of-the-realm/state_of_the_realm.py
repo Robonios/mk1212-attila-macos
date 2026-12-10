@@ -16,7 +16,7 @@ import struct
 from dataclasses import dataclass
 
 SOTR_NAME = "State of the Realm"
-SOTR_VERSION = "0.4.13"
+SOTR_VERSION = "0.4.14"
 
 
 class PatchError(RuntimeError):
@@ -1840,51 +1840,38 @@ function SotR_Market_Timer(context)
     if not ok then sotr_market_log("goods on load failed: " .. tostring(err)) end
     local ok2, err2 = pcall(sotr_market_button)
     if not ok2 then sotr_market_log("button failed: " .. tostring(err2)) end
-    pcall(function() cm:add_time_trigger("sotr_hide_bundles", 1.0) end)
+    pcall(function() cm:add_time_trigger("sotr_hide_bundles", 3.0) end)
   elseif context.string == "sotr_hide_bundles" then
     pcall(sotr_hide_bundles, "panel")
   end
 end
 
--- The game shows every faction bonus in the top bar and the traits list; the
--- surplus bonuses belong in the market panel, so their icons are hidden.
-SOTR_BUNDLE_HOLDERS = {}
+-- The game shows every faction bonus in the top bar's effect list; the surplus
+-- bonuses belong in the market panel, so their icons there are hidden. Only
+-- that list is touched, found by name: no walk through the whole interface.
 SOTR_HIDE_LOGGED = 0
 
-local function sotr_hide_walk(c, depth, found)
-  for i = 0, c:ChildCount() - 1 do
-    local child = UIComponent(c:Find(i))
-    local id = child:Id() or ""
-    local tip = ""
-    if not string.find(id, "^SotR_") then pcall(function() tip = child:GetTooltipText() or "" end) end
-    local key = string.lower(tostring(id))
-    local ours = string.sub(key, 1, 18) == "sotr_bundle_goods_"
-    if ours or string.find(tostring(tip), "Surplus: ", 1, true) == 1 or string.find(tostring(tip), "Great surplus: ", 1, true) == 1 then
-      child:SetVisible(false)
-      found.n = found.n + 1
-      if not found.holders[c:Id() or "?"] then found.holders[c:Id() or "?"] = true; SOTR_BUNDLE_HOLDERS[c:Address()] = true end
-    else
-      if string.find(string.lower(tostring(id)), "bundle", 1, true) and #found.clues < 12 then
-        table.insert(found.clues, (c:Id() or "?") .. "/" .. tostring(id) .. " (" .. type(id) .. ", " .. #tostring(id) .. ")")
-      end
-      if depth > 0 and id ~= "SotR_Market_Panel" then sotr_hide_walk(child, depth - 1, found) end
+function sotr_hide_bundles(why)
+  local root = cm:ui_root()
+  local list = root:Find("global_effect_list")
+  if not list then
+    if SOTR_HIDE_LOGGED < 6 then SOTR_HIDE_LOGGED = SOTR_HIDE_LOGGED + 1; sotr_market_log("no top-bar effect list yet (" .. why .. ")") end
+    return
+  end
+  list = UIComponent(list)
+  local hidden, seen = 0, 0
+  for i = 0, list:ChildCount() - 1 do
+    local child = UIComponent(list:Find(i))
+    local id = tostring(child:Id())
+    seen = seen + 1
+    if string.sub(id, 1, 18) == "sotr_bundle_goods_" then
+      if child:Visible() then child:SetVisible(false) end
+      hidden = hidden + 1
     end
   end
-end
-
-function sotr_hide_bundles(why)
-  if SOTR_HIDE_LOGGED < 6 then sotr_market_log("looking for surplus icons (" .. why .. ")") end
-  local found = {n = 0, holders = {}, clues = {}}
-  for address, _ in pairs(SOTR_BUNDLE_HOLDERS) do
-    pcall(sotr_hide_walk, UIComponent(address), 0, found)
-  end
-  if found.n == 0 then pcall(sotr_hide_walk, cm:ui_root(), 40, found) end
   if SOTR_HIDE_LOGGED < 6 then
     SOTR_HIDE_LOGGED = SOTR_HIDE_LOGGED + 1
-    local holders = {}
-    for id, _ in pairs(found.holders) do table.insert(holders, id) end
-    sotr_market_log(string.format("hid %d surplus icons (%s) in %s; clues: %s", found.n, why,
-      #holders > 0 and table.concat(holders, ", ") or "nothing", #found.clues > 0 and table.concat(found.clues, ", ") or "none"))
+    sotr_market_log(string.format("top bar (%s): %d icons, %d surplus icons hidden", why, seen, hidden))
   end
 end
 '''

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.14 — 10 December 2026
+
+- Fix: 0.4.13 crashed shortly after loading. The search for surplus icons walked the whole interface a second after loading, while the game was still building it. It now looks up only the top bar's effect list by name, three seconds after loading and after each turn starts, and hides the surplus icons in it; nothing else is touched. The traits list in the faction summary keeps them.
+
 ## 0.4.13 — 10 December 2026
 
 - Market panel redesign, first pass. Text is plain parchment text (MK1212's HRE parchment style) instead of framed labels. The goods table sits on the parchment and lists only goods the realm makes or uses. The summary (income, partners, surplus bonuses) has a parchment of its own on the left; the price charts a full-width parchment. The tabs are labelled Goods and Prices in every state; the HRE layout's other tabs are hidden.
