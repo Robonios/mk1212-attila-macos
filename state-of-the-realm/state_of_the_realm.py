@@ -16,7 +16,7 @@ import struct
 from dataclasses import dataclass
 
 SOTR_NAME = "State of the Realm"
-SOTR_VERSION = "0.4.11"
+SOTR_VERSION = "0.4.12"
 
 
 class PatchError(RuntimeError):
@@ -1488,10 +1488,13 @@ local function sotr_market_parts()
   return panel, UIComponent(panel:Find("parchment"))
 end
 
+-- The panel is built on the first click, never while a save loads.
 function sotr_market_create()
   local root = cm:ui_root()
   if root:Find("SotR_Market_Panel") then return end
+  sotr_market_log("building the panel from the HRE layout")
   root:CreateComponent("SotR_Market_Panel", "UI/new/hre_panel")
+  sotr_market_log("panel layout created")
   local panel, parchment = sotr_market_parts()
   local vote = UIComponent(panel:Find("button_vote"))
   local vx, vy = vote:Position()
@@ -1509,37 +1512,37 @@ function sotr_market_create()
   parchment:CreateComponent("SotR_Market_Summary", "UI/campaign ui/script_dummy")
   prices_child:CreateComponent("SotR_Market_Prices", "UI/campaign ui/script_dummy")
   panel:SetVisible(false)
+  local px, py = panel:Position()
+  local pw, ph = panel:Bounds()
+  local qx, qy = parchment:Position()
+  local qw, qh = parchment:Bounds()
+  sotr_market_log(string.format("panel ready; panel %d,%d %dx%d; parchment %d,%d %dx%d; vote button %d,%d",
+    px, py, pw, ph, qx, qy, qw, qh, vx, vy))
+end
 
-  -- the button that opens it, beside MK1212's Decisions button
-  local decisions = root:Find("button_decisions")
-  local holder = decisions and UIComponent(UIComponent(decisions):Parent()) or root
-  holder:CreateComponent("SotR_Market_Button", "UI/new/button_small_decision_map")
-  local button = UIComponent(holder:Find("SotR_Market_Button"))
+-- The button sits on the interface root, beside MK1212's Decisions button,
+-- not inside the game's own button bar, which the engine lays out itself.
+function sotr_market_button()
+  local root = cm:ui_root()
+  if root:Find("SotR_Market_Button") then return end
+  sotr_market_log("creating the button")
+  root:CreateComponent("SotR_Market_Button", "UI/new/button_small_decision_map")
+  local button = UIComponent(root:Find("SotR_Market_Button"))
   local note = "no Decisions button found"
+  local decisions = root:Find("button_decisions")
   if decisions then
     local d = UIComponent(decisions)
     local dx, dy = d:Position()
     local dw, dh = d:Bounds()
-    local left = dx
-    for i = 0, holder:ChildCount() - 1 do
-      local child = UIComponent(holder:Find(i))
-      local cx, cy = child:Position()
-      if child:Id() ~= "SotR_Market_Button" and child:Visible() and math.abs(cy - dy) < dh and cx < left then left = cx end
-    end
     button:Resize(dw, dh)
-    sotr_move(button, left - dw - 4, dy)
-    note = string.format("Decisions button at %d,%d size %dx%d; market button at %d,%d", dx, dy, dw, dh, left - dw - 4, dy)
+    sotr_move(button, dx - dw - 6, dy)
+    note = string.format("Decisions button at %d,%d size %dx%d; market button at %d,%d", dx, dy, dw, dh, dx - dw - 6, dy)
   else
     local rw = root:Bounds()
     sotr_move(button, rw - 60, 120)
   end
   button:SetTooltipText("Market: goods, prices and trade of the realm")
-  local px, py = panel:Position()
-  local pw, ph = panel:Bounds()
-  local qx, qy = parchment:Position()
-  local qw, qh = parchment:Bounds()
-  sotr_market_log(string.format("created from the HRE layout; panel %d,%d %dx%d; parchment %d,%d %dx%d; vote button %d,%d; %s",
-    px, py, pw, ph, qx, qy, qw, qh, vx, vy, note))
+  sotr_market_log("button ready; " .. note)
 end
 
 function sotr_market_tooltip(good, d)
@@ -1770,9 +1773,9 @@ function SotR_Market_Timer(context)
     pcall(sotr_gw_self_test)
     local ok, err = pcall(SotR_Goods_Load)
     if not ok then sotr_market_log("goods on load failed: " .. tostring(err)) end
-    local ok2, err2 = pcall(sotr_market_create)
-    if not ok2 then sotr_market_log("create failed: " .. tostring(err2)) end
-    pcall(sotr_hide_bundles, "load")
+    local ok2, err2 = pcall(sotr_market_button)
+    if not ok2 then sotr_market_log("button failed: " .. tostring(err2)) end
+    pcall(function() cm:add_time_trigger("sotr_hide_bundles", 1.0) end)
   elseif context.string == "sotr_hide_bundles" then
     pcall(sotr_hide_bundles, "panel")
   end
@@ -1803,6 +1806,7 @@ local function sotr_hide_walk(c, depth, found)
 end
 
 function sotr_hide_bundles(why)
+  if SOTR_HIDE_LOGGED < 6 then sotr_market_log("looking for surplus icons (" .. why .. ")") end
   local found = {n = 0, holders = {}, clues = {}}
   for address, _ in pairs(SOTR_BUNDLE_HOLDERS) do
     pcall(sotr_hide_walk, UIComponent(address), 0, found)

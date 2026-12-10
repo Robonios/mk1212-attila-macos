@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.12 — 10 December 2026
+
+- Fix: 0.4.11 crashed the game a second after loading a save, while creating the market panel and its button. The button is no longer placed inside the game's own button bar (the engine lays that bar out itself); it sits on its own beside the Decisions button. The panel is no longer built while a save loads: it is built the first time the button is clicked. Each step is written to the goods log before it runs, so a failure shows where it happened.
+- The search for surplus icons to hide now runs a second after loading, not during it.
+
 ## 0.4.11 — 10 December 2026
 
 - The market panel is now a full panel, built from a second copy of MK1212's HRE panel layout under its own name. MK1212's HRE panel and button are untouched: opening the market closes the HRE panel and the other way round, and MK1212's HRE script only reacts while its own panel is open.
