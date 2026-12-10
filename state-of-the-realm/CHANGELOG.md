@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.4.15 — 10 December 2026
+
+- Prices tab rebuilt as a chart over time, after Rome: Total War's faction overview. Pick a good from the list on the right; the left shows its price over the last 20 turns (dots, with the base value marked and the floor and ceiling on the scale), world supply (o) and demand (x) on a second chart below, and the main producers. Hovering a point shows its turn and value.
+- World supply and demand are now kept per good for the last 20 turns in the save, beside prices.
+- Tabs: the labels are found inside the panel by what they say and renamed Goods and Prices; the two Objectives tabs are hidden. The panel's structure is written to the goods log.
+- The goods table and the summary start further from the parchment's edge.
+- The market button moves further right, clear of the bar's end ornament.
+- Top bar: hidden surplus icons are shrunk to nothing and the list is laid out again, to close the gap they left.
+
 ## 0.4.14 — 10 December 2026
 
 - Fix: 0.4.13 crashed shortly after loading. The search for surplus icons walked the whole interface a second after loading, while the game was still building it. It now looks up only the top bar's effect list by name, three seconds after loading and after each turn starts, and hides the surplus icons in it; nothing else is touched. The traits list in the faction summary keeps them.
