@@ -56,6 +56,7 @@ v0.1, v0.2 and the first v0.3 releases have shipped. Every release is in the [Gi
 
 | Version | Date | State | What it holds |
 | --- | --- | --- | --- |
+| 0.4.8–0.4.11 | 9–10 Dec 2026 | In testing | Surplus bonuses applied on load and hidden from the top bar and traits list; the market panel (Goods and Prices tabs) built from a copy of the HRE panel layout; start-up work moved to a timer, since MK1212 adds listeners after the first tick |
 | 0.4.0 | 6 Dec 2026 | In testing | Goods model: production from buildings, consumption by buildings and settlements (grain, salt and timber; not wine, since 0.4.1; since 0.4.2 settlements move world prices only, and count against the faction's balance once the province layer spreads timber and salt), estimated imports, world prices paid to the treasury, buildings hidden while the player is short of their good; turn ledger |
 | 0.3.9–0.3.13 | 6 Dec 2026 | In testing | AI build preferences for every new building; honey from monasteries (wax only at the top tier); pig farms slow conversion to Islam and Judaism; names of their own for each chain's branches; finished monasteries need wine; hemp, rice, saffron and dates |
 | 0.3.8 | 6 Dec 2026 | Shipped | Great-work limit confirmed in game: ordering one hides the rest in every province; cancelling lifts the limit, detected from the refund |
@@ -75,7 +76,7 @@ v0.1, v0.2 and the first v0.3 releases have shipped. Every release is in the [Gi
 | 0.2.0 to 0.2.4 | 4 to 5 Dec 2026 | Shipped | Gold, wool, horses, silver mining, the mint; beeswax, wool and horse requirements |
 | 0.1.0 | 4 Dec 2026 | Shipped | Eight fixes to MK1212's campaign scripts |
 
-Next, in order: testing and tuning of the goods model (0.4.0) from its ledger, then global effects per good (0.4.3). Every release is checked against the current MK1212 Workshop packs; the last check was the update of 5 December 2026.
+Next, in order: the market panel in game (layout and charts), then the trade tax and import cost, then our market replacing the engine's export income, then the surplus rule for all factions. Every release is checked against the current MK1212 Workshop packs; the last check was the update of 5 December 2026.
 
 ## v0.1 — Upstream fixes
 
@@ -240,6 +241,24 @@ The script-side layer that gives goods consumption and consequence. It is the fo
 - Tuning, in order: building use and staple rates; the price cap and step; then, only if our payout proves small beside engine trade income, raising the engine's 10% share for unsold goods so that producing for home use pays more.
 - Settlements' staples count against each faction's own balance once the province layer (v0.8) spreads timber, salt and grain.
 - Global effects per good (0.4.3), internal supply lines (below), and merchants and the export slider (v0.7, v0.8), which steer how much of a surplus is exported or kept.
+
+### Trade income, taxation and imports (agreed 10 December 2026)
+
+The base game is inconsistent: building wealth reaches the treasury only through the tax rate, but export income goes to the crown in full, plus tariffs. The market panel and our own market will correct this.
+
+- **Our market replaces the engine's export income entirely** (longer term). The script takes the engine's export income back each turn and pays our market income instead, so prices, supply and demand decide what trade earns.
+- **Trade tax:** a five-point setting in the market panel, like the base game's tax slider. The crown keeps that share of export income. The merchants' share returns as commerce wealth in the trading regions; a high rate costs public order there.
+- **Imports cost the economy, not the crown:** the import bill is taken from regional wealth (a commerce-wealth penalty sized to the bill). The crown still collects a tariff on imports, so imports are a modest gain for the treasury and a drain on the economy. For now all goods are treated alike; later goods may be split into goods the state needs (iron for recruitment, for example) and goods it does not, with part of the state's share paid by the treasury.
+- **Importing and exporting the same good** needs prices that differ by place. Our market has one world price, so a faction sells its surplus and buys only for shortfalls until regional prices (by trade zone or partner) are added.
+- Engine levers: the only trade-income effect is the tariff rate (`att_effect_economy_trade_tariff_mod`); the engine never imports a good a faction produces and charges nothing for imports. Both are handled in the script.
+
+### The market panel
+
+A full panel built from a second copy of MK1212's HRE panel layout, under its own name. MK1212's HRE panel and button are untouched; opening one closes the other, and MK1212's HRE script reacts only while its own panel is open. Opened by a button beside Decisions.
+
+- **Goods tab:** the realm's goods (made, used by buildings, surplus, price, price against base, change since last turn, bonus); on the parchment, market income, engine trade income, trading partners and active surplus bonuses.
+- **Prices tab:** a chart for every good of its last 20 prices.
+- **To come:** the trade tax setting and the income breakdown (exports, crown's share, import bill, tariffs); a partners tab with what flows each way; then retiring the trade screen once the panel covers it.
 
 ### Internal consumption
 

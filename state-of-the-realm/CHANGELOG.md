@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.4.11 — 10 December 2026
+
+- The market panel is now a full panel, built from a second copy of MK1212's HRE panel layout under its own name. MK1212's HRE panel and button are untouched: opening the market closes the HRE panel and the other way round, and MK1212's HRE script only reacts while its own panel is open.
+- Goods tab: the realm's goods (made, used by buildings, surplus, price, against base, change since last turn, bonus, with tooltips), and on the parchment the market income, engine trade income, trading partners and active surplus bonuses.
+- Prices tab: a small chart for every good with its last 20 prices; half a bar is the base value, a full bar the price ceiling. Drawn when the tab is opened.
+- Price history now keeps 20 turns.
+- Roadmap: trade income, taxation and imports as agreed (a five-point trade tax, imports paid from regional wealth, our market replacing the engine's export income).
+
 ## 0.4.10 — 9 December 2026
 
 - Fix: nothing State of the Realm set to run on loading a save ever ran. MK1212 adds its scripts' listeners during the game's first tick, after that event has fired, so the 0.4.8 on-load bonuses and the 0.4.9 market button never appeared. Start-up work now runs from a half-second timer, as MK1212's own panels do.

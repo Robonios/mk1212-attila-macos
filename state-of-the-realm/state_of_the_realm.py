@@ -16,7 +16,7 @@ import struct
 from dataclasses import dataclass
 
 SOTR_NAME = "State of the Realm"
-SOTR_VERSION = "0.4.10"
+SOTR_VERSION = "0.4.11"
 
 
 class PatchError(RuntimeError):
@@ -1414,12 +1414,15 @@ def _great_works(t: _Tables):
     t.note("building_levels", f"[timber-ports] tier III and IV trade and military ports need timber ({len(PORT_TIMBER)} levels)")
 
 
-MARKET_LUA = r'''-- State of the Realm: the market panel. A button beside Decisions opens it;
--- it lists the goods the realm makes or uses, their prices and surplus bonuses.
-SOTR_PRICE_HIST = SOTR_PRICE_HIST or {}   -- good -> "p1,p2,..." last ten prices (saved)
+MARKET_LUA = r'''-- State of the Realm: the market panel. It is a second copy of MK1212's HRE
+-- panel layout under its own name; MK1212's HRE panel is untouched. Opening
+-- one closes the other, and MK1212's HRE script only reacts while its own
+-- panel is open, so clicks in this one never reach it.
+SOTR_PRICE_HIST = SOTR_PRICE_HIST or {}   -- good -> "p1,p2,..." last prices (saved)
+SOTR_HIST_LEN = 20
 SOTR_MARKET_OPEN = false
-SOTR_MARKET_COLS = {{"good", 0, 110}, {"made", 115, 50}, {"used", 170, 50}, {"surplus", 225, 60},
-                    {"price", 290, 50}, {"vsbase", 345, 55}, {"turn", 405, 55}, {"bonus", 465, 70}}
+SOTR_MARKET_COLS = {{"good", 0, 150}, {"made", 155, 60}, {"used", 220, 70}, {"surplus", 295, 70},
+                    {"price", 370, 60}, {"vsbase", 435, 65}, {"turn", 505, 65}, {"bonus", 575, 60}}
 
 function sotr_market_log(text) pcall(sotr_goods_log, "market panel: " .. text) end
 
@@ -1428,52 +1431,86 @@ function sotr_market_push_history()
     local list = {}
     for v in string.gmatch(SOTR_PRICE_HIST[good] or "", "[^,]+") do table.insert(list, v) end
     table.insert(list, string.format("%.1f", price))
-    while #list > 10 do table.remove(list, 1) end
+    while #list > SOTR_HIST_LEN do table.remove(list, 1) end
     SOTR_PRICE_HIST[good] = table.concat(list, ",")
   end
 end
 
-local function sotr_market_previous(good)
+local function sotr_market_history(good)
   local list = {}
   for v in string.gmatch(SOTR_PRICE_HIST[good] or "", "[^,]+") do table.insert(list, tonumber(v)) end
-  return list[#list - 1], list
+  return list
 end
 
-local function sotr_market_text(parent, id, text, x, y, w)
+local function sotr_move(c, x, y) c:SetMoveable(true); c:MoveTo(x, y); c:SetMoveable(false) end
+
+local function sotr_market_text(parent, id, text, x, y, w, tip)
   parent:CreateComponent(id, "UI/campaign ui/city_info_bar_horde")
   local c = UIComponent(parent:Find(id))
   for _, part in ipairs({"mon_frame", "mon_24", "diplomatic_relations_fill"}) do
-    local ok, p = pcall(function() return UIComponent(c:Find(part)) end)
-    if ok and p then pcall(function() p:SetVisible(false) end) end
+    pcall(function() UIComponent(c:Find(part)):SetVisible(false) end)
   end
-  c:SetMoveable(true); c:MoveTo(x, y); c:SetMoveable(false)
+  sotr_move(c, x, y)
   c:Resize(w, 22)
   UIComponent(c:Find("dy_name")):SetStateText(text)
+  if tip then c:SetTooltipText(tip) else c:SetInteractive(false) end
   return c
+end
+
+-- One bar of a chart: the relations fill of the same text piece, stretched.
+local function sotr_market_bar(parent, id, x, y, w, h)
+  parent:CreateComponent(id, "UI/campaign ui/city_info_bar_horde")
+  local c = UIComponent(parent:Find(id))
+  for _, part in ipairs({"mon_frame", "mon_24", "dy_name"}) do
+    pcall(function() UIComponent(c:Find(part)):SetVisible(false) end)
+  end
+  sotr_move(c, x, y)
+  pcall(function() c:Resize(w, h) end)
+  c:SetInteractive(false)
+  pcall(function()
+    local fill = UIComponent(c:Find("diplomatic_relations_fill"))
+    fill:SetVisible(true)
+    sotr_move(fill, x, y)
+    fill:Resize(w, h)
+    fill:SetInteractive(false)
+  end)
+  return c
+end
+
+local function sotr_faction_title(name)
+  local ok, text = pcall(function() return Get_DFN_Localisation(name) end)
+  if ok and type(text) == "string" and text ~= "" then return text end
+  return (string.gsub(string.gsub(name, "^mk_fact_", ""), "_", " "))
+end
+
+local function sotr_market_parts()
+  local panel = UIComponent(cm:ui_root():Find("SotR_Market_Panel"))
+  return panel, UIComponent(panel:Find("parchment"))
 end
 
 function sotr_market_create()
   local root = cm:ui_root()
   if root:Find("SotR_Market_Panel") then return end
-  root:CreateComponent("SotR_Market_Panel", "UI/new/objectives_screen")
-  local panel = UIComponent(root:Find("SotR_Market_Panel"))
-  for _, id in ipairs({"TabGroup", "button_info", "button_info_holder", "progress_bar"}) do
-    pcall(function() UIComponent(panel:Find(id)):SetVisible(false) end)
-  end
-  pcall(function() UIComponent(panel:Find("tx_objectives")):SetStateText("Market") end)
-  pcall(function()
-    local title = UIComponent(panel:Find("tx_title"))
-    panel:Adopt(title:Address())
-    local x, y = title:Position()
-    title:SetMoveable(true); title:MoveTo(x, y + 70); title:SetMoveable(false)
-  end)
-  panel:CreateComponent("SotR_Market_View", "UI/campaign ui/script_dummy")
-  local x, y = panel:Position()
-  local _, rh = root:Bounds()
-  panel:SetMoveable(true); panel:MoveTo(x, rh / 3); panel:SetMoveable(false)
+  root:CreateComponent("SotR_Market_Panel", "UI/new/hre_panel")
+  local panel, parchment = sotr_market_parts()
+  local vote = UIComponent(panel:Find("button_vote"))
+  local vx, vy = vote:Position()
+  pcall(function() sotr_move(UIComponent(panel:Find("button_close")), vx - 175, vy) end)
+  vote:SetVisible(false)
+  pcall(function() UIComponent(panel:Find("button_back_candidate")):SetVisible(false) end)
+  for i = 0, parchment:ChildCount() - 1 do pcall(function() UIComponent(parchment:Find(i)):SetVisible(false) end) end
+  pcall(function() UIComponent(panel:Find("policies_panel")):SetVisible(false) end)
+  pcall(function() UIComponent(panel:Find("dy_heading_text")):SetStateText("Market") end)
+  pcall(function() UIComponent(panel:Find("hre_info")):SetStateText("Goods") end)
+  pcall(function() UIComponent(panel:Find("hre_policies")):SetStateText("Prices") end)
+  local info_child = UIComponent(UIComponent(panel:Find("hre_info")):Find("tab_child"))
+  local prices_child = UIComponent(UIComponent(panel:Find("hre_policies")):Find("tab_child"))
+  info_child:CreateComponent("SotR_Market_Goods", "UI/campaign ui/script_dummy")
+  parchment:CreateComponent("SotR_Market_Summary", "UI/campaign ui/script_dummy")
+  prices_child:CreateComponent("SotR_Market_Prices", "UI/campaign ui/script_dummy")
   panel:SetVisible(false)
 
-  -- the button, beside MK1212's Decisions button
+  -- the button that opens it, beside MK1212's Decisions button
   local decisions = root:Find("button_decisions")
   local holder = decisions and UIComponent(UIComponent(decisions):Parent()) or root
   holder:CreateComponent("SotR_Market_Button", "UI/new/button_small_decision_map")
@@ -1490,48 +1527,47 @@ function sotr_market_create()
       if child:Id() ~= "SotR_Market_Button" and child:Visible() and math.abs(cy - dy) < dh and cx < left then left = cx end
     end
     button:Resize(dw, dh)
-    button:SetMoveable(true); button:MoveTo(left - dw - 4, dy); button:SetMoveable(false)
+    sotr_move(button, left - dw - 4, dy)
     note = string.format("Decisions button at %d,%d size %dx%d; market button at %d,%d", dx, dy, dw, dh, left - dw - 4, dy)
   else
     local rw = root:Bounds()
-    button:SetMoveable(true); button:MoveTo(rw - 60, 120); button:SetMoveable(false)
+    sotr_move(button, rw - 60, 120)
   end
-  button:SetTooltipText("Market: prices and goods of the realm")
+  button:SetTooltipText("Market: goods, prices and trade of the realm")
+  local px, py = panel:Position()
   local pw, ph = panel:Bounds()
-  sotr_market_log(string.format("created; panel at %d,%d size %dx%d; %s", x, rh / 3, pw, ph, note))
+  local qx, qy = parchment:Position()
+  local qw, qh = parchment:Bounds()
+  sotr_market_log(string.format("created from the HRE layout; panel %d,%d %dx%d; parchment %d,%d %dx%d; vote button %d,%d; %s",
+    px, py, pw, ph, qx, qy, qw, qh, vx, vy, note))
 end
 
 function sotr_market_tooltip(good, d)
-  local name = SOTR_GOODS_NAMES[good] or good
-  local _, hist = sotr_market_previous(good)
   local h = {}
-  for _, v in ipairs(hist) do table.insert(h, string.format("%.1f", v)) end
-  local lines = {name,
+  for _, v in ipairs(sotr_market_history(good)) do table.insert(h, string.format("%.1f", v)) end
+  local lines = {SOTR_GOODS_NAMES[good] or good,
     string.format("World supply %d, world demand %d", SOTR_GOODS_SUPPLY[good] or 0, SOTR_GOODS_DEMAND[good] or 0),
-    string.format("Your towns use %d; imported %d", d.staples[good] or 0, d.imp[good] or 0),
-    "Prices, oldest first: " .. (#h > 0 and table.concat(h, ", ") or "none yet")}
+    string.format("Base value %.1f", SOTR_GOODS_BASE[good] or 0)}
+  if d then table.insert(lines, string.format("Your towns use %d; imported %d", d.staples[good] or 0, d.imp[good] or 0)) end
+  table.insert(lines, "Prices, oldest first: " .. (#h > 0 and table.concat(h, ", ") or "none yet"))
   if SOTR_GOODS_BONUS_TEXT[good] then
     table.insert(lines, "Surplus bonus from " .. SOTR_SURPLUS_SMALL .. ", larger from " .. SOTR_SURPLUS_LARGE .. ": " .. SOTR_GOODS_BONUS_TEXT[good])
   end
   return table.concat(lines, "\n")
 end
 
-function sotr_market_refresh()
-  local root = cm:ui_root()
-  local panel = UIComponent(root:Find("SotR_Market_Panel"))
-  local view = UIComponent(panel:Find("SotR_Market_View"))
-  view:DestroyChildren()
-  local faction_name = cm:get_local_faction()
-  pcall(function()
-    local t = UIComponent(panel:Find("tx_title"))
-    t:SetStateText(Get_DFN_Localisation and Get_DFN_Localisation(faction_name) or faction_name)
-  end)
-  local px, py = panel:Position()
-  local _, ph = panel:Bounds()
-  local x0, y = px + 140, py + 104
-  local d = SOTR_GOODS[faction_name]
+local function sotr_pct(a, b) return string.format("%+d%%", math.floor((a / b - 1) * 100 + 0.5)) end
+
+-- Goods tab: the realm's goods on the left, a summary on the parchment.
+local function sotr_market_fill_goods(panel, parchment, faction_name, d)
+  local view = UIComponent(panel:Find("SotR_Market_Goods"))
+  local side = UIComponent(parchment:Find("SotR_Market_Summary"))
+  view:DestroyChildren(); side:DestroyChildren()
+  local qx, qy = parchment:Position()
+  local qw, qh = parchment:Bounds()
+  local x0, y = qx - 650, qy + 20
   if not d then
-    sotr_market_text(view, "SotR_Mkt_none", "The market opens at the start of your next turn.", x0, y, 490)
+    sotr_market_text(view, "SotR_Mkt_none", "The market opens at the start of your next turn.", x0, y, 600)
     return
   end
   local heads = {good = "Good", made = "Made", used = "Buildings", surplus = "Surplus", price = "Price",
@@ -1539,71 +1575,168 @@ function sotr_market_refresh()
   for _, col in ipairs(SOTR_MARKET_COLS) do
     sotr_market_text(view, "SotR_Mkt_head_" .. col[1], heads[col[1]], x0 + col[2], y, col[3])
   end
-  y = y + 26
+  y = y + 28
   local goods = {}
   for good, _ in pairs(SOTR_GOODS_BASE) do
     if (d.prod[good] or 0) ~= 0 or (d.use[good] or 0) ~= 0 or (d.staples[good] or 0) ~= 0 then table.insert(goods, good) end
   end
   table.sort(goods, function(a, b) return (SOTR_GOODS_NAMES[a] or a) < (SOTR_GOODS_NAMES[b] or b) end)
-  local room = math.floor((py + ph - 90 - y) / 22)
-  local shown = 0
+  local room = math.floor((qy + qh - 40 - y) / 22)
+  local shown, active = 0, {}
   for _, good in ipairs(goods) do
-    if shown >= room then break end
-    shown = shown + 1
-    local price, base = SOTR_PRICE[good] or SOTR_GOODS_BASE[good], SOTR_GOODS_BASE[good]
-    local previous = sotr_market_previous(good)
-    local surplus = (d.bal[good] or 0) + (d.imp[good] or 0)
     local level = SOTR_GOODS_BUNDLES[good] and sotr_goods_level(d, good) or 0
-    local cells = {
-      good = SOTR_GOODS_NAMES[good] or good,
-      made = tostring(d.prod[good] or 0),
-      used = tostring(d.use[good] or 0),
-      surplus = tostring(surplus),
-      price = string.format("%.1f", price),
-      vsbase = string.format("%+d%%", math.floor((price / base - 1) * 100 + 0.5)),
-      turn = previous and string.format("%+d%%", math.floor((price / previous - 1) * 100 + 0.5)) or "-",
-      bonus = level == 2 and "Great" or (level == 1 and "Yes" or (SOTR_GOODS_BUNDLES[good] and "-" or "")),
-    }
-    for _, col in ipairs(SOTR_MARKET_COLS) do
-      local c = sotr_market_text(view, "SotR_Mkt_" .. col[1] .. "_" .. good, cells[col[1]], x0 + col[2], y, col[3])
-      if col[1] == "good" then
-        c:SetTooltipText(sotr_market_tooltip(good, d))
-      elseif col[1] == "bonus" and SOTR_GOODS_BONUS_TEXT[good] then
-        c:SetTooltipText((level > 0 and "Active: " or "Not active: ") .. SOTR_GOODS_BONUS_TEXT[good])
-      else
-        c:SetInteractive(false)
+    if level > 0 then table.insert(active, {good, level}) end
+    if shown < room then
+      shown = shown + 1
+      local price, base = SOTR_PRICE[good] or SOTR_GOODS_BASE[good], SOTR_GOODS_BASE[good]
+      local hist = sotr_market_history(good)
+      local previous = hist[#hist - 1]
+      local cells = {
+        good = SOTR_GOODS_NAMES[good] or good,
+        made = tostring(d.prod[good] or 0),
+        used = tostring(d.use[good] or 0),
+        surplus = tostring((d.bal[good] or 0) + (d.imp[good] or 0)),
+        price = string.format("%.1f", price),
+        vsbase = sotr_pct(price, base),
+        turn = previous and sotr_pct(price, previous) or "-",
+        bonus = level == 2 and "Great" or (level == 1 and "Yes" or (SOTR_GOODS_BUNDLES[good] and "-" or "")),
+      }
+      for _, col in ipairs(SOTR_MARKET_COLS) do
+        local tip = nil
+        if col[1] == "good" then tip = sotr_market_tooltip(good, d)
+        elseif col[1] == "bonus" and SOTR_GOODS_BONUS_TEXT[good] then
+          tip = (level > 0 and "Active: " or "Not active: ") .. SOTR_GOODS_BONUS_TEXT[good]
+        end
+        sotr_market_text(view, "SotR_Mkt_" .. col[1] .. "_" .. good, cells[col[1]], x0 + col[2], y, col[3], tip)
       end
+      y = y + 22
     end
-    y = y + 22
   end
-  local footer = string.format("Trading partners %d.  Market income this turn %d (not paid yet).", d.partners or 0, d.pay or 0)
+  if shown < #goods then
+    sotr_market_text(view, "SotR_Mkt_more", string.format("%d more goods in the ledger.", #goods - shown), x0, y + 6, 400)
+  end
+
+  -- the summary on the parchment
+  local sx, sy, sw, n = qx + 40, qy + 30, qw - 80, 0
+  local function line(text, tip)
+    n = n + 1
+    sotr_market_text(side, "SotR_Mkt_side_" .. n, text, sx, sy, sw, tip)
+    sy = sy + 24
+  end
+  line(sotr_faction_title(faction_name))
+  sy = sy + 8
   local okt, trade = pcall(function() return d.obj:trade_value() end)
-  if okt then footer = footer .. string.format("  Engine trade value %s.", tostring(trade)) end
-  if shown < #goods then footer = footer .. string.format("  %d more goods in the ledger.", #goods - shown) end
-  local f = sotr_market_text(view, "SotR_Mkt_footer", footer, x0, y + 8, 540)
-  f:SetInteractive(false)
+  line(string.format("Market income this turn: %d", d.pay or 0), "What the market would pay at current prices. Not paid yet: the market is watching only.")
+  if okt then line("Trade income (engine): " .. tostring(trade)) end
+  sy = sy + 8
+  local partners = {}
+  for _, p in ipairs(d.partner_list or {}) do table.insert(partners, sotr_faction_title(p)) end
+  table.sort(partners)
+  line(string.format("Trading partners: %d", #partners), #partners > 0 and table.concat(partners, "\n") or "None")
+  for i = 1, math.min(#partners, 8) do line("   " .. partners[i]) end
+  if #partners > 8 then line(string.format("   and %d more", #partners - 8)) end
+  sy = sy + 8
+  table.sort(active, function(a, b) return (SOTR_GOODS_NAMES[a[1]] or a[1]) < (SOTR_GOODS_NAMES[b[1]] or b[1]) end)
+  line(string.format("Surplus bonuses: %d", #active))
+  for _, a in ipairs(active) do
+    if sy > qy + qh - 50 then line("   ..."); break end
+    line("   " .. (SOTR_GOODS_NAMES[a[1]] or a[1]) .. (a[2] == 2 and " (great)" or ""), SOTR_GOODS_BONUS_TEXT[a[1]])
+  end
+end
+
+-- Prices tab: a small chart for every good, the last turns' prices as bars.
+-- A bar's full height is the price ceiling, twice the base; half height is base.
+local function sotr_market_fill_prices(panel, parchment, d)
+  local view = UIComponent(panel:Find("SotR_Market_Prices"))
+  view:DestroyChildren()
+  local qx, qy = parchment:Position()
+  local qw, qh = parchment:Bounds()
+  local x0, y0 = qx - 650, qy + 20
+  local width = 650 + qw - 30
+  local cols = 5
+  local cell_w, cell_h, chart_h = math.floor(width / cols), 104, 56
+  local goods = {}
+  for good, _ in pairs(SOTR_GOODS_BASE) do table.insert(goods, good) end
+  table.sort(goods, function(a, b) return (SOTR_GOODS_NAMES[a] or a) < (SOTR_GOODS_NAMES[b] or b) end)
+  local rows = math.max(1, math.floor((qh - 30) / cell_h))
+  local bar_w = math.max(2, math.floor((cell_w - 24) / SOTR_HIST_LEN) - 1)
+  for i, good in ipairs(goods) do
+    if i > rows * cols then break end
+    local cx = x0 + ((i - 1) % cols) * cell_w
+    local cy = y0 + math.floor((i - 1) / cols) * cell_h
+    local base = SOTR_GOODS_BASE[good]
+    local price = SOTR_PRICE[good] or base
+    local own = d and ((d.prod[good] or 0) ~= 0 or (d.use[good] or 0) ~= 0)
+    sotr_market_text(view, "SotR_Pr_title_" .. good,
+      string.format("%s%s  %.1f (%s)", SOTR_GOODS_NAMES[good] or good, own and " *" or "", price, sotr_pct(price, base)),
+      cx, cy, cell_w - 10, sotr_market_tooltip(good, d))
+    local hist = sotr_market_history(good)
+    if #hist == 0 then
+      sotr_market_text(view, "SotR_Pr_none_" .. good, "no history yet", cx, cy + 30, cell_w - 10)
+    end
+    local ceiling = base * SOTR_PRICE_CEILING
+    for k, p in ipairs(hist) do
+      local h = math.max(2, math.min(chart_h, math.floor(chart_h * p / ceiling + 0.5)))
+      sotr_market_bar(view, "SotR_Pr_bar_" .. good .. "_" .. k, cx + 4 + (k - 1) * (bar_w + 1), cy + 26 + chart_h - h, bar_w, h)
+    end
+  end
+  sotr_market_text(view, "SotR_Pr_key",
+    "Last " .. SOTR_HIST_LEN .. " turns. A full bar is the price ceiling, twice the base; half a bar is the base value. * marks the realm's own goods.",
+    x0, y0 + rows * cell_h, width)
+end
+
+function sotr_market_refresh()
+  local panel, parchment = sotr_market_parts()
+  local faction_name = cm:get_local_faction()
+  local d = SOTR_GOODS[faction_name]
+  local ok, err = pcall(sotr_market_fill_goods, panel, parchment, faction_name, d)
+  if not ok then sotr_market_log("goods tab failed: " .. tostring(err)) end
+  pcall(function() UIComponent(panel:Find("SotR_Market_Prices")):DestroyChildren() end)
+  SOTR_MARKET_PRICES_DRAWN = false
+end
+
+-- The price charts are many pieces, so they are drawn when their tab is opened.
+function sotr_market_draw_prices()
+  if SOTR_MARKET_PRICES_DRAWN then return end
+  SOTR_MARKET_PRICES_DRAWN = true
+  local panel, parchment = sotr_market_parts()
+  local ok, err = pcall(sotr_market_fill_prices, panel, parchment, SOTR_GOODS[cm:get_local_faction()])
+  if not ok then sotr_market_log("prices tab failed: " .. tostring(err)) end
 end
 
 function sotr_market_close()
-  local root = cm:ui_root()
-  local p = root:Find("SotR_Market_Panel")
+  local p = cm:ui_root():Find("SotR_Market_Panel")
   if p then UIComponent(p):SetVisible(false) end
   SOTR_MARKET_OPEN = false
 end
 
+function sotr_market_open()
+  local ok, err = pcall(sotr_market_create)
+  if not ok then sotr_market_log("create failed: " .. tostring(err)) return end
+  if hre_panel_open == true and mkHRE then pcall(function() mkHRE:CloseHREPanel(false) end) end
+  if DECISION_PANEL_OPEN == true then pcall(CloseDecisionsPanel, false) end
+  local panel = sotr_market_parts()
+  panel:SetVisible(true)
+  SOTR_MARKET_OPEN = true
+  local ok2, err2 = pcall(sotr_market_refresh)
+  if not ok2 then sotr_market_log("refresh failed: " .. tostring(err2)) end
+end
+
 function SotR_Market_Clicked(context)
-  if context.string == "SotR_Market_Button" then
-    if SOTR_MARKET_OPEN then sotr_market_close() return end
-    local ok, err = pcall(sotr_market_create)
-    if not ok then sotr_market_log("create failed: " .. tostring(err)) return end
-    UIComponent(cm:ui_root():Find("SotR_Market_Panel")):SetVisible(true)
-    SOTR_MARKET_OPEN = true
-    local ok2, err2 = pcall(sotr_market_refresh)
-    if not ok2 then sotr_market_log("refresh failed: " .. tostring(err2)) end
-  elseif context.string == "Summary" or context.string == "tab_summary" then
+  local s = context.string
+  if s == "SotR_Market_Button" then
+    if SOTR_MARKET_OPEN then sotr_market_close() else sotr_market_open() end
+  elseif s == "Summary" or s == "tab_summary" then
     pcall(function() cm:add_time_trigger("sotr_hide_bundles", 0.1) end)
-  elseif SOTR_MARKET_OPEN and (context.string == "root" or context.string == "button_decisions") then
-    sotr_market_close()
+  elseif SOTR_MARKET_OPEN then
+    if s == "root" or s == "button_hre" or s == "button_decisions" then
+      sotr_market_close()
+    elseif s == "hre_policies" then
+      sotr_market_draw_prices()
+    elseif s == "button_close" then
+      local ok, grand = pcall(function() return UIComponent(UIComponent(UIComponent(context.component):Parent()):Parent()):Id() end)
+      if ok and grand == "SotR_Market_Panel" then sotr_market_close() end
+    end
   end
 end
 
@@ -1647,28 +1780,24 @@ end
 
 -- The game shows every faction bonus in the top bar and the traits list; the
 -- surplus bonuses belong in the market panel, so their icons are hidden.
-SOTR_BUNDLE_HOLDERS = {}   -- addresses of components found holding surplus icons
+SOTR_BUNDLE_HOLDERS = {}
 SOTR_HIDE_LOGGED = 0
 
 local function sotr_hide_walk(c, depth, found)
   for i = 0, c:ChildCount() - 1 do
     local child = UIComponent(c:Find(i))
     local id = child:Id() or ""
-    if string.find(id, "^sotr_bundle_goods_") then
+    local tip = ""
+    if not string.find(id, "^SotR_") then pcall(function() tip = child:GetTooltipText() or "" end) end
+    if string.find(id, "^sotr_bundle_goods_") or string.find(tip, "^Surplus: ") or string.find(tip, "^Great surplus: ") then
       child:SetVisible(false)
       found.n = found.n + 1
       if not found.holders[c:Id() or "?"] then found.holders[c:Id() or "?"] = true; SOTR_BUNDLE_HOLDERS[c:Address()] = true end
     else
-      local tip = ""
-      pcall(function() tip = child:GetTooltipText() or "" end)
-      if string.find(tip, "^Surplus: ") or string.find(tip, "^Great surplus: ") then
-        child:SetVisible(false)
-        found.n = found.n + 1
-        if not found.holders[c:Id() or "?"] then found.holders[c:Id() or "?"] = true; SOTR_BUNDLE_HOLDERS[c:Address()] = true end
-      elseif string.find(string.lower(id), "bundle") and #found.clues < 12 then
+      if string.find(string.lower(id), "bundle") and #found.clues < 12 then
         table.insert(found.clues, (c:Id() or "?") .. "/" .. id)
       end
-      if depth > 0 then sotr_hide_walk(child, depth - 1, found) end
+      if depth > 0 and id ~= "SotR_Market_Panel" then sotr_hide_walk(child, depth - 1, found) end
     end
   end
 end
@@ -2219,6 +2348,7 @@ function sotr_goods_world(hold_prices)
       end
     end
     d.partners = #partners[n]
+    d.partner_list = partners[n]
   end
   for good, base in pairs(SOTR_GOODS_BASE) do
     local s, dm = supply[good] or 0, demand[good] or 0
