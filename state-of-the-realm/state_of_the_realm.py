@@ -16,7 +16,7 @@ import struct
 from dataclasses import dataclass
 
 SOTR_NAME = "State of the Realm"
-SOTR_VERSION = "0.4.17"
+SOTR_VERSION = "0.4.18"
 
 
 class PatchError(RuntimeError):
@@ -1796,9 +1796,47 @@ function sotr_market_button()
   if own then
     own = UIComponent(own)
     pcall(function() own:SetTooltipText(SOTR_MARKET_TIP) end)
-    local okp, parent = pcall(function() return UIComponent(own:Parent()):Id() end)
-    local x, y = own:Position()
-    sotr_market_log(string.format("button in the button bar (%s) at %d,%d", okp and tostring(parent) or "?", x, y))
+    -- The bar does not arrange its buttons; each keeps its own place, and the
+    -- copy started in Decisions' place. Move it into a free slot: a hidden
+    -- button's place (HRE or Pope) that no visible button uses, else after the
+    -- last visible button.
+    local okg, group = pcall(function() return UIComponent(own:Parent()) end)
+    if okg and group then
+      local seen, visible, hidden = {}, {}, {}
+      local ox, oy = own:Position()
+      local ow = own:Bounds()
+      for i = 0, group:ChildCount() - 1 do
+        local c = UIComponent(group:Find(i))
+        local id = tostring(c:Id())
+        local x, y = c:Position()
+        table.insert(seen, string.format("%s%s@%d,%d", id, c:Visible() and "" or "(hidden)", x, y))
+        if id ~= "SotR_Market_Button" then
+          if c:Visible() then table.insert(visible, x) else table.insert(hidden, x) end
+        end
+      end
+      local function taken(x)
+        for _, v in ipairs(visible) do if math.abs(v - x) < ow / 2 then return true end end
+        return false
+      end
+      local target, first = nil, nil
+      for _, v in ipairs(visible) do if not first or v < first then first = v end end
+      table.sort(hidden)
+      for _, x in ipairs(hidden) do
+        if not taken(x) and first and x > first then target = x; break end
+      end
+      if not target then
+        local right, step = nil, nil
+        table.sort(visible)
+        for k = 2, #visible do
+          local gap = visible[k] - visible[k - 1]
+          if gap > 0 and (not step or gap < step) then step = gap end
+        end
+        right = visible[#visible] or ox
+        target = right + (step or ow)
+      end
+      sotr_move(own, target, oy)
+      sotr_market_log("button bar: " .. table.concat(seen, " ") .. "; market button moved to " .. target .. "," .. oy)
+    end
     return
   end
   sotr_market_log("creating the button")
@@ -2182,6 +2220,11 @@ function SotR_Market_Add_Listeners()
       if ok and human then pcall(sotr_market_close) end
     end},
     {"TimeTrigger", function(context) pcall(SotR_Market_Timer, context) end},
+    {"ComponentMouseOn", function(context)
+      if context.string == "SotR_Market_Button" then
+        pcall(function() UIComponent(context.component):SetTooltipText(SOTR_MARKET_TIP) end)
+      end
+    end},
   }
   for _, e in ipairs(events) do
     local ok, err = pcall(function() cm:add_listener("SotR_Market_" .. e[1], e[1], true, e[2], true) end)

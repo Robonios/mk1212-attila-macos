@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.18 — 12 December 2026
+
+- Fix: 0.4.17 never reached the game. The launcher reuses its last build until its revision changes, and that revision was already "0.4.17" from the launcher fix of 11 December, so the build carrying 0.4.16's scripts was reused. The revision now includes a fingerprint of State of the Realm's code, so any change to it rebuilds.
+- Fix: the market button sat on top of the Decisions button (the button bar does not arrange its buttons, and the copy kept Decisions' place) and showed the Decisions tooltip. At start-up it now moves into a free slot to the right (a hidden HRE or Pope button's place, else after the last visible button), the goods log records the bar's layout, and its own tooltip is set on every hover.
+
 ## 0.4.17 — 11 December 2026
 
 - The trade tax, and our market in place of the engine's trade income, for every faction. Each turn the engine's trade income is taken back from the treasury and the market's is paid instead:

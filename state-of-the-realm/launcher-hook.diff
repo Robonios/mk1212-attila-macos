@@ -1,6 +1,6 @@
 --- a/src/mk1212_mac_tool.py
 +++ b/src/mk1212_mac_tool.py
-@@ -29,10 +29,13 @@
+@@ -29,10 +29,18 @@
  from pathlib import Path, PurePosixPath
  from typing import BinaryIO, Iterable
  
@@ -11,11 +11,16 @@
  APP_ID = "325610"
  TOOL_VERSION = "0.6.1-safe-launcher"
 -PROFILE_COMPATIBILITY_REVISION = "mac-slot-safe-noop-v1"
-+PROFILE_COMPATIBILITY_REVISION = "mac-slot-safe-noop-v7+sotr-0.4.17"
++# The cache is rebuilt whenever State of the Realm's code changes, not only when
++# its version number does: the revision carries a fingerprint of its source.
++PROFILE_COMPATIBILITY_REVISION = (
++    "mac-slot-safe-noop-v7+sotr-" + state_of_the_realm.SOTR_VERSION + "-"
++    + hashlib.sha256(Path(state_of_the_realm.__file__).read_bytes()).hexdigest()[:12]
++)
  SUPPORTED_RUNTIME_EXECUTABLE_SHA256 = (
      "13f5d523019f291f489353fa5d3661bc9a668bb2b0375d6c3201e01d74525c5e"
  )
-@@ -323,7 +326,15 @@
+@@ -323,7 +331,15 @@
      struct.pack_into("<I", out, 8, flags)
      struct.pack_into("<I", out, 12, height)
      struct.pack_into("<I", out, 16, width)
@@ -32,7 +37,7 @@
      struct.pack_into("<I", out, 28, mips)
      struct.pack_into("<I", out, 108, caps)
      return bytes(out)
-@@ -398,6 +409,146 @@
+@@ -398,6 +414,146 @@
      return bytes(out), width * 2, height * 2
  
  
@@ -179,7 +184,7 @@
  def transform_dds(data: bytes, target: DDSInfo) -> tuple[bytes, str]:
      info = parse_dds(data)
      levels = split_dds_levels(data, info)
-@@ -431,6 +582,8 @@
+@@ -431,6 +587,8 @@
              # smallest available block is structurally valid and affects only
              # the last, sub-pixel mip used for distant filtering.
              new = combined[-1][:8 if info.fourcc == "DXT1" else 16]
@@ -188,7 +193,7 @@
          else:
              raise ToolError(f"cannot synthesize missing {info.format_name} mip levels")
          combined.append(new)
-@@ -818,6 +971,21 @@
+@@ -818,6 +976,21 @@
      raise ToolError(f"cannot find unused disabled name for {path}")
  
  
@@ -210,7 +215,7 @@
  def stock_dds_contracts(data_root: Path, wanted: set[str]) -> dict[str, DDSInfo]:
      result: dict[str, DDSInfo] = {}
      for pack in sorted(data_root.glob("*.pack"), key=lambda p: p.name.casefold()):
-@@ -843,6 +1011,80 @@
+@@ -843,6 +1016,80 @@
      return result
  
  
@@ -291,7 +296,7 @@
  def plan_compatibility(game_root: Path, packs: list[Path]) -> tuple[list[dict], dict[str, tuple[Path, PackEntry]]]:
      parsed = []
      wanted: set[str] = set()
-@@ -854,6 +1096,8 @@
+@@ -854,6 +1101,8 @@
          wanted.update(e.relative_path.casefold() for e in dds_entries)
          parsed.append((pack, metadata, entries, dds_entries))
      stock_contracts = stock_dds_contracts(game_root / "TotalWarAttilaData/data", wanted)
@@ -300,7 +305,7 @@
      # The confirmed ARM64 failures violate same-path stock asset contracts.
      # Check each override independently against that immutable contract.  Do
      # not coerce intentional mod-to-mod replacements: those may differ in DDS
-@@ -861,30 +1105,62 @@
+@@ -861,30 +1110,62 @@
      plan: list[dict] = []
      for order, (pack, metadata, entries, dds_entries) in enumerate(parsed, 1):
          repairs = []
@@ -374,7 +379,7 @@
      lua_winners: dict[str, tuple[Path, PackEntry]] = {}
      for pack, _, entries, _ in parsed:
          for entry in entries:
-@@ -909,15 +1185,77 @@
+@@ -909,15 +1190,77 @@
      os.chmod(path, 0o644)
  
  
@@ -455,7 +460,7 @@
              old, new = entry.internal_path.encode(), replacement.encode()
              if len(old) != len(new):
                  raise ToolError("disabled pack path changed byte length")
-@@ -926,7 +1264,18 @@
+@@ -926,7 +1269,18 @@
                  raise ToolError(f"pack index changed while patching {entry.internal_path}")
              stream.seek(entry.path_offset)
              stream.write(new)
@@ -474,7 +479,7 @@
          stream.flush()
          os.fsync(stream.fileno())
      os.chmod(destination, 0o644)
-@@ -1672,20 +2021,32 @@
+@@ -1672,20 +2026,32 @@
          for item in plan:
              source = item["source"]
              content = pack_dir / item["content_name"]
@@ -510,7 +515,7 @@
                      profile["dds_repairs"].append({"source_pack": str(source),
                                                     "path": repair["entry"].relative_path,
                                                     "reason": repair["reason"],
-@@ -1696,6 +2057,11 @@
+@@ -1696,6 +2062,11 @@
              with source.open("rb") as stream:
                  data = read_entry(stream, entry)
              data, lua_repairs = apply_lua_compatibility(entry.relative_path, data)
