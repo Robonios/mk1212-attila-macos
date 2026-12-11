@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.16 — 11 December 2026
+
+- The market button is now a real button in MK1212's button bar, beside Decisions, with the base game's trade glyph (the same family as the Finance and Diplomacy glyphs). It is a copy of the Decisions button's entry in MK1212's interface layout (ui/campaign ui/layout), under its own name, and the bar's button count goes from 7 to 8; the launcher checks every byte it changes and refuses if MK1212's layout differs. If the layout's button is missing, the separate button of 0.4.12 to 0.4.15 is used instead.
+- Market panel redesign, second pass: the two title plaques show the realm and its market income; the goods table has the parchment's own heading and divider, and goods are grouped by class (staples, everyday goods, fine goods, luxuries); the summary has its parchment title and sections for income, trading partners and surplus bonuses, with bullet points in two columns; the price chart joins its points and marks every fifth turn.
+- Top bar: the visible effect icons move into the places of the hidden surplus icons, closing the gap.
+
 ## 0.4.15 — 10 December 2026
 
 - Prices tab rebuilt as a chart over time, after Rome: Total War's faction overview. Pick a good from the list on the right; the left shows its price over the last 20 turns (dots, with the base value marked and the floor and ceiling on the scale), world supply (o) and demand (x) on a second chart below, and the main producers. Hovering a point shows its turn and value.

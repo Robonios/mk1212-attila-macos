@@ -1,6 +1,6 @@
 --- a/campaigns/main_attila/common/mk1212_common.lua
 +++ b/campaigns/main_attila/common/mk1212_common.lua
-@@ -25,14 +25,3254 @@
+@@ -25,14 +25,3345 @@
  local __PENDING_IMMORTALITY_CLEAR = {}
  
  local function __clear_temp_immortality(cqi)
@@ -2774,6 +2774,26 @@
 +  return c
 +end
 +
++-- A list item: MK1212's bullet point with its text.
++local function sotr_bullet(parent, id, text, x, y, w, tip)
++  parent:CreateComponent(id, "UI/new/template_bullet_point")
++  local c = UIComponent(parent:Find(id))
++  sotr_move(c, x, y)
++  pcall(function() c:Resize(w, 22) end)
++  c:SetStateText(text)
++  if tip then pcall(function() c:SetTooltipText(tip) end) end
++  return c
++end
++
++-- A good's class, from the agreed demand per tier.
++local SOTR_CLASSES = {{4, "Staples"}, {3, "Everyday goods"}, {2, "Fine goods"}, {1, "Luxuries"}, {0, "Other goods"}}
++local function sotr_class(good)
++  local b = SOTR_GOODS_BASKET and SOTR_GOODS_BASKET[good]
++  local r = b and b.rate or 0
++  if r >= 4 then return 4 elseif r >= 3 then return 3 elseif r >= 2 then return 2 elseif r >= 1 then return 1 end
++  return 0
++end
++
 +-- A chart point: MK1212's bullet point, its text emptied.
 +local function sotr_dot(parent, id, x, y, tip)
 +  parent:CreateComponent(id, "UI/new/template_bullet_point")
@@ -2855,7 +2875,7 @@
 +      if relabel[text] then
 +        child:SetStateText(relabel[text]); table.insert(changed, id .. " " .. text .. "->" .. relabel[text])
 +      elseif text == "Objectives" then
-+        child:SetVisible(false); table.insert(changed, id .. " hidden")
++        table.insert(changed, id .. " kept as a heading")
 +      end
 +      if depth > 0 and id ~= "parchment" and id ~= "policies_panel" then scan(child, depth - 1, path .. id .. "/") end
 +    end
@@ -2888,9 +2908,19 @@
 +
 +-- The button sits on the interface root, beside MK1212's Decisions button,
 +-- not inside the game's own button bar, which the engine lays out itself.
++SOTR_MARKET_TIP = "Market||Goods, prices and trade of the realm."
++
 +function sotr_market_button()
 +  local root = cm:ui_root()
-+  if root:Find("SotR_Market_Button") then return end
++  local own = root:Find("SotR_Market_Button")
++  if own then
++    own = UIComponent(own)
++    pcall(function() own:SetTooltipText(SOTR_MARKET_TIP) end)
++    local okp, parent = pcall(function() return UIComponent(own:Parent()):Id() end)
++    local x, y = own:Position()
++    sotr_market_log(string.format("button in the button bar (%s) at %d,%d", okp and tostring(parent) or "?", x, y))
++    return
++  end
 +  sotr_market_log("creating the button")
 +  root:CreateComponent("SotR_Market_Button", "UI/new/button_small_decision_map")
 +  local button = UIComponent(root:Find("SotR_Market_Button"))
@@ -2915,8 +2945,8 @@
 +    local rw = root:Bounds()
 +    sotr_move(button, rw - 60, 120)
 +  end
-+  button:SetTooltipText("Market: goods, prices and trade of the realm")
-+  sotr_market_log("button ready; " .. note)
++  button:SetTooltipText(SOTR_MARKET_TIP)
++  sotr_market_log("no button in the layout; a separate button instead; " .. note)
 +end
 +
 +function sotr_market_tooltip(good, d)
@@ -2944,6 +2974,25 @@
 +  local qw, qh = parchment:Bounds()
 +  local px = panel:Position()
 +  local x0, y = qx + 40, qy + 30
++  -- the plaques at the top left: the realm and its market income
++  pcall(function() UIComponent(panel:Find("tx_emperor")):SetStateText(sotr_faction_title(faction_name)) end)
++  pcall(function() UIComponent(panel:Find("tx_pretender")):SetStateText(
++    d and string.format("Market income: %d", d.pay or 0) or "Market") end)
++  -- the parchment's own heading and divider
++  pcall(function()
++    local title = UIComponent(parchment:Find("dy_faction_name"))
++    title:SetVisible(true); title:SetStateText("Goods of the Realm")
++    local bar = parchment:Find("hbar")
++    if bar then
++      bar = UIComponent(bar); bar:SetVisible(true)
++      local _, by = bar:Position()
++      local _, bh = bar:Bounds()
++      y = math.max(y, by + bh + 12)
++    else
++      local _, ty = title:Position()
++      y = math.max(y, ty + 50)
++    end
++  end)
 +  if not d then
 +    sotr_plain(view, "SotR_Mkt_none", "The market opens at the start of your next turn.", x0, y, 600)
 +    return
@@ -2953,18 +3002,30 @@
 +  for _, col in ipairs(SOTR_MARKET_COLS) do
 +    sotr_plain(view, "SotR_Mkt_head_" .. col[1], heads[col[1]], x0 + col[2], y, col[3])
 +  end
-+  y = y + 30
++  y = y + 26
 +  local goods = {}
 +  for good, _ in pairs(SOTR_GOODS_BASE) do
 +    if (d.prod[good] or 0) ~= 0 or (d.use[good] or 0) ~= 0 then table.insert(goods, good) end
 +  end
-+  table.sort(goods, function(a, b) return (SOTR_GOODS_NAMES[a] or a) < (SOTR_GOODS_NAMES[b] or b) end)
-+  local room = math.floor((qy + qh - 40 - y) / 22)
-+  local shown, active = 0, {}
++  table.sort(goods, function(a, b)
++    local ca, cb = sotr_class(a), sotr_class(b)
++    if ca ~= cb then return ca > cb end
++    return (SOTR_GOODS_NAMES[a] or a) < (SOTR_GOODS_NAMES[b] or b)
++  end)
++  local bottom = qy + qh - 36
++  local shown, active, class = 0, {}, nil
 +  for _, good in ipairs(goods) do
 +    local level = SOTR_GOODS_BUNDLES[good] and sotr_goods_level(d, good) or 0
 +    if level > 0 then table.insert(active, {good, level}) end
-+    if shown < room then
++    local c = sotr_class(good)
++    if c ~= class and y + 44 <= bottom then
++      class = c
++      for _, k in ipairs(SOTR_CLASSES) do
++        if k[1] == c then sotr_plain(view, "SotR_Mkt_class_" .. c, string.upper(k[2]), x0, y + 4, 300) end
++      end
++      y = y + 24
++    end
++    if y + 21 <= bottom then
 +      shown = shown + 1
 +      local price, base = SOTR_PRICE[good] or SOTR_GOODS_BASE[good], SOTR_GOODS_BASE[good]
 +      local hist = sotr_market_history(good)
@@ -2985,40 +3046,46 @@
 +        elseif col[1] == "bonus" and SOTR_GOODS_BONUS_TEXT[good] then
 +          tip = (level > 0 and "Active: " or "Not active: ") .. SOTR_GOODS_BONUS_TEXT[good]
 +        end
-+        sotr_plain(view, "SotR_Mkt_" .. col[1] .. "_" .. good, cells[col[1]], x0 + col[2], y, col[3], tip)
++        sotr_plain(view, "SotR_Mkt_" .. col[1] .. "_" .. good, cells[col[1]], x0 + (col[1] == "good" and 12 or 0) + col[2], y, col[3], tip)
 +      end
-+      y = y + 22
++      y = y + 21
 +    end
 +  end
 +  if shown < #goods then
 +    sotr_plain(view, "SotR_Mkt_more", string.format("%d more goods in the ledger.", #goods - shown), x0, y + 6, 400)
 +  end
 +
-+  -- the summary on the parchment
-+  local sx, sy, sw, n = px + 110, qy + 40, qx - px - 180, 0
-+  local function line(text, tip)
-+    n = n + 1
-+    sotr_plain(side, "SotR_Mkt_side_" .. n, text, sx, sy, sw, tip)
-+    sy = sy + 24
-+  end
-+  line(sotr_faction_title(faction_name))
-+  sy = sy + 8
++  -- the summary on the left parchment: its own title, then sections
++  pcall(function()
++    local t = UIComponent(UIComponent(panel:Find("SotR_Market_Left")):Find("tx_title"))
++    t:SetVisible(true); t:SetStateText("Trade of the Realm")
++  end)
++  local sx, sy, sw, n = px + 110, qy + 70, qx - px - 180, 0
++  local half = math.floor(sw / 2)
++  local function head(text) n = n + 1; sotr_plain(side, "SotR_Mkt_side_" .. n, string.upper(text), sx, sy, sw); sy = sy + 28 end
++  local function line(text, tip) n = n + 1; sotr_plain(side, "SotR_Mkt_side_" .. n, text, sx + 12, sy, sw - 12, tip); sy = sy + 23 end
++  local function item(text, tip, col) n = n + 1; sotr_bullet(side, "SotR_Mkt_side_" .. n, text, sx + 12 + (col or 0) * half, sy, half - 16, tip) end
++  head("Income")
 +  local okt, trade = pcall(function() return d.obj:trade_value() end)
-+  line(string.format("Market income this turn: %d", d.pay or 0), "What the market would pay at current prices. Not paid yet: the market is watching only.")
-+  if okt then line("Trade income (engine): " .. tostring(trade)) end
-+  sy = sy + 8
++  line(string.format("Market income this turn:  %d", d.pay or 0), "What the market would pay at current prices. Not paid yet: the market is watching only.")
++  if okt then line("Trade value (engine):  " .. tostring(trade)) end
++  sy = sy + 14
 +  local partners = {}
 +  for _, p in ipairs(d.partner_list or {}) do table.insert(partners, sotr_faction_title(p)) end
 +  table.sort(partners)
-+  line(string.format("Trading partners: %d", #partners), #partners > 0 and table.concat(partners, "\n") or "None")
-+  for i = 1, math.min(#partners, 8) do line("   " .. partners[i]) end
-+  if #partners > 8 then line(string.format("   and %d more", #partners - 8)) end
-+  sy = sy + 8
++  head(string.format("Trading partners (%d)", #partners))
++  for i, name in ipairs(partners) do
++    if i > 12 then line(string.format("and %d more", #partners - 12), table.concat(partners, "\n")); break end
++    item(name, nil, (i - 1) % 2)
++    if i % 2 == 0 or i == #partners then sy = sy + 23 end
++  end
++  sy = sy + 14
 +  table.sort(active, function(a, b) return (SOTR_GOODS_NAMES[a[1]] or a[1]) < (SOTR_GOODS_NAMES[b[1]] or b[1]) end)
-+  line(string.format("Surplus bonuses: %d", #active))
-+  for _, a in ipairs(active) do
-+    if sy > qy + qh - 60 then line("   ..."); break end
-+    line("   " .. (SOTR_GOODS_NAMES[a[1]] or a[1]) .. (a[2] == 2 and " (great)" or ""), SOTR_GOODS_BONUS_TEXT[a[1]])
++  head(string.format("Surplus bonuses (%d)", #active))
++  for i, a in ipairs(active) do
++    if sy > qy + qh - 50 then line("and more: hover a good's Bonus"); break end
++    item((SOTR_GOODS_NAMES[a[1]] or a[1]) .. (a[2] == 2 and " (great)" or ""), SOTR_GOODS_BONUS_TEXT[a[1]], (i - 1) % 2)
++    if i % 2 == 0 or i == #active then sy = sy + 23 end
 +  end
 +end
 +
@@ -3083,6 +3150,12 @@
 +  end
 +  for k, v in ipairs(hist) do
 +    sotr_dot(view, "SotR_Pr_p" .. k, xat(k), yp(v), string.format("%d turns ago: %.1f", n - k, v))
++    if k > 1 then
++      local x1, y1, x2, y2 = xat(k - 1), yp(hist[k - 1]), xat(k), yp(v)
++      for j = 1, 2 do
++        sotr_plain(view, "SotR_Pr_j" .. k .. "_" .. j, ".", math.floor(x1 + (x2 - x1) * j / 3) - 3, math.floor(y1 + (y2 - y1) * j / 3) - 16, 10)
++      end
++    end
 +  end
 +
 +  -- supply and demand chart
@@ -3105,8 +3178,11 @@
 +    sotr_plain(view, "SotR_Pr_d" .. k, "x", math.floor(x0 + (SOTR_HIST_LEN - nd + k - 1) * step) - 5, yq(v) - 12, 14,
 +      string.format("%d turns ago: demand %d", nd - k, v))
 +  end
-+  sotr_plain(view, "SotR_Pr_x1", SOTR_HIST_LEN .. " turns ago", x0 - 20, top2 + h2 + 10, 150)
-+  sotr_plain(view, "SotR_Pr_x2", "now", x0 + w - 20, top2 + h2 + 10, 60)
++  sotr_plain(view, "SotR_Pr_axis", string.rep("_", math.floor(w / 9)), x0 - 4, top2 + h2 - 6, w + 20)
++  for t = 0, SOTR_HIST_LEN - 1, 5 do
++    local label = t == 0 and "now" or (t .. " turns ago")
++    sotr_plain(view, "SotR_Pr_tick" .. t, label, math.floor(x0 + (SOTR_HIST_LEN - 1 - t) * step) - 20, top2 + h2 + 14, 110)
++  end
 +
 +  -- main producers
 +  local producers = {}
@@ -3142,6 +3218,8 @@
 +function sotr_market_close()
 +  local p = cm:ui_root():Find("SotR_Market_Panel")
 +  if p then UIComponent(p):SetVisible(false) end
++  local b = cm:ui_root():Find("SotR_Market_Button")
++  if b then pcall(function() UIComponent(b):SetState("active") end) end
 +  SOTR_MARKET_OPEN = false
 +end
 +
@@ -3231,23 +3309,36 @@
 +  end
 +  list = UIComponent(list)
 +  local hidden, seen = 0, 0
++  local slots, keep = {}, {}
 +  for i = 0, list:ChildCount() - 1 do
 +    local child = UIComponent(list:Find(i))
 +    local id = tostring(child:Id())
 +    seen = seen + 1
++    local cx, cy = child:Position()
++    table.insert(slots, {cx, cy})
 +    if string.sub(id, 1, 18) == "sotr_bundle_goods_" then
 +      if child:Visible() then child:SetVisible(false) end
-+      pcall(function() child:Resize(0, 0) end)
 +      hidden = hidden + 1
++    elseif child:Visible() then
++      table.insert(keep, {child, cx})
 +    end
 +  end
-+  local w0 = list:Bounds()
-+  local okl, errl = pcall(function() list:Layout() end)
-+  local w1 = list:Bounds()
++  -- the list keeps the hidden icons' places, so move the others into the first ones
++  table.sort(slots, function(a, b) return a[1] < b[1] end)
++  table.sort(keep, function(a, b) return a[2] < b[2] end)
++  local moved = 0
++  for k, entry in ipairs(keep) do
++    local slot = slots[k]
++    local cx, cy = entry[1]:Position()
++    if slot and (cx ~= slot[1] or cy ~= slot[2]) then
++      pcall(function() sotr_move(entry[1], slot[1], slot[2]) end)
++      moved = moved + 1
++    end
++  end
++  local w0, w1 = #slots, moved
 +  if SOTR_HIDE_LOGGED < 6 then
 +    SOTR_HIDE_LOGGED = SOTR_HIDE_LOGGED + 1
-+    sotr_market_log(string.format("top bar (%s): %d icons, %d surplus icons hidden; list width %d -> %d after layout%s",
-+      why, seen, hidden, w0, w1, okl and "" or (" (layout failed: " .. tostring(errl) .. ")")))
++    sotr_market_log(string.format("top bar (%s): %d icons, %d surplus icons hidden, %d moved into the freed places", why, seen, hidden, moved))
 +  end
 +end
 +
@@ -3257,7 +3348,7 @@
  	cm:add_listener(
  		"FactionTurnStart_Global",
  		"FactionTurnStart",
-@@ -127,7 +3367,7 @@
+@@ -127,7 +3458,7 @@
  end
  
  function FactionTurnStart_Global(context)
