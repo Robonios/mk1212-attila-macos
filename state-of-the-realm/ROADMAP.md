@@ -342,6 +342,18 @@ The threshold shape is deliberate: a good that is purely good is a number to max
 
 Manufactured goods are not lost at tiers III and IV: the workshops keep producing them until the split, when each chain's output becomes its own good (carpet makers carpets, weavers cloth or fustian, iron works metalware, and so on). The paper mill branch already makes paper in their place.
 
+### Deficits (agreed 11 December 2026)
+
+Every good has four states for a realm, measured against the realm's own need (what its towns and buildings use), after imports: **deficit** (production plus imports fall short of need), **sufficient** (need covered), **surplus** (need covered plus 20 spare) and **great surplus** (plus 100). There is no "great deficit": most realms lack most goods at the start. A partner who supplies a shortfall lifts the penalty, so trade matters; a small realm needs little, so it is not punished for lacking luxuries its towns barely use.
+
+Penalties are noticeable but not crippling, and scale inversely with base value:
+
+- **Cheap essentials, around +10% to the cost they feed:** iron (heavy unit recruitment), cloth (unit recruitment), timber (ship recruitment), stone (building cost), wax and candles (maintenance of the buildings that have it, such as garrisons and religious buildings), grain (growth: a small fall in class population growth, once growth comes from the population classes).
+- **Mid-value goods:** around +5% to their relevant cost.
+- **Luxuries:** a token -1% to -2% commerce wealth (less variety in the markets), with the luxuries' total capped; later, with the class system, luxury shortfalls fall on the nobles' happiness instead.
+
+Every penalty is checked against the engine's effects before it is built.
+
 ### Dynamic prices
 
 Modelled on Empire: Total War. Every good keeps a base value, but its price moves with supply and demand, locally and across the map. Scarce goods are worth more; as supply grows or demand falls, the price drops, though never to nothing. The goods model already produces both sides: internal consumption is demand, and production is supply.
@@ -546,6 +558,16 @@ Feasible on the HRE panel pattern, MK1212's best-proven template: persistent sta
 ### Discontent without civil war
 
 Political discontent is routed into faction-appropriate events, decisions and dilemmas instead of always rebellion: concessions, purges, exile, bribes, constitutional reforms.
+
+### Coinage, inflation and deflation (agreed 11 December 2026)
+
+Inflation is separate from corruption. Corruption stays a governance leak from size and weak administration; inflation is the coin supply outgrowing the goods it can buy (Europe's price revolution). No currency or exchange rate per faction: one number per faction, worked out each turn like prices.
+
+- **Coin supply:** the realm's gold, silver and copper production, plus the mints' output. A trade deficit drains it: what a realm pays for imports beyond what it earns from exports leaves its economy as coin (as Rome lost gold to the India trade); a trade surplus brings coin in.
+- **Goods supply:** the market value of the goods the realm produces plus those it imports.
+- **Price level:** the ratio of the two, in three states: **high deflation** (too little coin: commerce wealth falls), **balanced** (no effect), **high inflation** (too much coin: building and unit costs rise). Five states may come later if three prove too coarse.
+- A great surplus of gold or silver then adds inflation instead of corruption.
+- Comes after the trade tax, since it needs the market to value goods and trade properly first.
 
 ### Money sinks
 

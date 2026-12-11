@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.4.17 — 11 December 2026
+
+- The trade tax, and our market in place of the engine's trade income, for every faction. Each turn the engine's trade income is taken back from the treasury and the market's is paid instead:
+  - Each realm offers what is left after its own need (its buildings and towns) and buys what it lacks from its trading partners, lowest-taxed sellers first.
+  - Trade tax, chosen in the market panel (Goods tab): Minimal 10%, Low 20%, Normal 30%, High 40%, Very High 50%. The crown takes that share of each sale and the same rate as a tariff on imports. Lower taxes trade more (120%, 110%, 100%, 85%, 65% of normal volume) and come first with buyers. AI factions trade at Normal.
+  - The merchants' share of each sale becomes "Wealth: from trade goods" in the regions that made the goods (a new flat wealth effect through the engine's general wealth bucket, as MK1212's banking does, built from bundles of 25 to 6,400); the import bill is taken from the regions' wealth, shared by how much their towns need. If the engine has no script call for a single region, the same amounts go realm-wide; the goods log says which.
+  - Market values are put on the engine's scale once per campaign: the world's engine trade income against the world's market sales gives one conversion factor, kept in the save.
+  - The goods log and the market panel show each turn's exports sold, the crown's and merchants' shares, imports bought, tariffs, the engine trade income replaced, and the change to the treasury.
+- Market panel: the Bonus column and long good names no longer run past their columns; a good's tooltip shows what the realm exported and imported.
+
 ## Launcher — 11 December 2026
 
 - Fix: the launcher refused to start with 0.4.16 ("cannot disable unexpected database path: ui\\campaign ui\\layout"). Its check for files State of the Realm replaces knew only database tables and files with extensions; MK1212's interface layout has neither. Files outside db/ are now disabled the same way as other files, by changing the last letter of their name. Profile revision bumped, so the next launch rebuilds.
