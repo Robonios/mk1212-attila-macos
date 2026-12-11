@@ -247,7 +247,8 @@ The script-side layer that gives goods consumption and consequence. It is the fo
 The base game is inconsistent: building wealth reaches the treasury only through the tax rate, but export income goes to the crown in full, plus tariffs. The market panel and our own market will correct this.
 
 - **Our market replaces the engine's export income entirely** (longer term). The script takes the engine's export income back each turn and pays our market income instead, so prices, supply and demand decide what trade earns.
-- **Trade tax:** a five-point setting in the market panel, like the base game's tax slider. The crown keeps that share of export income. The merchants' share returns as commerce wealth in the trading regions; a high rate costs public order there.
+- **Trade tax (agreed 11 December 2026):** a five-point setting in the market panel, like the land-tax slider: Minimal 10%, Low 20%, Normal 30%, High 40%, Very High 50% (medieval tolls rarely passed half). The crown keeps that share of each sale's value. The rate also sets volume and ranking: lower taxes let more of the surplus be traded (Minimal 120%, Low 110%, Normal 100%, High 85%, Very High 65% of normal volume), and when buyers want less than sellers offer, they buy from the lowest-taxed sellers first (merchant agents, v0.7, will add to this ranking). Crown income peaks at High; Very High backfires. Imports run the other way: the rate is also a tariff on what the realm imports. No effect on public order or growth for now.
+- **The merchants' share (the burghers' profit)** stays in the economy as "Wealth from trade goods", a new wealth effect in the regions that produced the goods, shown as its own line beside commerce (as MK1212 did with banking, through the engine's general wealth bucket). It adds a flat amount, built from a few bundle sizes (25 up to 1,600) so the amount lands almost exactly; the land tax then collects its share. Applying it to regions by script is to be confirmed in game.
 - **Imports cost the economy, not the crown:** the import bill is taken from regional wealth (a commerce-wealth penalty sized to the bill). The crown still collects a tariff on imports, so imports are a modest gain for the treasury and a drain on the economy. For now all goods are treated alike; later goods may be split into goods the state needs (iron for recruitment, for example) and goods it does not, with part of the state's share paid by the treasury.
 - **Importing and exporting the same good** needs prices that differ by place. Our market has one world price, so a faction sells its surplus and buys only for shortfalls until regional prices (by trade zone or partner) are added.
 - Engine levers: the only trade-income effect is the tariff rate (`att_effect_economy_trade_tariff_mod`); the engine never imports a good a faction produces and charges nothing for imports. Both are handled in the script.
@@ -404,6 +405,10 @@ Sacking already removes 20% of each class. The original idea (falling below a ti
 - **Upgrade lock (preferred):** a settlement below its tier's threshold cannot upgrade anything and suffers an effect bundle until population recovers.
 - **Destroy and rebuild:** destroy the top building and let the player rebuild at the lower level. Harsh, and costs construction time.
 
+### Town wealth
+
+Empire and Shogun 2 kept a stock of wealth in each settlement that grew over time; the engine still carries its text, but it is switched off in Attila, so it would be scripted. Each region holds a stock that grows slowly from buildings, technology and part of the merchants' share of trade, grows more slowly under high taxes, and pays out each turn as wealth (the flat wealth effect above). Looting or sacking a settlement wipes part of it (the game reports both to scripts), so rich trading towns become prizes in war. To be tuned once trade income is settled.
+
 ## v0.7 — Merchants and off-map trade
 
 Brings back the Medieval 2 merchant, rebuilt for Attila, where goods come from buildings rather than map resources. Merchants are a reskinned dignitary subtype (new agent types are closed), and every merchant mechanic runs through the goods model. Feasible.
@@ -513,6 +518,10 @@ Separate tax rates per population class, after Empire Total War, set through the
 - **Rates shape growth:** lower tax on a class raises its growth; higher tax raises income and lowers its growth.
 - **Factions play differently.** The Swiss, already weak in nobles and noble units, can tax nobility hard at little cost. A faction built on noble cavalry keeps noble tax low. Slaves can be untaxed by rule while nobility is taxed.
 - **Linked classes:** a change to one class can move another, e.g. lighter noble tax raising noble growth and, through noble estates, slave numbers.
+
+### Trade tax on the burghers
+
+Once taxes are split by class (nobles, burghers, peasants; slaves and tribesmen untaxed), the trade tax becomes a tax on the burghers: a high rate lowers their happiness and growth, a low rate raises them. Until then the trade tax affects only trade volume and wealth.
 
 ### Class revolts
 

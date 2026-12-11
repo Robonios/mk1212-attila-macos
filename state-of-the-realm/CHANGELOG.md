@@ -1,5 +1,10 @@
 # Changelog
 
+## Launcher — 11 December 2026
+
+- Fix: the launcher refused to start with 0.4.16 ("cannot disable unexpected database path: ui\\campaign ui\\layout"). Its check for files State of the Realm replaces knew only database tables and files with extensions; MK1212's interface layout has neither. Files outside db/ are now disabled the same way as other files, by changing the last letter of their name. Profile revision bumped, so the next launch rebuilds.
+- Roadmap: the trade tax as agreed, the merchants' share as "Wealth from trade goods", town wealth, and the trade tax as a burgher tax once taxes are split by class.
+
 ## 0.4.16 — 11 December 2026
 
 - The market button is now a real button in MK1212's button bar, beside Decisions, with the base game's trade glyph (the same family as the Finance and Diplomacy glyphs). It is a copy of the Decisions button's entry in MK1212's interface layout (ui/campaign ui/layout), under its own name, and the bar's button count goes from 7 to 8; the launcher checks every byte it changes and refuses if MK1212's layout differs. If the layout's button is missing, the separate button of 0.4.12 to 0.4.15 is used instead.
