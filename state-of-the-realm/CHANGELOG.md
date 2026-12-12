@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.19 — 12 December 2026
+
+- Fix: the Decisions button showed the trade glyph and the market button the Decisions tooltip. The copied button kept the ids of Decisions' images, states and tooltip key, which the game shares by id. The copy now gets ids of its own (checked to be unused in the layout) and its own tooltip key; the Decisions entry is unchanged.
+- First trade turn in play (Persian Empire, Normal): exports sold 159,401, crown 47,820, merchants 111,581, imports bought 137,355, tariffs 41,206; trade income 89,026 against the engine's 218,491. Trade wealth applied per region (76 regions). World calibration factor 32.
+
 ## 0.4.18 — 12 December 2026
 
 - Fix: 0.4.17 never reached the game. The launcher reuses its last build until its revision changes, and that revision was already "0.4.17" from the launcher fix of 11 December, so the build carrying 0.4.16's scripts was reused. The revision now includes a fingerprint of State of the Realm's code, so any change to it rebuilds.

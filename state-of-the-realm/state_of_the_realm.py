@@ -12,11 +12,12 @@ profile cache like every other repair.
 """
 from __future__ import annotations
 
+import re
 import struct
 from dataclasses import dataclass
 
 SOTR_NAME = "State of the Realm"
-SOTR_VERSION = "0.4.18"
+SOTR_VERSION = "0.4.19"
 
 
 class PatchError(RuntimeError):
@@ -3335,6 +3336,7 @@ def _trade_wealth(t: _Tables):
     t.append("effects", [[TRADE_WEALTH_EFFECT, "wealth_positive.png", 69, "wealth_negative.png"]], label="trade wealth")
     t.append("effect_bonus_value_basic_junction", [[TRADE_WEALTH_EFFECT, "gdp_other"]], (0, 1), "trade wealth")
     LOCALISATION[f"effects_description_{TRADE_WEALTH_EFFECT}"] = "Wealth: %n from trade goods"
+    LOCALISATION["uied_component_texts_localised_string_sotr_market_button_Tooltip"] = "Market||Goods, prices and trade of the realm."
     bundles, rows = [], []
     for kind, target, scope in (("r", "region", "region_to_region_own"), ("f", "faction", "faction_to_region_own")):
         for sign, factor in (("p", 1), ("n", -1)):
@@ -3585,9 +3587,31 @@ def _layout_market_button(data: bytes) -> bytes:
     tip_old = _w16s("Objectives||View details of your current missions and of your ultimate victory objectives.")
     if copy.count(tip_old) == 1:
         copy = copy.replace(tip_old, _w16s("Market||Goods, prices and trade of the realm."), 1)
-    key_old = _w16s("button_decision_Tooltip_190003e")
-    if copy.count(key_old) == 1:
-        copy = copy.replace(key_old, _w16s("sotr_market_button_Tooltip"), 1)
+    # The copy's tooltip key, image ids and state ids are shared with Decisions
+    # (the game looks them up by id), so they all get new values of their own.
+    key_old = _w16s("button_decision_Tooltip_19003e")
+    if copy.count(key_old) != 1:
+        fail("the Decisions tooltip key is not as expected")
+    copy = copy.replace(key_old, _w16s("sotr_market_button_Tooltip"), 1)
+    ids = []
+    for m in re.finditer(rb"(.{4})(.{2})ui\\skins", copy, re.S):
+        ids.append(m.group(1))
+    states = (b"NewState", b"active", b"hover", b"down", b"down_off", b"selected", b"selected_hover",
+              b"selected_down", b"selected_down_off", b"inactive", b"selected_inactive")
+    for name in states:
+        for m in re.finditer(rb"(.{4})" + re.escape(struct.pack("<H", len(name)) + name) + rb"(?![A-Za-z_])", copy, re.S):
+            ids.append(m.group(1))
+    fresh = 0x53540000
+    mapping = {}
+    for old in ids:
+        if old in mapping or old in (b"\x00" * 4, b"\xff" * 4) or old == uid:
+            continue
+        while struct.pack("<I", fresh) in data or struct.pack("<I", fresh) in copy:
+            fresh += 1
+        mapping[old] = struct.pack("<I", fresh)
+        fresh += 1
+    for old, new in mapping.items():
+        copy = copy.replace(old, new)
     out = data[:first - 4] + struct.pack("<I", 8) + data[first:end] + copy + data[end:]
     return out
 
