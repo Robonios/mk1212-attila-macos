@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.4.20 — 12 December 2026
+
+- Fix: the Prices tab stopped answering clicks after a few goods were chosen, until a good near the top was clicked. Choosing a good (or a trade tax level) redrew the tab inside the click itself, destroying the text that had just been clicked; the redraw now runs a moment after the click.
+- Market panel, Goods tab: the columns are now Made, Used (buildings and towns), Exported, Imported, Price, versus base and Bonus, so what the realm makes and what it sells abroad are side by side. Column headings have tooltips and a ruled line beneath them.
+- Market panel, Prices tab: under the chart's title, what the realm makes, uses, exports and imports of the chosen good.
+- Market panel: each section of the trade summary (trade tax, trade this turn, trading partners, surplus bonuses) has a ruled line under its heading and more space above it.
+- Date groves are now available to eastern realms (Persian and Ghurid buildings), not only Arab, Moorish and African ones.
+- At start-up the goods log records which drawing functions the engine offers scripts, for the next styling pass (row shading and column lines).
+- The goods ledger no longer calls market income "watch-only".
+
 ## 0.4.19 — 12 December 2026
 
 - Fix: the Decisions button showed the trade glyph and the market button the Decisions tooltip. The copied button kept the ids of Decisions' images, states and tooltip key, which the game shares by id. The copy now gets ids of its own (checked to be unused in the layout) and its own tooltip key; the Decisions entry is unchanged.

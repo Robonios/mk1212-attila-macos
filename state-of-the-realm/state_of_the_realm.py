@@ -17,7 +17,7 @@ import struct
 from dataclasses import dataclass
 
 SOTR_NAME = "State of the Realm"
-SOTR_VERSION = "0.4.19"
+SOTR_VERSION = "0.4.20"
 
 
 class PatchError(RuntimeError):
@@ -906,7 +906,7 @@ CROPS = {
              "Rice, grown in flooded, irrigated fields."),
     "saffron": (("ibe", "ara", "eas"), ("Saffron Field", "Great Saffron Field"),
                 "Saffron, picked by hand from the crocus."),
-    "dates": (("afr", "ara", "moo"), ("Date Grove", "Great Date Palm Grove"),
+    "dates": (("afr", "ara", "moo", "eas"), ("Date Grove", "Great Date Palm Grove"),
               "Dates, from the palm groves of the oases."),
 }
 # Paper-mill branch on the workshop chains (copied from the workshop itself).
@@ -1425,8 +1425,9 @@ SOTR_DEMAND_HIST = SOTR_DEMAND_HIST or {} -- good -> last world demands (saved)
 SOTR_MARKET_GOOD = nil                    -- the good shown on the Prices tab
 SOTR_HIST_LEN = 20
 SOTR_MARKET_OPEN = false
-SOTR_MARKET_COLS = {{"good", 0, 175}, {"made", 175, 55}, {"used", 230, 75}, {"surplus", 305, 65},
-                    {"price", 370, 55}, {"vsbase", 425, 60}, {"turn", 485, 65}, {"bonus", 550, 50}}
+SOTR_MARKET_COLS = {{"good", 0, 165}, {"made", 165, 50}, {"used", 215, 50}, {"exported", 265, 65}, {"imported", 330, 65},
+                    {"price", 395, 50}, {"vsbase", 445, 60}, {"bonus", 505, 60}}
+SOTR_MARKET_PENDING = nil                 -- a redraw asked for by a click, run just after it
 
 function sotr_market_log(text) pcall(sotr_goods_log, "market panel: " .. text) end
 
@@ -1919,12 +1920,17 @@ local function sotr_market_fill_goods(panel, parchment, faction_name, d)
     sotr_plain(view, "SotR_Mkt_none", "The market opens at the start of your next turn.", x0, y, 600)
     return
   end
-  local heads = {good = "Good", made = "Made", used = "Buildings", surplus = "Surplus", price = "Price",
-                 vsbase = "vs base", turn = "Last turn", bonus = "Bonus"}
+  local heads = {good = "Good", made = "Made", used = "Used", exported = "Exported", imported = "Imported",
+                 price = "Price", vsbase = "vs base", bonus = "Bonus"}
+  local head_tips = {made = "Made by the realm's own buildings this turn.",
+                     used = "Used by the realm's buildings and eaten by its towns this turn.",
+                     exported = "Sold abroad to other realms this turn.",
+                     imported = "Bought from other realms this turn."}
   for _, col in ipairs(SOTR_MARKET_COLS) do
-    sotr_plain(view, "SotR_Mkt_head_" .. col[1], heads[col[1]], x0 + col[2], y, col[3])
+    sotr_plain(view, "SotR_Mkt_head_" .. col[1], heads[col[1]], x0 + col[2], y, col[3], head_tips[col[1]])
   end
-  y = y + 26
+  sotr_plain(view, "SotR_Mkt_head_rule", string.rep("_", 72), x0, y + 8, 600)
+  y = y + 30
   local goods = {}
   for good, _ in pairs(SOTR_GOODS_BASE) do
     if (d.prod[good] or 0) ~= 0 or (d.use[good] or 0) ~= 0 then table.insert(goods, good) end
@@ -1955,11 +1961,11 @@ local function sotr_market_fill_goods(panel, parchment, faction_name, d)
       local cells = {
         good = SOTR_GOODS_NAMES[good] or good,
         made = tostring(d.prod[good] or 0),
-        used = tostring(d.use[good] or 0),
-        surplus = tostring((d.bal[good] or 0) + (d.imp[good] or 0)),
+        used = tostring(math.floor((d.use[good] or 0) + (d.staples[good] or 0))),
+        exported = tostring(math.floor((d.exp or {})[good] or 0)),
+        imported = tostring(math.floor((d.imp or {})[good] or 0)),
         price = string.format("%.1f", price),
         vsbase = sotr_pct(price, base),
-        turn = previous and sotr_pct(price, previous) or "-",
         bonus = level == 2 and "Great" or (level == 1 and "Yes" or (SOTR_GOODS_BUNDLES[good] and "-" or "")),
       }
       for _, col in ipairs(SOTR_MARKET_COLS) do
@@ -1984,7 +1990,12 @@ local function sotr_market_fill_goods(panel, parchment, faction_name, d)
   end)
   local sx, sy, sw, n = px + 110, qy + 70, qx - px - 180, 0
   local half = math.floor(sw / 2)
-  local function head(text) n = n + 1; sotr_plain(side, "SotR_Mkt_side_" .. n, string.upper(text), sx, sy, sw); sy = sy + 28 end
+  local function head(text)
+    if n > 0 then sy = sy + 12 end
+    n = n + 1; sotr_plain(side, "SotR_Mkt_side_" .. n, string.upper(text), sx, sy, sw)
+    n = n + 1; sotr_plain(side, "SotR_Mkt_side_" .. n, string.rep("_", math.floor(sw / 9)), sx, sy + 8, sw)
+    sy = sy + 34
+  end
   local function line(text, tip) n = n + 1; sotr_plain(side, "SotR_Mkt_side_" .. n, text, sx + 12, sy, sw - 12, tip); sy = sy + 23 end
   local function item(text, tip, col) n = n + 1; sotr_bullet(side, "SotR_Mkt_side_" .. n, text, sx + 12 + (col or 0) * half, sy, half - 16, tip) end
   local level = sotr_trade_level(faction_name)
@@ -2081,6 +2092,11 @@ local function sotr_market_fill_prices(panel, parchment, d)
   local function xat(k) return math.floor(x0 + (SOTR_HIST_LEN - n + k - 1) * step + 0.5) end
   sotr_plain(view, "SotR_Pr_title", string.format("%s: price %.1f, base %.1f (%s)", name, price, base, sotr_pct(price, base)),
     px + 100, qy + 30, w + 50)
+  if d then
+    sotr_plain(view, "SotR_Pr_own", string.format("Your realm: makes %d, uses %d, exports %d, imports %d",
+      math.floor(d.prod[good] or 0), math.floor((d.use[good] or 0) + (d.staples[good] or 0)),
+      math.floor((d.exp or {})[good] or 0), math.floor((d.imp or {})[good] or 0)), px + 100, qy + 56, w + 50)
+  end
 
   -- price chart: from the floor (half base) to the ceiling (twice base)
   local top1, h1 = qy + 90, 220
@@ -2196,12 +2212,14 @@ function SotR_Market_Clicked(context)
       if level and SOTR_TRADE_RATE[level] then
         SOTR_TRADE_TAX[cm:get_local_faction()] = level
         sotr_market_log("trade tax set to " .. SOTR_TRADE_NAMES[level])
-        pcall(sotr_market_refresh)
+        SOTR_MARKET_PENDING = "refresh"
+        pcall(function() cm:add_time_trigger("sotr_market_redraw", 0.05) end)
       end
     elseif string.sub(s, 1, 10) == "SotR_Pick_" then
       SOTR_MARKET_GOOD = string.sub(s, 11)
       SOTR_MARKET_PRICES_DRAWN = false
-      sotr_market_draw_prices()
+      SOTR_MARKET_PENDING = "prices"
+      pcall(function() cm:add_time_trigger("sotr_market_redraw", 0.05) end)
     elseif s == "button_close" then
       local ok, grand = pcall(function() return UIComponent(UIComponent(UIComponent(context.component):Parent()):Parent()):Id() end)
       if ok and grand == "SotR_Market_Panel" then sotr_market_close() end
@@ -2237,6 +2255,20 @@ function SotR_Market_Add_Listeners()
   if not ok then sotr_market_log("timer failed: " .. tostring(err)) end
 end
 
+-- One-off: which drawing functions the engine offers scripts (for styling).
+function sotr_ui_probe()
+  local root = cm:ui_root()
+  local found, missing = {}, {}
+  for _, name in ipairs({"SetImage", "SetImagePath", "GetImagePath", "SetOpacity", "SetAlpha", "SetColour", "SetColor",
+                         "SetTextColour", "SetCanResizeHeight", "SetCanResizeWidth", "CopyComponent", "Width", "Height",
+                         "SetDockingPoint", "SetDockOffset", "ImageCount", "SetImageRotation", "ShaderTechniqueSet",
+                         "SetStateColour", "TextDimensions", "Highlight", "SetTooltipText", "LockPriority", "PropagatePriority"}) do
+    local ok, v = pcall(function() return root[name] end)
+    if ok and v ~= nil then table.insert(found, name) else table.insert(missing, name) end
+  end
+  sotr_market_log("ui probe: has " .. table.concat(found, ",") .. "; lacks " .. table.concat(missing, ","))
+end
+
 function SotR_Market_Timer(context)
   if context.string == "sotr_init" then
     if SOTR_INIT_DONE then return end
@@ -2247,8 +2279,17 @@ function SotR_Market_Timer(context)
     local ok2, err2 = pcall(sotr_market_button)
     if not ok2 then sotr_market_log("button failed: " .. tostring(err2)) end
     pcall(function() cm:add_time_trigger("sotr_hide_bundles", 3.0) end)
+    pcall(sotr_ui_probe)
   elseif context.string == "sotr_hide_bundles" then
     pcall(sotr_hide_bundles, "panel")
+  elseif context.string == "sotr_market_redraw" then
+    -- clicks redraw here, a moment later: destroying the component that was
+    -- just clicked inside its own click event leaves the list deaf to clicks
+    local pending = SOTR_MARKET_PENDING
+    SOTR_MARKET_PENDING = nil
+    if not SOTR_MARKET_OPEN then return end
+    if pending == "refresh" then pcall(sotr_market_refresh)
+    elseif pending == "prices" then pcall(sotr_market_draw_prices) end
   end
 end
 
@@ -2897,7 +2938,7 @@ local function sotr_goods_ledger(faction_name, d, pay, round, short)
   end
   table.sort(goods)
   local okt, trade = pcall(function() return d.obj:trade_value() end)
-  local lines = {string.format("Round %s, %s: %d trading partners; market income this turn %d (not paid while watch-only); engine trade value %s",
+  local lines = {string.format("Round %s, %s: %d trading partners; market sales this turn %d; engine trade value %s",
                                tostring(round), faction_name, d.partners or 0, pay, okt and tostring(trade) or "unavailable"),
                  string.format("%-18s %7s %7s %7s %8s %7s %7s %11s", "good", "made", "used", "import", "balance", "price", "base", "towns use")}
   for _, good in ipairs(goods) do
