@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.4.21 — 12 December 2026
+
+- Deficits, as agreed on 11 December. Every good has a state for each realm, measured against the realm's own need (its buildings and towns) after imports: Short, Enough, Surplus (20 spare) or Great surplus (100 spare). A shortage costs:
+  - essentials, +10%: iron (heavy unit cost), cloth (land unit cost), timber (ship cost), stone (building cost), beeswax (garrison and religious building upkeep);
+  - mid-value goods, +5%: salt (army upkeep), horses (cavalry cost), hemp (navy upkeep), copper (farm and industry building cost), manufactured goods (civic building cost), glass (religious building cost), honey (agent cost); paper, -5% research;
+  - luxuries: -1% commerce wealth for each missing luxury (spices, silk, furs, saffron, incense, sugar, glassware), at most -5%.
+  - Raw fibres (wool, flax, cotton feed cloth), foods other than grain, slaves, gold and silver carry no penalty. Grain's growth penalty waits for growth from the population classes (v0.6). Every faction is affected, AI included.
+  - Surplus bonuses are now measured the same way, so the towns' need counts against a surplus; before, only buildings' use did.
+- Coinage, inflation and deflation (moved from v1.0 into v0.4). Each realm keeps a stock of coin in the save: struck from the gold, silver and copper it has (more with mints), plus what it sells abroad, less what it buys, a tenth wearing away each turn. Against the value of its goods that gives a price level, compared with the world's middle realm: twice or more is high inflation (+10% building and recruitment costs), half or less is high deflation (-10% commerce wealth). A great surplus of gold or silver no longer brings corruption; it feeds the coinage instead. The goods log records the world's spread each turn.
+- Market panel: the Bonus column is now State (Short, Enough, Surplus, Great), its tooltip giving the bonus and the penalty; the summary adds Coinage and Shortages sections; goods the realm is short of appear in the table even if it makes and uses none.
+- Market panel: row shading on alternate rows, faint column lines and a rule under the headings, from three small interface layouts of our own (copies of MK1212's bullet layout showing plain images of our own). If the game refuses them, the table is drawn as before and the goods log says so.
+
 ## 0.4.20 — 12 December 2026
 
 - Fix: the Prices tab stopped answering clicks after a few goods were chosen, until a good near the top was clicked. Choosing a good (or a trade tax level) redrew the tab inside the click itself, destroying the text that had just been clicked; the redraw now runs a moment after the click.

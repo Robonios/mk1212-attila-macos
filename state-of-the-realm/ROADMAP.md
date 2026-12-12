@@ -56,6 +56,8 @@ v0.1, v0.2 and the first v0.3 releases have shipped. Every release is in the [Gi
 
 | Version | Date | State | What it holds |
 | --- | --- | --- | --- |
+| 0.4.21 | 12 Dec 2026 | In testing | Deficit penalties (need-based states for every good); coinage, inflation and deflation; row shading and column lines in the goods table |
+| 0.4.12–0.4.20 | 10–12 Dec 2026 | In testing | Market panel in MK1212's button bar; trade tax (five levels) and import cost; our market replaces the engine's trade income; Made, Used, Exported and Imported columns; eastern date groves |
 | 0.4.8–0.4.11 | 9–10 Dec 2026 | In testing | Surplus bonuses applied on load and hidden from the top bar and traits list; the market panel (Goods and Prices tabs) built from a copy of the HRE panel layout; start-up work moved to a timer, since MK1212 adds listeners after the first tick |
 | 0.4.0 | 6 Dec 2026 | In testing | Goods model: production from buildings, consumption by buildings and settlements (grain, salt and timber; not wine, since 0.4.1; since 0.4.2 settlements move world prices only, and count against the faction's balance once the province layer spreads timber and salt), estimated imports, world prices paid to the treasury, buildings hidden while the player is short of their good; turn ledger |
 | 0.3.9–0.3.13 | 6 Dec 2026 | In testing | AI build preferences for every new building; honey from monasteries (wax only at the top tier); pig farms slow conversion to Islam and Judaism; names of their own for each chain's branches; finished monasteries need wine; hemp, rice, saffron and dates |
@@ -76,7 +78,7 @@ v0.1, v0.2 and the first v0.3 releases have shipped. Every release is in the [Gi
 | 0.2.0 to 0.2.4 | 4 to 5 Dec 2026 | Shipped | Gold, wool, horses, silver mining, the mint; beeswax, wool and horse requirements |
 | 0.1.0 | 4 Dec 2026 | Shipped | Eight fixes to MK1212's campaign scripts |
 
-Next, in order: the market panel in game (layout and charts), then the trade tax and import cost, then our market replacing the engine's export income, then the surplus rule for all factions. Every release is checked against the current MK1212 Workshop packs; the last check was the update of 5 December 2026.
+Next, in order: internal supply lines (the last of v0.4), then v0.5, slavery as a population class. Deficits and coinage shipped in 0.4.21; the market panel, trade tax, import cost and our market in place of the engine's trade income in 0.4.12 to 0.4.20. Every release is checked against the current MK1212 Workshop packs; the last check was the update of 5 December 2026.
 
 ## v0.1 — Upstream fixes
 
@@ -354,6 +356,18 @@ Penalties are noticeable but not crippling, and scale inversely with base value:
 
 Every penalty is checked against the engine's effects before it is built.
 
+**Built in 0.4.21:** iron +10% heavy unit cost; cloth +10% land unit cost; timber +10% ship cost; stone +10% building cost; beeswax +10% garrison and religious building upkeep; salt +5% army upkeep; horses +5% cavalry cost; hemp +5% navy upkeep; copper +5% farm and industry building cost; manufactured goods +5% civic building cost; glass +5% religious building cost; paper -5% research; honey +5% agent cost; each missing luxury (spices, silk, furs, saffron, incense, sugar, glassware) -1% commerce wealth, at most -5%. Raw fibres, foods other than grain, slaves, gold and silver carry no penalty; grain waits for growth from the population classes. Surplus is now measured the same way, against need after imports, so the towns' need counts.
+
+### Coinage, inflation and deflation (agreed 11 December 2026)
+
+Inflation is separate from corruption. Corruption stays a governance leak from size and weak administration; inflation is the coin supply outgrowing the goods it can buy (Europe's price revolution). No currency or exchange rate per faction: one number per faction, worked out each turn like prices.
+
+- **Coin supply:** the realm's gold, silver and copper production, plus the mints' output. A trade deficit drains it: what a realm pays for imports beyond what it earns from exports leaves its economy as coin (as Rome lost gold to the India trade); a trade surplus brings coin in.
+- **Goods supply:** the market value of the goods the realm produces plus those it imports.
+- **Price level:** the ratio of the two, in three states: **high deflation** (too little coin: commerce wealth falls), **balanced** (no effect), **high inflation** (too much coin: building and unit costs rise). Five states may come later if three prove too coarse.
+- A great surplus of gold or silver then adds inflation instead of corruption.
+- Moved into v0.4 on 12 December 2026, since it rests on the market and the deficits. **Built in 0.4.21:** coin is a stock per realm, kept in the save: struck each turn from the gold, silver and copper the realm has (made plus imported, at market value; copper at half weight), 10% more per mint tier held (at most double), plus export sales, less the import bill, with a tenth wearing away each turn. The price level is (half the goods' value plus the coin) over the goods' value, compared with the world's middle realm: twice or more is high inflation (+10% building and recruitment costs), half or less is high deflation (-10% commerce wealth). Thresholds to be tuned in play.
+
 ### Dynamic prices
 
 Modelled on Empire: Total War. Every good keeps a base value, but its price moves with supply and demand, locally and across the map. Scarce goods are worth more; as supply grows or demand falls, the price drops, though never to nothing. The goods model already produces both sides: internal consumption is demand, and production is supply.
@@ -558,16 +572,6 @@ Feasible on the HRE panel pattern, MK1212's best-proven template: persistent sta
 ### Discontent without civil war
 
 Political discontent is routed into faction-appropriate events, decisions and dilemmas instead of always rebellion: concessions, purges, exile, bribes, constitutional reforms.
-
-### Coinage, inflation and deflation (agreed 11 December 2026)
-
-Inflation is separate from corruption. Corruption stays a governance leak from size and weak administration; inflation is the coin supply outgrowing the goods it can buy (Europe's price revolution). No currency or exchange rate per faction: one number per faction, worked out each turn like prices.
-
-- **Coin supply:** the realm's gold, silver and copper production, plus the mints' output. A trade deficit drains it: what a realm pays for imports beyond what it earns from exports leaves its economy as coin (as Rome lost gold to the India trade); a trade surplus brings coin in.
-- **Goods supply:** the market value of the goods the realm produces plus those it imports.
-- **Price level:** the ratio of the two, in three states: **high deflation** (too little coin: commerce wealth falls), **balanced** (no effect), **high inflation** (too much coin: building and unit costs rise). Five states may come later if three prove too coarse.
-- A great surplus of gold or silver then adds inflation instead of corruption.
-- Comes after the trade tax, since it needs the market to value goods and trade properly first.
 
 ### Money sinks
 

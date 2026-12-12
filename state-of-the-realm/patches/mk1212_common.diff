@@ -1,6 +1,6 @@
 --- a/campaigns/main_attila/common/mk1212_common.lua
 +++ b/campaigns/main_attila/common/mk1212_common.lua
-@@ -25,14 +25,3676 @@
+@@ -25,14 +25,3906 @@
  local __PENDING_IMMORTALITY_CLEAR = {}
  
  local function __clear_temp_immortality(cqi)
@@ -2275,7 +2275,7 @@
 +  ["res_att_slaves"]="+10% / +20% farming and herding wealth; a great surplus also brings -1 public order",
 +  ["res_att_spices"]="+5% / +10% commerce wealth",
 +  ["res_mk_grain"]="+1 / +2 growth",
-+  ["res_mk_silver"]="+5% wealth; a great surplus also brings +1% corruption",
++  ["res_mk_silver"]="+5% wealth",
 +  ["res_mk_sugar"]="+1 / +2 public order",
 +  ["res_rom_iron"]="-5% / -10% melee infantry upkeep",
 +  ["res_rom_lead"]="+1 / +2 state religion conversion",
@@ -2287,7 +2287,7 @@
 +  ["res_rom_wine"]="+1 / +2 public order",
 +  ["res_sotr_cotton"]="+5% / +10% industry wealth",
 +  ["res_sotr_dates"]="-25% / -50% desert attrition",
-+  ["res_sotr_gold"]="+10% wealth; a great surplus also brings +2% corruption",
++  ["res_sotr_gold"]="+10% wealth",
 +  ["res_sotr_hemp"]="-5% / -10% navy upkeep",
 +  ["res_sotr_honey"]="-5% / -10% agent cost",
 +  ["res_sotr_horses"]="-5% / -10% cavalry cost",
@@ -2324,6 +2324,63 @@
 +  ["res_sotr_rice"]={"sotr_bundle_goods_rice_1", "sotr_bundle_goods_rice_2"},
 +  ["res_sotr_wool"]={"sotr_bundle_goods_wool_1", "sotr_bundle_goods_wool_2"}
 +}
++SOTR_GOODS_DEFICIT = {
++  ["res_att_dye"]="sotr_bundle_goods_dye_0",
++  ["res_att_gems"]="sotr_bundle_goods_gems_0",
++  ["res_att_industry"]="sotr_bundle_goods_industry_0",
++  ["res_att_salt"]="sotr_bundle_goods_salt_0",
++  ["res_cha_cloth"]="sotr_bundle_goods_cloth_0",
++  ["res_rom_iron"]="sotr_bundle_goods_iron_0",
++  ["res_rom_lead"]="sotr_bundle_goods_lead_0",
++  ["res_rom_marble"]="sotr_bundle_goods_marble_0",
++  ["res_rom_timber"]="sotr_bundle_goods_timber_0",
++  ["res_sotr_hemp"]="sotr_bundle_goods_hemp_0",
++  ["res_sotr_honey"]="sotr_bundle_goods_honey_0",
++  ["res_sotr_horses"]="sotr_bundle_goods_horses_0",
++  ["res_sotr_paper"]="sotr_bundle_goods_paper_0"
++}
++SOTR_GOODS_DEFICIT_TEXT = {
++  ["res_att_dye"]="+5% farm and industry building cost",
++  ["res_att_gems"]="+10% garrison building upkeep; +10% religious building upkeep",
++  ["res_att_industry"]="+5% civic building cost",
++  ["res_att_salt"]="+5% army upkeep",
++  ["res_cha_cloth"]="+10% land unit cost",
++  ["res_rom_iron"]="+10% heavy unit cost",
++  ["res_rom_lead"]="+5% religious building cost",
++  ["res_rom_marble"]="+10% building cost",
++  ["res_rom_timber"]="+10% ship cost",
++  ["res_sotr_hemp"]="+5% navy upkeep",
++  ["res_sotr_honey"]="+5% agent cost",
++  ["res_sotr_horses"]="+5% cavalry cost",
++  ["res_sotr_paper"]="-5% research"
++}
++SOTR_LUXURY_SHORT = {
++  ["res_att_spices"]=1,
++  ["res_mk_sugar"]=1,
++  ["res_rom_glass"]=1,
++  ["res_rom_leather"]=1,
++  ["res_rom_textiles"]=1,
++  ["res_sotr_incense"]=1,
++  ["res_sotr_saffron"]=1
++}
++SOTR_LUXURY_BUNDLES = {"sotr_bundle_goods_luxuries_short_1", "sotr_bundle_goods_luxuries_short_2", "sotr_bundle_goods_luxuries_short_3", "sotr_bundle_goods_luxuries_short_4", "sotr_bundle_goods_luxuries_short_5"}
++SOTR_COIN_BUNDLES = {
++  ["deflation"]="sotr_bundle_coin_deflation",
++  ["inflation"]="sotr_bundle_coin_inflation"
++}
++SOTR_COIN_METALS = {
++  ["res_att_dye"]=0.5,
++  ["res_mk_silver"]=1.0,
++  ["res_sotr_gold"]=1.0
++}
++SOTR_COIN_MINTS = {
++  ["mk_bld_all_resources_silver_1"]=1,
++  ["mk_bld_all_resources_silver_2"]=2,
++  ["mk_bld_all_resources_silver_3"]=3,
++  ["mk_bld_all_resources_silver_4"]=4
++}
++SOTR_COIN_MINT_BONUS, SOTR_COIN_MINT_CAP, SOTR_COIN_KEEP, SOTR_COIN_BASE = 0.1, 1.0, 0.9, 0.5
++SOTR_COIN_HIGH, SOTR_COIN_LOW = 2.0, 0.5
 +SOTR_SURPLUS_SMALL, SOTR_SURPLUS_LARGE = 20, 100
 +SOTR_TRADE_STEPS = {25, 50, 100, 200, 400, 800, 1600, 3200, 6400}
 +SOTR_PRICE_FLOOR, SOTR_PRICE_CEILING, SOTR_PRICE_STEP = 0.5, 2.0, 0.1
@@ -2416,6 +2473,7 @@
 +local function sotr_goods_faction(faction)
 +  local prod, use, staples = {}, {}, {}
 +  local rprod, rneed = {}, {}
++  local mints = 0
 +  local okr, religion = pcall(function() return faction:state_religion() end)
 +  local muslim = okr and SOTR_GOODS_MUSLIM[religion] ~= nil
 +  local regions = faction:region_list()
@@ -2431,6 +2489,7 @@
 +        if p then for good, n in pairs(p) do sotr_add(prod, good, n); sotr_add(rprod[rname], good, n) end end
 +        local u = SOTR_GOODS_USE[key]
 +        if u then for good, n in pairs(u) do sotr_add(use, good, n) end end
++        if SOTR_COIN_MINTS and SOTR_COIN_MINTS[key] then mints = mints + SOTR_COIN_MINTS[key] end
 +        local tier = SOTR_GOODS_TIER[key]
 +        if tier and tier > 0 then
 +          for good, b in pairs(SOTR_GOODS_BASKET) do
@@ -2443,7 +2502,7 @@
 +      end
 +    end
 +  end
-+  return prod, use, staples, rprod, rneed
++  return prod, use, staples, rprod, rneed, mints
 +end
 +
 +function sotr_goods_world(hold_prices)
@@ -2453,7 +2512,7 @@
 +    local f = list:item_at(i)
 +    local ok, alive = pcall(function() return f:region_list():num_items() > 0 end)
 +    if ok and alive then
-+      local prod, use, staples, rprod, rneed = sotr_goods_faction(f)
++      local prod, use, staples, rprod, rneed, mints = sotr_goods_faction(f)
 +      local bal = {}
 +      for good, n in pairs(prod) do bal[good] = n; sotr_add(supply, good, n) end
 +      for good, n in pairs(use) do bal[good] = (bal[good] or 0) - n; sotr_add(demand, good, n) end
@@ -2461,7 +2520,7 @@
 +      -- move world prices only; they do not count against the faction's balance.
 +      for good, n in pairs(staples) do sotr_add(basket, good, n) end
 +      factions[f:name()] = {obj = f, prod = prod, use = use, staples = staples, bal = bal, imp = {}, exp = {},
-+                            rprod = rprod, rneed = rneed}
++                            rprod = rprod, rneed = rneed, mints = mints}
 +      table.insert(names, f:name())
 +    end
 +  end
@@ -2537,6 +2596,8 @@
 +    d.partner_list = partners[n]
 +  end
 +  pcall(sotr_trade_calibrate, factions)
++  local okc, coin_err = pcall(sotr_coin_world, factions, hold_prices)
++  if not okc then sotr_goods_log("coinage failed: " .. tostring(coin_err)) end
 +  for good, base in pairs(SOTR_GOODS_BASE) do
 +    local s, dm = supply[good] or 0, demand[good] or 0
 +    local ratio = 1
@@ -2600,11 +2661,74 @@
 +-- the first pass after a load clears any this session has not set itself.
 +SOTR_GOODS_EFFECTS = true
 +SOTR_GOODS_APPLIED = {}   -- faction -> good -> level applied this session (not saved)
++SOTR_GOODS_APPLIED_B = {} -- faction -> bundle -> on, for shortages and coinage (not saved)
++
++-- A good's state for a realm (0.4.21), against its own need (buildings and
++-- towns) after imports: 2 great surplus, 1 surplus, 0 sufficient, -1 deficit.
++function sotr_goods_stock(d, good)
++  return ((d.need and d.need[good]) or (d.bal and d.bal[good]) or 0) + ((d.imp or {})[good] or 0)
++end
 +
 +function sotr_goods_level(d, good)
-+  local surplus = d.bal[good] or 0
-+  if surplus >= SOTR_SURPLUS_LARGE then return 2 elseif surplus >= SOTR_SURPLUS_SMALL then return 1 end
-+  return 0
++  local stock = sotr_goods_stock(d, good)
++  if stock >= SOTR_SURPLUS_LARGE then return 2 elseif stock >= SOTR_SURPLUS_SMALL then return 1
++  elseif stock >= 0 then return 0 end
++  return -1
++end
++
++-- Coinage (0.4.21): each realm's coin stock (saved), struck from the gold,
++-- silver and copper it has (more with mints), plus what it sells abroad, less
++-- what it buys, a tenth wearing away each turn. Coin against the value of the
++-- goods it has gives a price level; against the world's middle realm, that is
++-- high inflation, balanced, or high deflation.
++SOTR_COIN = SOTR_COIN or {}
++
++local function sotr_coin_price(good) return SOTR_PRICE[good] or SOTR_GOODS_BASE[good] or 0 end
++
++function sotr_coin_world(factions, hold)
++  local levels = {}
++  local fresh = 0
++  for n, d in pairs(factions) do
++    local goods, metal = 0, 0
++    for good, _ in pairs(SOTR_GOODS_BASE) do
++      local price = sotr_coin_price(good)
++      local have = (d.prod[good] or 0) + (d.imp[good] or 0) - (d.exp[good] or 0)
++      if have > 0 then goods = goods + have * price end
++      local w = SOTR_COIN_METALS[good]
++      if w then metal = metal + ((d.prod[good] or 0) + (d.imp[good] or 0)) * price * w end
++    end
++    local struck = metal * (1 + math.min(SOTR_COIN_MINT_CAP, (d.mints or 0) * SOTR_COIN_MINT_BONUS))
++    local net = 0
++    for good, k in pairs(d.exp) do net = net + k * sotr_coin_price(good) end
++    for good, k in pairs(d.imp) do net = net - k * sotr_coin_price(good) end
++    local stock = SOTR_COIN[n]
++    if stock == nil then
++      stock = math.max(0, (struck + net) / (1 - SOTR_COIN_KEEP))
++      fresh = fresh + 1
++    elseif not hold then
++      stock = math.max(0, stock * SOTR_COIN_KEEP + struck + net)
++    end
++    SOTR_COIN[n] = stock
++    d.coin = {struck = struck, net = net, stock = stock, goods = goods, mints = d.mints or 0}
++    if goods > 0 then
++      d.coin.level = (SOTR_COIN_BASE * goods + stock) / goods
++      table.insert(levels, d.coin.level)
++    end
++  end
++  table.sort(levels)
++  local median = levels[math.max(1, math.floor((#levels + 1) / 2))] or 1
++  SOTR_COIN_MEDIAN = median
++  local count = {inflation = 0, balanced = 0, deflation = 0}
++  for _, d in pairs(factions) do
++    local c = d.coin
++    if c then
++      c.ratio = (c.level and median > 0) and c.level / median or 1
++      c.state = c.ratio >= SOTR_COIN_HIGH and "inflation" or (c.ratio <= SOTR_COIN_LOW and "deflation" or "balanced")
++      count[c.state] = count[c.state] + 1
++    end
++  end
++  sotr_goods_log(string.format("coinage: world median price level %.2f; %d in high inflation, %d balanced, %d in high deflation%s",
++    median, count.inflation, count.balanced, count.deflation, fresh > 0 and string.format(" (%d new coin stocks)", fresh) or ""))
 +end
 +
 +function sotr_goods_apply_bundles(faction_name, d)
@@ -2614,7 +2738,7 @@
 +  local fresh = applied == nil
 +  if fresh then applied = {}; SOTR_GOODS_APPLIED[faction_name] = applied end
 +  for good, keys in pairs(SOTR_GOODS_BUNDLES) do
-+    local want = sotr_goods_level(d, good)
++    local want = math.max(0, sotr_goods_level(d, good))
 +    local have = applied[good] or 0
 +    if fresh or want ~= have then
 +      for level = 1, 2 do
@@ -2638,6 +2762,38 @@
 +  end
 +  table.sort(active)
 +  local text = "surplus bonuses: " .. (#active > 0 and table.concat(active, ", ") or "none")
++  -- shortages, luxuries and coinage: one on/off bundle each
++  local on_b = SOTR_GOODS_APPLIED_B[faction_name]
++  local fresh_b = on_b == nil
++  if fresh_b then on_b = {}; SOTR_GOODS_APPLIED_B[faction_name] = on_b end
++  local function set(key, on)
++    if not fresh_b and (on_b[key] or false) == on then return end
++    if on then
++      local ok, err = pcall(function() cm:apply_effect_bundle(key, faction_name, 0) end)
++      if not ok then failed = failed + 1; first_error = first_error or (key .. ": " .. tostring(err)); on = false end
++    else
++      pcall(function() cm:remove_effect_bundle(key, faction_name) end)
++    end
++    on_b[key] = on
++  end
++  local short = {}
++  for good, key in pairs(SOTR_GOODS_DEFICIT or {}) do
++    local on = sotr_goods_level(d, good) < 0
++    set(key, on)
++    if on_b[key] then table.insert(short, (string.gsub(good, "^res_%a+_", ""))) end
++  end
++  table.sort(short)
++  local lux = 0
++  for good, _ in pairs(SOTR_LUXURY_SHORT or {}) do
++    if sotr_goods_level(d, good) < 0 then lux = lux + 1 end
++  end
++  local lux_n = math.min(lux, #(SOTR_LUXURY_BUNDLES or {}))
++  for i, key in ipairs(SOTR_LUXURY_BUNDLES or {}) do set(key, i == lux_n) end
++  d.luxuries_short = lux
++  local state = d.coin and d.coin.state or "balanced"
++  for k, key in pairs(SOTR_COIN_BUNDLES or {}) do set(key, k == state) end
++  text = text .. "; shortages: " .. (#short > 0 and table.concat(short, ", ") or "none")
++    .. string.format("; luxuries short %d (penalty %d%%); coinage %s", lux, lux_n, state)
 +  if failed > 0 then text = text .. string.format("; %d failed (%s)", failed, first_error) end
 +  return text
 +end
@@ -2729,6 +2885,9 @@
 +    cm:save_value("SOTR_GOODS_SCALE", sotr_gw_pack(SOTR_GOODS_SCALE), context)
 +    cm:save_value("SOTR_PRICE_HIST", sotr_gw_pack(SOTR_PRICE_HIST), context)
 +    cm:save_value("SOTR_TRADE_TAX", sotr_gw_pack(SOTR_TRADE_TAX), context)
++    local coin = {}
++    for k, v in pairs(SOTR_COIN) do coin[k] = math.floor(v + 0.5) end
++    cm:save_value("SOTR_COIN", sotr_gw_pack(coin), context)
 +    if SOTR_TRADE_SCALE then cm:save_value("SOTR_TRADE_SCALE", tostring(SOTR_TRADE_SCALE), context) end
 +    cm:save_value("SOTR_SUPPLY_HIST", sotr_gw_pack(SOTR_SUPPLY_HIST), context)
 +    cm:save_value("SOTR_DEMAND_HIST", sotr_gw_pack(SOTR_DEMAND_HIST), context)
@@ -2741,6 +2900,7 @@
 +    sotr_gw_unpack(cm:load_value("SOTR_GOODS_SCALE", "", context), SOTR_GOODS_SCALE, true)
 +    sotr_gw_unpack(cm:load_value("SOTR_PRICE_HIST", "", context), SOTR_PRICE_HIST, false)
 +    sotr_gw_unpack(cm:load_value("SOTR_TRADE_TAX", "", context), SOTR_TRADE_TAX, true)
++    sotr_gw_unpack(cm:load_value("SOTR_COIN", "", context), SOTR_COIN, true)
 +    local scale = tonumber(cm:load_value("SOTR_TRADE_SCALE", "", context))
 +    if scale then SOTR_TRADE_SCALE = scale end
 +    sotr_gw_unpack(cm:load_value("SOTR_SUPPLY_HIST", "", context), SOTR_SUPPLY_HIST, false)
@@ -3000,6 +3160,25 @@
 +  return c
 +end
 +
++-- Table styling (0.4.21): a plain shape from one of our own layouts (a row
++-- band, a column line, a rule), drawn behind the text. If the layouts are
++-- missing, the table is drawn without them.
++SOTR_STYLE_OK = true
++local function sotr_shape(parent, id, layout, x, y)
++  if not SOTR_STYLE_OK then return end
++  local ok, err = pcall(function()
++    parent:CreateComponent(id, "UI/new/" .. layout)
++    local c = UIComponent(parent:Find(id))
++    sotr_move(c, x, y)
++    pcall(function() c:SetStateText("") end)
++    pcall(function() c:SetInteractive(false) end)
++  end)
++  if not ok then
++    SOTR_STYLE_OK = false
++    sotr_market_log("table styling off: " .. tostring(err))
++  end
++end
++
 +-- A good's class, from the agreed demand per tier.
 +local SOTR_CLASSES = {{4, "Staples"}, {3, "Everyday goods"}, {2, "Fine goods"}, {1, "Luxuries"}, {0, "Other goods"}}
 +local function sotr_class(good)
@@ -3254,7 +3433,7 @@
 +    return
 +  end
 +  local heads = {good = "Good", made = "Made", used = "Used", exported = "Exported", imported = "Imported",
-+                 price = "Price", vsbase = "vs base", bonus = "Bonus"}
++                 price = "Price", vsbase = "vs base", bonus = "State"}
 +  local head_tips = {made = "Made by the realm's own buildings this turn.",
 +                     used = "Used by the realm's buildings and eaten by its towns this turn.",
 +                     exported = "Sold abroad to other realms this turn.",
@@ -3262,11 +3441,19 @@
 +  for _, col in ipairs(SOTR_MARKET_COLS) do
 +    sotr_plain(view, "SotR_Mkt_head_" .. col[1], heads[col[1]], x0 + col[2], y, col[3], head_tips[col[1]])
 +  end
-+  sotr_plain(view, "SotR_Mkt_head_rule", string.rep("_", 72), x0, y + 8, 600)
++  if SOTR_STYLE_OK then
++    sotr_shape(view, "SotR_Mkt_head_rule", "sotr_table_rule", x0 - 2, y + 23)
++  end
++  if not SOTR_STYLE_OK then sotr_plain(view, "SotR_Mkt_head_rule", string.rep("_", 72), x0, y + 8, 600) end
 +  y = y + 30
 +  local goods = {}
++  local shortages = {}
 +  for good, _ in pairs(SOTR_GOODS_BASE) do
-+    if (d.prod[good] or 0) ~= 0 or (d.use[good] or 0) ~= 0 then table.insert(goods, good) end
++    local penalty = SOTR_GOODS_DEFICIT[good] or SOTR_LUXURY_SHORT[good]
++    local short = penalty and sotr_goods_level(d, good) < 0
++    if short then table.insert(shortages, good) end
++    if short or (d.prod[good] or 0) ~= 0 or (d.use[good] or 0) ~= 0 or ((d.imp or {})[good] or 0) ~= 0
++       or ((d.exp or {})[good] or 0) ~= 0 then table.insert(goods, good) end
 +  end
 +  table.sort(goods, function(a, b)
 +    local ca, cb = sotr_class(a), sotr_class(b)
@@ -3276,8 +3463,8 @@
 +  local bottom = qy + qh - 36
 +  local shown, active, class = 0, {}, nil
 +  for _, good in ipairs(goods) do
-+    local level = SOTR_GOODS_BUNDLES[good] and sotr_goods_level(d, good) or 0
-+    if level > 0 then table.insert(active, {good, level}) end
++    local level = sotr_goods_level(d, good)
++    if level > 0 and SOTR_GOODS_BUNDLES[good] then table.insert(active, {good, level}) end
 +    local c = sotr_class(good)
 +    if c ~= class and y + 44 <= bottom then
 +      class = c
@@ -3288,6 +3475,10 @@
 +    end
 +    if y + 21 <= bottom then
 +      shown = shown + 1
++      if shown % 2 == 0 then sotr_shape(view, "SotR_Mkt_band_" .. good, "sotr_row_band", x0 - 2, y - 1) end
++      for k, col in ipairs(SOTR_MARKET_COLS) do
++        if k > 1 then sotr_shape(view, "SotR_Mkt_vl_" .. k .. "_" .. good, "sotr_col_line", x0 + col[2] - 5, y - 1) end
++      end
 +      local price, base = SOTR_PRICE[good] or SOTR_GOODS_BASE[good], SOTR_GOODS_BASE[good]
 +      local hist = sotr_market_history(good)
 +      local previous = hist[#hist - 1]
@@ -3299,13 +3490,13 @@
 +        imported = tostring(math.floor((d.imp or {})[good] or 0)),
 +        price = string.format("%.1f", price),
 +        vsbase = sotr_pct(price, base),
-+        bonus = level == 2 and "Great" or (level == 1 and "Yes" or (SOTR_GOODS_BUNDLES[good] and "-" or "")),
++        bonus = level == 2 and "Great" or (level == 1 and "Surplus" or (level == 0 and "Enough" or "Short")),
 +      }
 +      for _, col in ipairs(SOTR_MARKET_COLS) do
 +        local tip = nil
 +        if col[1] == "good" then tip = sotr_market_tooltip(good, d)
-+        elseif col[1] == "bonus" and SOTR_GOODS_BONUS_TEXT[good] then
-+          tip = (level > 0 and "Active: " or "Not active: ") .. SOTR_GOODS_BONUS_TEXT[good]
++        elseif col[1] == "bonus" then
++          tip = sotr_market_state_tip(good, level)
 +        end
 +        sotr_plain(view, "SotR_Mkt_" .. col[1] .. "_" .. good, cells[col[1]], x0 + (col[1] == "good" and 12 or 0) + col[2], y, col[3], tip)
 +      end
@@ -3359,12 +3550,22 @@
 +    line("Worked out at the start of your next turn.")
 +  end
 +  sy = sy + 10
++  local c = d.coin
++  local coin_tip = "Coin is struck from the gold, silver and copper the realm has (more with mints), comes in from what it sells abroad and goes out on what it buys; a tenth wears away each turn. Against the value of the realm's goods that gives a price level, compared with the world's middle realm. Twice the middle or more: high inflation, +10% building and unit costs. Half or less: high deflation, -10% commerce wealth."
++  if c then
++    local names = {inflation = "High inflation", balanced = "Balanced", deflation = "High deflation"}
++    head("Coinage: " .. (names[c.state] or "Balanced"))
++    line(string.format("Price level %.2f times the world's middle realm", c.ratio or 1), coin_tip)
++    line(string.format("Coin struck %d, trade %s%d, in circulation %d", math.floor(c.struck + 0.5), c.net >= 0 and "+" or "",
++      math.floor(c.net + 0.5), math.floor(c.stock + 0.5)), coin_tip)
++    sy = sy + 10
++  end
 +  local partners = {}
 +  for _, p in ipairs(d.partner_list or {}) do table.insert(partners, sotr_faction_title(p)) end
 +  table.sort(partners)
 +  head(string.format("Trading partners (%d)", #partners))
 +  for i, name in ipairs(partners) do
-+    if i > 12 then line(string.format("and %d more", #partners - 12), table.concat(partners, "\n")); break end
++    if i > 8 then line(string.format("and %d more", #partners - 8), table.concat(partners, "\n")); break end
 +    item(name, nil, (i - 1) % 2)
 +    if i % 2 == 0 or i == #partners then sy = sy + 23 end
 +  end
@@ -3376,6 +3577,35 @@
 +    item((SOTR_GOODS_NAMES[a[1]] or a[1]) .. (a[2] == 2 and " (great)" or ""), SOTR_GOODS_BONUS_TEXT[a[1]], (i - 1) % 2)
 +    if i % 2 == 0 or i == #active then sy = sy + 23 end
 +  end
++  sy = sy + 14
++  table.sort(shortages, function(a, b) return (SOTR_GOODS_NAMES[a] or a) < (SOTR_GOODS_NAMES[b] or b) end)
++  if sy < qy + qh - 90 then
++    head(string.format("Shortages (%d)", #shortages))
++    for i, good in ipairs(shortages) do
++      if sy > qy + qh - 50 then line("and more: hover a good's State"); break end
++      item(SOTR_GOODS_NAMES[good] or good, sotr_market_state_tip(good, -1), (i - 1) % 2)
++      if i % 2 == 0 or i == #shortages then sy = sy + 23 end
++    end
++  end
++end
++
++-- What a good's state means for the realm, for the State column's tooltip.
++function sotr_market_state_tip(good, level)
++  local lines = {}
++  if level == 2 then table.insert(lines, "Great surplus: 100 or more beyond the realm's need, after imports.")
++  elseif level == 1 then table.insert(lines, "Surplus: 20 or more beyond the realm's need, after imports.")
++  elseif level == 0 then table.insert(lines, "Enough: the realm's need is covered, after imports.")
++  else table.insert(lines, "Short: production and imports fall short of the realm's need (its buildings and towns).") end
++  if SOTR_GOODS_BONUS_TEXT[good] then
++    table.insert(lines, (level > 0 and "Bonus, active: " or "Bonus from a surplus: ") .. SOTR_GOODS_BONUS_TEXT[good])
++  end
++  if SOTR_GOODS_DEFICIT_TEXT[good] then
++    table.insert(lines, (level < 0 and "Penalty, active: " or "Penalty when short: ") .. SOTR_GOODS_DEFICIT_TEXT[good])
++  elseif SOTR_LUXURY_SHORT[good] then
++    table.insert(lines, (level < 0 and "Penalty, active: " or "Penalty when short: ")
++      .. "-1% commerce wealth for each luxury the realm lacks, at most -5% in all")
++  end
++  return table.concat(lines, "\n")
 +end
 +
 +-- Prices tab, like Rome's faction overview: a chart over time for one good,
@@ -3679,7 +3909,7 @@
  	cm:add_listener(
  		"FactionTurnStart_Global",
  		"FactionTurnStart",
-@@ -127,7 +3789,7 @@
+@@ -127,7 +4019,7 @@
  end
  
  function FactionTurnStart_Global(context)
