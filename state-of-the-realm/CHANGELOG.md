@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.22 — 13 December 2026
+
+- Fix: a new campaign started with 31 of 82 realms in high inflation (Sicily at 12 times the middle realm). Every realm's coin was set at its long-run level from the first turn, and realms with no coin at all made up the middle, so any realm that exported looked flooded with coin. The coin stock is now the coin above or below a realm's ordinary circulation: every realm starts at zero, balanced, and moves from there turn by turn. The price level is 1 + stock / ten turns of the realm's goods, which settles at 1 + (coin struck + trade balance) / goods per turn: a realm that takes in a full turn's worth of goods in coin every turn reaches high inflation; one that loses half a turn's worth reaches high deflation. Existing coin stocks are dropped (saved under a new name), so a 0.4.21 save starts balanced too.
+- Market panel: changing the trade tax now shows straight away what last turn's trade would have given at that level ("Next turn, about X to the crown"), since the tax itself only applies from the next turn. Last turn's trade is kept in the save, so the Trade section no longer goes blank after loading.
+- Market panel: the goods table moved right so its first letters clear the parchment's edge; Exported and Imported have more room.
+
 ## 0.4.21 — 12 December 2026
 
 - Deficits, as agreed on 11 December. Every good has a state for each realm, measured against the realm's own need (its buildings and towns) after imports: Short, Enough, Surplus (20 spare) or Great surplus (100 spare). A shortage costs:

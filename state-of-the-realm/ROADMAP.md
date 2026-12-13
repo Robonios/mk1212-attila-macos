@@ -56,6 +56,7 @@ v0.1, v0.2 and the first v0.3 releases have shipped. Every release is in the [Gi
 
 | Version | Date | State | What it holds |
 | --- | --- | --- | --- |
+| 0.4.22 | 13 Dec 2026 | In testing | Coinage starts balanced for every realm; trade tax preview in the panel; goods table spacing |
 | 0.4.21 | 12 Dec 2026 | In testing | Deficit penalties (need-based states for every good); coinage, inflation and deflation; row shading and column lines in the goods table |
 | 0.4.12–0.4.20 | 10–12 Dec 2026 | In testing | Market panel in MK1212's button bar; trade tax (five levels) and import cost; our market replaces the engine's trade income; Made, Used, Exported and Imported columns; eastern date groves |
 | 0.4.8–0.4.11 | 9–10 Dec 2026 | In testing | Surplus bonuses applied on load and hidden from the top bar and traits list; the market panel (Goods and Prices tabs) built from a copy of the HRE panel layout; start-up work moved to a timer, since MK1212 adds listeners after the first tick |
@@ -366,7 +367,7 @@ Inflation is separate from corruption. Corruption stays a governance leak from s
 - **Goods supply:** the market value of the goods the realm produces plus those it imports.
 - **Price level:** the ratio of the two, in three states: **high deflation** (too little coin: commerce wealth falls), **balanced** (no effect), **high inflation** (too much coin: building and unit costs rise). Five states may come later if three prove too coarse.
 - A great surplus of gold or silver then adds inflation instead of corruption.
-- Moved into v0.4 on 12 December 2026, since it rests on the market and the deficits. **Built in 0.4.21:** coin is a stock per realm, kept in the save: struck each turn from the gold, silver and copper the realm has (made plus imported, at market value; copper at half weight), 10% more per mint tier held (at most double), plus export sales, less the import bill, with a tenth wearing away each turn. The price level is (half the goods' value plus the coin) over the goods' value, compared with the world's middle realm: twice or more is high inflation (+10% building and recruitment costs), half or less is high deflation (-10% commerce wealth). Thresholds to be tuned in play.
+- Moved into v0.4 on 12 December 2026, since it rests on the market and the deficits. **Built in 0.4.21:** coin is a stock per realm, kept in the save: struck each turn from the gold, silver and copper the realm has (made plus imported, at market value; copper at half weight), 10% more per mint tier held (at most double), plus export sales, less the import bill, with a tenth wearing away each turn. Since 0.4.22 the stock is the coin above or below a realm's ordinary circulation, starting at zero; the price level is 1 + stock / ten turns of goods, compared with the world's middle realm: twice or more is high inflation (+10% building and recruitment costs), half or less is high deflation (-10% commerce wealth). Thresholds to be tuned in play.
 
 ### Dynamic prices
 
