@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.4.23 — 15 December 2026
+
+- The trade tax now shows in the top bar's projected income as soon as it is changed. The engine's projection counts its own trade income, which the script replaces each turn, so the top bar overstated income by the difference (about 1,000 a turn for Sicily). A bundle on the engine's own trade-income modifier (hidden from the top bar's icons) now brings the engine's figure to about the crown's share at the chosen tax level, estimated from last turn's trade; it is reset whenever the level changes and every turn. The script still settles the exact difference each turn. Player's realm only.
+- Each region now shows a single "Trade wealth" effect instead of several (25, 50, 100 and so on, which added up). The amount is the nearest step of a ladder from 25 to 20,000, at most about 12% off. Bundles from older saves are cleared on the first turn.
+- Shortage and trade-tax icons are hidden from the top bar every two seconds, since the game rebuilds that list from time to time and some shortage icons reappeared between turns.
+- Coinage after 10 turns of the Sicily test campaign: the world's middle realm at 1.00, 72 realms balanced, 7 in high inflation, 6 in high deflation.
+
 ## 0.4.22 — 13 December 2026
 
 - Fix: a new campaign started with 31 of 82 realms in high inflation (Sicily at 12 times the middle realm). Every realm's coin was set at its long-run level from the first turn, and realms with no coin at all made up the middle, so any realm that exported looked flooded with coin. The coin stock is now the coin above or below a realm's ordinary circulation: every realm starts at zero, balanced, and moves from there turn by turn. The price level is 1 + stock / ten turns of the realm's goods, which settles at 1 + (coin struck + trade balance) / goods per turn: a realm that takes in a full turn's worth of goods in coin every turn reaches high inflation; one that loses half a turn's worth reaches high deflation. Existing coin stocks are dropped (saved under a new name), so a 0.4.21 save starts balanced too.

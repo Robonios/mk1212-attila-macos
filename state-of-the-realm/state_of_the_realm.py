@@ -17,7 +17,7 @@ import struct
 from dataclasses import dataclass
 
 SOTR_NAME = "State of the Realm"
-SOTR_VERSION = "0.4.22"
+SOTR_VERSION = "0.4.23"
 
 
 class PatchError(RuntimeError):
@@ -1491,30 +1491,31 @@ local function sotr_region_call()
 end
 
 -- Sets an amount of trade wealth as a sum of bundles (25 to 6,400; signed).
-local function sotr_set_wealth(kind, target, old, new, apply, remove)
-  local function bits(amount)
-    local out, left = {}, math.floor(math.abs(amount) / 25 + 0.5) * 25
-    for i = #SOTR_TRADE_STEPS, 1, -1 do
-      local v = SOTR_TRADE_STEPS[i]
-      if left >= v then out[v] = true; left = left - v end
-    end
-    return out, amount < 0 and "n" or "p"
+local function sotr_wealth_step(amount)
+  local a = math.abs(amount or 0)
+  if a < 12.5 then return nil end
+  local best, err = nil, nil
+  for _, v in ipairs(SOTR_TRADE_STEPS) do
+    local e = math.abs(math.log(a / v))
+    if not err or e < err then best, err = v, e end
   end
-  local want, wsign = bits(new)
+  return "sotr_bundle_trade_wealth_%s_" .. (amount < 0 and "n" or "p") .. best
+end
+
+local function sotr_set_wealth(kind, target, old, new, apply, remove)
+  local want = sotr_wealth_step(new)
+  want = want and string.format(want, kind)
   if old == nil then
     for _, v in ipairs(SOTR_TRADE_STEPS) do
       for _, sign in ipairs({"p", "n"}) do pcall(remove, "sotr_bundle_trade_wealth_" .. kind .. "_" .. sign .. v, target) end
     end
   else
-    local have, hsign = bits(old)
-    for v, _ in pairs(have) do
-      if not want[v] or wsign ~= hsign then pcall(remove, "sotr_bundle_trade_wealth_" .. kind .. "_" .. hsign .. v, target) end
-    end
-    for v, _ in pairs(want) do
-      if have[v] and wsign == hsign then want[v] = nil end
-    end
+    local have = sotr_wealth_step(old)
+    have = have and string.format(have, kind)
+    if have == want then return end
+    if have then pcall(remove, have, target) end
   end
-  for v, _ in pairs(want) do pcall(apply, "sotr_bundle_trade_wealth_" .. kind .. "_" .. wsign .. v, target) end
+  if want then pcall(apply, want, target) end
 end
 
 -- The merchants' share goes to the regions that made the goods; the import bill
@@ -1564,6 +1565,41 @@ local function sotr_trade_wealth(faction_name, d, rate, scale)
   end
 end
 
+-- The crown's expected trade income next turn, from a turn's trade at a level.
+function sotr_trade_expect(last, level)
+  local vol = SOTR_TRADE_VOLUME[last.level] or 1
+  local sales = last.sales / vol * (SOTR_TRADE_VOLUME[level] or 1)
+  return sales * SOTR_TRADE_RATE[level] + last.bill * SOTR_TRADE_RATE[level], sales
+end
+
+-- Brings the engine's own trade income to about the crown's, so the top bar's
+-- projected income shows the trade tax (0.4.23). The player's realm only.
+SOTR_TRADE_MOD_ON = nil   -- percent applied this session (nil: not yet known)
+function sotr_trade_mod_apply(faction_name)
+  local last = SOTR_TRADE_LAST
+  local want = 0
+  if last and last.engine and last.engine > 0 then
+    local base = last.engine / (1 + (last.mod or 0) / 100)
+    if base > 0 then
+      local target = sotr_trade_expect(last, sotr_trade_level(faction_name))
+      want = math.floor((target / base - 1) * 20 + 0.5) * 5
+      want = math.max(SOTR_TRADE_MOD_MIN, math.min(SOTR_TRADE_MOD_MAX, want))
+    end
+  end
+  local function key(v) return "sotr_bundle_trade_mod_" .. (v < 0 and "n" or "p") .. math.abs(v) end
+  if SOTR_TRADE_MOD_ON == want then return end
+  if SOTR_TRADE_MOD_ON == nil then
+    for v = SOTR_TRADE_MOD_MIN, SOTR_TRADE_MOD_MAX, 5 do
+      if v ~= 0 then pcall(function() cm:remove_effect_bundle(key(v), faction_name) end) end
+    end
+  elseif SOTR_TRADE_MOD_ON ~= 0 then
+    pcall(function() cm:remove_effect_bundle(key(SOTR_TRADE_MOD_ON), faction_name) end)
+  end
+  if want ~= 0 then pcall(function() cm:apply_effect_bundle(key(want), faction_name, 0) end) end
+  SOTR_TRADE_MOD_ON = want
+  pcall(function() cm:add_time_trigger("sotr_hide_bundles", 0.2) end)
+end
+
 function sotr_trade_turn(faction_name, d)
   local level = sotr_trade_level(faction_name)
   local rate = SOTR_TRADE_RATE[level]
@@ -1579,7 +1615,11 @@ function sotr_trade_turn(faction_name, d)
   t.delta = t.crown + t.tariff - t.engine
   d.trade = t
   local okl, local_name = pcall(function() return cm:get_local_faction() end)
-  if okl and local_name == faction_name then SOTR_TRADE_LAST = t end
+  if okl and local_name == faction_name then
+    t.mod = SOTR_TRADE_MOD_ON or 0
+    SOTR_TRADE_LAST = t
+    pcall(sotr_trade_mod_apply, faction_name)
+  end
   if not SOTR_TRADE_LIVE or not SOTR_TRADE_SCALE then
     t.delta = 0; t.wealth_note = SOTR_TRADE_SCALE and "not applied (trade tax off)" or "not applied (not calibrated yet)"
     return t
@@ -2047,9 +2087,8 @@ local function sotr_market_fill_goods(panel, parchment, faction_name, d)
   local last = d.trade or SOTR_TRADE_LAST
   if last and SOTR_TRADE_VOLUME[last.level] then
     -- what last turn's trade would have given at the chosen level
-    local normal = last.sales / SOTR_TRADE_VOLUME[last.level]
-    local sales = normal * SOTR_TRADE_VOLUME[level]
-    local crown = math.floor(sales * SOTR_TRADE_RATE[level] + last.bill * SOTR_TRADE_RATE[level] + 0.5)
+    local expect, sales = sotr_trade_expect(last, level)
+    local crown = math.floor(expect + 0.5)
     line(string.format("Next turn, about %d to the crown (%d last turn); merchants about %d",
       crown, last.crown + last.tariff, math.floor(sales * (1 - SOTR_TRADE_RATE[level]) + 0.5)),
       "An estimate from last turn's trade at the chosen level, before buyers react: a lower tax also puts your goods first with buyers, so it can sell more than this.")
@@ -2294,6 +2333,7 @@ function SotR_Market_Clicked(context)
       if level and SOTR_TRADE_RATE[level] then
         SOTR_TRADE_TAX[cm:get_local_faction()] = level
         sotr_market_log("trade tax set to " .. SOTR_TRADE_NAMES[level])
+        pcall(sotr_trade_mod_apply, cm:get_local_faction())
         SOTR_MARKET_PENDING = "refresh"
         pcall(function() cm:add_time_trigger("sotr_market_redraw", 0.05) end)
       end
@@ -2361,9 +2401,14 @@ function SotR_Market_Timer(context)
     local ok2, err2 = pcall(sotr_market_button)
     if not ok2 then sotr_market_log("button failed: " .. tostring(err2)) end
     pcall(function() cm:add_time_trigger("sotr_hide_bundles", 3.0) end)
+    pcall(function() cm:add_time_trigger("sotr_hide_loop", 5.0) end)
     pcall(sotr_ui_probe)
   elseif context.string == "sotr_hide_bundles" then
     pcall(sotr_hide_bundles, "panel")
+  elseif context.string == "sotr_hide_loop" then
+    -- the game rebuilds the top bar's list from time to time (0.4.23)
+    pcall(sotr_hide_bundles, "loop")
+    pcall(function() cm:add_time_trigger("sotr_hide_loop", 2.0) end)
   elseif context.string == "sotr_market_redraw" then
     -- clicks redraw here, a moment later: destroying the component that was
     -- just clicked inside its own click event leaves the list deaf to clicks
@@ -2396,7 +2441,7 @@ function sotr_hide_bundles(why)
     seen = seen + 1
     local cx, cy = child:Position()
     table.insert(slots, {cx, cy})
-    if string.sub(id, 1, 18) == "sotr_bundle_goods_" then
+    if string.sub(id, 1, 18) == "sotr_bundle_goods_" or string.sub(id, 1, 22) == "sotr_bundle_trade_mod_" then
       if child:Visible() then child:SetVisible(false) end
       hidden = hidden + 1
     elseif child:Visible() then
@@ -3274,6 +3319,7 @@ function SotR_Goods_Load()
   local okb, bonus_text = pcall(sotr_goods_apply_bundles, local_name, d)
   if not okb then bonus_text = "surplus bonuses failed: " .. tostring(bonus_text) end
   sotr_goods_log("on load " .. local_name .. ": " .. tostring(bonus_text))
+  pcall(sotr_trade_mod_apply, local_name)
   local okr, round = pcall(function() return cm:model():turn_number() end)
   pcall(sotr_goods_ledger, local_name, d, 0, okr and round or "?", {})
 end
@@ -3289,8 +3335,8 @@ cm:register_saving_game_callback(
     cm:save_value("SOTR_COIN2", sotr_gw_pack(coin), context)
     local t = SOTR_TRADE_LAST
     if t then
-      cm:save_value("SOTR_TRADE_LAST", string.format("%d,%d,%d,%d,%d,%d,%d", t.level, t.sales, t.crown, t.merchants,
-        t.bill, t.tariff, t.engine), context)
+      cm:save_value("SOTR_TRADE_LAST", string.format("%d,%d,%d,%d,%d,%d,%d,%d", t.level, t.sales, t.crown, t.merchants,
+        t.bill, t.tariff, t.engine, t.mod or 0), context)
     end
     if SOTR_TRADE_SCALE then cm:save_value("SOTR_TRADE_SCALE", tostring(SOTR_TRADE_SCALE), context) end
     cm:save_value("SOTR_SUPPLY_HIST", sotr_gw_pack(SOTR_SUPPLY_HIST), context)
@@ -3307,9 +3353,9 @@ cm:register_loading_game_callback(
     sotr_gw_unpack(cm:load_value("SOTR_COIN2", "", context), SOTR_COIN, true)
     local last = {}
     for v in string.gmatch(cm:load_value("SOTR_TRADE_LAST", "", context) or "", "[^,]+") do table.insert(last, tonumber(v)) end
-    if #last == 7 then
+    if #last >= 7 then
       SOTR_TRADE_LAST = {level = last[1], sales = last[2], crown = last[3], merchants = last[4], bill = last[5],
-                         tariff = last[6], engine = last[7]}
+                         tariff = last[6], engine = last[7], mod = last[8] or 0}
     end
     local scale = tonumber(cm:load_value("SOTR_TRADE_SCALE", "", context))
     if scale then SOTR_TRADE_SCALE = scale end
@@ -3675,7 +3721,11 @@ DEFICIT_NAMES = {"res_cha_cloth": "Cloth", "res_att_gems": "Beeswax", "res_sotr_
 # bundles of 25 to 6,400 (binary steps), applied to the region by script; if the
 # engine has no script call for a region, the same amounts go realm-wide instead.
 TRADE_WEALTH_EFFECT = "sotr_effect_economy_gdp_trade_goods"
-TRADE_WEALTH_STEPS = (25, 50, 100, 200, 400, 800, 1600, 3200, 6400)
+# Since 0.4.23 one bundle per region, the nearest step of a ladder (at most
+# about 12% off), so a region shows a single "Trade wealth" icon. The ladder
+# keeps the old binary steps so their bundles are cleared from older saves.
+TRADE_WEALTH_STEPS = (25, 50, 75, 100, 125, 150, 200, 250, 300, 350, 400, 500, 600, 700, 800, 1000, 1200, 1400, 1600,
+                      2000, 2400, 2800, 3200, 4000, 4800, 5600, 6400, 8000, 10000, 12000, 14000, 16000, 20000)
 
 
 def _trade_wealth_bundle(kind: str, sign: str, value: int) -> str:
@@ -3704,6 +3754,35 @@ def _trade_wealth(t: _Tables):
                 LOCALISATION[f"effect_bundles_localised_description_{key}"] = text
     t.append("effect_bundles", bundles, (0,), "trade wealth")
     t.append("effect_bundles_to_effects_junctions", rows, (0, 1, 2), "trade wealth")
+
+
+# --- v0.4.23: the trade tax in the top bar's income ------------------------------
+# The engine's projected income counts its own trade income, which the script
+# replaces each turn. A bundle on the engine's trade-income modifier brings the
+# engine's figure to about the crown's (from last turn's trade at the chosen tax
+# level), so the top bar shows the change as soon as the tax level is changed;
+# the script still settles the exact difference each turn.
+TRADE_MOD_EFFECT = "att_effect_economy_trade_tariff_mod"
+TRADE_MOD_STEPS = tuple(v for v in range(-90, 305, 5) if v != 0)
+
+
+def _trade_mod_bundle(value: int) -> str:
+    return f"sotr_bundle_trade_mod_{'n' if value < 0 else 'p'}{abs(value)}"
+
+
+def _trade_mod(t: _Tables):
+    if TRADE_MOD_EFFECT not in {r[0] for r in t.get("effects")}:
+        raise PatchError(f"{SOTR_NAME} {SOTR_VERSION}: effect {TRADE_MOD_EFFECT} no longer exists in MK1212")
+    bundles, rows = [], []
+    for value in TRADE_MOD_STEPS:
+        key = _trade_mod_bundle(value)
+        title, text = "Trade tax", "The crown's trade income at the chosen trade tax."
+        bundles.append([key, text, title, "wealth_positive.png" if value > 0 else "wealth_negative.png", "faction"])
+        rows.append([key, TRADE_MOD_EFFECT, F_FACTION, float(value), "start_turn_completed"])
+        LOCALISATION[f"effect_bundles_localised_title_{key}"] = title
+        LOCALISATION[f"effect_bundles_localised_description_{key}"] = text
+    t.append("effect_bundles", bundles, (0,), "trade tax in the top bar")
+    t.append("effect_bundles_to_effects_junctions", rows, (0, 1, 2), "trade tax in the top bar")
 
 
 def _goods_effects(t: _Tables):
@@ -3896,6 +3975,7 @@ def _goods_data(t: _Tables):
            + f"SOTR_COIN_HIGH, SOTR_COIN_LOW = {COIN_HIGH}, {COIN_LOW}\n"
            + f"SOTR_SURPLUS_SMALL, SOTR_SURPLUS_LARGE = {SURPLUS_SMALL}, {SURPLUS_LARGE}\n"
            + "SOTR_TRADE_STEPS = {" + ", ".join(str(v) for v in TRADE_WEALTH_STEPS) + "}\n"
+           + f"SOTR_TRADE_MOD_MIN, SOTR_TRADE_MOD_MAX = {min(TRADE_MOD_STEPS)}, {max(TRADE_MOD_STEPS)}\n"
            + f"SOTR_PRICE_FLOOR, SOTR_PRICE_CEILING, SOTR_PRICE_STEP = {PRICE_FLOOR}, {PRICE_CEILING}, {PRICE_STEP}\n")
     GOODS_LUA_DATA = lua.encode()
     GOODS_SUMMARY.update(produce=len(prod), use=len(use), tiers=len(tier), goods=len(base))
@@ -4107,6 +4187,7 @@ def pack_changes(relative_paths: set[str], read, extra_file=None):
     _goods_effects(t)
     _goods_deficits(t)
     _trade_wealth(t)
+    _trade_mod(t)
     _goods_data(t)
     edits = t.edits() + layout_edits
     for path, changes in LOC_OVERRIDES.items():

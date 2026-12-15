@@ -56,7 +56,8 @@ v0.1, v0.2 and the first v0.3 releases have shipped. Every release is in the [Gi
 
 | Version | Date | State | What it holds |
 | --- | --- | --- | --- |
-| 0.4.22 | 13 Dec 2026 | In testing | Coinage starts balanced for every realm; trade tax preview in the panel; goods table spacing |
+| 0.4.23 | 15 Dec 2026 | In testing | Trade tax shown in the top bar's income; one trade-wealth effect per region; shortage icons kept hidden |
+| 0.4.22 | 13 Dec 2026 | Tested | Coinage starts balanced for every realm; trade tax preview in the panel; goods table spacing |
 | 0.4.21 | 12 Dec 2026 | In testing | Deficit penalties (need-based states for every good); coinage, inflation and deflation; row shading and column lines in the goods table |
 | 0.4.12–0.4.20 | 10–12 Dec 2026 | In testing | Market panel in MK1212's button bar; trade tax (five levels) and import cost; our market replaces the engine's trade income; Made, Used, Exported and Imported columns; eastern date groves |
 | 0.4.8–0.4.11 | 9–10 Dec 2026 | In testing | Surplus bonuses applied on load and hidden from the top bar and traits list; the market panel (Goods and Prices tabs) built from a copy of the HRE panel layout; start-up work moved to a timer, since MK1212 adds listeners after the first tick |
