@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.5.2 — 15 December 2026
+
+- Fix: realms got their starting slaves only on turn 2. They are now given on the first load of a campaign (or of an older save), before the first turn.
+- Replenishing slave soldiers takes slaves: each time MK1212 checks an army's replenishment, the men a ghulam or mamluk unit has regained since the last check are taken from the realm's slaves (at MK1212's manpower scale, the region the army stands in first). An army cannot replenish while the realm lacks the slaves to bring its slave units back to full strength, using MK1212's own "no replenishment" effect. Player only, as with MK1212's manpower.
+- Slave markets show "Slaves: +N a turn, spread over the realm's regions" in their building tooltip, and tier III and IV sugar plantations show their slave rate.
+- Still to test in play: internal supply lines (0.4.24), which need a siege, raid or blockade on your land.
+
 ## 0.5.1 — 15 December 2026
 
 - Slave soldiers, completing v0.5. The 40 ghulam and mamluk units in MK1212's rosters (Abbasid, Ayyubid, Ghurid, Khwarazmian, Persian and Rum; not mercenaries) are recruited from the realm's slaves instead of MK1212's classes. As with MK1212's own manpower, this binds the player only.

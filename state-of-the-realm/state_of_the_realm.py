@@ -17,7 +17,7 @@ import struct
 from dataclasses import dataclass
 
 SOTR_NAME = "State of the Realm"
-SOTR_VERSION = "0.5.1"
+SOTR_VERSION = "0.5.2"
 
 
 class PatchError(RuntimeError):
@@ -3412,6 +3412,103 @@ local function sotr_slaves_effects(region_name)
   SOTR_SLAVES_SHARE_ON[region_name] = band
 end
 
+-- A realm starts with ten turns of what its slave markets bring (on the first
+-- turn, or the first load of an older save).
+function sotr_slaves_seed(faction, inflow)
+  local fname = faction:name()
+  if SOTR_SLAVES_SEEDED[fname] then return end
+  SOTR_SLAVES_SEEDED[fname] = 1
+  local regions = faction:region_list()
+  local n = regions:num_items()
+  if n == 0 then return end
+  if inflow == nil then
+    inflow = 0
+    for i = 0, n - 1 do
+      pcall(function()
+        local b = regions:item_at(i):garrison_residence():buildings()
+        for j = 0, b:num_items() - 1 do
+          local tier = tonumber(string.match(b:item_at(j):name(), "_civic_%a+_slaves_(%d)$") or "")
+          if tier then inflow = inflow + tier * SOTR_SLAVE_MARKET_INFLOW end
+        end
+      end)
+    end
+  end
+  local have = 0
+  for i = 0, n - 1 do have = have + (SOTR_SLAVES[regions:item_at(i):name()] or 0) end
+  if have == 0 and inflow > 0 then
+    for i = 0, n - 1 do SOTR_SLAVES[regions:item_at(i):name()] = 10 * inflow / n end
+  end
+end
+
+function sotr_slaves_seed_all()
+  local list = cm:model():world():faction_list()
+  local seeded = 0
+  for i = 0, list:num_items() - 1 do
+    local f = list:item_at(i)
+    local ok = pcall(function()
+      if f:region_list():num_items() > 0 and not SOTR_SLAVES_SEEDED[f:name()] then sotr_slaves_seed(f); seeded = seeded + 1 end
+    end)
+  end
+  if seeded > 0 then sotr_goods_log(string.format("slaves: starting slaves given to %d realms", seeded)) end
+end
+
+-- Replenishing slave soldiers takes slaves too (0.5.2): each time MK1212 checks
+-- an army's replenishment, the men a slave unit has regained since the last
+-- check are taken from the realm's slaves (at MK1212's manpower scale), and the
+-- army cannot replenish while the realm lacks the slaves to bring its slave
+-- units back to full strength.
+SOTR_SLAVE_UNIT_STRENGTH = {}   -- unit id -> strength % at the last check (not saved)
+
+local function sotr_slaves_take(faction, region_name, amount)
+  local left = amount
+  if region_name and SOTR_SLAVES[region_name] then
+    local take = math.min(left, SOTR_SLAVES[region_name])
+    SOTR_SLAVES[region_name] = SOTR_SLAVES[region_name] - take
+    left = left - take
+  end
+  local regions = faction:region_list()
+  for i = 0, regions:num_items() - 1 do
+    if left <= 0 then break end
+    local r = regions:item_at(i):name()
+    local take = math.min(left, SOTR_SLAVES[r] or 0)
+    if take > 0 then SOTR_SLAVES[r] = SOTR_SLAVES[r] - take; left = left - take end
+  end
+  return amount - left
+end
+
+function sotr_slave_replenishment(character)
+  if not character:faction():is_human() or not character:has_military_force() then return end
+  local force = character:military_force():unit_list()
+  local cqi = tostring(character:cqi())
+  local okr, region_name = pcall(function() return character:region():name() end)
+  local regained, missing = 0, 0
+  for i = 1, force:num_items() - 1 do
+    local unit = force:item_at(i)
+    local key = unit:unit_key()
+    local cost = SOTR_SLAVE_UNITS[key]
+    if cost then
+      local okid, uid = pcall(function() return unit:command_queue_index() end)
+      local id = okid and uid and ("u" .. tostring(uid)) or (cqi .. "_" .. i .. "_" .. key)
+      local pct = unit:percentage_proportion_of_full_strength()
+      local before = SOTR_SLAVE_UNIT_STRENGTH[id]
+      if before and pct > before then regained = regained + cost * (pct - before) / 100 end
+      SOTR_SLAVE_UNIT_STRENGTH[id] = pct
+      missing = missing + cost * (100 - pct) / 100
+    end
+  end
+  if regained >= 1 then
+    local took = sotr_slaves_take(character:faction(), okr and region_name or nil, math.floor(regained + 0.5))
+    if SOTR_SLAVES_REPLENISH_LOGGED < 20 then
+      SOTR_SLAVES_REPLENISH_LOGGED = SOTR_SLAVES_REPLENISH_LOGGED + 1
+      sotr_goods_log(string.format("slaves: %d taken to replenish slave soldiers", took))
+    end
+  end
+  if missing >= 1 and sotr_slaves_realm(character:faction()) < missing then
+    pcall(function() cm:apply_effect_bundle_to_characters_force("mk_bundle_population_no_replenishment", character:cqi(), 0, true) end)
+  end
+end
+SOTR_SLAVES_REPLENISH_LOGGED = 0
+
 function sotr_slaves_turn(faction, d)
   local regions = faction:region_list()
   local n = regions:num_items()
@@ -3438,15 +3535,7 @@ function sotr_slaves_turn(faction, d)
   end
   local each = (inflow + traded) / n
   local fname = faction:name()
-  if not SOTR_SLAVES_SEEDED[fname] then
-    -- a realm starts with ten turns of what its slave markets bring
-    SOTR_SLAVES_SEEDED[fname] = 1
-    local have = 0
-    for i = 0, n - 1 do have = have + (SOTR_SLAVES[regions:item_at(i):name()] or 0) end
-    if have == 0 and inflow > 0 then
-      for i = 0, n - 1 do SOTR_SLAVES[regions:item_at(i):name()] = 10 * inflow / n end
-    end
-  end
+  sotr_slaves_seed(faction, inflow)
   local total = 0
   for i = 0, n - 1 do
     local rname = regions:item_at(i):name()
@@ -3608,8 +3697,16 @@ function sotr_slaves_hook()
     end
   end
   local units = sotr_slave_units_take()
+  if type(CheckArmyReplenishment) == "function" then
+    local orig = CheckArmyReplenishment
+    CheckArmyReplenishment = function(character)
+      orig(character)
+      pcall(sotr_slave_replenishment, character)
+    end
+  end
+  pcall(sotr_slaves_seed_all)
   pcall(function() sotr_slave_units_gate(cm:get_local_faction()) end)
-  sotr_goods_log(string.format("slaves: hooked into MK1212's population totals, tooltip and occupation handlers; %d slave-soldier units recruited from slaves", units))
+  sotr_goods_log(string.format("slaves: hooked into MK1212's population totals, tooltip, occupation handlers and replenishment; %d slave-soldier units recruited from slaves", units))
 end
 
 function SotR_Goods_Turn(faction)
@@ -4198,7 +4295,33 @@ def _slave_bundle(n: int) -> str:
     return f"sotr_bundle_slaves_share_{n}"
 
 
+SLAVE_INFLOW_EFFECT = "sotr_effect_slaves_inflow"
+SLAVE_SUGAR_EFFECT = "sotr_effect_slaves_sugar_{}"
+
+
+def _slaves_display(t: _Tables):
+    """Building tooltips say what slave markets and sugar plantations do for slaves (display only)."""
+    levels = [r[0] for r in t.get("building_levels")]
+    rows = []
+    for key in levels:
+        m = re.search(r"_civic_[a-z]+_slaves_(\d)$", key)
+        if m:
+            rows.append([key, SLAVE_INFLOW_EFFECT, "building_to_building_own", float(int(m.group(1)) * SLAVE_MARKET_INFLOW), 0.0, 0.0])
+        m = re.search(r"resources_sugar_(\d)", key)
+        if m and int(m.group(1)) in SLAVE_SUGAR:
+            rows.append([key, SLAVE_SUGAR_EFFECT.format(m.group(1)), "building_to_building_own", 1.0, 0.0, 0.0])
+    effects = [[SLAVE_INFLOW_EFFECT, "resource_positive.png", 1, "resource_negative.png"]]
+    LOCALISATION[f"effects_description_{SLAVE_INFLOW_EFFECT}"] = "Slaves: +%n a turn, spread over the realm's regions"
+    for tier, rate in SLAVE_SUGAR.items():
+        effects.append([SLAVE_SUGAR_EFFECT.format(tier), "resource_positive.png", 1, "resource_negative.png"])
+        LOCALISATION[f"effects_description_{SLAVE_SUGAR_EFFECT.format(tier)}"] = (
+            f"Slaves in this region: +{rate * 100:.2f}% a turn (against a decline of {SLAVE_DECAY * 100:.2f}%)")
+    t.append("effects", effects, label="slave display effects")
+    t.append("building_effects_junction", rows, (0, 1, 2), "slave markets and sugar plantations show their slaves")
+
+
 def _slaves(t: _Tables):
+    _slaves_display(t)
     known = {r[0] for r in t.get("effects")}
     for effect in (SLAVE_WEALTH_EFFECT, "att_effect_public_order_base"):
         if effect not in known:

@@ -56,9 +56,10 @@ v0.1, v0.2 and the first v0.3 releases have shipped. Every release is in the [Gi
 
 | Version | Date | State | What it holds |
 | --- | --- | --- | --- |
-| 0.5.1 | 15 Dec 2026 | In testing | Slave soldiers: ghulams and mamluks recruited from the realm's slaves |
+| 0.5.2 | 15 Dec 2026 | In testing | Starting slaves on the first turn; replenishing slave soldiers takes slaves; slave markets show their output |
+| 0.5.1 | 15 Dec 2026 | Tested | Slave soldiers: ghulams and mamluks recruited from the realm's slaves |
 | 0.5.0 | 15 Dec 2026 | In testing | Slaves as a sixth population class: slave markets, trade, decay, share-based effects |
-| 0.4.24 | 15 Dec 2026 | In testing | Internal supply lines: sieges, raids and blockades cut a province's goods from the realm |
+| 0.4.24 | 15 Dec 2026 | Not yet tested in play | Internal supply lines: sieges, raids and blockades cut a province's goods from the realm |
 | 0.4.23 | 15 Dec 2026 | In testing | Trade tax shown in the top bar's income; one trade-wealth effect per region; shortage icons kept hidden |
 | 0.4.22 | 13 Dec 2026 | Tested | Coinage starts balanced for every realm; trade tax preview in the panel; goods table spacing |
 | 0.4.21 | 12 Dec 2026 | In testing | Deficit penalties (need-based states for every good); coinage, inflation and deflation; row shading and column lines in the goods table |
