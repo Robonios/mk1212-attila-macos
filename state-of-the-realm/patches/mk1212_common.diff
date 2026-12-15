@@ -1,6 +1,6 @@
 --- a/campaigns/main_attila/common/mk1212_common.lua
 +++ b/campaigns/main_attila/common/mk1212_common.lua
-@@ -25,14 +25,4256 @@
+@@ -25,14 +25,4371 @@
  local __PENDING_IMMORTALITY_CLEAR = {}
  
  local function __clear_temp_immortality(cqi)
@@ -2959,6 +2959,16 @@
 +    traded = (((d.imp or {})["res_att_slaves"] or 0) - ((d.exp or {})["res_att_slaves"] or 0)) * SOTR_SLAVES_PER_GOOD
 +  end
 +  local each = (inflow + traded) / n
++  local fname = faction:name()
++  if not SOTR_SLAVES_SEEDED[fname] then
++    -- a realm starts with ten turns of what its slave markets bring
++    SOTR_SLAVES_SEEDED[fname] = 1
++    local have = 0
++    for i = 0, n - 1 do have = have + (SOTR_SLAVES[regions:item_at(i):name()] or 0) end
++    if have == 0 and inflow > 0 then
++      for i = 0, n - 1 do SOTR_SLAVES[regions:item_at(i):name()] = 10 * inflow / n end
++    end
++  end
 +  local total = 0
 +  for i = 0, n - 1 do
 +    local rname = regions:item_at(i):name()
@@ -2970,8 +2980,94 @@
 +    pcall(sotr_slaves_effects, rname)
 +  end
 +  SOTR_SLAVES_LAST[faction:name()] = {inflow = inflow, markets = markets, traded = traded, total = math.floor(total)}
++  local okh, human = pcall(function() return faction:is_human() end)
++  if okh and human then
++    local _, opened, closed = pcall(sotr_slave_units_gate, fname)
++    SOTR_SLAVES_LAST[fname].units_open, SOTR_SLAVES_LAST[fname].units_closed = opened, closed
++  end
 +  pcall(function() Update_Faction_Total_Population(faction) end)
 +  return SOTR_SLAVES_LAST[faction:name()]
++end
++
++-- Slave soldiers (0.5.1): ghulams and mamluks are recruited from the realm's
++-- slaves, not from MK1212's classes. Like MK1212's manpower, this binds the
++-- player only. A unit can be recruited while the realm holds at least its
++-- manpower cost in slaves; recruiting takes that many, from the region it is
++-- raised in first.
++SOTR_SLAVE_UNITS = {}            -- unit -> slaves it costs (filled from MK1212's unit table)
++SOTR_SLAVE_UNIT_PATTERNS = {"mamluk", "ghulam", "bahriyya", "jamdariyya"}
++SOTR_SLAVE_UNITS_OPEN = {}       -- unit -> true/false as last set for the player (not saved)
++SOTR_SLAVES_SEEDED = SOTR_SLAVES_SEEDED or {}   -- faction -> 1 once given its starting slaves (saved)
++
++function sotr_slave_units_take()
++  if type(POPULATION_UNITS_TO_POPULATION) ~= "table" then return 0 end
++  local n = 0
++  for key, row in pairs(POPULATION_UNITS_TO_POPULATION) do
++    if type(row) == "table" and not string.find(key, "merc") then
++      for _, pat in ipairs(SOTR_SLAVE_UNIT_PATTERNS) do
++        if string.find(key, pat) then
++          SOTR_SLAVE_UNITS[key] = tonumber(row[1]) or 80
++          n = n + 1
++          break
++        end
++      end
++    end
++  end
++  for key, _ in pairs(SOTR_SLAVE_UNITS) do POPULATION_UNITS_TO_POPULATION[key] = nil end
++  return n
++end
++
++function sotr_slaves_realm(faction)
++  local total = 0
++  local regions = faction:region_list()
++  for i = 0, regions:num_items() - 1 do total = total + (SOTR_SLAVES[regions:item_at(i):name()] or 0) end
++  return total
++end
++
++function sotr_slave_units_gate(faction_name)
++  local okf, faction = pcall(function() return cm:model():world():faction_by_key(faction_name) end)
++  if not okf or not faction then return end
++  local total = sotr_slaves_realm(faction)
++  local opened, closed = 0, 0
++  for key, cost in pairs(SOTR_SLAVE_UNITS) do
++    local open = total >= cost
++    if SOTR_SLAVE_UNITS_OPEN[key] ~= open then
++      if open then
++        pcall(function() cm:remove_event_restricted_unit_record_for_faction(key, faction_name) end)
++      else
++        pcall(function() cm:add_event_restricted_unit_record_for_faction(key, faction_name) end)
++      end
++      SOTR_SLAVE_UNITS_OPEN[key] = open
++    end
++    if open then opened = opened + 1 else closed = closed + 1 end
++  end
++  return opened, closed, total
++end
++
++function sotr_slave_unit_trained(unit)
++  local key = unit:unit_key()
++  local cost = SOTR_SLAVE_UNITS[key]
++  if not cost then return end
++  local faction = unit:faction()
++  if not faction:is_human() then return end
++  local left = cost
++  pcall(function()
++    local r = unit:force_commander():region():name()
++    if SOTR_SLAVES[r] then
++      local take = math.min(left, SOTR_SLAVES[r])
++      SOTR_SLAVES[r] = SOTR_SLAVES[r] - take
++      left = left - take
++    end
++  end)
++  local regions = faction:region_list()
++  for i = 0, regions:num_items() - 1 do
++    if left <= 0 then break end
++    local r = regions:item_at(i):name()
++    local take = math.min(left, SOTR_SLAVES[r] or 0)
++    if take > 0 then SOTR_SLAVES[r] = SOTR_SLAVES[r] - take; left = left - take end
++  end
++  sotr_goods_log(string.format("slaves: %s recruited for %d slaves", key, cost - left))
++  pcall(sotr_slave_units_gate, faction:name())
 +end
 +
 +-- MK1212's totals and its region tooltip count slaves too; its occupy, sack
@@ -3033,7 +3129,9 @@
 +      end
 +    end
 +  end
-+  sotr_goods_log("slaves: hooked into MK1212's population totals, tooltip and occupation handlers")
++  local units = sotr_slave_units_take()
++  pcall(function() sotr_slave_units_gate(cm:get_local_faction()) end)
++  sotr_goods_log(string.format("slaves: hooked into MK1212's population totals, tooltip and occupation handlers; %d slave-soldier units recruited from slaves", units))
 +end
 +
 +function SotR_Goods_Turn(faction)
@@ -3087,8 +3185,9 @@
 +      tostring(round), faction_name, pay, count, changed, failed, first_error and (": " .. tostring(first_error)) or ""))
 +    sotr_goods_log(tostring(bonus_text))
 +    if oks and type(slaves_info) == "table" then
-+      sotr_goods_log(string.format("slaves: %d in the realm; %d slave markets bring %d a turn; trade %+d", slaves_info.total,
-+        slaves_info.markets, slaves_info.inflow, math.floor(slaves_info.traded)))
++      sotr_goods_log(string.format("slaves: %d in the realm; %d slave markets bring %d a turn; trade %+d; slave-soldier units open %s, closed %s",
++        slaves_info.total, slaves_info.markets, slaves_info.inflow, math.floor(slaves_info.traded),
++        tostring(slaves_info.units_open), tostring(slaves_info.units_closed)))
 +    end
 +    local cut_lines = {}
 +    for r, c in pairs(d.cut or {}) do
@@ -3144,6 +3243,7 @@
 +    local slaves = {}
 +    for k, v in pairs(SOTR_SLAVES) do if v >= 1 then slaves[k] = math.floor(v + 0.5) end end
 +    cm:save_value("SOTR_SLAVES", sotr_gw_pack(slaves), context)
++    cm:save_value("SOTR_SLAVES_SEEDED", sotr_gw_pack(SOTR_SLAVES_SEEDED), context)
 +    local t = SOTR_TRADE_LAST
 +    if t then
 +      cm:save_value("SOTR_TRADE_LAST", string.format("%d,%d,%d,%d,%d,%d,%d,%d", t.level, t.sales, t.crown, t.merchants,
@@ -3163,6 +3263,7 @@
 +    sotr_gw_unpack(cm:load_value("SOTR_TRADE_TAX", "", context), SOTR_TRADE_TAX, true)
 +    sotr_gw_unpack(cm:load_value("SOTR_COIN2", "", context), SOTR_COIN, true)
 +    sotr_gw_unpack(cm:load_value("SOTR_SLAVES", "", context), SOTR_SLAVES, true)
++    sotr_gw_unpack(cm:load_value("SOTR_SLAVES_SEEDED", "", context), SOTR_SLAVES_SEEDED, true)
 +    local last = {}
 +    for v in string.gmatch(cm:load_value("SOTR_TRADE_LAST", "", context) or "", "[^,]+") do table.insert(last, tonumber(v)) end
 +    if #last >= 7 then
@@ -4148,7 +4249,21 @@
 +    {"ComponentMouseOn", function(context)
 +      if context.string == "SotR_Market_Button" then
 +        pcall(function() UIComponent(context.component):SetTooltipText(SOTR_MARKET_TIP) end)
++      elseif string.find(context.string, "_recruitable") then
++        local unit = string.gsub(context.string, "_recruitable", "")
++        local cost = SOTR_SLAVE_UNITS and SOTR_SLAVE_UNITS[unit]
++        if cost then
++          pcall(function()
++            local c = UIComponent(context.component)
++            local old = string.gsub(c:GetTooltipText(), "\n\nRecruited from slaves:.*$", "")
++            local have = sotr_slaves_realm(cm:model():world():faction_by_key(cm:get_local_faction()))
++            c:SetTooltipText(old .. string.format("\n\nRecruited from slaves: costs %d; the realm has %d.", cost, math.floor(have)))
++          end)
++        end
 +      end
++    end},
++    {"UnitTrained", function(context)
++      pcall(sotr_slave_unit_trained, context:unit())
 +    end},
 +  }
 +  for _, e in ipairs(events) do
@@ -4259,7 +4374,7 @@
  	cm:add_listener(
  		"FactionTurnStart_Global",
  		"FactionTurnStart",
-@@ -127,7 +4369,7 @@
+@@ -127,7 +4484,7 @@
  end
  
  function FactionTurnStart_Global(context)

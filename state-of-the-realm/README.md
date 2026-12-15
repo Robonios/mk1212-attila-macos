@@ -8,7 +8,7 @@ It is built and tested on the Feral macOS port of ATTILA, but nothing in it is m
 
 ## Status
 
-**v0.5.0 — trade goods, building variety, great works, the goods model and slaves.** Builds on v0.1.
+**v0.5.1 — trade goods, building variety, great works, the goods model and slaves.** Builds on v0.1.
 
 | Change | Effect in game |
 | --- | --- |

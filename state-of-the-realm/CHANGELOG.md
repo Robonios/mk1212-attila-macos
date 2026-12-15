@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.5.1 — 15 December 2026
+
+- Slave soldiers, completing v0.5. The 40 ghulam and mamluk units in MK1212's rosters (Abbasid, Ayyubid, Ghurid, Khwarazmian, Persian and Rum; not mercenaries) are recruited from the realm's slaves instead of MK1212's classes. As with MK1212's own manpower, this binds the player only.
+  - A unit can be recruited while the realm holds at least its manpower cost in slaves (70 to 160, MK1212's own figures); recruiting takes that many, from the region it is raised in first, then from the rest of the realm. Below that, the unit is unavailable until the slaves are there.
+  - The recruitment card's tooltip shows the cost in slaves and what the realm has.
+  - Every realm starts with ten turns of what its slave markets bring, so realms with slave markets can field slave soldiers from the start. Realms without them must buy slaves or build markets first.
+  - These units no longer draw on MK1212's burgher manpower, and their replenishment no longer depends on it.
+
 ## 0.5.0 — 15 December 2026
 
 - Slaves as a population class, the first part of v0.5. MK1212's five classes live in fixed five-slot tables (a building's sixth slot is its population cap), so slaves are kept beside them, per region, in the save, and added to every total MK1212 reports: the region's population (and so its size bundles, density and squalor), the realm's total, and the region's population tooltip ("Total population: N (slaves S, x%)").

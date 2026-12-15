@@ -56,6 +56,7 @@ v0.1, v0.2 and the first v0.3 releases have shipped. Every release is in the [Gi
 
 | Version | Date | State | What it holds |
 | --- | --- | --- | --- |
+| 0.5.1 | 15 Dec 2026 | In testing | Slave soldiers: ghulams and mamluks recruited from the realm's slaves |
 | 0.5.0 | 15 Dec 2026 | In testing | Slaves as a sixth population class: slave markets, trade, decay, share-based effects |
 | 0.4.24 | 15 Dec 2026 | In testing | Internal supply lines: sieges, raids and blockades cut a province's goods from the realm |
 | 0.4.23 | 15 Dec 2026 | In testing | Trade tax shown in the top bar's income; one trade-wealth effect per region; shortage icons kept hidden |
@@ -82,7 +83,7 @@ v0.1, v0.2 and the first v0.3 releases have shipped. Every release is in the [Gi
 | 0.2.0 to 0.2.4 | 4 to 5 Dec 2026 | Shipped | Gold, wool, horses, silver mining, the mint; beeswax, wool and horse requirements |
 | 0.1.0 | 4 Dec 2026 | Shipped | Eight fixes to MK1212's campaign scripts |
 
-Next, in order: recruitment from slaves (the rest of v0.5), then v0.6, population and settlement tiers. v0.4 is complete; slaves as a class shipped in 0.5.0. Every release is checked against the current MK1212 Workshop packs; the last check was the update of 5 December 2026.
+Next, in order: v0.6, population and settlement tiers (population drives growth, settlement tiers 5 and 6, population loss after a sack, town wealth). v0.4 and v0.5 are complete. Every release is checked against the current MK1212 Workshop packs; the last check was the update of 5 December 2026.
 
 ## v0.1 — Upstream fixes
 
@@ -409,7 +410,7 @@ Slaves become a sixth population class alongside nobility, burghers, peasantry, 
 - **Recruitment:** some units (Ghurid slave soldiers, Mamluks) recruit only from slaves, using MK1212's existing unit-to-class table.
 - **Export coupling:** selling slaves earns money now but leaves a small population, forfeiting farm wealth and recruits.
 
-**Built in 0.5.0:** slaves kept beside MK1212's five classes (whose tables have a fixed five slots), counted in every population total; slave markets 100 a turn per tier (MK1212 has three tiers), pooled and spread evenly; the slaves good moves 10 people per unit; decay and sugar plantations as above; share bands at 5%, 10%, 20% and 35% (+5% to +20% farm and herding wealth, -2 public order at 35%). Recruitment from slaves is next.
+**Built in 0.5.0:** slaves kept beside MK1212's five classes (whose tables have a fixed five slots), counted in every population total; slave markets 100 a turn per tier (MK1212 has three tiers), pooled and spread evenly; the slaves good moves 10 people per unit; decay and sugar plantations as above; share bands at 5%, 10%, 20% and 35% (+5% to +20% farm and herding wealth, -2 public order at 35%). **Built in 0.5.1:** the 40 ghulam and mamluk units are recruited from the realm's slaves (player only, as MK1212's manpower), at MK1212's own manpower cost; available while the realm holds that many; every realm starts with ten turns of its slave markets' output.
 
 **AI manpower, considered and left as is:** MK1212 makes only the player pay recruitment manpower, deliberately, to slow the player's steamroll. The AI's rosters already stay varied through money limits, so slave-gated units follow the same rule.
 
