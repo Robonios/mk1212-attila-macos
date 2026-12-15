@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.4.24 — 15 December 2026
+
+- Internal supply lines, the last item of v0.4. A province's goods reach the realm only while its link holds: while its settlement is under siege, while an enemy army raids in the region, or while its port is blockaded, the province's production is lost to the realm (and so to its surpluses, exports and coinage) until the link is restored. Its own need still counts. Every faction is affected, AI included.
+  - Sieges use the check MK1212's own scripts use. Raids are read from each army's stance; port blockades only where the game tells scripts so. On the first turn the goods log records which of these checks the game supports ("supply lines probe").
+  - The market panel shows a "Supply lines" section while any link is cut, naming the province, the reason and the goods lost; the goods log does the same each turn.
+  - The engine's own resource requirements for buildings are not affected until the province is lost, and no route is drawn on the map.
+
 ## 0.4.23 — 15 December 2026
 
 - The trade tax now shows in the top bar's projected income as soon as it is changed. The engine's projection counts its own trade income, which the script replaces each turn, so the top bar overstated income by the difference (about 1,000 a turn for Sicily). A bundle on the engine's own trade-income modifier (hidden from the top bar's icons) now brings the engine's figure to about the crown's share at the chosen tax level, estimated from last turn's trade; it is reset whenever the level changes and every turn. The script still settles the exact difference each turn. Player's realm only.

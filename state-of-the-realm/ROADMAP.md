@@ -56,6 +56,7 @@ v0.1, v0.2 and the first v0.3 releases have shipped. Every release is in the [Gi
 
 | Version | Date | State | What it holds |
 | --- | --- | --- | --- |
+| 0.4.24 | 15 Dec 2026 | In testing | Internal supply lines: sieges, raids and blockades cut a province's goods from the realm |
 | 0.4.23 | 15 Dec 2026 | In testing | Trade tax shown in the top bar's income; one trade-wealth effect per region; shortage icons kept hidden |
 | 0.4.22 | 13 Dec 2026 | Tested | Coinage starts balanced for every realm; trade tax preview in the panel; goods table spacing |
 | 0.4.21 | 12 Dec 2026 | In testing | Deficit penalties (need-based states for every good); coinage, inflation and deflation; row shading and column lines in the goods table |
@@ -80,7 +81,7 @@ v0.1, v0.2 and the first v0.3 releases have shipped. Every release is in the [Gi
 | 0.2.0 to 0.2.4 | 4 to 5 Dec 2026 | Shipped | Gold, wool, horses, silver mining, the mint; beeswax, wool and horse requirements |
 | 0.1.0 | 4 Dec 2026 | Shipped | Eight fixes to MK1212's campaign scripts |
 
-Next, in order: internal supply lines (the last of v0.4), then v0.5, slavery as a population class. Deficits and coinage shipped in 0.4.21; the market panel, trade tax, import cost and our market in place of the engine's trade income in 0.4.12 to 0.4.20. Every release is checked against the current MK1212 Workshop packs; the last check was the update of 5 December 2026.
+Next, in order: v0.5, slavery as a population class. v0.4 is complete: deficits and coinage shipped in 0.4.21, internal supply lines in 0.4.24; the market panel, trade tax, import cost and our market in place of the engine's trade income in 0.4.12 to 0.4.23. Every release is checked against the current MK1212 Workshop packs; the last check was the update of 5 December 2026.
 
 ## v0.1 — Upstream fixes
 
@@ -387,6 +388,8 @@ Today, a good produced in an overseas province counts for the whole empire with 
 In the goods model, every producing province is linked to the capital. The link is cut while the province is besieged, its port blockaded, or an enemy army raids on the way, and the good's global effect is lost until the link is restored. Losing a province's goods begins with the siege, not the capture.
 
 **Feasibility:** the effect side is open, since the goods model owns those effects. Two limits: the engine's own resource requirements for buildings stay met until the province is actually lost, and no visible route can be drawn on the map.
+
+**Built in 0.4.24:** sieges, raids (from the army's stance) and port blockades (where the game reports them) cut a province's production from the realm; the market panel names the province, the reason and the goods lost. Overseas provinces are not yet treated differently from others.
 
 ## v0.5 — Slavery as a population class
 

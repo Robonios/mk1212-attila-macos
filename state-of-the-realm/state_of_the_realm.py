@@ -17,7 +17,7 @@ import struct
 from dataclasses import dataclass
 
 SOTR_NAME = "State of the Realm"
-SOTR_VERSION = "0.4.23"
+SOTR_VERSION = "0.4.24"
 
 
 class PatchError(RuntimeError):
@@ -2118,6 +2118,21 @@ local function sotr_market_fill_goods(panel, parchment, faction_name, d)
       math.floor(c.net + 0.5), c.stock >= 0 and "above" or "below", math.floor(math.abs(c.stock) + 0.5)), coin_tip)
     sy = sy + 10
   end
+  local cut_list = {}
+  for r, info in pairs(d.cut or {}) do table.insert(cut_list, {sotr_region_title(r), info}) end
+  table.sort(cut_list, function(a, b) return a[1] < b[1] end)
+  local supply_tip = "A province's goods reach the realm only while its link holds. The link is cut while its settlement is under siege, an enemy army raids the region, or its port is blockaded; its production is lost to the realm until the link is restored."
+  if #cut_list > 0 then
+    head(string.format("Supply lines: %d cut", #cut_list))
+    for i, c in ipairs(cut_list) do
+      if i > 3 then line(string.format("and %d more", #cut_list - 3), supply_tip); break end
+      local lost = {}
+      for good, n in pairs(c[2].goods) do table.insert(lost, string.format("%s %d", SOTR_GOODS_NAMES[good] or good, n)) end
+      table.sort(lost)
+      line(string.format("%s, %s: %s lost", c[1], c[2].why, #lost > 0 and table.concat(lost, ", ") or "nothing"), supply_tip)
+    end
+    sy = sy + 10
+  end
   local partners = {}
   for _, p in ipairs(d.partner_list or {}) do table.insert(partners, sotr_faction_title(p)) end
   table.sort(partners)
@@ -2913,10 +2928,92 @@ function sotr_block(faction_name, reason, levels, human)
   return changed, failed, first_error
 end
 
+-- Internal supply lines (0.4.24): a province's goods reach the realm only while
+-- its link holds. The link is cut while the settlement is under siege, while an
+-- enemy army raids in the region, or while its port is blockaded (where the
+-- game tells scripts so); the province's production is then lost to the realm
+-- until the link is restored. Its own need still counts.
+SOTR_SUPPLY_CUTS = {}
+SOTR_SUPPLY_PROBED = false
+
+local function sotr_has(obj, name)
+  local ok, v = pcall(function() return obj[name] end)
+  return ok and v ~= nil
+end
+
+local function sotr_supply_probe(list)
+  if SOTR_SUPPLY_PROBED then return end
+  SOTR_SUPPLY_PROBED = true
+  local notes = {}
+  pcall(function()
+    for i = 0, list:num_items() - 1 do
+      local f = list:item_at(i)
+      if f:region_list():num_items() > 0 and f:military_force_list():num_items() > 0 then
+        local region = f:region_list():item_at(0)
+        local gr = region:garrison_residence()
+        local mf = f:military_force_list():item_at(0)
+        for _, pair in ipairs({{"garrison", gr, {"is_under_siege", "is_blockaded", "is_settlement_port_blockaded", "is_port_blockaded", "has_port"}},
+                               {"region", region, {"is_blockaded", "is_port_blockaded", "is_being_raided", "is_raided", "owning_faction"}},
+                               {"force", mf, {"active_stance", "general_character", "has_general", "is_army", "is_navy"}}}) do
+          local has, lacks = {}, {}
+          for _, m in ipairs(pair[3]) do table.insert(sotr_has(pair[2], m) and has or lacks, m) end
+          table.insert(notes, pair[1] .. " has " .. table.concat(has, ",") .. "; lacks " .. table.concat(lacks, ","))
+        end
+        return
+      end
+    end
+  end)
+  sotr_goods_log("supply lines probe: " .. table.concat(notes, " | "))
+end
+
+-- Which regions are cut off this round, and why.
+function sotr_supply_cuts(list)
+  local cuts = {}
+  pcall(sotr_supply_probe, list)
+  for i = 0, list:num_items() - 1 do
+    local f = list:item_at(i)
+    pcall(function()
+      local regions = f:region_list()
+      for k = 0, regions:num_items() - 1 do
+        local region = regions:item_at(k)
+        local gr = region:garrison_residence()
+        local oks, sieged = pcall(function() return gr:is_under_siege() end)
+        if oks and sieged then cuts[region:name()] = "under siege" end
+        for _, m in ipairs({"is_blockaded", "is_settlement_port_blockaded", "is_port_blockaded"}) do
+          local okb, blocked = pcall(function() return gr[m](gr) end)
+          if okb and blocked == true and not cuts[region:name()] then cuts[region:name()] = "port blockaded" end
+        end
+      end
+    end)
+    pcall(function()
+      local forces = f:military_force_list()
+      for k = 0, forces:num_items() - 1 do
+        local mf = forces:item_at(k)
+        local okst, stance = pcall(function() return mf:active_stance() end)
+        if okst and type(stance) == "string" and string.find(stance, "RAID") then
+          local okr, region = pcall(function() return mf:general_character():region() end)
+          if okr and region then
+            local oko, owner = pcall(function() return region:owning_faction():name() end)
+            if oko and owner ~= f:name() and not cuts[region:name()] then cuts[region:name()] = "raided" end
+          end
+        end
+      end
+    end)
+  end
+  return cuts
+end
+
+function sotr_region_title(key)
+  local names = REGIONS_NAMES_LOCALISATION
+  if type(names) == "table" and type(names[key]) == "string" and names[key] ~= "" then return names[key] end
+  return (string.gsub(string.gsub(key, "^[a-z]+_reg_", ""), "_", " "))
+end
+
 local function sotr_goods_faction(faction)
   local prod, use, staples = {}, {}, {}
   local rprod, rneed = {}, {}
   local mints = 0
+  local cut = {}
   local okr, religion = pcall(function() return faction:state_religion() end)
   local muslim = okr and SOTR_GOODS_MUSLIM[religion] ~= nil
   local regions = faction:region_list()
@@ -2929,7 +3026,11 @@ local function sotr_goods_faction(faction)
       for j = 0, buildings:num_items() - 1 do
         local key = buildings:item_at(j):name()
         local p = SOTR_GOODS_PROD[key]
-        if p then for good, n in pairs(p) do sotr_add(prod, good, n); sotr_add(rprod[rname], good, n) end end
+        local why = SOTR_SUPPLY_CUTS[rname]
+        if p and why then
+          cut[rname] = cut[rname] or {why = why, goods = {}}
+          for good, n in pairs(p) do sotr_add(cut[rname].goods, good, n) end
+        elseif p then for good, n in pairs(p) do sotr_add(prod, good, n); sotr_add(rprod[rname], good, n) end end
         local u = SOTR_GOODS_USE[key]
         if u then for good, n in pairs(u) do sotr_add(use, good, n) end end
         if SOTR_COIN_MINTS and SOTR_COIN_MINTS[key] then mints = mints + SOTR_COIN_MINTS[key] end
@@ -2945,17 +3046,22 @@ local function sotr_goods_faction(faction)
       end
     end
   end
-  return prod, use, staples, rprod, rneed, mints
+  return prod, use, staples, rprod, rneed, mints, cut
 end
 
 function sotr_goods_world(hold_prices)
   local list = cm:model():world():faction_list()
   local factions, names, supply, demand, basket = {}, {}, {}, {}, {}
+  local okc, cuts = pcall(sotr_supply_cuts, list)
+  SOTR_SUPPLY_CUTS = okc and cuts or {}
+  local ncut = 0
+  for _ in pairs(SOTR_SUPPLY_CUTS) do ncut = ncut + 1 end
+  if ncut > 0 then sotr_goods_log(string.format("supply lines: %d regions cut off this round", ncut)) end
   for i = 0, list:num_items() - 1 do
     local f = list:item_at(i)
     local ok, alive = pcall(function() return f:region_list():num_items() > 0 end)
     if ok and alive then
-      local prod, use, staples, rprod, rneed, mints = sotr_goods_faction(f)
+      local prod, use, staples, rprod, rneed, mints, cut = sotr_goods_faction(f)
       local bal = {}
       for good, n in pairs(prod) do bal[good] = n; sotr_add(supply, good, n) end
       for good, n in pairs(use) do bal[good] = (bal[good] or 0) - n; sotr_add(demand, good, n) end
@@ -2963,7 +3069,7 @@ function sotr_goods_world(hold_prices)
       -- move world prices only; they do not count against the faction's balance.
       for good, n in pairs(staples) do sotr_add(basket, good, n) end
       factions[f:name()] = {obj = f, prod = prod, use = use, staples = staples, bal = bal, imp = {}, exp = {},
-                            rprod = rprod, rneed = rneed, mints = mints}
+                            rprod = rprod, rneed = rneed, mints = mints, cut = cut}
       table.insert(names, f:name())
     end
   end
@@ -3290,6 +3396,14 @@ function SotR_Goods_Turn(faction)
     sotr_goods_log(string.format("round %s %s: price income %d, %d buildings hidden for deficits (%d calls, %d failed%s)",
       tostring(round), faction_name, pay, count, changed, failed, first_error and (": " .. tostring(first_error)) or ""))
     sotr_goods_log(tostring(bonus_text))
+    local cut_lines = {}
+    for r, c in pairs(d.cut or {}) do
+      local lost = {}
+      for good, n in pairs(c.goods) do table.insert(lost, string.format("%s %d", (string.gsub(good, "^res_%a+_", "")), n)) end
+      table.sort(lost)
+      table.insert(cut_lines, string.format("%s (%s: %s)", r, c.why, table.concat(lost, ", ")))
+    end
+    if #cut_lines > 0 then sotr_goods_log("supply lines cut: " .. table.concat(cut_lines, "; ")) end
     if d.trade then
       local t = d.trade
       sotr_goods_log(string.format("trade: tax %s (%d%%); exports sold %d, crown %d, merchants %d; imports bought %d, tariffs %d; engine trade income removed %d; treasury change %d; trade wealth: %s",
