@@ -56,6 +56,7 @@ v0.1, v0.2 and the first v0.3 releases have shipped. Every release is in the [Gi
 
 | Version | Date | State | What it holds |
 | --- | --- | --- | --- |
+| 0.6.1 | 15 Dec 2026 | In testing | Town wealth: a stock per region, paid out each turn, lost to sacks |
 | 0.6.0 | 15 Dec 2026 | In testing | Population drives growth: building growth replaced by growth from each region's people |
 | 0.5.2 | 15 Dec 2026 | In testing | Starting slaves on the first turn; replenishing slave soldiers takes slaves; slave markets show their output |
 | 0.5.1 | 15 Dec 2026 | Tested | Slave soldiers: ghulams and mamluks recruited from the realm's slaves |
@@ -85,7 +86,7 @@ v0.1, v0.2 and the first v0.3 releases have shipped. Every release is in the [Gi
 | 0.2.0 to 0.2.4 | 4 to 5 Dec 2026 | Shipped | Gold, wool, horses, silver mining, the mint; beeswax, wool and horse requirements |
 | 0.1.0 | 4 Dec 2026 | Shipped | Eight fixes to MK1212's campaign scripts |
 
-Next, in order: the rest of v0.6 (town wealth, then settlement tiers 5 and 6 with the upgrade lock after a sack). Population drives growth since 0.6.0. Every release is checked against the current MK1212 Workshop packs; the last check was the update of 5 December 2026.
+Next, in order: settlement tiers 5 and 6 with the upgrade lock after a sack (the rest of v0.6), then v0.7, merchants and off-map trade. Population drives growth since 0.6.0; town wealth since 0.6.1. Still to test in play: internal supply lines (0.4.24). Every release is checked against the current MK1212 Workshop packs; the last check was the update of 5 December 2026.
 
 ## v0.1 — Upstream fixes
 
@@ -447,6 +448,8 @@ Sacking already removes 20% of each class. The original idea (falling below a ti
 ### Town wealth
 
 Empire and Shogun 2 kept a stock of wealth in each settlement that grew over time; the engine still carries its text, but it is switched off in Attila, so it would be scripted. Each region holds a stock that grows slowly from buildings, technology and part of the merchants' share of trade, grows more slowly under high taxes, and pays out each turn as wealth (the flat wealth effect above). Looting or sacking a settlement wipes part of it (the game reports both to scripts), so rich trading towns become prizes in war. To be tuned once trade income is settled.
+
+**Built in 0.6.1:** +20 a turn per settlement tier plus a tenth of the region's merchants' share, capped at 4,000 per tier; pays 2% a turn as flat wealth; occupy -10%, sack -50%, raze all. The tax link waits for class taxation.
 
 ## v0.7 — Merchants and off-map trade
 

@@ -17,7 +17,7 @@ import struct
 from dataclasses import dataclass
 
 SOTR_NAME = "State of the Realm"
-SOTR_VERSION = "0.6.0"
+SOTR_VERSION = "0.6.1"
 
 
 class PatchError(RuntimeError):
@@ -1533,6 +1533,8 @@ local function sotr_trade_wealth(faction_name, d, rate, scale)
       end
     end
   end
+  d.merchant_regions = {}
+  for r, v in pairs(per_region) do d.merchant_regions[r] = v end
   local bill = 0
   for good, n in pairs(d.imp or {}) do bill = bill + n * sotr_price_of(good) * scale end
   if total_need > 0 then
@@ -3692,6 +3694,14 @@ function sotr_slaves_hook()
           if region and SOTR_SLAVES[region:name()] then
             SOTR_SLAVES[region:name()] = math.floor(SOTR_SLAVES[region:name()] * factor)
           end
+          local tf = ({CharacterPerformsOccupationDecisionOccupy_Population = SOTR_TOWN_WEALTH_RULES.occupy,
+                       CharacterPerformsOccupationDecisionLootSack_Population = SOTR_TOWN_WEALTH_RULES.sack,
+                       CharacterPerformsOccupationDecisionRaze_Population = SOTR_TOWN_WEALTH_RULES.raze})[name]
+          if region and tf and SOTR_TOWN_WEALTH[region:name()] then
+            local before = SOTR_TOWN_WEALTH[region:name()]
+            SOTR_TOWN_WEALTH[region:name()] = math.floor(before * tf)
+            sotr_goods_log(string.format("town wealth: %s lost %d of %d", region:name(), before - SOTR_TOWN_WEALTH[region:name()], math.floor(before)))
+          end
         end)
         return orig(context)
       end
@@ -3793,6 +3803,57 @@ function sotr_growth_turn(faction)
   return total, changed
 end
 
+-- Town wealth (0.6.1): a stock per region (saved), paid out a little each turn.
+SOTR_TOWN_WEALTH = SOTR_TOWN_WEALTH or {}      -- region -> stock
+SOTR_TOWN_WEALTH_ON = SOTR_TOWN_WEALTH_ON or {} -- region -> payout bundle value applied (saved)
+
+local function sotr_region_tier(region)
+  local tier = 0
+  local ok, b = pcall(function() return region:garrison_residence():buildings() end)
+  if ok and b then
+    for j = 0, b:num_items() - 1 do tier = math.max(tier, SOTR_GOODS_TIER[b:item_at(j):name()] or 0) end
+  end
+  return tier
+end
+
+local function sotr_ladder(amount)
+  if amount < 12.5 then return 0 end
+  local best, err = 0, nil
+  for _, v in ipairs(SOTR_TRADE_STEPS) do
+    local e = math.abs(math.log(amount / v))
+    if not err or e < err then best, err = v, e end
+  end
+  return best
+end
+
+function sotr_town_wealth_turn(faction, d)
+  local R = SOTR_TOWN_WEALTH_RULES
+  local call = SOTR_REGION_CALL
+  if call == nil and type(sotr_region_call_global) == "function" then call = sotr_region_call_global() end
+  local rl = faction:region_list()
+  local stock_total, pay_total = 0, 0
+  for k = 0, rl:num_items() - 1 do
+    local region = rl:item_at(k)
+    local rname = region:name()
+    local tier = sotr_region_tier(region)
+    local stock = SOTR_TOWN_WEALTH[rname] or 0
+    local merchants = d and d.merchant_regions and d.merchant_regions[rname] or 0
+    stock = stock + tier * R.per_tier + math.max(0, merchants) * R.trade_share
+    stock = math.min(stock, math.max(1, tier) * R.cap_per_tier)
+    SOTR_TOWN_WEALTH[rname] = stock
+    local want = sotr_ladder(stock * R.payout)
+    local have = SOTR_TOWN_WEALTH_ON[rname] or 0
+    if call and want ~= have then
+      if have ~= 0 then pcall(call.remove, call.obj, "sotr_bundle_town_wealth_" .. have, rname) end
+      if want ~= 0 then pcall(call.apply, call.obj, "sotr_bundle_town_wealth_" .. want, rname, 0) end
+      SOTR_TOWN_WEALTH_ON[rname] = want
+    end
+    stock_total = stock_total + stock
+    pay_total = pay_total + want
+  end
+  return math.floor(stock_total), pay_total
+end
+
 function SotR_Goods_Turn(faction)
   local okr, round = pcall(function() return cm:model():turn_number() end)
   if okr and round ~= SOTR_GOODS_ROUND then
@@ -3827,6 +3888,9 @@ function SotR_Goods_Turn(faction)
   local okt, trade_err = pcall(sotr_trade_turn, faction_name, d)
   local oks, slaves_info = pcall(sotr_slaves_turn, faction, d)
   local okg, growth_total, growth_changed = pcall(sotr_growth_turn, faction)
+  local okw, town_stock, town_pay = pcall(sotr_town_wealth_turn, faction, d)
+  if not okw then sotr_goods_log("town wealth failed for " .. faction_name .. ": " .. tostring(town_stock)) end
+  d.town = okw and {stock = town_stock, pay = town_pay} or nil
   if not okg then sotr_goods_log("growth failed for " .. faction_name .. ": " .. tostring(growth_total)) end
   if not oks then sotr_goods_log("slaves failed for " .. faction_name .. ": " .. tostring(slaves_info)) end
   if not okt then sotr_goods_log("trade failed for " .. faction_name .. ": " .. tostring(trade_err)) end
@@ -3849,6 +3913,9 @@ function SotR_Goods_Turn(faction)
       sotr_goods_log(string.format("slaves: %d in the realm; %d slave markets bring %d a turn; trade %+d; slave-soldier units open %s, closed %s",
         slaves_info.total, slaves_info.markets, slaves_info.inflow, math.floor(slaves_info.traded),
         tostring(slaves_info.units_open), tostring(slaves_info.units_closed)))
+    end
+    if okw then
+      sotr_goods_log(string.format("town wealth: %d stored in the realm's towns; %d paid out this turn", town_stock, town_pay))
     end
     if okg and growth_total then
       sotr_goods_log(string.format("growth from population: %d points across the realm (%d regions changed); %.1f people per point",
@@ -3911,6 +3978,11 @@ cm:register_saving_game_callback(
     local gon = {}
     for k, v in pairs(SOTR_GROWTH_ON) do if v ~= 0 then gon[k] = v end end
     cm:save_value("SOTR_GROWTH_ON", sotr_gw_pack(gon), context)
+    local tw, twon = {}, {}
+    for k, v in pairs(SOTR_TOWN_WEALTH) do if v >= 1 then tw[k] = math.floor(v + 0.5) end end
+    for k, v in pairs(SOTR_TOWN_WEALTH_ON) do if v ~= 0 then twon[k] = v end end
+    cm:save_value("SOTR_TOWN_WEALTH", sotr_gw_pack(tw), context)
+    cm:save_value("SOTR_TOWN_WEALTH_ON", sotr_gw_pack(twon), context)
     if SOTR_GROWTH_SCALE then cm:save_value("SOTR_GROWTH_SCALE", tostring(SOTR_GROWTH_SCALE), context) end
     cm:save_value("SOTR_SLAVES_SEEDED", sotr_gw_pack(SOTR_SLAVES_SEEDED), context)
     local t = SOTR_TRADE_LAST
@@ -3933,6 +4005,8 @@ cm:register_loading_game_callback(
     sotr_gw_unpack(cm:load_value("SOTR_COIN2", "", context), SOTR_COIN, true)
     sotr_gw_unpack(cm:load_value("SOTR_SLAVES", "", context), SOTR_SLAVES, true)
     sotr_gw_unpack(cm:load_value("SOTR_GROWTH_ON", "", context), SOTR_GROWTH_ON, true)
+    sotr_gw_unpack(cm:load_value("SOTR_TOWN_WEALTH", "", context), SOTR_TOWN_WEALTH, true)
+    sotr_gw_unpack(cm:load_value("SOTR_TOWN_WEALTH_ON", "", context), SOTR_TOWN_WEALTH_ON, true)
     local gs = tonumber(cm:load_value("SOTR_GROWTH_SCALE", "", context))
     if gs then SOTR_GROWTH_SCALE = gs end
     sotr_gw_unpack(cm:load_value("SOTR_SLAVES_SEEDED", "", context), SOTR_SLAVES_SEEDED, true)
@@ -4485,6 +4559,38 @@ def _population_growth(t: _Tables):
     t.append("effect_bundles_to_effects_junctions", jrows, (0, 1, 2), "growth from population")
 
 
+# --- v0.6.1: town wealth -------------------------------------------------------------
+# Empire and Shogun 2 kept a stock of wealth in each town. Here each region keeps
+# one (saved): it grows each turn by its settlement's tier times 20, plus a tenth
+# of the merchants' share of the goods it sold abroad, up to 4,000 per tier, and
+# pays 2% of itself each turn as "Wealth from the town's wealth" (a flat wealth
+# effect, as trade wealth). Occupying a town takes 10% of it, sacking 50%,
+# razing all. To be tuned in play.
+TOWN_WEALTH_EFFECT = "sotr_effect_economy_gdp_town_wealth"
+TOWN_WEALTH = {"per_tier": 20, "trade_share": 0.10, "cap_per_tier": 4000, "payout": 0.02,
+               "occupy": 0.90, "sack": 0.50, "raze": 0.0}
+
+
+def _town_wealth_bundle(value: int) -> str:
+    return f"sotr_bundle_town_wealth_{value}"
+
+
+def _town_wealth(t: _Tables):
+    t.append("effects", [[TOWN_WEALTH_EFFECT, "wealth_positive.png", 69, "wealth_negative.png"]], label="town wealth")
+    t.append("effect_bonus_value_basic_junction", [[TOWN_WEALTH_EFFECT, "gdp_other"]], (0, 1), "town wealth")
+    LOCALISATION[f"effects_description_{TOWN_WEALTH_EFFECT}"] = "Wealth: %n from the town's wealth"
+    bundles, rows = [], []
+    for value in TRADE_WEALTH_STEPS:
+        key = _town_wealth_bundle(value)
+        title, text = "Town wealth", "The wealth stored up in the town over the years, which it spends each turn. Sacking the town takes half of it."
+        bundles.append([key, text, title, "wealth_positive.png", "region"])
+        rows.append([key, TOWN_WEALTH_EFFECT, "region_to_region_own", float(value), "start_turn_completed"])
+        LOCALISATION[f"effect_bundles_localised_title_{key}"] = title
+        LOCALISATION[f"effect_bundles_localised_description_{key}"] = text
+    t.append("effect_bundles", bundles, (0,), "town wealth")
+    t.append("effect_bundles_to_effects_junctions", rows, (0, 1, 2), "town wealth")
+
+
 def _goods_effects(t: _Tables):
     known = {r[0] for r in t.get("effects")}
     bundles, rows = [], []
@@ -4659,6 +4765,7 @@ def _goods_data(t: _Tables):
            + _lua_table("SOTR_GOODS_TIER", tier)
            + _lua_table("SOTR_BUILDING_GROWTH", {k: float(v) for k, v in BUILDING_GROWTH.items()})
            + f"SOTR_POP_GROWTH_MIN, SOTR_POP_GROWTH_MAX = {min(POP_GROWTH_STEPS)}, {max(POP_GROWTH_STEPS)}\n"
+           + _lua_table("SOTR_TOWN_WEALTH_RULES", TOWN_WEALTH)
            + _lua_table("SOTR_GOODS_BASKET", {g: {"rate": float(r), "from": f, "halal": 0 if g in GOODS_NOT_FOR_MUSLIMS else 1}
                                               for g, (r, f) in GOODS_BASKET.items()})
            + _lua_table("SOTR_GOODS_MUSLIM", {r: 1 for r in MUSLIM_RELIGIONS})
@@ -4892,6 +4999,7 @@ def pack_changes(relative_paths: set[str], read, extra_file=None):
     _goods_effects(t)
     _goods_deficits(t)
     _trade_wealth(t)
+    _town_wealth(t)
     _trade_mod(t)
     _slaves(t)
     _population_growth(t)

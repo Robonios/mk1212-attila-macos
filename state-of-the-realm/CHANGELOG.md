@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.6.1 — 15 December 2026
+
+- Town wealth, as in Empire and Shogun 2. Each region keeps a stock of wealth in the save: it grows each turn by its settlement's tier times 20, plus a tenth of the merchants' share of the goods the region sold abroad, up to 4,000 per tier, and pays 2% of itself each turn as "Town wealth" (a flat wealth effect, "Wealth: N from the town's wealth", one icon per region). Occupying a town takes 10% of its stock, sacking 50%, razing all; the goods log records each loss. Rich trading towns become prizes in war. All figures are first guesses, to be tuned in play.
+- Not yet: slower growth of town wealth under high taxes. The engine's tax level is not yet known to be readable by scripts; it comes with class taxation (v0.9).
+
 ## 0.6.0 — 15 December 2026
 
 - Population drives growth, the first part of v0.6 (the write-back route). The engine's growth from buildings (371 building levels, plus their State of the Realm copies) is set to zero. Instead, each turn every region gets "Growth from population": the people its classes add that turn (MK1212's class sizes times its class growth rates, which buildings and research already set) converted into growth points.
