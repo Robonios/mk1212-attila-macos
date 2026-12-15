@@ -56,6 +56,7 @@ v0.1, v0.2 and the first v0.3 releases have shipped. Every release is in the [Gi
 
 | Version | Date | State | What it holds |
 | --- | --- | --- | --- |
+| 0.6.0 | 15 Dec 2026 | In testing | Population drives growth: building growth replaced by growth from each region's people |
 | 0.5.2 | 15 Dec 2026 | In testing | Starting slaves on the first turn; replenishing slave soldiers takes slaves; slave markets show their output |
 | 0.5.1 | 15 Dec 2026 | Tested | Slave soldiers: ghulams and mamluks recruited from the realm's slaves |
 | 0.5.0 | 15 Dec 2026 | In testing | Slaves as a sixth population class: slave markets, trade, decay, share-based effects |
@@ -84,7 +85,7 @@ v0.1, v0.2 and the first v0.3 releases have shipped. Every release is in the [Gi
 | 0.2.0 to 0.2.4 | 4 to 5 Dec 2026 | Shipped | Gold, wool, horses, silver mining, the mint; beeswax, wool and horse requirements |
 | 0.1.0 | 4 Dec 2026 | Shipped | Eight fixes to MK1212's campaign scripts |
 
-Next, in order: v0.6, population and settlement tiers (population drives growth, settlement tiers 5 and 6, population loss after a sack, town wealth). v0.4 and v0.5 are complete. Every release is checked against the current MK1212 Workshop packs; the last check was the update of 5 December 2026.
+Next, in order: the rest of v0.6 (town wealth, then settlement tiers 5 and 6 with the upgrade lock after a sack). Population drives growth since 0.6.0. Every release is checked against the current MK1212 Workshop packs; the last check was the update of 5 December 2026.
 
 ## v0.1 — Upstream fixes
 
@@ -427,6 +428,8 @@ About 440 data rows carry engine growth (412 building junctions, 27 technology j
 - **Full replacement:** zero the 440 rows and reimplement growth in script. Cleaner, much larger, and fragile against upstream changes.
 
 Buildings and research that affect growth then affect it through population.
+
+**Built in 0.6.0 (write-back):** building growth (371 levels) set to zero; each region gets growth points from the people its classes add each turn, through one factor per campaign calibrated so the world grows as fast as before; -20 to +40 a region. Food and technology growth are left to the engine for now.
 
 ### Settlement tiers 5 and 6
 

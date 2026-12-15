@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.6.0 — 15 December 2026
+
+- Population drives growth, the first part of v0.6 (the write-back route). The engine's growth from buildings (371 building levels, plus their State of the Realm copies) is set to zero. Instead, each turn every region gets "Growth from population": the people its classes add that turn (MK1212's class sizes times its class growth rates, which buildings and research already set) converted into growth points.
+  - The conversion is one factor per campaign, worked out on the first turn so that the world as a whole grows as fast as its buildings made it grow before, and kept in the save. The goods log records it ("growth: calibrated once").
+  - A region whose people shrink (siege, famine, plague, raids) now loses growth; the bundle runs from -20 to +40 points a region.
+  - Food, technologies and the engine's other growth sources are left as they are. Buildings no longer show "+N growth" in their tooltips; they affect growth through MK1212's population rates.
+
 ## 0.5.2 — 15 December 2026
 
 - Fix: realms got their starting slaves only on turn 2. They are now given on the first load of a campaign (or of an older save), before the first turn.

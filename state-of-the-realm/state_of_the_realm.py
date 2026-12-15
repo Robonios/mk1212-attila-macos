@@ -17,7 +17,7 @@ import struct
 from dataclasses import dataclass
 
 SOTR_NAME = "State of the Realm"
-SOTR_VERSION = "0.5.2"
+SOTR_VERSION = "0.6.0"
 
 
 class PatchError(RuntimeError):
@@ -1489,6 +1489,7 @@ local function sotr_region_call()
     or "no per-region call in this engine; applied realm-wide instead"))
   return SOTR_REGION_CALL
 end
+sotr_region_call_global = sotr_region_call
 
 -- Sets an amount of trade wealth as a sum of bundles (25 to 6,400; signed).
 local function sotr_wealth_step(amount)
@@ -3709,6 +3710,89 @@ function sotr_slaves_hook()
   sotr_goods_log(string.format("slaves: hooked into MK1212's population totals, tooltip, occupation handlers and replenishment; %d slave-soldier units recruited from slaves", units))
 end
 
+-- Population drives growth (0.6.0). People added per turn in a region (MK1212's
+-- class sizes times its class growth rates) become growth points through one
+-- factor per campaign (people per point, saved), set so that the world as a
+-- whole grows as fast as its buildings made it grow before.
+SOTR_GROWTH_SCALE = SOTR_GROWTH_SCALE or nil
+SOTR_GROWTH_ON = SOTR_GROWTH_ON or {}   -- region -> growth bundle value applied (saved)
+
+local function sotr_region_people_growth(region_name)
+  local pop = POPULATION_REGIONS_POPULATIONS and POPULATION_REGIONS_POPULATIONS[region_name]
+  local rates = POPULATION_REGIONS_GROWTH_RATES and POPULATION_REGIONS_GROWTH_RATES[region_name]
+  if type(pop) ~= "table" or type(rates) ~= "table" then return nil end
+  local d = 0
+  for i = 1, 5 do d = d + (tonumber(pop[i]) or 0) * (tonumber(rates[i]) or 0) end
+  return d
+end
+
+local function sotr_region_building_growth(region)
+  local g = 0
+  local ok, b = pcall(function() return region:garrison_residence():buildings() end)
+  if ok and b then
+    for j = 0, b:num_items() - 1 do g = g + (SOTR_BUILDING_GROWTH[b:item_at(j):name()] or 0) end
+  end
+  return g
+end
+
+function sotr_growth_calibrate()
+  if SOTR_GROWTH_SCALE then return end
+  local people, points, regions = 0, 0, 0
+  local list = cm:model():world():faction_list()
+  for i = 0, list:num_items() - 1 do
+    local f = list:item_at(i)
+    pcall(function()
+      if f:is_horde() or f:name() == "rebels" then return end
+      local rl = f:region_list()
+      for k = 0, rl:num_items() - 1 do
+        local region = rl:item_at(k)
+        local d = sotr_region_people_growth(region:name())
+        if d then
+          people = people + math.max(0, d)
+          points = points + sotr_region_building_growth(region)
+          regions = regions + 1
+        end
+      end
+    end)
+  end
+  if people > 0 and points > 0 then
+    SOTR_GROWTH_SCALE = math.max(1, people / points)
+    sotr_goods_log(string.format("growth: calibrated once: %d regions add %d people a turn against %d building growth; %.1f people per growth point",
+      regions, math.floor(people), math.floor(points), SOTR_GROWTH_SCALE))
+  end
+end
+
+function sotr_growth_turn(faction)
+  pcall(sotr_growth_calibrate)
+  if not SOTR_GROWTH_SCALE then return nil end
+  local call = SOTR_REGION_CALL
+  if call == nil and type(sotr_region_call_global) == "function" then call = sotr_region_call_global() end
+  if not call then return nil end
+  local rl = faction:region_list()
+  local total, changed = 0, 0
+  for k = 0, rl:num_items() - 1 do
+    local rname = rl:item_at(k):name()
+    local d = sotr_region_people_growth(rname)
+    if d then
+      local want = math.floor(d / SOTR_GROWTH_SCALE + 0.5)
+      want = math.max(SOTR_POP_GROWTH_MIN, math.min(SOTR_POP_GROWTH_MAX, want))
+      local have = SOTR_GROWTH_ON[rname] or 0
+      if want ~= have then
+        if have ~= 0 then
+          pcall(call.remove, call.obj, "sotr_bundle_growth_" .. (have < 0 and "n" or "p") .. math.abs(have), rname)
+        end
+        if want ~= 0 then
+          pcall(call.apply, call.obj, "sotr_bundle_growth_" .. (want < 0 and "n" or "p") .. math.abs(want), rname, 0)
+        end
+        SOTR_GROWTH_ON[rname] = want
+        changed = changed + 1
+      end
+      total = total + want
+    end
+  end
+  return total, changed
+end
+
 function SotR_Goods_Turn(faction)
   local okr, round = pcall(function() return cm:model():turn_number() end)
   if okr and round ~= SOTR_GOODS_ROUND then
@@ -3742,6 +3826,8 @@ function SotR_Goods_Turn(faction)
   if not okb then bonus_text = "surplus bonuses failed: " .. tostring(bonus_text) end
   local okt, trade_err = pcall(sotr_trade_turn, faction_name, d)
   local oks, slaves_info = pcall(sotr_slaves_turn, faction, d)
+  local okg, growth_total, growth_changed = pcall(sotr_growth_turn, faction)
+  if not okg then sotr_goods_log("growth failed for " .. faction_name .. ": " .. tostring(growth_total)) end
   if not oks then sotr_goods_log("slaves failed for " .. faction_name .. ": " .. tostring(slaves_info)) end
   if not okt then sotr_goods_log("trade failed for " .. faction_name .. ": " .. tostring(trade_err)) end
   local okh, human = pcall(function() return faction:is_human() end)
@@ -3763,6 +3849,10 @@ function SotR_Goods_Turn(faction)
       sotr_goods_log(string.format("slaves: %d in the realm; %d slave markets bring %d a turn; trade %+d; slave-soldier units open %s, closed %s",
         slaves_info.total, slaves_info.markets, slaves_info.inflow, math.floor(slaves_info.traded),
         tostring(slaves_info.units_open), tostring(slaves_info.units_closed)))
+    end
+    if okg and growth_total then
+      sotr_goods_log(string.format("growth from population: %d points across the realm (%d regions changed); %.1f people per point",
+        growth_total, growth_changed or 0, SOTR_GROWTH_SCALE or 0))
     end
     local cut_lines = {}
     for r, c in pairs(d.cut or {}) do
@@ -3818,6 +3908,10 @@ cm:register_saving_game_callback(
     local slaves = {}
     for k, v in pairs(SOTR_SLAVES) do if v >= 1 then slaves[k] = math.floor(v + 0.5) end end
     cm:save_value("SOTR_SLAVES", sotr_gw_pack(slaves), context)
+    local gon = {}
+    for k, v in pairs(SOTR_GROWTH_ON) do if v ~= 0 then gon[k] = v end end
+    cm:save_value("SOTR_GROWTH_ON", sotr_gw_pack(gon), context)
+    if SOTR_GROWTH_SCALE then cm:save_value("SOTR_GROWTH_SCALE", tostring(SOTR_GROWTH_SCALE), context) end
     cm:save_value("SOTR_SLAVES_SEEDED", sotr_gw_pack(SOTR_SLAVES_SEEDED), context)
     local t = SOTR_TRADE_LAST
     if t then
@@ -3838,6 +3932,9 @@ cm:register_loading_game_callback(
     sotr_gw_unpack(cm:load_value("SOTR_TRADE_TAX", "", context), SOTR_TRADE_TAX, true)
     sotr_gw_unpack(cm:load_value("SOTR_COIN2", "", context), SOTR_COIN, true)
     sotr_gw_unpack(cm:load_value("SOTR_SLAVES", "", context), SOTR_SLAVES, true)
+    sotr_gw_unpack(cm:load_value("SOTR_GROWTH_ON", "", context), SOTR_GROWTH_ON, true)
+    local gs = tonumber(cm:load_value("SOTR_GROWTH_SCALE", "", context))
+    if gs then SOTR_GROWTH_SCALE = gs end
     sotr_gw_unpack(cm:load_value("SOTR_SLAVES_SEEDED", "", context), SOTR_SLAVES_SEEDED, true)
     local last = {}
     for v in string.gmatch(cm:load_value("SOTR_TRADE_LAST", "", context) or "", "[^,]+") do table.insert(last, tonumber(v)) end
@@ -4342,6 +4439,52 @@ def _slaves(t: _Tables):
     t.append("effect_bundles_to_effects_junctions", rows, (0, 1, 2), "slaves")
 
 
+# --- v0.6.0: population drives growth (write-back) ---------------------------------
+# The engine's growth from buildings is set to zero; instead, each turn the
+# script gives every region the growth its people actually add (MK1212's own
+# class growth rates, which buildings and research already set), converted
+# into growth points by one factor worked out once per campaign: the world's
+# population growth against the growth the buildings would have given. Food,
+# technologies and other engine sources of growth are left as they are.
+GROWTH_EFFECT = "att_effect_province_growth_building"
+POP_GROWTH_EFFECT = "att_effect_province_growth_other"
+POP_GROWTH_STEPS = tuple(v for v in range(-20, 41) if v != 0)
+BUILDING_GROWTH = {}   # building level -> the engine growth it gave (filled by _population_growth)
+
+
+def _pop_growth_bundle(value: int) -> str:
+    return f"sotr_bundle_growth_{'n' if value < 0 else 'p'}{abs(value)}"
+
+
+def _population_growth(t: _Tables):
+    known = {r[0] for r in t.get("effects")}
+    for effect in (GROWTH_EFFECT, POP_GROWTH_EFFECT):
+        if effect not in known:
+            raise PatchError(f"{SOTR_NAME} {SOTR_VERSION}: effect {effect} no longer exists in MK1212")
+    rows = t.get("building_effects_junction")
+    BUILDING_GROWTH.clear()
+    zeroed = 0
+    for r in rows:
+        if r[1] == GROWTH_EFFECT and r[2] == "province_to_province_own":
+            BUILDING_GROWTH[r[0]] = BUILDING_GROWTH.get(r[0], 0) + float(r[3])
+            r[3], r[4] = 0.0, 0.0
+            zeroed += 1
+    if zeroed < 100:
+        raise PatchError(f"{SOTR_NAME} {SOTR_VERSION}: only {zeroed} building growth rows found; MK1212 has changed")
+    t.note("building_effects_junction", f"[growth] {zeroed} building growth values set to zero; population gives growth instead")
+    bundles, jrows = [], []
+    for value in POP_GROWTH_STEPS:
+        key = _pop_growth_bundle(value)
+        title = "Growth from population"
+        text = "This region's people grow, and the province with them: growth comes from the population classes."
+        bundles.append([key, text, title, "wealth_positive.png" if value > 0 else "wealth_negative.png", "region"])
+        jrows.append([key, POP_GROWTH_EFFECT, "region_to_province_own", float(value), "start_turn_completed"])
+        LOCALISATION[f"effect_bundles_localised_title_{key}"] = title
+        LOCALISATION[f"effect_bundles_localised_description_{key}"] = text
+    t.append("effect_bundles", bundles, (0,), "growth from population")
+    t.append("effect_bundles_to_effects_junctions", jrows, (0, 1, 2), "growth from population")
+
+
 def _goods_effects(t: _Tables):
     known = {r[0] for r in t.get("effects")}
     bundles, rows = [], []
@@ -4514,6 +4657,8 @@ def _goods_data(t: _Tables):
            + _lua_table("SOTR_GOODS_PROD", prod)
            + _lua_table("SOTR_GOODS_USE", use)
            + _lua_table("SOTR_GOODS_TIER", tier)
+           + _lua_table("SOTR_BUILDING_GROWTH", {k: float(v) for k, v in BUILDING_GROWTH.items()})
+           + f"SOTR_POP_GROWTH_MIN, SOTR_POP_GROWTH_MAX = {min(POP_GROWTH_STEPS)}, {max(POP_GROWTH_STEPS)}\n"
            + _lua_table("SOTR_GOODS_BASKET", {g: {"rate": float(r), "from": f, "halal": 0 if g in GOODS_NOT_FOR_MUSLIMS else 1}
                                               for g, (r, f) in GOODS_BASKET.items()})
            + _lua_table("SOTR_GOODS_MUSLIM", {r: 1 for r in MUSLIM_RELIGIONS})
@@ -4749,6 +4894,7 @@ def pack_changes(relative_paths: set[str], read, extra_file=None):
     _trade_wealth(t)
     _trade_mod(t)
     _slaves(t)
+    _population_growth(t)
     _goods_data(t)
     edits = t.edits() + layout_edits
     for path, changes in LOC_OVERRIDES.items():
