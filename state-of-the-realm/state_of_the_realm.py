@@ -17,7 +17,7 @@ import struct
 from dataclasses import dataclass
 
 SOTR_NAME = "State of the Realm"
-SOTR_VERSION = "0.4.24"
+SOTR_VERSION = "0.5.0"
 
 
 class PatchError(RuntimeError):
@@ -2118,6 +2118,14 @@ local function sotr_market_fill_goods(panel, parchment, faction_name, d)
       math.floor(c.net + 0.5), c.stock >= 0 and "above" or "below", math.floor(math.abs(c.stock) + 0.5)), coin_tip)
     sy = sy + 10
   end
+  local sl = SOTR_SLAVES_LAST and SOTR_SLAVES_LAST[faction_name]
+  if sl and (sl.total > 0 or sl.markets > 0) then
+    local slave_tip = "Slaves are a sixth class beside MK1212's five. They do not grow on their own: slave markets bring them in (100 a turn per tier), spread evenly over the realm's regions; buying the slaves good brings 10 per unit, selling takes 10 away; they decline by 0.05% a turn, less on sugar plantations. Where they are 5%, 10%, 20% or 35% of a region's people, farm and herding wealth rises by 5% to 20%; at 35% public order falls by 2."
+    head(string.format("Slaves: %d", sl.total))
+    line(string.format("%d slave markets bring %d a turn; trade %s%d", sl.markets, sl.inflow, sl.traded >= 0 and "+" or "",
+      math.floor(sl.traded)), slave_tip)
+    sy = sy + 10
+  end
   local cut_list = {}
   for r, info in pairs(d.cut or {}) do table.insert(cut_list, {sotr_region_title(r), info}) end
   table.sort(cut_list, function(a, b) return a[1] < b[1] end)
@@ -2417,6 +2425,8 @@ function SotR_Market_Timer(context)
     if not ok2 then sotr_market_log("button failed: " .. tostring(err2)) end
     pcall(function() cm:add_time_trigger("sotr_hide_bundles", 3.0) end)
     pcall(function() cm:add_time_trigger("sotr_hide_loop", 5.0) end)
+    local okh, errh = pcall(sotr_slaves_hook)
+    if not okh then sotr_market_log("slaves hook failed: " .. tostring(errh)) end
     pcall(sotr_ui_probe)
   elseif context.string == "sotr_hide_bundles" then
     pcall(sotr_hide_bundles, "panel")
@@ -3348,6 +3358,148 @@ function sotr_goods_apply_bundles(faction_name, d)
   return text
 end
 
+-- Slaves (0.5.0): a sixth class kept beside MK1212's five, per region (saved).
+SOTR_SLAVES = SOTR_SLAVES or {}        -- region -> slaves
+SOTR_SLAVES_SHARE_ON = {}              -- region -> share band applied this session
+SOTR_SLAVES_LAST = {}                  -- faction -> {inflow, markets, trade, total} last turn (not saved)
+
+local function sotr_mk_population(region_name)
+  local p = POPULATION_REGIONS_POPULATIONS and POPULATION_REGIONS_POPULATIONS[region_name]
+  if type(p) ~= "table" then return 0 end
+  local total = 0
+  for i = 1, 5 do total = total + (tonumber(p[i]) or 0) end
+  return total
+end
+
+function sotr_slaves_of(region_name) return math.floor(SOTR_SLAVES[region_name] or 0) end
+
+local function sotr_slaves_band(region_name)
+  local slaves = SOTR_SLAVES[region_name] or 0
+  local total = sotr_mk_population(region_name) + slaves
+  if slaves <= 0 or total <= 0 then return 0, 0 end
+  local share = slaves / total
+  local band = 0
+  for n, row in ipairs(SOTR_SLAVE_SHARES) do if share >= row[1] then band = n end end
+  return band, share
+end
+
+local function sotr_slaves_effects(region_name)
+  local band = sotr_slaves_band(region_name)
+  local have = SOTR_SLAVES_SHARE_ON[region_name]
+  if have == band then return end
+  local call = SOTR_REGION_CALL
+  if not call then return end
+  if have == nil then
+    for n = 1, #SOTR_SLAVE_SHARES do pcall(call.remove, call.obj, "sotr_bundle_slaves_share_" .. n, region_name) end
+  elseif have > 0 then
+    pcall(call.remove, call.obj, "sotr_bundle_slaves_share_" .. have, region_name)
+  end
+  if band > 0 then pcall(call.apply, call.obj, "sotr_bundle_slaves_share_" .. band, region_name, 0) end
+  SOTR_SLAVES_SHARE_ON[region_name] = band
+end
+
+function sotr_slaves_turn(faction, d)
+  local regions = faction:region_list()
+  local n = regions:num_items()
+  if n == 0 then return end
+  local markets, inflow = 0, 0
+  local sugar = {}
+  for i = 0, n - 1 do
+    local region = regions:item_at(i)
+    local rname = region:name()
+    local ok, buildings = pcall(function() return region:garrison_residence():buildings() end)
+    if ok and buildings then
+      for j = 0, buildings:num_items() - 1 do
+        local key = buildings:item_at(j):name()
+        local tier = tonumber(string.match(key, "_civic_%a+_slaves_(%d)$") or "")
+        if tier then markets = markets + 1; inflow = inflow + tier * SOTR_SLAVE_MARKET_INFLOW end
+        local stier = tonumber(string.match(key, "resources_sugar_(%d)") or "")
+        if stier and SOTR_SLAVE_SUGAR[stier] then sugar[rname] = math.max(sugar[rname] or 0, SOTR_SLAVE_SUGAR[stier]) end
+      end
+    end
+  end
+  local traded = 0
+  if d then
+    traded = (((d.imp or {})["res_att_slaves"] or 0) - ((d.exp or {})["res_att_slaves"] or 0)) * SOTR_SLAVES_PER_GOOD
+  end
+  local each = (inflow + traded) / n
+  local total = 0
+  for i = 0, n - 1 do
+    local rname = regions:item_at(i):name()
+    local stock = (SOTR_SLAVES[rname] or 0)
+    stock = stock * (1 - SOTR_SLAVE_DECAY + (sugar[rname] or 0)) + each
+    if stock < 1 then stock = 0 end
+    SOTR_SLAVES[rname] = stock
+    total = total + stock
+    pcall(sotr_slaves_effects, rname)
+  end
+  SOTR_SLAVES_LAST[faction:name()] = {inflow = inflow, markets = markets, traded = traded, total = math.floor(total)}
+  pcall(function() Update_Faction_Total_Population(faction) end)
+  return SOTR_SLAVES_LAST[faction:name()]
+end
+
+-- MK1212's totals and its region tooltip count slaves too; its occupy, sack
+-- and raze handlers take their share of slaves as of every other class.
+SOTR_SLAVES_HOOKED = false
+function sotr_slaves_hook()
+  if SOTR_SLAVES_HOOKED then return end
+  SOTR_SLAVES_HOOKED = true
+  if type(Get_Total_Population_Region) == "function" then
+    local orig = Get_Total_Population_Region
+    Get_Total_Population_Region = function(region_name)
+      return orig(region_name) + sotr_slaves_of(region_name)
+    end
+  end
+  if type(Update_Faction_Total_Population) == "function" then
+    local orig = Update_Faction_Total_Population
+    Update_Faction_Total_Population = function(faction)
+      orig(faction)
+      pcall(function()
+        if POPULATION_FACTION_TOTAL_POPULATIONS and not faction:is_horde() then
+          local regions, extra = faction:region_list(), 0
+          for i = 0, regions:num_items() - 1 do extra = extra + sotr_slaves_of(regions:item_at(i):name()) end
+          POPULATION_FACTION_TOTAL_POPULATIONS[faction:name()] = (POPULATION_FACTION_TOTAL_POPULATIONS[faction:name()] or 0) + extra
+        end
+      end)
+    end
+  end
+  if type(Change_Tooltip_Population_UI) == "function" then
+    local orig = Change_Tooltip_Population_UI
+    Change_Tooltip_Population_UI = function(key, class, own_region)
+      orig(key, class, own_region)
+      if class == 0 then
+        pcall(function()
+          local slaves = sotr_slaves_of(key)
+          local tip = UIComponent(cm:ui_root():Find("TechTooltipPopup"))
+          local desc = UIComponent(tip:Find("description_window"))
+          local _, share = sotr_slaves_band(key)
+          local text = UI_LOCALISATION["total_population_prefix"] .. tostring(sotr_mk_population(key) + slaves)
+            .. string.format(" (slaves %d, %d%%)", slaves, math.floor((share or 0) * 100 + 0.5))
+          if own_region == true then text = text .. "\\n\\nLeft-click to cycle through growth details." end
+          desc:SetStateText(text)
+        end)
+      end
+    end
+  end
+  for name, factor in pairs({CharacterPerformsOccupationDecisionOccupy_Population = 0.95,
+                             CharacterPerformsOccupationDecisionLootSack_Population = 0.80,
+                             CharacterPerformsOccupationDecisionRaze_Population = 0}) do
+    local orig = _G[name]
+    if type(orig) == "function" then
+      _G[name] = function(context)
+        pcall(function()
+          local region = FindClosestRegion(context:character():logical_position_x(), context:character():logical_position_y(), "none")
+          if region and SOTR_SLAVES[region:name()] then
+            SOTR_SLAVES[region:name()] = math.floor(SOTR_SLAVES[region:name()] * factor)
+          end
+        end)
+        return orig(context)
+      end
+    end
+  end
+  sotr_goods_log("slaves: hooked into MK1212's population totals, tooltip and occupation handlers")
+end
+
 function SotR_Goods_Turn(faction)
   local okr, round = pcall(function() return cm:model():turn_number() end)
   if okr and round ~= SOTR_GOODS_ROUND then
@@ -3380,6 +3532,8 @@ function SotR_Goods_Turn(faction)
   local okb, bonus_text = pcall(sotr_goods_apply_bundles, faction_name, d)
   if not okb then bonus_text = "surplus bonuses failed: " .. tostring(bonus_text) end
   local okt, trade_err = pcall(sotr_trade_turn, faction_name, d)
+  local oks, slaves_info = pcall(sotr_slaves_turn, faction, d)
+  if not oks then sotr_goods_log("slaves failed for " .. faction_name .. ": " .. tostring(slaves_info)) end
   if not okt then sotr_goods_log("trade failed for " .. faction_name .. ": " .. tostring(trade_err)) end
   local okh, human = pcall(function() return faction:is_human() end)
   if okh and human then
@@ -3396,6 +3550,10 @@ function SotR_Goods_Turn(faction)
     sotr_goods_log(string.format("round %s %s: price income %d, %d buildings hidden for deficits (%d calls, %d failed%s)",
       tostring(round), faction_name, pay, count, changed, failed, first_error and (": " .. tostring(first_error)) or ""))
     sotr_goods_log(tostring(bonus_text))
+    if oks and type(slaves_info) == "table" then
+      sotr_goods_log(string.format("slaves: %d in the realm; %d slave markets bring %d a turn; trade %+d", slaves_info.total,
+        slaves_info.markets, slaves_info.inflow, math.floor(slaves_info.traded)))
+    end
     local cut_lines = {}
     for r, c in pairs(d.cut or {}) do
       local lost = {}
@@ -3447,6 +3605,9 @@ cm:register_saving_game_callback(
     local coin = {}
     for k, v in pairs(SOTR_COIN) do coin[k] = math.floor(v + 0.5) end
     cm:save_value("SOTR_COIN2", sotr_gw_pack(coin), context)
+    local slaves = {}
+    for k, v in pairs(SOTR_SLAVES) do if v >= 1 then slaves[k] = math.floor(v + 0.5) end end
+    cm:save_value("SOTR_SLAVES", sotr_gw_pack(slaves), context)
     local t = SOTR_TRADE_LAST
     if t then
       cm:save_value("SOTR_TRADE_LAST", string.format("%d,%d,%d,%d,%d,%d,%d,%d", t.level, t.sales, t.crown, t.merchants,
@@ -3465,6 +3626,7 @@ cm:register_loading_game_callback(
     sotr_gw_unpack(cm:load_value("SOTR_PRICE_HIST", "", context), SOTR_PRICE_HIST, false)
     sotr_gw_unpack(cm:load_value("SOTR_TRADE_TAX", "", context), SOTR_TRADE_TAX, true)
     sotr_gw_unpack(cm:load_value("SOTR_COIN2", "", context), SOTR_COIN, true)
+    sotr_gw_unpack(cm:load_value("SOTR_SLAVES", "", context), SOTR_SLAVES, true)
     local last = {}
     for v in string.gmatch(cm:load_value("SOTR_TRADE_LAST", "", context) or "", "[^,]+") do table.insert(last, tonumber(v)) end
     if #last >= 7 then
@@ -3899,6 +4061,49 @@ def _trade_mod(t: _Tables):
     t.append("effect_bundles_to_effects_junctions", rows, (0, 1, 2), "trade tax in the top bar")
 
 
+# --- v0.5.0: slaves as a population class ----------------------------------------
+# MK1212's five classes live in fixed five-slot tables (slot 6 is a building's
+# population cap), so slaves are kept beside them, per region, by this script,
+# and added to every total MK1212 reports. They do not grow on their own:
+# slave markets bring them in, pooled and spread evenly over the realm's
+# regions; trade in the slaves good moves them in and out; they decay slowly,
+# less on sugar plantations. Their share of a region's people (not their
+# number) sets the effects: farm and herding wealth with the share, and unrest
+# where the share is very high.
+SLAVE_MARKET_INFLOW = 100      # slaves a turn per tier of a slave market
+SLAVES_PER_GOOD = 10           # people per unit of the slaves good bought or sold
+SLAVE_DECAY = 0.0005           # -0.05% a turn
+SLAVE_SUGAR = {3: 0.0005, 4: 0.001}   # +0.05% / +0.10% a turn on sugar plantations III / IV
+SLAVE_SHARES = (               # (share of the region's people, farm and herding wealth %, public order)
+    (0.05, 5, 0), (0.10, 10, 0), (0.20, 15, 0), (0.35, 20, -2))
+SLAVE_WEALTH_EFFECT = "att_effect_economy_gdp_mod_agriculture_and_livestock"
+
+
+def _slave_bundle(n: int) -> str:
+    return f"sotr_bundle_slaves_share_{n}"
+
+
+def _slaves(t: _Tables):
+    known = {r[0] for r in t.get("effects")}
+    for effect in (SLAVE_WEALTH_EFFECT, "att_effect_public_order_base"):
+        if effect not in known:
+            raise PatchError(f"{SOTR_NAME} {SOTR_VERSION}: effect {effect} no longer exists in MK1212")
+    bundles, rows = [], []
+    for n, (share, wealth, order) in enumerate(SLAVE_SHARES, start=1):
+        key = _slave_bundle(n)
+        title = "Slave labour"
+        text = (f"Slaves are {int(share * 100)}% or more of the region's people: {wealth:+d}% farm and herding wealth"
+                + (f", {order:+d} public order" if order else "") + ".")
+        bundles.append([key, text, title, "wealth_positive.png", "region"])
+        rows.append([key, SLAVE_WEALTH_EFFECT, "region_to_region_own", float(wealth), "start_turn_completed"])
+        if order:
+            rows.append([key, "att_effect_public_order_base", "region_to_province_own", float(order), "start_turn_completed"])
+        LOCALISATION[f"effect_bundles_localised_title_{key}"] = title
+        LOCALISATION[f"effect_bundles_localised_description_{key}"] = text
+    t.append("effect_bundles", bundles, (0,), "slaves")
+    t.append("effect_bundles_to_effects_junctions", rows, (0, 1, 2), "slaves")
+
+
 def _goods_effects(t: _Tables):
     known = {r[0] for r in t.get("effects")}
     bundles, rows = [], []
@@ -4090,6 +4295,9 @@ def _goods_data(t: _Tables):
            + f"SOTR_SURPLUS_SMALL, SOTR_SURPLUS_LARGE = {SURPLUS_SMALL}, {SURPLUS_LARGE}\n"
            + "SOTR_TRADE_STEPS = {" + ", ".join(str(v) for v in TRADE_WEALTH_STEPS) + "}\n"
            + f"SOTR_TRADE_MOD_MIN, SOTR_TRADE_MOD_MAX = {min(TRADE_MOD_STEPS)}, {max(TRADE_MOD_STEPS)}\n"
+           + f"SOTR_SLAVE_MARKET_INFLOW, SOTR_SLAVES_PER_GOOD, SOTR_SLAVE_DECAY = {SLAVE_MARKET_INFLOW}, {SLAVES_PER_GOOD}, {SLAVE_DECAY}\n"
+           + "SOTR_SLAVE_SUGAR = {" + ", ".join(f"[{k}]={v}" for k, v in SLAVE_SUGAR.items()) + "}\n"
+           + "SOTR_SLAVE_SHARES = {" + ", ".join(f"{{{a}, {b}, {c}}}" for a, b, c in SLAVE_SHARES) + "}\n"
            + f"SOTR_PRICE_FLOOR, SOTR_PRICE_CEILING, SOTR_PRICE_STEP = {PRICE_FLOOR}, {PRICE_CEILING}, {PRICE_STEP}\n")
     GOODS_LUA_DATA = lua.encode()
     GOODS_SUMMARY.update(produce=len(prod), use=len(use), tiers=len(tier), goods=len(base))
@@ -4302,6 +4510,7 @@ def pack_changes(relative_paths: set[str], read, extra_file=None):
     _goods_deficits(t)
     _trade_wealth(t)
     _trade_mod(t)
+    _slaves(t)
     _goods_data(t)
     edits = t.edits() + layout_edits
     for path, changes in LOC_OVERRIDES.items():

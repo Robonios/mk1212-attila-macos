@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.5.0 — 15 December 2026
+
+- Slaves as a population class, the first part of v0.5. MK1212's five classes live in fixed five-slot tables (a building's sixth slot is its population cap), so slaves are kept beside them, per region, in the save, and added to every total MK1212 reports: the region's population (and so its size bundles, density and squalor), the realm's total, and the region's population tooltip ("Total population: N (slaves S, x%)").
+  - They do not grow on their own. Slave markets bring 100 a turn per tier, pooled and spread evenly over all the realm's regions. Buying the slaves good brings 10 per unit; selling it takes 10 away. They decline by 0.05% a turn; sugar plantations add +0.05% (tier III) or +0.10% (tier IV) in their region.
+  - Effects follow the slaves' share of a region's people, not their number: at 5%, 10%, 20% and 35%, +5%, +10%, +15% and +20% farm and herding wealth ("Slave labour" in the province's effects); at 35% also -2 public order.
+  - Occupying, sacking and razing take 5%, 20% and all of a region's slaves, as MK1212 does for the other classes.
+  - The market panel shows the realm's slaves and where they come from; the goods log does the same each turn. Every faction is affected, AI included; slave markets are in the African, Arab, eastern, Moorish and nomad cultures.
+  - Not yet: units recruited only from slaves (Ghurid slave soldiers, Mamluks), which needs MK1212's recruitment checks to know about a sixth class.
+
 ## 0.4.24 — 15 December 2026
 
 - Internal supply lines, the last item of v0.4. A province's goods reach the realm only while its link holds: while its settlement is under siege, while an enemy army raids in the region, or while its port is blockaded, the province's production is lost to the realm (and so to its surpluses, exports and coinage) until the link is restored. Its own need still counts. Every faction is affected, AI included.

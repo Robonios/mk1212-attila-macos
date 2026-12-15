@@ -56,6 +56,7 @@ v0.1, v0.2 and the first v0.3 releases have shipped. Every release is in the [Gi
 
 | Version | Date | State | What it holds |
 | --- | --- | --- | --- |
+| 0.5.0 | 15 Dec 2026 | In testing | Slaves as a sixth population class: slave markets, trade, decay, share-based effects |
 | 0.4.24 | 15 Dec 2026 | In testing | Internal supply lines: sieges, raids and blockades cut a province's goods from the realm |
 | 0.4.23 | 15 Dec 2026 | In testing | Trade tax shown in the top bar's income; one trade-wealth effect per region; shortage icons kept hidden |
 | 0.4.22 | 13 Dec 2026 | Tested | Coinage starts balanced for every realm; trade tax preview in the panel; goods table spacing |
@@ -81,7 +82,7 @@ v0.1, v0.2 and the first v0.3 releases have shipped. Every release is in the [Gi
 | 0.2.0 to 0.2.4 | 4 to 5 Dec 2026 | Shipped | Gold, wool, horses, silver mining, the mint; beeswax, wool and horse requirements |
 | 0.1.0 | 4 Dec 2026 | Shipped | Eight fixes to MK1212's campaign scripts |
 
-Next, in order: v0.5, slavery as a population class. v0.4 is complete: deficits and coinage shipped in 0.4.21, internal supply lines in 0.4.24; the market panel, trade tax, import cost and our market in place of the engine's trade income in 0.4.12 to 0.4.23. Every release is checked against the current MK1212 Workshop packs; the last check was the update of 5 December 2026.
+Next, in order: recruitment from slaves (the rest of v0.5), then v0.6, population and settlement tiers. v0.4 is complete; slaves as a class shipped in 0.5.0. Every release is checked against the current MK1212 Workshop packs; the last check was the update of 5 December 2026.
 
 ## v0.1 — Upstream fixes
 
@@ -407,6 +408,8 @@ Slaves become a sixth population class alongside nobility, burghers, peasantry, 
 - **Density effects** work in two layers. Slaves count in the province total like every class, so they feed density and squalor through MK1212's existing mechanic. On top of that, the slave-specific effects key off the slaves' share of the population, not their number: agriculture and husbandry wealth rise with the share, and extra unhappiness appears only when the share is very high. Using the share rather than the count stops the same people being penalised twice. 14 agriculture and 7 husbandry effects exist.
 - **Recruitment:** some units (Ghurid slave soldiers, Mamluks) recruit only from slaves, using MK1212's existing unit-to-class table.
 - **Export coupling:** selling slaves earns money now but leaves a small population, forfeiting farm wealth and recruits.
+
+**Built in 0.5.0:** slaves kept beside MK1212's five classes (whose tables have a fixed five slots), counted in every population total; slave markets 100 a turn per tier (MK1212 has three tiers), pooled and spread evenly; the slaves good moves 10 people per unit; decay and sugar plantations as above; share bands at 5%, 10%, 20% and 35% (+5% to +20% farm and herding wealth, -2 public order at 35%). Recruitment from slaves is next.
 
 **AI manpower, considered and left as is:** MK1212 makes only the player pay recruitment manpower, deliberately, to slow the player's steamroll. The AI's rosters already stay varied through money limits, so slave-gated units follow the same rule.
 
