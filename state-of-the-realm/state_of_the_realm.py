@@ -17,7 +17,7 @@ import struct
 from dataclasses import dataclass
 
 SOTR_NAME = "State of the Realm"
-SOTR_VERSION = "0.6.4"
+SOTR_VERSION = "0.6.5"
 
 
 class PatchError(RuntimeError):
@@ -438,7 +438,8 @@ REQUIREMENTS = ([(key, BEESWAX, "beeswax-churches") for key in GREAT_CHRISTIAN_B
                 + [(key, HORSES, "horses-barracks") for key in ROYAL_BARRACKS]
                 + [(key, HORSES, "horses-order-castles") for key in ORDER_CASTLES]
                 + [(key, "res_sotr_cotton", "cotton-carpets") for key in CARPET_MAKERS]  # tier III needs cotton too
-                + [("mk_bld_all_resources_silver_3", SILVER, "silver-mint"),
+                + [("mk_bld_all_resources_silver_2", "res_att_dye", "copper-mint"),   # 0.6.5: copper, silver, gold
+                   ("mk_bld_all_resources_silver_3", SILVER, "silver-mint"),
                    ("mk_bld_all_resources_silver_4", GOLD, "silver-mint")])
 
 # --- Silver: a mining tree separate from the mint -----------------------------
@@ -485,8 +486,8 @@ HORSE_LEVELS = [[f"sotr_bld_{k}kingdoms_agriculture_horses_{n}" for n in (2, 3, 
 PRODUCTION = (_production(["att_bld_all_resources_gold_1", "att_bld_all_resources_gold_mine_2",
                            "att_bld_all_resources_gold_mine_3", "att_bld_all_resources_gold_mine_4"],
                           GOLD_EFFECT, (20, 40, 60, 80))
-              + [row for levels in WOOL_PRODUCERS for row in _production(levels, WOOL_EFFECT, (20, 40, 60))]
-              + [row for levels in HORSE_LEVELS for row in _production(levels, HORSES_EFFECT, (20, 40, 60))])
+              + [row for levels in WOOL_PRODUCERS for row in _production(levels, WOOL_EFFECT, (20, 30, 40))]
+              + [row for levels in HORSE_LEVELS for row in _production(levels, HORSES_EFFECT, (20, 30, 40))])
 
 PRODUCTION += _production(SILVER_MINE, SILVER_PRODUCTION_EFFECT, (20, 40, 60, 80))
 
@@ -962,7 +963,7 @@ def _wave2_branch(t: _Tables, good, mapping, drop_effect, halve_food, names, tex
     for old, new in mapping.items():
         amount = CROP_AMOUNT.get(good, 1.0)
         production[new] = [new, WAVE2_EFFECT[good], "building_to_building_own",
-                           *[float(round(v * amount)) for v in (20 * (int(new[-1]) - 1), 5 * (int(new[-1]) - 1), 0)]]
+                           *[float(round(v * amount)) for v in (10 * int(new[-1]), 2.5 * int(new[-1]), 0)]]   # 0.6.5: MK1212's scale
 
     def effects(row):
         if row[1] == drop_effect:
@@ -1104,7 +1105,7 @@ def _industry_for_all(t: _Tables):
                 production = []
                 for new in mapping.values():
                     n = int(new[-1])
-                    amount = float(round(20 * (n - 1) * factor))
+                    amount = float(round(10 * n * factor))   # 20, 30, 40: MK1212's workshop scale
                     production.append([new, GOOD_PRODUCTION_EFFECT[output], "building_to_building_own", amount, amount / 4, 0.0])
                 variants = _copy_levels(t, mapping, effects=lambda row: None if row[1] == INDUSTRY_PRODUCTION else row,
                                         label=f"{branch} branch", copy_sets=False)
@@ -1437,6 +1438,9 @@ def _gw_effects(kind, key, rows):
         _local(rows, key, po, "province_to_province_own", 4)
         _scale(rows, "att_effect_economy_gdp_culture", 1.5)
         _wide(rows, key, po, "province_to_province_own_factionwide", 1)
+    for r in rows:   # 0.6.5: a great work feeds more people than the tier IV it replaces
+        if r[1] == "att_effect_food_consumption":
+            r[3], r[4] = r[3] + 20, r[4] + 10
     seen = set()
     for r in rows:
         if r[1] in seen:
@@ -3802,6 +3806,11 @@ function sotr_slaves_hook()
           local _, share = sotr_slaves_band(key)
           local text = UI_LOCALISATION["total_population_prefix"] .. tostring(sotr_mk_population(key) + slaves)
             .. string.format(" (slaves %d, %d%%)", slaves, math.floor((share or 0) * 100 + 0.5))
+          local people = sotr_region_people_growth(key)
+          if people and SOTR_GROWTH_SCALE then
+            text = text .. string.format("\\n%+d people a turn: %+d growth (one point per %d people)", math.floor(people + 0.5),
+              SOTR_GROWTH_ON[key] or 0, math.floor(SOTR_GROWTH_SCALE + 0.5))
+          end
           if own_region == true then text = text .. "\\n\\nLeft-click to cycle through growth details." end
           desc:SetStateText(text)
         end)
@@ -3833,6 +3842,20 @@ function sotr_slaves_hook()
     end
   end
   local units = sotr_slave_units_take()
+  -- sanitation raises population growth (0.6.5)
+  if type(POPULATION_BUILDINGS_TO_GROWTH) == "table" then
+    local added = 0
+    for key, tier in pairs(SOTR_SANITATION_LEVELS or {}) do
+      local row = POPULATION_BUILDINGS_TO_GROWTH[key]
+      if type(row) ~= "table" then
+        row = {0, 0, 0, 0, 0, 0, 0}
+        POPULATION_BUILDINGS_TO_GROWTH[key] = row
+      end
+      for cls = 1, 3 do row[cls] = (row[cls] or 0) + SOTR_SANITATION_GROWTH * tier end
+      added = added + 1
+    end
+    sotr_goods_log(string.format("population: sanitation growth added to %d building levels", added))
+  end
   if type(CheckArmyReplenishment) == "function" then
     local orig = CheckArmyReplenishment
     CheckArmyReplenishment = function(character)
@@ -3852,7 +3875,7 @@ end
 SOTR_GROWTH_SCALE = SOTR_GROWTH_SCALE or nil
 SOTR_GROWTH_ON = SOTR_GROWTH_ON or {}   -- region -> growth bundle value applied (saved)
 
-local function sotr_region_people_growth(region_name)
+function sotr_region_people_growth(region_name)
   local pop = POPULATION_REGIONS_POPULATIONS and POPULATION_REGIONS_POPULATIONS[region_name]
   local rates = POPULATION_REGIONS_GROWTH_RATES and POPULATION_REGIONS_GROWTH_RATES[region_name]
   if type(pop) ~= "table" or type(rates) ~= "table" then return nil end
@@ -3983,17 +4006,17 @@ function sotr_land_tax_level(faction)
     if ok then raw = v end
   end
   local n = tonumber(raw)
-  if n and not SOTR_TAX_SEEN[tostring(raw)] then
-    SOTR_TAX_SEEN[tostring(raw)] = true
-    sotr_goods_log("town wealth: land tax value seen: " .. tostring(raw) .. " (" .. faction:name() .. ")")
-  end
   if not n then return 3 end
-  if n >= 0 and n <= 4 and n == math.floor(n) and SOTR_TAX_ZERO_BASED ~= false then return n + 1 end
-  if n >= 1 and n <= 5 and n == math.floor(n) then return n end
-  -- a rate: map it onto five bands
-  if n < 1 then n = n * 100 end
-  if n <= 10 then return 1 elseif n <= 20 then return 2 elseif n <= 30 then return 3 elseif n <= 40 then return 4 end
-  return 5
+  -- The engine answers a tax level where Normal is about 100 (seen in play:
+  -- 61 to 65 at the second-lowest setting, 84 to 121 for AI realms at Normal).
+  local level
+  if n <= 45 then level = 1 elseif n <= 80 then level = 2 elseif n <= 120 then level = 3 elseif n <= 160 then level = 4 else level = 5 end
+  local okh, human = pcall(function() return faction:is_human() end)
+  if okh and human and SOTR_TAX_SEEN[faction:name()] ~= level then
+    SOTR_TAX_SEEN[faction:name()] = level
+    sotr_goods_log(string.format("town wealth: land tax %s read as level %d of 5", tostring(raw), level))
+  end
+  return level
 end
 
 function sotr_town_growth(region, faction_name)
@@ -4138,6 +4161,7 @@ function SotR_Goods_Load()
   local okb, bonus_text = pcall(sotr_goods_apply_bundles, local_name, d)
   if not okb then bonus_text = "surplus bonuses failed: " .. tostring(bonus_text) end
   sotr_goods_log("on load " .. local_name .. ": " .. tostring(bonus_text))
+  pcall(function() sotr_growth_turn(cm:model():world():faction_by_key(local_name)) end)
   pcall(sotr_trade_mod_apply, local_name)
   local okr, round = pcall(function() return cm:model():turn_number() end)
   pcall(sotr_goods_ledger, local_name, d, 0, okr and round or "?", {})
@@ -4731,7 +4755,8 @@ def _population_growth(t: _Tables):
     for value in POP_GROWTH_STEPS:
         key = _pop_growth_bundle(value)
         title = "Growth from population"
-        text = "This region's people grow, and the province with them: growth comes from the population classes."
+        text = ("Growth comes from the region's people: what its classes add each turn (see the population tooltip) "
+                "becomes growth points, about one point per hundred people.")
         bundles.append([key, text, title, "wealth_positive.png" if value > 0 else "wealth_negative.png", "region"])
         jrows.append([key, POP_GROWTH_EFFECT, "region_to_province_own", float(value), "start_turn_completed"])
         LOCALISATION[f"effect_bundles_localised_title_{key}"] = title
@@ -4768,6 +4793,21 @@ def _town_wealth_bundle(value: int) -> str:
 def _town_growth_of(key: str, tier: int, produces_goods: bool, settlement: bool) -> int:
     if "ruin" in key:
         return 0
+    if "jewish_community" in key:   # 0.6.5: +2, +4, +6, +8
+        return 2 * min(tier, 4)
+    cap = 5 if key.startswith("sotr_gw_") else 4   # great works are tier V
+    if key.startswith("sotr_gw_"):
+        tier = 5
+    if re.search(r"(market|bazaar|port_trade|port_spice)", key):
+        return 4 * (min(tier, cap) - 1) if tier >= 2 else 1
+    if produces_goods:
+        return 2 * min(tier, cap)
+    if "port_fish" in key:
+        return min(tier, cap)
+    if "port_military" in key:
+        return 1
+    if "_civic_" in key or key.startswith("sotr_gw_"):
+        return min(tier, cap)
     if re.search(r"(market|bazaar|port_trade|port_spice)", key):
         return 4 * (min(tier, 4) - 1) if tier >= 2 else 1
     if produces_goods:
@@ -4803,6 +4843,31 @@ def _town_wealth(t: _Tables):
         LOCALISATION[f"effect_bundles_localised_description_{key}"] = text
     t.append("effect_bundles", bundles, (0,), "town wealth")
     t.append("effect_bundles_to_effects_junctions", rows, (0, 1, 2), "town wealth")
+
+
+# --- v0.6.5: sanitation raises population growth ---------------------------------
+# The sanitation chain (Leprosarium, Physician, Clinic, Hospital and their
+# kin) adds +0.05% a tier to the growth of nobles, burghers and peasants:
+# shown on the building with MK1212's own population-growth lines, applied by
+# adding the levels to MK1212's growth table at start-up.
+SANITATION_GROWTH = 0.0005
+SANITATION_LEVELS = {}   # level -> tier (filled by _sanitation_growth)
+
+
+def _sanitation_growth(t: _Tables):
+    SANITATION_LEVELS.clear()
+    rows = []
+    for r in t.get("building_levels"):
+        m = re.search(r"_water_(major|minor)_(\d)$", r[0])
+        if m:
+            tier = int(m.group(2))
+            SANITATION_LEVELS[r[0]] = tier
+            for cls in (1, 2, 3):
+                v = struct.unpack("<f", struct.pack("<f", SANITATION_GROWTH * tier * 100))[0]   # exact in float32
+                rows.append([r[0], f"mk_effect_population_dummy_{cls}", "region_to_region_own", v, v, v])
+    if len(SANITATION_LEVELS) < 40:
+        raise PatchError(f"{SOTR_NAME} {SOTR_VERSION}: only {len(SANITATION_LEVELS)} sanitation levels found")
+    t.append("building_effects_junction", rows, (0, 1, 2), "sanitation raises population growth")
 
 
 def _goods_effects(t: _Tables):
@@ -5000,6 +5065,8 @@ def _goods_data(t: _Tables):
            + f"SOTR_POP_GROWTH_MIN, SOTR_POP_GROWTH_MAX = {min(POP_GROWTH_STEPS)}, {max(POP_GROWTH_STEPS)}\n"
            + _lua_table("SOTR_TOWN_WEALTH_RULES", TOWN_WEALTH)
            + _lua_table("SOTR_TOWN_GROWTH", TOWN_GROWTH)
+           + _lua_table("SOTR_SANITATION_LEVELS", SANITATION_LEVELS)
+           + f"SOTR_SANITATION_GROWTH = {SANITATION_GROWTH}\n"
            + "SOTR_TOWN_TAX = {" + ", ".join(f"[{k}]={v}" for k, v in TOWN_TAX.items()) + "}\n"
            + "SOTR_TOWN_STEPS = {" + ", ".join(str(v) for v in TOWN_STEPS) + "}\n"
            + _lua_table("SOTR_GOODS_BASKET", {g: {"rate": float(r), "from": f, "halal": 0 if g in GOODS_NOT_FOR_MUSLIMS else 1}
@@ -5241,6 +5308,7 @@ def pack_changes(relative_paths: set[str], read, extra_file=None):
     _trade_mod(t)
     _slaves(t)
     _population_growth(t)
+    _sanitation_growth(t)
     _goods_data(t)
     edits = t.edits() + layout_edits
     for path, changes in LOC_OVERRIDES.items():

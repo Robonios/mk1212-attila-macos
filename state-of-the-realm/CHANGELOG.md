@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.6.5 — 16 December 2026
+
+- Fix: town wealth fell every turn. The engine's tax-level call answers a number where Normal is about 100 (61 to 65 for Burgundy at the second-lowest setting), which 0.6.3 read as the highest tax (-16 a town). It is now read in bands: up to 45 lowest, up to 80 low, up to 120 normal, up to 160 high, above that highest. The goods log records the player's reading when it changes.
+- Growth from population now applies from the first turn (on loading, for the player), not from turn 2. The region's population tooltip shows how it works: "+N people a turn: +G growth (one point per P people)". The growth bundle's description says the same.
+- Sanitation buildings (Leprosarium, Physician, Clinic, Hospital and their equivalents in every culture) raise the growth of nobles, burghers and peasants by +0.05% a tier, shown on the building with MK1212's own population-growth lines.
+- The mint needs copper at tier II, silver at tier III and gold at tier IV.
+- Production brought into line with MK1212 (20, 30, 40 at tiers II to IV for farms and workshops): wool, horses, the cash crops (cotton, flax, hemp, incense, rice, saffron, dates, at their usual shares) and the new workshop branches (Fine Clothing 10, 15, 20). They made 20, 40, 60 before. Buildings on map resources (mines, quarries, vineyards, silk, salt and so on) keep the engine's 20 to 80, since few regions have them.
+- Jewish communities add +2, +4, +6, +8 town wealth a turn (tiers I to IV).
+- Great works (tier V) add tier-V town wealth (+5 for civic works such as the Royal Theatre, +10 for those making a trade good) and feed 20 more people than the tier IV they replace (the Royal Theatre: -80 food instead of -60).
+
 ## 0.6.4 — 16 December 2026
 
 - Industry for every culture, as agreed on 16 December. Every culture's workshop chain (major and minor settlements) gains the same branches off its first tier, so any realm can process any input it makes or imports; raw goods stay where the map's resources and farms are. Each branch needs its input good from tier III.
