@@ -1,6 +1,6 @@
 --- a/campaigns/main_attila/common/mk1212_common.lua
 +++ b/campaigns/main_attila/common/mk1212_common.lua
-@@ -40,7 +40,8731 @@
+@@ -40,7 +40,8814 @@
  	end
  end
  
@@ -6369,23 +6369,39 @@
 +-- has. y grows northward, x eastward. The points are first guesses, to be
 +-- moved once tested: the goods log records where merchants stand.
 +SOTR_NODES = {
-+  {key = "sudan", name = "Sudan caravan route", where = "the desert south of Germa",
-+   x = 320, y = 150, anchors = {"att_reg_phazania_garama", "att_reg_phazania_cydamus", "att_reg_mauretania_tamousiga"},
-+   goods = {res_sotr_gold = 40, res_att_slaves = 30, res_sotr_ivory = 20}},
-+  {key = "nubia", name = "Nubian road", where = "up the Nile beyond Dongola",
-+   x = 565, y = 92, anchors = {"att_reg_aethiopia_pachoras", "att_reg_aethiopia_aksum"},
-+   goods = {res_sotr_ivory = 30, res_sotr_gold = 20, res_att_slaves = 20}},
-+  {key = "silk", name = "Silk Road", where = "the road between Merv and Herat",
-+   x = 911, y = 297, anchors = {"att_reg_transcaspia_kath", "att_reg_khwarasan_merv", "att_reg_khwarasan_harey"},
-+   goods = {res_rom_textiles = 40, res_att_spices = 10, res_sotr_horses = 10}},
-+  {key = "furs", name = "Fur road", where = "the forests beyond Bilyar",
-+   x = 812, y = 622, anchors = {"att_reg_scythia_sarai", "att_reg_scythia_ra", "att_reg_scythia_bolghar"},
-+   goods = {res_rom_leather = 40, res_att_slaves = 15, res_att_gems = 15}},
-+  {key = "indies", name = "Indian Ocean", where = "the Arabian Sea south of Hormuz",
-+   x = 842, y = 100, anchors = {"att_reg_makran_harmosia", "att_reg_arabia_felix_eudaemon"},
-+   goods = {res_att_spices = 40, res_sotr_incense = 15, res_rom_textiles = 10}},
++  -- 0.7.8: one good per node, as in Empire, at the edges of the map. x, y are
++  -- the game's logical map positions (y grows northward); anchors are nearby
++  -- towns, used to place the map markers.
++  {key = "sudan_gold", name = "Gold of the Sudan", where = "the Sahara south of Ghadames and Germa",
++   x = 300, y = 140, anchors = {"att_reg_phazania_garama", "att_reg_phazania_cydamus"}, goods = {res_sotr_gold = 30}},
++  {key = "taghaza_salt", name = "Saharan salt", where = "the desert south of Marrakesh",
++   x = 40, y = 180, anchors = {"att_reg_mauretania_tamousiga"}, goods = {res_att_salt = 30}},
++  {key = "fezzan_slaves", name = "Fezzan slave road", where = "the desert south-east of Germa",
++   x = 370, y = 140, anchors = {"att_reg_phazania_garama"}, goods = {res_att_slaves = 30}},
++  {key = "nubia_gold", name = "Nubian gold", where = "the Nile beyond Dongola",
++   x = 560, y = 90, anchors = {"att_reg_aethiopia_pachoras"}, goods = {res_sotr_gold = 20}},
++  {key = "abyssinia_ivory", name = "Ivory of Abyssinia", where = "the southern edge beyond Lalibela",
++   x = 630, y = 10, anchors = {"att_reg_aethiopia_aksum"}, goods = {res_sotr_ivory = 25}},
++  {key = "zanj_ivory", name = "Zanj coast ivory", where = "the sea off the Horn of Africa",
++   x = 765, y = 15, anchors = {"att_reg_arabia_felix_eudaemon"}, goods = {res_sotr_ivory = 25}},
++  {key = "zanj_slaves", name = "Zanj slaves", where = "the sea south of the Horn of Africa",
++   x = 735, y = 5, anchors = {"att_reg_arabia_felix_eudaemon"}, goods = {res_att_slaves = 25}},
++  {key = "socotra_incense", name = "Socotra incense", where = "the sea east of Aden",
++   x = 800, y = 55, anchors = {"att_reg_arabia_felix_eudaemon"}, goods = {res_sotr_incense = 25}},
++  {key = "malabar_spices", name = "Malabar pepper", where = "the Arabian Sea at the eastern edge",
++   x = 915, y = 110, anchors = {"att_reg_makran_harmosia"}, goods = {res_att_spices = 30}},
++  {key = "gujarat_cotton", name = "Gujarat cotton", where = "the sea off Makran at the eastern edge",
++   x = 920, y = 160, anchors = {"att_reg_makran_harmosia"}, goods = {res_sotr_cotton = 25}},
++  {key = "silk_road", name = "Silk Road", where = "the eastern edge beyond Merv",
++   x = 926, y = 338, anchors = {"att_reg_khwarasan_merv", "att_reg_khwarasan_harey"}, goods = {res_rom_textiles = 30}},
++  {key = "steppe_horses", name = "Steppe horses", where = "the eastern steppe beyond the Volga",
++   x = 898, y = 475, anchors = {"att_reg_scythia_ra"}, goods = {res_sotr_horses = 25}},
++  {key = "fur_road", name = "Fur road", where = "the north-eastern forests beyond Bilyar",
++   x = 830, y = 640, anchors = {"att_reg_scythia_bolghar"}, goods = {res_rom_leather = 30}},
++  {key = "volga_wax", name = "Volga wax and honey", where = "the forests west of Bilyar",
++   x = 790, y = 600, anchors = {"att_reg_scythia_bolghar"}, goods = {res_att_gems = 20}},
 +}
-+SOTR_NODE_REACH, SOTR_NODE_DISCOUNT = 25, 0.5
++SOTR_NODE_REACH, SOTR_NODE_DISCOUNT = 20, 0.5
 +SOTR_NODE_BY_KEY = {}
 +for _, nd in ipairs(SOTR_NODES) do SOTR_NODE_BY_KEY[nd.key] = nd end
 +
@@ -6393,6 +6409,30 @@
 +function sotr_node_markers()
 +  if SOTR_NODE_MARKED then return end
 +  SOTR_NODE_MARKED = true
++  -- Markers take display coordinates, not the logical ones the script reads
++  -- (0.7.6's markers sat about half as far again from the map's corner). Fit
++  -- display = a * logical + b on each axis from the anchor towns.
++  local pts = {}
++  for _, list in pairs(SOTR_NODE_POS or {}) do
++    for _, a in ipairs(list) do if a.dx then table.insert(pts, a) end end
++  end
++  local function fit(lk, dk)
++    local n, sl, sd, sll, sld = 0, 0, 0, 0, 0
++    for _, p in ipairs(pts) do
++      n = n + 1; sl = sl + p[lk]; sd = sd + p[dk]; sll = sll + p[lk] * p[lk]; sld = sld + p[lk] * p[dk]
++    end
++    if n < 2 or (n * sll - sl * sl) == 0 then return nil end
++    local a = (n * sld - sl * sd) / (n * sll - sl * sl)
++    return a, (sd - a * sl) / n
++  end
++  local ax, bx = fit("x", "dx")
++  local ay, by = fit("y", "dy")
++  if ax and ay then
++    sotr_goods_log(string.format("trade nodes: display = logical x %.3f %+.1f, y %.3f %+.1f (from %d towns)", ax, bx, ay, by, #pts))
++  else
++    ax, bx, ay, by = 1, 0, 1, 0
++    sotr_goods_log("trade nodes: no display positions from the towns; markers placed at logical positions")
++  end
 +  local made, how = 0, "none"
 +  local tries = {
 +    {"cm:add_marker", function(k, x, y) cm:add_marker(k, "move_to_vfx", x, y, 1) end},
@@ -6401,8 +6441,8 @@
 +  for _, t in ipairs(tries) do
 +    local ok_all = true
 +    for _, nd in ipairs(SOTR_NODES) do
-+      local ok, err = pcall(t[2], "sotr_node_" .. nd.key, nd.x, nd.y)
-+      if ok then made = made + 1 else ok_all = false; sotr_goods_log("trade node marker via " .. t[1] .. " failed: " .. tostring(err)) ; break end
++      local ok, err = pcall(t[2], "sotr_node_" .. nd.key, ax * nd.x + bx, ay * nd.y + by)
++      if ok then made = made + 1 else ok_all = false; sotr_goods_log("trade node marker via " .. t[1] .. " failed: " .. tostring(err)); break end
 +    end
 +    if ok_all then how = t[1]; break end
 +  end
@@ -6419,7 +6459,14 @@
 +        local st = cm:model():world():region_manager():region_by_key(rk):settlement()
 +        return st:logical_position_x(), st:logical_position_y()
 +      end)
-+      if ok and x then table.insert(pos[nd.key], {x = x, y = y, region = rk}) end
++      local okd, dx, dy = pcall(function()
++        local st = cm:model():world():region_manager():region_by_key(rk):settlement()
++        return st:display_position_x(), st:display_position_y()
++      end)
++      if ok and x then
++        table.insert(pos[nd.key], {x = x, y = y, region = rk, dx = okd and tonumber(dx) or nil, dy = okd and tonumber(dy) or nil})
++        sotr_goods_log(string.format("anchor %s: logical %d,%d display %s,%s", rk, x, y, tostring(dx), tostring(dy)))
++      end
 +    end
 +    sotr_goods_log(string.format("trade node %s at %d,%d", nd.key, nd.x, nd.y))
 +  end
@@ -6490,8 +6537,10 @@
 +        local ok, info = pcall(function()
 +          if not c:character_type("champion") then return nil end
 +          local okp, px, py = pcall(function() return c:logical_position_x(), c:logical_position_y() end)
++          local near0, dist0 = nil, nil
 +          if okp and px then
 +            local nd = sotr_node_at(px, py)
++            near0, dist0 = sotr_node_nearest(px, py)
 +            if okh0 and human0 then
 +              local near, dist = sotr_node_nearest(px, py)
 +              sotr_goods_log(string.format("merchant at %d,%d: %s (nearest trade node %s, %.0f away)", px, py,
@@ -6502,10 +6551,10 @@
 +              return {node = nd.key, kind = "node"}
 +            end
 +          end
-+          if not c:has_region() then return nil end
++          if not c:has_region() then return {kind = "idle", near = near0, dist = dist0} end
 +          local rname = c:region():name()
 +          local target = capitals[rname]
-+          local entry = {region = rname, target = target, kind = "idle"}
++          local entry = {region = rname, target = target, kind = "idle", near = near0, dist = dist0}
 +          if not target or target == n or not factions[target] then return entry end
 +          local okw, war = pcall(function() return d.obj:at_war_with(factions[target].obj) end)
 +          if okw and war then entry.kind = "war"; return entry end
@@ -8191,19 +8240,34 @@
 +    return (SOTR_GOODS_NAMES[a] or a) < (SOTR_GOODS_NAMES[b] or b)
 +  end)
 +  local bottom = qy + qh - 36
++  -- 0.7.8: pages, so every good can be seen (click the line at the bottom)
++  local page_of, pages = {}, 1
++  do
++    local yy, cls = y, nil
++    for _, good in ipairs(goods) do
++      local c = sotr_class(good)
++      local need = (c ~= cls and 24 or 0) + 21
++      if yy + need > bottom - 24 then pages = pages + 1; yy = y; cls = nil; need = 45 end
++      cls = c; yy = yy + need; page_of[good] = pages
++    end
++  end
++  SOTR_MKT_PAGE_COUNT = pages
++  if (SOTR_MKT_PAGE or 1) > pages then SOTR_MKT_PAGE = 1 end
++  SOTR_MKT_PAGE = SOTR_MKT_PAGE or 1
 +  local shown, active, class = 0, {}, nil
 +  for _, good in ipairs(goods) do
 +    local level = sotr_goods_level(d, good)
 +    if level > 0 and SOTR_GOODS_BUNDLES[good] then table.insert(active, {good, level}) end
 +    local c = sotr_class(good)
-+    if c ~= class and y + 44 <= bottom then
++    if page_of[good] ~= SOTR_MKT_PAGE then
++    elseif c ~= class and y + 44 <= bottom then
 +      class = c
 +      for _, k in ipairs(SOTR_CLASSES) do
 +        if k[1] == c then sotr_plain(view, "SotR_Mkt_class_" .. c, string.upper(k[2]), x0, y + 4, 300) end
 +      end
 +      y = y + 24
 +    end
-+    if y + 21 <= bottom then
++    if page_of[good] == SOTR_MKT_PAGE and y + 21 <= bottom then
 +      shown = shown + 1
 +      if shown % 2 == 0 then sotr_shape(view, "SotR_Mkt_band_" .. good, "sotr_row_band", x0 - 2, y - 1) end
 +      for k, col in ipairs(SOTR_MARKET_COLS) do
@@ -8233,8 +8297,9 @@
 +      y = y + 21
 +    end
 +  end
-+  if shown < #goods then
-+    sotr_plain(view, "SotR_Mkt_more", string.format("%d more goods in the ledger.", #goods - shown), x0, y + 6, 400)
++  if pages > 1 then
++    sotr_plain(view, "SotR_Mkt_more", string.format("Page %d of %d: click here for %s", SOTR_MKT_PAGE, pages,
++      SOTR_MKT_PAGE < pages and "the next goods" or "the first goods"), x0, y + 6, 420, "Shows the realm's other goods.")
 +  end
 +
 +  -- the summary on the left parchment: its own title, then sections
@@ -8314,7 +8379,7 @@
 +    sy = sy + 10
 +  end
 +  if d.merchants and #d.merchants > 0 then
-+    local merchant_tip = "Merchants are your champions, recruited at markets, bazaars and trade ports. A merchant set to Trade Mission in a trading partner's capital holds a trade mission: your realm buys that partner's spare goods before anyone else. A merchant in the capital of a realm you do not trade with opens a caravan contract through a partner you both trade with, and you trade as partners while he stays. At war, or with no partner in common, he does nothing. Trade nodes at the edges of the map trade with the lands beyond it: a merchant who reaches one buys its goods each turn: the Sudan caravan route, in the desert south of Germa (gold, slaves, ivory); the Nubian road, up the Nile beyond Dongola (ivory, gold, slaves); the Silk Road, on the road between Merv and Herat (silk, spices, horses); the Fur road, in the forests beyond Bilyar (furs, slaves, wax); the Indian Ocean, in the Arabian Sea south of Hormuz (spices, incense, silk). A merchant counts within 25 map units of a node. Each node's goods are shared among the merchants there and cost half the world price."
++    local merchant_tip = "Merchants are your champions, recruited at markets, bazaars and trade ports. A merchant set to Trade Mission in a trading partner's capital holds a trade mission: your realm buys that partner's spare goods before anyone else. A merchant in the capital of a realm you do not trade with opens a caravan contract through a partner you both trade with. At war, or with no partner in common, he does nothing. Trade nodes, marked on the map at its edges, each trade one good from the lands beyond: a merchant who reaches one (within 20) buys its goods each turn, shared with any other merchants there, at half the world price. Gold of the Sudan, Saharan salt, the Fezzan slave road, Nubian gold, Ivory of Abyssinia, Zanj coast ivory, Zanj slaves, Socotra incense, Malabar pepper, Gujarat cotton, the Silk Road, Steppe horses, the Fur road, Volga wax and honey. A merchant elsewhere shows how far he is from the nearest node."
 +    local shown, elsewhere = 0, 0
 +    head(string.format("Merchants (%d)", #d.merchants))
 +    for _, m in ipairs(d.merchants) do
@@ -8331,10 +8396,14 @@
 +      elseif m.kind == "no_route" then text = where .. ": no partner in common"
 +      elseif m.kind == "war" then text = where .. ": at war"
 +      elseif m.kind == "no_stance" then text = where .. ": choose Trade Mission"
-+      else elsewhere = elsewhere + 1 end
-+      if text and shown < 4 then line(text, merchant_tip); shown = shown + 1 end
++      else
++        local nd = m.near and SOTR_NODE_BY_KEY[m.near]
++        local here = m.region and sotr_region_title(m.region) or "At sea or in the wilds"
++        text = here .. (nd and string.format(": %d from %s", math.floor((m.dist or 0) - SOTR_NODE_REACH + 0.5), nd.name) or "")
++      end
++      if sy > qy + qh - 120 then line(string.format("and %d more", #d.merchants - shown), merchant_tip); break end
++      line(text, merchant_tip); shown = shown + 1
 +    end
-+    if elsewhere > 0 then line(string.format("%d not in a foreign capital or at a trade node", elsewhere), merchant_tip) end
 +    sy = sy + 10
 +  end
 +  local cut_list = {}
@@ -8352,20 +8421,10 @@
 +    end
 +    sy = sy + 10
 +  end
-+  local partners = {}
-+  for _, p in ipairs(d.partner_list or {}) do table.insert(partners, sotr_faction_title(p)) end
-+  table.sort(partners)
-+  head(string.format("Trading partners (%d)", #partners))
-+  for i, name in ipairs(partners) do
-+    if i > 8 then line(string.format("and %d more", #partners - 8), table.concat(partners, "\n")); break end
-+    item(name, nil, (i - 1) % 2)
-+    if i % 2 == 0 or i == #partners then sy = sy + 23 end
-+  end
-+  sy = sy + 14
 +  table.sort(active, function(a, b) return (SOTR_GOODS_NAMES[a[1]] or a[1]) < (SOTR_GOODS_NAMES[b[1]] or b[1]) end)
 +  head(string.format("Surplus bonuses (%d)", #active))
 +  for i, a in ipairs(active) do
-+    if sy > qy + qh - 50 then line("and more: hover a good's Bonus"); break end
++    if sy > qy + qh - 30 then line(string.format("and %d more: see the State column", #active - i + 1)); break end
 +    item((SOTR_GOODS_NAMES[a[1]] or a[1]) .. (a[2] == 2 and " (great)" or ""), SOTR_GOODS_BONUS_TEXT[a[1]], (i - 1) % 2)
 +    if i % 2 == 0 or i == #active then sy = sy + 23 end
 +  end
@@ -8571,6 +8630,11 @@
 +        SOTR_MARKET_PENDING = "refresh"
 +        pcall(function() cm:add_time_trigger("sotr_market_redraw", 0.05) end)
 +      end
++    elseif s == "SotR_Mkt_more" then
++      SOTR_MKT_PAGE = (SOTR_MKT_PAGE or 1) + 1
++      if SOTR_MKT_PAGE_COUNT and SOTR_MKT_PAGE > SOTR_MKT_PAGE_COUNT then SOTR_MKT_PAGE = 1 end
++      SOTR_MARKET_PENDING = "refresh"
++      pcall(function() cm:add_time_trigger("sotr_market_redraw", 0.05) end)
 +    elseif string.sub(s, 1, 10) == "SotR_Pick_" then
 +      SOTR_MARKET_GOOD = string.sub(s, 11)
 +      SOTR_MARKET_PRICES_DRAWN = false
@@ -8589,6 +8653,23 @@
 +    {"PanelOpenedCampaign", function(context)
 +      pcall(sotr_market_close)
 +      pcall(function() cm:add_time_trigger("sotr_hide_bundles", 0.1) end)
++    end},
++    {"PanelClosedCampaign", function(context)
++      pcall(function() cm:add_time_trigger("sotr_hide_bundles", 0.1) end)
++    end},
++    {"FactionTurnStart", function(context)
++      local ok, human = pcall(function() return context:faction():is_human() end)
++      if ok and human then pcall(function() cm:add_time_trigger("sotr_hide_bundles", 1.0) end) end
++    end},
++    {"CharacterSelected", function(context)
++      -- 0.7.8: where the selected character stands, for placing trade nodes
++      pcall(function()
++        local c = context:character()
++        local dx, dy = "?", "?"
++        pcall(function() dx, dy = c:display_position_x(), c:display_position_y() end)
++        sotr_market_log(string.format("selected character at logical %d,%d (display %s,%s)",
++          c:logical_position_x(), c:logical_position_y(), tostring(dx), tostring(dy)))
++      end)
 +    end},
 +    {"FactionTurnEnd", function(context)
 +      local ok, human = pcall(function() return context:faction():is_human() end)
@@ -8667,8 +8748,10 @@
 +    pcall(sotr_hide_bundles, "panel")
 +  elseif context.string == "sotr_hide_loop" then
 +    -- the game rebuilds the top bar's list from time to time (0.4.23)
++    -- 0.7.8: no longer repeated every 2 seconds (a suspect for clicks going
++    -- unanswered); the icons are hidden again when panels open or close and
++    -- at the start of each turn instead.
 +    pcall(sotr_hide_bundles, "loop")
-+    pcall(function() cm:add_time_trigger("sotr_hide_loop", 2.0) end)
 +  elseif context.string == "sotr_market_redraw" then
 +    -- clicks redraw here, a moment later: destroying the component that was
 +    -- just clicked inside its own click event leaves the list deaf to clicks
@@ -8733,7 +8816,7 @@
  	cm:add_listener(
  		"FactionTurnStart_Global",
  		"FactionTurnStart",
-@@ -142,7 +8866,7 @@
+@@ -142,7 +8949,7 @@
  end
  
  function FactionTurnStart_Global(context)

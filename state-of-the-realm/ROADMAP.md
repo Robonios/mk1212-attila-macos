@@ -56,7 +56,8 @@ v0.1, v0.2 and the first v0.3 releases have shipped. Every release is in the [Gi
 
 | Version | Date | State | What it holds |
 | --- | --- | --- | --- |
-| 0.7.7 | 16 Dec 2026 | In testing | Town demand follows town wealth |
+| 0.7.8 | 16 Dec 2026 | In testing | One-good trade nodes at the map edges; markers fixed; full goods ledger and merchant list; no 2-second UI loop |
+| 0.7.7 | 16 Dec 2026 | Superseded | Town demand follows town wealth |
 | 0.7.6 | 16 Dec 2026 | Superseded | Trade nodes moved to reachable points |
 | 0.7.5 | 16 Dec 2026 | Superseded | Up to MK1212's 16 December update: per-subculture merged Spy trees; three patches MK1212 fixed itself retired |
 | 0.7.4 | 16 Dec 2026 | Superseded | Trade nodes at the map edges; the merchant's skill tree; merchant cap and own-province fixes; dates without fertility |

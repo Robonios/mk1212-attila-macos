@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.7.8 — 16 December 2026
+
+- Trade nodes as in Empire: one good each, more of them, at the edges of the map (first guesses, to be moved after testing). Within 20 map units a merchant buys the node's good each turn, shared with any other merchants there, at half the world price: Gold of the Sudan (gold 30) and Saharan salt (salt 30) in the Sahara; the Fezzan slave road (slaves 30); Nubian gold (gold 20) beyond Dongola; Ivory of Abyssinia (ivory 25) at the southern edge; Zanj coast ivory (25), Zanj slaves (25) and Socotra incense (25) at sea round the Horn of Africa; Malabar pepper (spices 30) and Gujarat cotton (cotton 25) at the eastern edge of the Arabian Sea; the Silk Road (silk 30) at the eastern edge beyond Merv; Steppe horses (25) beyond the Volga; the Fur road (furs 30) and Volga wax and honey (wax 20) beyond Bilyar.
+- Fix: the map markers were placed in the wrong coordinates. The game's markers use display coordinates, about half as far again from the map's corner as the logical ones the script reads, which put the Sudan marker near Mersa Matruh, the Nubian one on the coast of Oman and the eastern ones off the map. The markers are now placed through a fit from nearby towns' two positions (logged).
+- Selecting a character logs its position in the goods log, so a node can be moved to a spot by selecting an army or agent there.
+- Market panel: the goods ledger shows every good, in pages (click the line at the bottom); every merchant is listed, including those at sea, with how far each is from the nearest trade node; the trading-partner list is gone (the diplomacy screen has it); surplus bonuses use the freed room.
+- The top-bar icon tidy-up no longer runs every two seconds; it runs when panels open or close and at the start of each turn. It was the submod's only repeating task, and a suspect for clicks going unanswered.
+
 ## 0.7.7 — 16 December 2026
 
 - Towns buy goods with their town wealth, as agreed on 16 December. A town's demand for each class of goods grows with its stock of town wealth and reaches the full basket at 250 (staples), 500 (everyday goods), 1,000 (fine goods) and 2,000 (luxuries); with less it buys proportionally less, and it always buys at least a quarter of its staples. New campaigns start with towns at nothing, so demand starts low and grows as towns develop, instead of every good being short from turn 1. In the Ghurid test save (about 40 town wealth a town after three turns) towns now buy about a quarter of their staples, a twelfth of their everyday goods and a fiftieth of their luxuries. The Town wealth tooltip in the market panel explains it.
