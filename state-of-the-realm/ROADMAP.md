@@ -56,6 +56,7 @@ v0.1, v0.2 and the first v0.3 releases have shipped. Every release is in the [Gi
 
 | Version | Date | State | What it holds |
 | --- | --- | --- | --- |
+| 0.6.4 | 16 Dec 2026 | In testing | Industry for every culture: weavers, tailors, glassworks, smithies, carpenters and paper mills everywhere; Fine Clothing; Local and Export variants closed |
 | 0.6.3 | 16 Dec 2026 | In testing | Town wealth follows the land tax, not the trade tax |
 | 0.6.2 | 16 Dec 2026 | In testing | Town wealth reworked: grows from buildings and the trade tax, no cap, counted whole as wealth |
 | 0.6.1 | 15 Dec 2026 | Superseded | Town wealth: a stock per region, paid out each turn, lost to sacks |
@@ -739,6 +740,7 @@ Questions settled during planning, recorded so contributors know why things are 
 - **Population drives growth by write-back**, not full replacement: script converts population growth into an engine growth bundle each turn, leaving upstream's \~440 growth rows untouched.
 - **New goods are building-produced**, not placed on the map, so the compressed startpos is never edited. Raw goods move to province estates in v0.8.
 - **Manufactured goods are split** into distinct goods (cloth, fustian, metalware, ornaments, carpets, paper, lustreware, soap).
+- **Industry is open to every culture** (agreed 16 December 2026, built in 0.6.4): any realm can build any workshop branch and run it on imported inputs; only raw goods are tied to the map. The Local and Export variants are closed to new building.
 - **Engine trade makes money; the goods model decides effects** (see Design principles).
 - **Distribution is GitHub, not Steam Workshop.** Campaigns started with the submod will not load without it.
 

@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.6.4 — 16 December 2026
+
+- Industry for every culture, as agreed on 16 December. Every culture's workshop chain (major and minor settlements) gains the same branches off its first tier, so any realm can process any input it makes or imports; raw goods stay where the map's resources and farms are. Each branch needs its input good from tier III.
+
+  | Branch (tiers II to IV) | Makes | Needs |
+  | --- | --- | --- |
+  | Wool Weaver, Cloth Hall, Drapers' Guild | Cloth | Wool |
+  | Linen Weaver, Linen Workshop, Linen Weavers' Guild | Cloth | Flax |
+  | Cotton Spinner, Cotton Mill, Fustian Workshop | Cloth | Cotton |
+  | Tailor, Silk Tailor, Clothiers' Guild | Fine Clothing (new) | Silk |
+  | Glassblower, Glassworks, Glassmakers' Guild | Glass | Timber |
+  | Smithy, Metalworks, Smiths' Guild | Manufactured Goods | Iron (not for western, central, Iberian and Italian realms, whose own workshops already work iron) |
+  | Joiner, Carpentry Workshop, Carpenters' Guild | Manufactured Goods | Timber (not for Slavic realms, whose workshops are already carpenters) |
+  | Paper Maker, Paper Mill, Great Paper Mill | Paper | Flax (now for every culture, before for seven) |
+
+  Branches produce 20, 40 and 60 a turn (Fine Clothing 10, 20, 30), keep the wealth and art of the culture's own workshop, and add town wealth like any building that makes a trade good. 462 new building levels in all.
+- Fine Clothing, a new luxury: needed by towns like the other luxuries, base value 22, surplus +5% / +10% commerce wealth, -1% commerce wealth while short.
+- Glassware is no longer a good towns need. Nothing in MK1212 produced it, so every realm was short of it; glass is now made by glassworks anywhere. (Cloth had no producer either, outside the Charlemagne campaign; the weavers fix that.)
+- The Local and Export variants of resource and workshop chains can no longer be started. Variants already built stay and can still be upgraded, so saves load as before.
+
 ## 0.6.3 — 16 December 2026
 
 - Fix: town wealth followed the trade tax; it now follows the land tax (the finance screen's tax slider), as intended: lowest +1, low -2, normal -4, high -8, highest -16 a town each turn. The script interface is probed for the realm's tax level on the first turn; the goods log records which call answered and the values it gives ("town wealth: land tax ..."). If none answers, every realm counts as Normal until we find the call. Moving the tax slider is also logged once, with what the game reports about it.

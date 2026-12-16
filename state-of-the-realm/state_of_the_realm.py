@@ -17,7 +17,7 @@ import struct
 from dataclasses import dataclass
 
 SOTR_NAME = "State of the Realm"
-SOTR_VERSION = "0.6.3"
+SOTR_VERSION = "0.6.4"
 
 
 class PatchError(RuntimeError):
@@ -910,7 +910,7 @@ CROPS = {
               "Dates, from the palm groves of the oases."),
 }
 # Paper-mill branch on the workshop chains (copied from the workshop itself).
-PAPER_CULTURES = ("wes", "cen", "ibe", "ita", "ara", "eas", "moo")
+PAPER_CULTURES = ("wes", "cen", "ibe", "ita", "ara", "eas", "moo", "afr", "cru", "ort", "sla")   # all since 0.6.4
 PAPER_NAMES = ("Paper Maker", "Paper Mill", "Great Paper Mill")
 PAPER_TEXT = "Paper, made from linen rags."
 PAPER_ICONS = ("mk_bld_cenkingdoms_civic_print_1", "mk_bld_cenkingdoms_civic_print_2", "mk_bld_cenkingdoms_civic_print_3")
@@ -1033,6 +1033,115 @@ def _wave2(t: _Tables):
 
 for _good in WAVE2:
     EXTRA_FILES[f"ui/campaign ui/pips/{WAVE2_PIP[_good]}"] = WAVE2_PIP[_good]
+
+
+# --- v0.6.4: industry for every culture (agreed 16 December 2026) -----------------
+# Every culture's workshop chain gains the same branches off its first tier, so
+# any realm can process any input: England can weave imported cotton, Sweden
+# can make glass. Each branch needs its input good from tier III (faction-wide,
+# made or imported); raw goods stay where the map's resources and farms are.
+# The branches are copied from the culture's own workshop levels (II to IV),
+# keeping their wealth and art, with their output changed.
+INDUSTRY_CULTURES = ("afr", "ara", "cen", "cru", "eas", "ibe", "ita", "moo", "ort", "sla", "wes")
+FINE_CLOTHING = "res_sotr_fine_clothing"
+FINE_CLOTHING_EFFECT = "sotr_effect_region_resource_fine_clothing_production"
+CLOTH, SILK, INDUSTRY_GOOD = "res_cha_cloth", "res_rom_textiles", "res_att_industry"
+GOOD_PRODUCTION_EFFECT = {CLOTH: "cha_effect_region_resource_cloth_production", GLASS: "att_effect_region_resource_lead_production",
+                          INDUSTRY_GOOD: INDUSTRY_PRODUCTION, FINE_CLOTHING: FINE_CLOTHING_EFFECT}
+INDUSTRY_BRANCHES = {
+    # branch: (output, input from tier III, amount factor, names II-IV, text, icon source levels II-IV, cultures left out)
+    "woolweaver": (CLOTH, WOOL, 1.0, ("Wool Weaver", "Cloth Hall", "Drapers' Guild"), "Woollen cloth, woven from wool.",
+                   tuple(f"mk_bld_arakingdoms_industry_major_{n}" for n in (2, 3, 4)), ()),
+    "linenweaver": (CLOTH, WAVE2_KEY["flax"], 1.0, ("Linen Weaver", "Linen Workshop", "Linen Weavers' Guild"),
+                    "Linen cloth, woven from flax.", tuple(f"mk_bld_arakingdoms_industry_major_{n}" for n in (2, 3, 4)), ()),
+    "cottonmill": (CLOTH, WAVE2_KEY["cotton"], 1.0, ("Cotton Spinner", "Cotton Mill", "Fustian Workshop"),
+                   "Cotton cloth and fustian, woven from cotton.",
+                   tuple(f"mk_bld_arakingdoms_industry_major_{n}" for n in (2, 3, 4)), ()),
+    "tailor": (FINE_CLOTHING, SILK, 0.5, ("Tailor", "Silk Tailor", "Clothiers' Guild"),
+               "Fine clothing for courts and the rich, cut from silk.",
+               tuple(f"att_bld_all_resources_silk_{n}" for n in (2, 3, 4)), ()),
+    "glassworks": (GLASS, TIMBER, 1.0, ("Glassblower", "Glassworks", "Glassmakers' Guild"),
+                   "Glass, blown in wood-fired furnaces.", tuple(f"att_bld_all_resources_lead_{n}" for n in (2, 3, 4)), ()),
+    "smithy": (INDUSTRY_GOOD, IRON, 1.0, ("Smithy", "Metalworks", "Smiths' Guild"),
+               "Tools, locks and nails, worked from iron.",
+               tuple(f"att_bld_all_resources_iron_blacksmith_{n}" for n in (2, 3, 4)), ("cen", "ibe", "ita", "wes")),
+    "carpenter": (INDUSTRY_GOOD, TIMBER, 1.0, ("Joiner", "Carpentry Workshop", "Carpenters' Guild"),
+                  "Furniture, barrels and carts, made from timber.",
+                  tuple(f"mk_bld_slakingdoms_industry_major_{n}" for n in (2, 3, 4)), ("sla",)),
+}
+
+
+def _industry_branch_levels(branch, culture, size):
+    return [f"sotr_bld_{culture}kingdoms_industry_{size}_{branch}_{n}" for n in (2, 3, 4)]
+
+
+def _industry_for_all(t: _Tables):
+    t.append("resources", [[FINE_CLOTHING, "bolts", "settlement_castle", 80, PIPS + "resource_fine_clothing.png", 600, True]],
+             label="fine clothing")
+    t.append("resources_to_campaign_junctions", [["main_attila", FINE_CLOTHING]], (0, 1), "fine clothing")
+    t.append("commodities", [[FINE_CLOTHING, 22.0, 1.0]], label="fine clothing")
+    t.append("effects", [[FINE_CLOTHING_EFFECT, "resource_positive.png", 1, "resource_negative.png"]], label="fine clothing")
+    t.append("effect_bonus_value_resource_junction", [[FINE_CLOTHING_EFFECT, "production", FINE_CLOTHING]], label="fine clothing")
+    LOCALISATION[f"resources_onscreen_text_{FINE_CLOTHING}"] = "Fine Clothing"
+    LOCALISATION[f"resources_description_{FINE_CLOTHING}"] = "Silk robes and gowns for the court."
+    LOCALISATION[f"resources_long_description_{FINE_CLOTHING}"] = (
+        "Silk was cut and sewn into the robes, gowns and vestments of kings, prelates and merchants. "
+        "Tailors of Paris, Florence, Constantinople and Baghdad made it, and the rich paid dearly to be seen in it.")
+    LOCALISATION[f"effects_description_{FINE_CLOTHING_EFFECT}"] = "Resource production: %n fine clothing"
+    known = {r[0] for r in t.get("effects")}
+    for good, effect in GOOD_PRODUCTION_EFFECT.items():
+        if effect not in known:
+            raise PatchError(f"{SOTR_NAME} {SOTR_VERSION}: production effect {effect} for {good} no longer exists")
+    levels = {r[0]: r for r in t.get("building_levels")}
+    made, requirements = 0, 0
+    for branch, (output, needs, factor, names, text, icons, left_out) in INDUSTRY_BRANCHES.items():
+        for k in INDUSTRY_CULTURES:
+            if k in left_out:
+                continue
+            for size in ("major", "minor"):
+                sources = [f"mk_bld_{k}kingdoms_industry_{size}_{n}" for n in (2, 3, 4)]
+                mapping = dict(zip(sources, _industry_branch_levels(branch, k, size)))
+                production = []
+                for new in mapping.values():
+                    n = int(new[-1])
+                    amount = float(round(20 * (n - 1) * factor))
+                    production.append([new, GOOD_PRODUCTION_EFFECT[output], "building_to_building_own", amount, amount / 4, 0.0])
+                variants = _copy_levels(t, mapping, effects=lambda row: None if row[1] == INDUSTRY_PRODUCTION else row,
+                                        label=f"{branch} branch", copy_sets=False)
+                for row in variants:   # culture variants: icon and art names
+                    n = int(row[0][-1])
+                    if icons[n - 2] in levels:
+                        row[6] = icons[n - 2]
+                    row[10] = row[11] = row[0]
+                new_keys = set(mapping.values())
+                for row in t.get("building_levels"):
+                    if row[0] in new_keys:
+                        n = int(row[0][-1])
+                        row[LEVEL_RESOURCE] = needs if n >= 3 else None
+                        requirements += 1 if n >= 3 else 0
+                t.append("building_effects_junction", production, (0, 1, 2), f"{branch} production")
+                for new in mapping.values():
+                    n = int(new[-1])
+                    LOCALISATION[f"building_culture_variants_name_{new}"] = names[n - 2]
+                    LOCALISATION[f"building_short_description_texts_short_description_{new}"] = text
+                made += 3
+    t.note("building_levels", f"[industry] {made} workshop branch levels for every culture; {requirements} need their input")
+
+
+def _variants_closed(t: _Tables):
+    """Local and Export variants can no longer be started (0.6.4); built ones stay, so saves still load."""
+    rows = t.get("building_upgrades_junction")
+    def variant(key):
+        return key.startswith("sotr_bld_") and key.endswith(("_local", "_export"))
+    keep = [row for row in rows if not (variant(row[1]) and not variant(row[0]))]
+    closed = len(rows) - len(keep)
+    if closed == 0:
+        raise PatchError(f"{SOTR_NAME} {SOTR_VERSION}: no Local or Export branch found to close")
+    rows[:] = keep
+    t.note("building_upgrades_junction", f"[variants] {closed} ways into the Local and Export branches closed")
+
+
+EXTRA_FILES["ui/campaign ui/pips/resource_fine_clothing.png"] = "resource_fine_clothing.png"
 
 
 # --- v0.3: chain variants ----------------------------------------------------
@@ -4258,7 +4367,7 @@ BASE_VALUES = {
     "res_rom_wine": 8.0, "res_att_gems": 8.0,
     "res_att_dye": 10.0, "res_rom_iron": 10.0, "res_sotr_cotton": 10.0, "res_att_slaves": 10.0,
     "res_att_industry": 10.0, "res_mk_sugar": 10.0,
-    "res_cha_cloth": 12.0, "res_rom_lead": 12.0, "res_rom_glass": 12.0, "res_sotr_horses": 12.0,
+    "res_cha_cloth": 12.0, "res_rom_lead": 12.0, "res_rom_glass": 12.0, "res_sotr_horses": 12.0, "res_sotr_fine_clothing": 22.0,
     "res_sotr_paper": 14.0, "res_mk_silver": 14.0,
     "res_rom_leather": 16.0, "res_rom_textiles": 16.0,
     "res_sotr_incense": 18.0, "res_att_spices": 18.0,
@@ -4321,6 +4430,7 @@ GOOD_EFFECTS = {
     "res_sotr_wool": ("Wool", [("att_effect_economy_gdp_mod_commerce_land", F_REGION, 5, 10)], []),
     "res_sotr_cotton": ("Cotton", [("att_effect_economy_gdp_mod_industry", F_REGION, 5, 10)], []),
     "res_sotr_paper": ("Paper", [("att_effect_technology_research_points_mod", F_FACTION, 5, 10)], []),
+    "res_sotr_fine_clothing": ("Fine Clothing", [("att_effect_economy_gdp_mod_commerce_all", F_REGION, 5, 10)], []),
     "res_att_industry": ("Manufactured Goods", [("att_effect_economy_gdp_mod_industry", F_REGION, 5, 10)], []),
 }
 
@@ -4354,7 +4464,7 @@ GOOD_DEFICITS = {
     "res_sotr_honey": [("att_effect_agent_recruitment_cost_mod", F_FACTION, 5)],
 }
 LUXURY_DEFICITS = ("res_att_spices", "res_rom_textiles", "res_rom_leather", "res_sotr_saffron", "res_sotr_incense",
-                   "res_mk_sugar", "res_rom_glass")
+                   "res_mk_sugar", "res_sotr_fine_clothing")
 LUXURY_DEFICIT_CAP = 5
 LUXURY_EFFECT = "att_effect_economy_gdp_mod_commerce_all"
 
@@ -4738,10 +4848,9 @@ GOODS_BASKET = {
                            "res_rom_oil", "res_sotr_honey", "res_sotr_dates", "res_rom_wine", "res_rom_iron",
                            "res_att_dye", "res_rom_marble", "res_att_gems", "res_cha_cloth")},
     # fine goods
-    **{g: (2, 1) for g in ("res_mk_sugar", "res_rom_lead", "res_sotr_paper", "res_sotr_horses", "res_att_slaves",
-                           "res_rom_glass")},
+    **{g: (2, 1) for g in ("res_mk_sugar", "res_rom_lead", "res_sotr_paper", "res_sotr_horses", "res_att_slaves")},
     # luxuries
-    **{g: (1, 1) for g in ("res_att_spices", "res_rom_textiles", "res_rom_leather", "res_sotr_saffron",
+    **{g: (1, 1) for g in ("res_att_spices", "res_rom_textiles", "res_rom_leather", "res_sotr_saffron", "res_sotr_fine_clothing",
                            "res_sotr_incense", "res_sotr_gold", "res_mk_silver")},
 }
 GOODS_NOT_FOR_MUSLIMS = ("res_rom_wine",)
@@ -5106,7 +5215,9 @@ def pack_changes(relative_paths: set[str], read, extra_file=None):
     _order_garrisons(t)
     _teutonic_garrisons(t)
     _wave2(t)
+    _industry_for_all(t)
     _chain_variants(t)
+    _variants_closed(t)
     _great_works(t)
     _propagate_requirements(t)
     _monastery_bees(t)
