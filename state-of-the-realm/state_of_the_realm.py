@@ -17,7 +17,7 @@ import struct
 from dataclasses import dataclass
 
 SOTR_NAME = "State of the Realm"
-SOTR_VERSION = "0.7.6"
+SOTR_VERSION = "0.7.7"
 
 
 class PatchError(RuntimeError):
@@ -2277,7 +2277,7 @@ local function sotr_market_fill_goods(panel, parchment, faction_name, d)
   if d.town then
     head(string.format("Town wealth: %d", d.town.stock))
     line(string.format("%+d this turn across the realm's towns", d.town.growth),
-      "Each town keeps a stock of wealth, counted as its region's wealth each turn and taxed like any other. It grows by what the town's buildings add (shown on each building as \"Town wealth: +N a turn\") and with the land tax (the finance screen's tax level): lowest +1, low -2, normal -4, high -8, highest -16 a town. Towns under siege, raided or blockaded do not grow. Occupying a town takes 10%, sacking half, razing all.")
+      "Each town keeps a stock of wealth, counted as its region's wealth each turn and taxed like any other. It grows by what the town's buildings add (shown on each building as \"Town wealth: +N a turn\") and with the land tax (the finance screen's tax level): lowest +1, low -2, normal -4, high -8, highest -16 a town. Towns under siege, raided or blockaded do not grow. Occupying a town takes 10%, sacking half, razing all. Towns buy goods with it: a town with 250 town wealth buys its full share of staples (a quarter even with none), 500 its everyday goods, 1000 its fine goods, 2000 its luxuries; less wealth, proportionally less.")
     sy = sy + 10
   end
   local sl = SOTR_SLAVES_LAST and SOTR_SLAVES_LAST[faction_name]
@@ -3229,7 +3229,17 @@ function sotr_region_title(key)
   return (string.gsub(string.gsub(key, "^[a-z]+_reg_", ""), "_", " "))
 end
 
-local function sotr_goods_faction(faction)
+local -- Town demand by class (0.7.7): 1 staples, 2 everyday, 3 fine, 4 luxuries.
+-- Town wealth at which a town buys its full basket of that class, and the
+-- share it buys with none.
+SOTR_DEMAND_FULL = {250, 500, 1000, 2000}
+SOTR_DEMAND_FLOOR = {0.25, 0, 0, 0}
+function sotr_demand_class(rate)
+  if rate >= 4 then return 1 elseif rate >= 3 then return 2 elseif rate >= 2 then return 3 end
+  return 4
+end
+
+function sotr_goods_faction(faction)
   local prod, use, staples = {}, {}, {}
   local rprod, rneed = {}, {}
   local mints = 0
@@ -3256,10 +3266,17 @@ local function sotr_goods_faction(faction)
         if SOTR_COIN_MINTS and SOTR_COIN_MINTS[key] then mints = mints + SOTR_COIN_MINTS[key] end
         local tier = SOTR_GOODS_TIER[key]
         if tier and tier > 0 then
+          -- 0.7.7: towns buy with their town wealth. A town's demand for a
+          -- class of goods grows with its stock of town wealth, reaching the
+          -- full basket at SOTR_DEMAND_FULL; staples never fall below a floor.
+          local tw = (SOTR_TOWN_WEALTH and SOTR_TOWN_WEALTH[rname]) or 0
           for good, b in pairs(SOTR_GOODS_BASKET) do
             if tier >= b.from and (b.halal == 1 or not muslim) then
-              sotr_add(staples, good, b.rate * (tier - b.from + 1))
-              rneed[rname] = rneed[rname] + b.rate * (tier - b.from + 1)
+              local cls = sotr_demand_class(b.rate)
+              local share = math.max(SOTR_DEMAND_FLOOR[cls], math.min(1, tw / SOTR_DEMAND_FULL[cls]))
+              local n = b.rate * (tier - b.from + 1) * share
+              sotr_add(staples, good, n)
+              rneed[rname] = rneed[rname] + n
             end
           end
         end

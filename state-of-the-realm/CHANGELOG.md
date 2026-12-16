@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.7.7 — 16 December 2026
+
+- Towns buy goods with their town wealth, as agreed on 16 December. A town's demand for each class of goods grows with its stock of town wealth and reaches the full basket at 250 (staples), 500 (everyday goods), 1,000 (fine goods) and 2,000 (luxuries); with less it buys proportionally less, and it always buys at least a quarter of its staples. New campaigns start with towns at nothing, so demand starts low and grows as towns develop, instead of every good being short from turn 1. In the Ghurid test save (about 40 town wealth a town after three turns) towns now buy about a quarter of their staples, a twelfth of their everyday goods and a fiftieth of their luxuries. The Town wealth tooltip in the market panel explains it.
+- The crown's trade income is unchanged, as decided.
+
 ## 0.7.6 — 16 December 2026
 
 - Trade nodes moved to places merchants can reach (0.7.4's eastern points were off the map, and the Indian Ocean point was on land). A merchant counts within 25 map units: Sudan caravan route, in the desert just south of Germa (Germa itself counts); Nubian road, up the Nile just beyond Dongola (Dongola counts); Silk Road, on the road between Merv and Herat (both towns count); Fur road, in the forests just beyond Bilyar (Bilyar counts); Indian Ocean, in the Arabian Sea south of Hormuz (where the test merchant sailed; Hormuz harbour does not count).
