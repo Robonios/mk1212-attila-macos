@@ -56,6 +56,7 @@ v0.1, v0.2 and the first v0.3 releases have shipped. Every release is in the [Gi
 
 | Version | Date | State | What it holds |
 | --- | --- | --- | --- |
+| 0.6.3 | 16 Dec 2026 | In testing | Town wealth follows the land tax, not the trade tax |
 | 0.6.2 | 16 Dec 2026 | In testing | Town wealth reworked: grows from buildings and the trade tax, no cap, counted whole as wealth |
 | 0.6.1 | 15 Dec 2026 | Superseded | Town wealth: a stock per region, paid out each turn, lost to sacks |
 | 0.6.0 | 15 Dec 2026 | In testing | Population drives growth: building growth replaced by growth from each region's people |
@@ -437,7 +438,7 @@ Buildings and research that affect growth then affect it through population.
 
 Empire and Shogun 2 kept a stock of wealth in each settlement that grew over time; the engine still carries its text, but it is switched off in Attila, so it would be scripted. Each region holds a stock that grows slowly from buildings, technology and part of the merchants' share of trade, grows more slowly under high taxes, and pays out each turn as wealth (the flat wealth effect above). Looting or sacking a settlement wipes part of it (the game reports both to scripts), so rich trading towns become prizes in war. To be tuned once trade income is settled.
 
-**Built in 0.6.1, reworked in 0.6.2 (agreed 16 December 2026):** the whole stock counts as the region's wealth each turn, taxed like any other, with no cap. It grows each turn by what the region's buildings add: the settlement +1 to +4 by tier; a building producing a trade good +2/+4/+6/+8; farms and herds producing none +1 to +4; the civic line +1 to +4; markets, bazaars and trade ports +4/+8/+12 (tiers II to IV); fishing ports +1 to +4; military ports +1. The trade tax adds or takes per town: Minimal +1, Low -2, Normal -4, High -8, Very High -16. No growth while under siege, raided or blockaded. Occupy -10%, sack -50%, raze all. Buildings show "Town wealth: +N a turn". Settlement tiers 5 and 6, if built, would give +5 and +6.
+**Built in 0.6.1, reworked in 0.6.2 (agreed 16 December 2026):** the whole stock counts as the region's wealth each turn, taxed like any other, with no cap. It grows each turn by what the region's buildings add: the settlement +1 to +4 by tier; a building producing a trade good +2/+4/+6/+8; farms and herds producing none +1 to +4; the civic line +1 to +4; markets, bazaars and trade ports +4/+8/+12 (tiers II to IV); fishing ports +1 to +4; military ports +1. The land tax (the tax slider, since 0.6.3) adds or takes per town, lowest to highest: +1, -2, -4, -8, -16. No growth while under siege, raided or blockaded. Occupy -10%, sack -50%, raze all. Buildings show "Town wealth: +N a turn". Settlement tiers 5 and 6, if built, would give +5 and +6.
 
 ## v0.7 — Merchants and off-map trade
 

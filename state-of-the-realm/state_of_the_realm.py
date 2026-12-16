@@ -17,7 +17,7 @@ import struct
 from dataclasses import dataclass
 
 SOTR_NAME = "State of the Realm"
-SOTR_VERSION = "0.6.2"
+SOTR_VERSION = "0.6.3"
 
 
 class PatchError(RuntimeError):
@@ -2076,7 +2076,7 @@ local function sotr_market_fill_goods(panel, parchment, faction_name, d)
   local function item(text, tip, col) n = n + 1; sotr_bullet(side, "SotR_Mkt_side_" .. n, text, sx + 12 + (col or 0) * half, sy, half - 16, tip) end
   local level = sotr_trade_level(faction_name)
   head("Trade tax")
-  local tax_tip = "The crown's share of each sale, and the tariff on what the realm imports. Lower taxes sell more and come first with buyers; higher taxes take more of less, and slow the towns' wealth: Minimal +1, Low -2, Normal -4, High -8, Very High -16 a town each turn. Takes effect at the start of your next turn."
+  local tax_tip = "The crown's share of each sale, and the tariff on what the realm imports. Lower taxes sell more and come first with buyers; higher taxes take more of less. Takes effect at the start of your next turn."
   local step = math.floor(sw / 5)
   for i = 1, 5 do
     n = n + 1
@@ -2124,7 +2124,7 @@ local function sotr_market_fill_goods(panel, parchment, faction_name, d)
   if d.town then
     head(string.format("Town wealth: %d", d.town.stock))
     line(string.format("%+d this turn across the realm's towns", d.town.growth),
-      "Each town keeps a stock of wealth, counted as its region's wealth each turn and taxed like any other. It grows by what the town's buildings add (shown on each building as \"Town wealth: +N a turn\") and by the trade tax: Minimal +1, Low -2, Normal -4, High -8, Very High -16 a town. Towns under siege, raided or blockaded do not grow. Occupying a town takes 10%, sacking half, razing all.")
+      "Each town keeps a stock of wealth, counted as its region's wealth each turn and taxed like any other. It grows by what the town's buildings add (shown on each building as \"Town wealth: +N a turn\") and with the land tax (the finance screen's tax level): lowest +1, low -2, normal -4, high -8, highest -16 a town. Towns under siege, raided or blockaded do not grow. Occupying a town takes 10%, sacking half, razing all.")
     sy = sy + 10
   end
   local sl = SOTR_SLAVES_LAST and SOTR_SLAVES_LAST[faction_name]
@@ -2408,6 +2408,16 @@ function SotR_Market_Add_Listeners()
           end)
         end
       end
+    end},
+    {"GovernorshipTaxRateChanged", function(context)
+      if SOTR_TAX_EVENT_LOGGED then return end
+      SOTR_TAX_EVENT_LOGGED = true
+      local found = {}
+      for _, m in ipairs({"tax_level", "tax_rate", "faction", "garrison_residence", "region", "province"}) do
+        local ok, v = pcall(function() return context[m](context) end)
+        if ok and v ~= nil then table.insert(found, m .. "=" .. tostring(v)) end
+      end
+      pcall(sotr_goods_log, "tax slider moved; the event carries: " .. table.concat(found, ", "))
     end},
     {"UnitTrained", function(context)
       pcall(sotr_slave_unit_trained, context:unit())
@@ -3842,13 +3852,50 @@ local function sotr_town_step(amount)
   return best
 end
 
+-- The realm's land tax level (the finance screen's tax slider), 1 (lowest) to
+-- 5 (highest), as town wealth reads it (0.6.3). The engine's script interface
+-- is probed once for a tax-level call; whatever it answers is logged, and a
+-- realm whose level cannot be read counts as Normal.
+SOTR_TAX_CALL = nil      -- name of the faction call that answered, or false
+SOTR_TAX_SEEN = {}       -- raw values seen, for the log
+
+function sotr_land_tax_level(faction)
+  local raw = nil
+  if SOTR_TAX_CALL == nil then
+    SOTR_TAX_CALL = false
+    for _, m in ipairs({"tax_level", "tax_rate", "tax_category", "taxation_level"}) do
+      local ok, v = pcall(function() return faction[m](faction) end)
+      if ok and v ~= nil then SOTR_TAX_CALL = m; break end
+    end
+    sotr_goods_log("town wealth: land tax read through " .. tostring(SOTR_TAX_CALL or "nothing (counted as Normal)"))
+  end
+  if SOTR_TAX_CALL then
+    local ok, v = pcall(function() return faction[SOTR_TAX_CALL](faction) end)
+    if ok then raw = v end
+  end
+  local n = tonumber(raw)
+  if n and not SOTR_TAX_SEEN[tostring(raw)] then
+    SOTR_TAX_SEEN[tostring(raw)] = true
+    sotr_goods_log("town wealth: land tax value seen: " .. tostring(raw) .. " (" .. faction:name() .. ")")
+  end
+  if not n then return 3 end
+  if n >= 0 and n <= 4 and n == math.floor(n) and SOTR_TAX_ZERO_BASED ~= false then return n + 1 end
+  if n >= 1 and n <= 5 and n == math.floor(n) then return n end
+  -- a rate: map it onto five bands
+  if n < 1 then n = n * 100 end
+  if n <= 10 then return 1 elseif n <= 20 then return 2 elseif n <= 30 then return 3 elseif n <= 40 then return 4 end
+  return 5
+end
+
 function sotr_town_growth(region, faction_name)
   local g = 0
   local ok, b = pcall(function() return region:garrison_residence():buildings() end)
   if ok and b then
     for j = 0, b:num_items() - 1 do g = g + (SOTR_TOWN_GROWTH[b:item_at(j):name()] or 0) end
   end
-  return g, SOTR_TOWN_TAX[sotr_trade_level(faction_name)] or 0
+  local level = 3
+  pcall(function() level = sotr_land_tax_level(cm:model():world():faction_by_key(faction_name)) end)
+  return g, SOTR_TOWN_TAX[level] or 0
 end
 
 function sotr_town_wealth_turn(faction, d)
@@ -4591,8 +4638,8 @@ def _population_growth(t: _Tables):
 # 2026): the settlement +1 to +4 by tier; a building that produces a trade good
 # +2/+4/+6/+8; farms and herds that produce none +1 to +4; the civic line +1 to
 # +4; markets, bazaars and trade ports +4/+8/+12 (tiers II to IV); fishing ports
-# +1 to +4; military ports +1. The realm's trade tax adds or takes: Minimal +1,
-# Low -2, Normal -4, High -8, Very High -16 a region. A region under siege,
+# +1 to +4; military ports +1. The realm's land tax (the tax slider, not the
+# trade tax) adds or takes, lowest to highest: +1, -2, -4, -8, -16 a region. A region under siege,
 # raided or blockaded does not grow. Occupying takes 10% of the stock, sacking
 # 50%, razing all.
 TOWN_WEALTH_EFFECT = "sotr_effect_economy_gdp_town_wealth"
@@ -4639,7 +4686,7 @@ def _town_wealth(t: _Tables):
         key = _town_wealth_bundle(value)
         title = "Town wealth"
         text = ("The wealth stored up in the town over the years, counted as the region's wealth each turn. It grows with "
-                "the town's buildings and shrinks under high trade taxes; sacking the town takes half of it.")
+                "the town's buildings and shrinks under high land taxes; sacking the town takes half of it.")
         bundles.append([key, text, title, "wealth_positive.png", "region"])
         rows.append([key, TOWN_WEALTH_EFFECT, "region_to_region_own", float(value), "start_turn_completed"])
         LOCALISATION[f"effect_bundles_localised_title_{key}"] = title

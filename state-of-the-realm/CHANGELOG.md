@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.6.3 — 16 December 2026
+
+- Fix: town wealth followed the trade tax; it now follows the land tax (the finance screen's tax slider), as intended: lowest +1, low -2, normal -4, high -8, highest -16 a town each turn. The script interface is probed for the realm's tax level on the first turn; the goods log records which call answered and the values it gives ("town wealth: land tax ..."). If none answers, every realm counts as Normal until we find the call. Moving the tax slider is also logged once, with what the game reports about it.
+- Sacking: the engine works out sack and loot income from the settlement's wealth, so town wealth (counted as the region's wealth) already adds to it; sacking then also takes half the town's stored wealth.
+
 ## 0.6.2 — 16 December 2026
 
 - Town wealth reworked, as agreed on 16 December. The whole stock now counts as the region's wealth each turn ("Wealth: N from the town's wealth"), taxed at the realm's tax rate like any other wealth, and there is no cap. It grows each turn by what the region's buildings add:
