@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.8.0 — 16 December 2026
+
+The province layer begins: province estates, as agreed on 16 December.
+
+- **A Province panel.** A new button above the settlement panel opens the province's estates, the other side of the coin to the settlement's ten slots: ten estate slots per province (MK1212 has one settlement per province). Pick a slot to see what stands there and what can be built; build, upgrade, cancel (with a refund) or demolish. "Back to the settlement" returns to the settlement.
+- **Slots:** one religious, one guild, two infrastructure and one special resource in every province; two coastal slots on a coast or a large lake (the Caspian and the Aral count), three on an island (Ireland, Sicily, Sardinia, Corsica, the Balearics, Cyprus, Crete, Rhodes, Zealand), none inland; the rest farmland (five inland, three on a coast, two on an island).
+- **Four tiers** for every estate, built over turns and paid for from the treasury like any building.
+- **Farmland:** grain fields, cattle pasture, sheepfold (wool), pig farm (not for Muslim realms), stud farm (horses), woodland (timber) and the royal reserve (furs and public order), plus flax, hemp, cotton, rice and date groves where the province's climate allows.
+- **Special resource:** the province's own mine or quarry where the game gives it one (iron, gold, silver, copper, glass sands, stone, salt, beeswax, furs, great forest), or a crop of its climate: vineyards, olive groves, mulberry groves (silk), sugar cane, saffron or incense.
+- **Religious:** a monastery for Christian realms (honey, and beeswax at tier IV) or a khanqah for Muslim ones; both now convert the province to the realm's own religion.
+- **Infrastructure:** roads and tolls (roads, bridges and ferries, toll houses), dikes and drainage (irrigation, dikes, drained marshland), and watchtowers and outposts.
+- **Coastal:** a fishery, or a lighthouse and coastal watch; both make a little salt (5 a turn). No saltworks or shipwright's yard.
+- **Guilds:** one per province: merchants, masons, engineers, armourers, horse breeders, woodsmen, scholars, theologians, thieves, explorers, or shipwrights (coastal provinces only). Each gives a local bonus and a small realm-wide one.
+- **How estates work:** each tier's effects (food, public order, conversion and the rest) are an effect bundle on the province, copied from the settlement building it replaces where there is one, so a grain field gives what MK1212's farm gave. Its goods join the market; its wealth is taxed at the land tax and paid to the treasury; MK1212's population script adds the growth of the building it stands for.
+- **Farms, resource buildings and monasteries leave the settlement build menu** (460 building levels), for the player and the AI. Buildings already standing stay and keep working; the freed slots are for everything else. Settlements' religious lines keep the church and, for Catholics, the military orders.
+- **The AI builds estates too**, from its own treasury: two farms first, then one of each other kind, then the rest of its farmland, then upgrades.
+- Existing saves start with empty estates.
+- Not yet: raiding damage to estates, guild balance (too many of one guild), the export slider, more commandments and faction rankings, all still planned for v0.8.
+
 ## 0.7.11 — 16 December 2026
 
 - A merchant reaching a trade node now shows at once. When he stops moving there (checked a moment after his icon moves, or when a character is selected or deselected, since the game has no arrival event), a "Trade node reached" message names the node and its goods, and the market is worked out again on the spot: the goods, the trade figures and the top bar's trade income change the same turn, not at the next.

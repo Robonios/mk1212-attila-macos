@@ -17,7 +17,7 @@ import struct
 from dataclasses import dataclass
 
 SOTR_NAME = "State of the Realm"
-SOTR_VERSION = "0.7.11"
+SOTR_VERSION = "0.8.0"
 
 
 class PatchError(RuntimeError):
@@ -2811,6 +2811,640 @@ end
 '''
 
 
+
+ESTATES_LUA = r'''
+-- ---------------------------------------------------------------------------
+-- State of the Realm 0.8.0: province estates. Each province (one settlement in
+-- MK1212) has ten estate slots beside the settlement's ten: religious, guild,
+-- two of infrastructure, a special resource, coastal slots on a coast and
+-- farmland. Estates are kept here, not by the engine: each tier is an effect
+-- bundle on the region, its goods join the goods model, its wealth reaches the
+-- treasury at the land-tax share, and MK1212's population script counts the
+-- growth of the building each tier stands for.
+SOTR_EST = SOTR_EST or {}         -- region -> slot -> {c = chain, t = tier built, b = tier building, n = turns left, p = paid}
+SOTR_EST_ON = SOTR_EST_ON or {}   -- region -> "bundle,bundle" applied (saved)
+SOTR_EST_INCOME = {}              -- faction -> {wealth, paid, share} last turn (not saved)
+SOTR_EST_RESTRICTED = {}          -- faction -> true once its settlement farms are hidden this session
+SOTR_EST_OPEN = false
+SOTR_EST_REGION = nil             -- the province shown in the panel
+SOTR_EST_SEL = nil                -- the slot selected in the panel
+SOTR_EST_PENDING = false
+SOTR_EST_SLOT_NAMES = {religious = "Religious", guild = "Guild", infra = "Infrastructure", special = "Special resource",
+                       coastal = "Coastal", farm = "Farmland"}
+SOTR_EST_ROMAN = {"I", "II", "III", "IV"}
+
+function sotr_est_log(text) pcall(sotr_goods_log, "estates: " .. text) end
+
+-- The province's slots in order: the fixed five, its coastal slots, then farmland.
+function sotr_est_layout(region_name)
+  local info = SOTR_EST_REGIONS[region_name] or {z = "W", c = 0}
+  local list = {}
+  for _, s in ipairs(SOTR_EST_FIXED) do table.insert(list, s) end
+  for i = 1, (info.c or 0) do table.insert(list, "coastal") end
+  while #list < SOTR_EST_TOTAL do table.insert(list, "farm") end
+  return list
+end
+
+function sotr_est_muslim(faction)
+  local ok, rel = pcall(function() return faction:state_religion() end)
+  return ok and SOTR_GOODS_MUSLIM ~= nil and SOTR_GOODS_MUSLIM[rel] ~= nil
+end
+
+function sotr_est_allowed(key, region_name, faction, slot_type)
+  local c = SOTR_EST_CHAINS[key]
+  if not c or c.slot ~= slot_type then return false end
+  local info = SOTR_EST_REGIONS[region_name] or {z = "W", c = 0}
+  if c.coastal and (info.c or 0) == 0 then return false end
+  if c.muslim ~= nil and faction and c.muslim ~= sotr_est_muslim(faction) then return false end
+  if c.zones or c.res then
+    if not ((c.zones and c.zones[info.z]) or (c.res and info.r and c.res[info.r])) then return false end
+  end
+  return true
+end
+
+-- The active tiers of a region's estates: {chain, tier} pairs.
+function sotr_est_active(region_name)
+  local out = {}
+  for _, s in pairs(SOTR_EST[region_name] or {}) do
+    if (s.t or 0) > 0 and SOTR_EST_CHAINS[s.c] then table.insert(out, {s.c, s.t}) end
+  end
+  return out
+end
+
+-- Goods a region's estates make in a turn.
+function sotr_est_goods(region_name)
+  local out = nil
+  for _, a in ipairs(sotr_est_active(region_name)) do
+    for good, n in pairs(SOTR_EST_CHAINS[a[1]].goods[a[2]] or {}) do
+      out = out or {}
+      out[good] = (out[good] or 0) + n
+    end
+  end
+  return out
+end
+
+-- The settlement buildings whose population growth the estates stand for
+-- (read by MK1212's population script).
+function SotR_Estates_Sources(region_name)
+  local out = {}
+  for _, a in ipairs(sotr_est_active(region_name)) do
+    local src = SOTR_EST_CHAINS[a[1]].src
+    if src and src[a[2]] then table.insert(out, src[a[2]]) end
+  end
+  return out
+end
+
+-- Effect bundles: one per chain and tier, with a copy for two to five of them.
+function sotr_est_bundles(region_name)
+  local count = {}
+  for _, a in ipairs(sotr_est_active(region_name)) do
+    local k = a[1] .. "_" .. a[2]
+    count[k] = (count[k] or 0) + 1
+  end
+  local want = {}
+  for k, n in pairs(count) do
+    want["sotr_bundle_estate_" .. k .. (n > 1 and ("x" .. math.min(n, 5)) or "")] = true
+  end
+  return want
+end
+
+function sotr_est_apply(region_name)
+  local call = sotr_region_call_global and sotr_region_call_global()
+  if not call then return end
+  local want = sotr_est_bundles(region_name)
+  local have = {}
+  for b in string.gmatch(SOTR_EST_ON[region_name] or "", "[^,]+") do have[b] = true end
+  for b, _ in pairs(have) do
+    if not want[b] then pcall(call.remove, call.obj, b, region_name) end
+  end
+  local list = {}
+  for b, _ in pairs(want) do
+    pcall(call.apply, call.obj, b, region_name, 0)   -- again each turn: occupation can strip region bundles
+    table.insert(list, b)
+  end
+  table.sort(list)
+  SOTR_EST_ON[region_name] = table.concat(list, ",")
+end
+
+function sotr_est_treasury(faction_name)
+  local ok, v = pcall(function() return cm:model():world():faction_by_key(faction_name):treasury() end)
+  return ok and tonumber(v) or 0
+end
+
+-- Starts building tier `tier` of chain `key` in slot `idx`; pays for it.
+function sotr_est_start(region_name, idx, key, tier, faction_name)
+  local c = SOTR_EST_CHAINS[key]
+  if not c or not c.cost[tier] then return false end
+  local cost = c.cost[tier]
+  if sotr_est_treasury(faction_name) < cost then return false end
+  local ok = pcall(function() cm:treasury_mod(faction_name, -cost) end)
+  if not ok then return false end
+  SOTR_EST[region_name] = SOTR_EST[region_name] or {}
+  local s = SOTR_EST[region_name][idx]
+  if not s or s.c ~= key then
+    s = {c = key, t = 0}
+    SOTR_EST[region_name][idx] = s
+  end
+  s.b, s.n, s.p = tier, c.turns[tier] or 1, cost
+  return true
+end
+
+function sotr_est_cancel(region_name, idx, faction_name)
+  local s = (SOTR_EST[region_name] or {})[idx]
+  if not s or (s.b or 0) == 0 then return end
+  if (s.p or 0) > 0 then pcall(function() cm:treasury_mod(faction_name, s.p) end) end
+  s.b, s.n, s.p = 0, 0, 0
+  if (s.t or 0) == 0 then SOTR_EST[region_name][idx] = nil end
+end
+
+function sotr_est_demolish(region_name, idx)
+  local slots = SOTR_EST[region_name]
+  if slots then slots[idx] = nil end
+  sotr_est_apply(region_name)
+end
+
+-- The AI builds estates for itself: an empty slot first, else an upgrade.
+SOTR_EST_AI_ORDER = {"farm", "religious", "infra", "special", "coastal", "guild"}
+
+function sotr_est_options(region_name, faction, slot_type)
+  local out = {}
+  for _, key in ipairs(SOTR_EST_ORDER) do
+    if sotr_est_allowed(key, region_name, faction, slot_type) then table.insert(out, key) end
+  end
+  return out
+end
+
+function sotr_est_random(n)
+  if n <= 1 then return 1 end
+  local ok, r = pcall(function() return cm:random_number(n) end)
+  r = ok and tonumber(r) or 1
+  return math.max(1, math.min(n, r))
+end
+
+function sotr_est_ai_plan(region_name, faction)
+  local layout = sotr_est_layout(region_name)
+  local slots = SOTR_EST[region_name] or {}
+  local farms = 0
+  for idx, kind in ipairs(layout) do if kind == "farm" and slots[idx] then farms = farms + 1 end end
+  -- two farms first, then one of each other kind, then the rest of the farmland
+  local order = {}
+  for _, want in ipairs(SOTR_EST_AI_ORDER) do
+    if want ~= "farm" or farms < 2 then table.insert(order, want) end
+  end
+  table.insert(order, "farm")
+  for _, want in ipairs(order) do
+    for idx, kind in ipairs(layout) do
+      if kind == want and not slots[idx] then
+        local options = sotr_est_options(region_name, faction, kind)
+        if #options > 0 then
+          local key = options[sotr_est_random(#options)]
+          if kind == "farm" and farms == 0 and SOTR_EST_CHAINS["grain"] then key = "grain" end
+          return {idx = idx, key = key, tier = 1}
+        end
+      end
+    end
+  end
+  local best = nil
+  for idx, s in pairs(slots) do
+    if (s.b or 0) == 0 and (s.t or 0) > 0 and s.t < SOTR_EST_TIERS
+       and sotr_est_allowed(s.c, region_name, faction, layout[idx]) then
+      if not best or s.t < best.tier - 1 then best = {idx = idx, key = s.c, tier = s.t + 1} end
+    end
+  end
+  return best
+end
+
+function sotr_est_ai(faction)
+  local fname = faction:name()
+  local regions = faction:region_list()
+  local n = regions:num_items()
+  if n == 0 then return end
+  local budget = sotr_est_treasury(fname) - (2000 + 400 * n)
+  local acts, limit = 0, math.max(1, math.floor(n / 3))
+  for attempt = 1, limit + 2 do
+    if budget <= 0 or acts >= limit then break end
+    local region = regions:item_at(sotr_est_random(n) - 1)
+    local plan = sotr_est_ai_plan(region:name(), faction)
+    if plan then
+      local cost = SOTR_EST_CHAINS[plan.key].cost[plan.tier]
+      if cost <= budget and sotr_est_start(region:name(), plan.idx, plan.key, plan.tier, fname) then
+        budget = budget - cost
+        acts = acts + 1
+      end
+    end
+  end
+end
+
+-- Farms, resource buildings and monasteries leave the settlement build menu.
+function sotr_est_restrict(faction)
+  local fname = faction:name()
+  if SOTR_EST_RESTRICTED[fname] then return end
+  SOTR_EST_RESTRICTED[fname] = true
+  local okh, human = pcall(function() return faction:is_human() end)
+  local changed, failed, first_error = sotr_block(fname, "estates", SOTR_EST_MOVED, okh and human)
+  if (okh and human) or failed > 0 then
+    sotr_est_log(string.format("%s: farms, resource buildings and monasteries moved to the province (%d calls, %d failed%s)",
+      fname, changed, failed, first_error and (": " .. tostring(first_error)) or ""))
+  end
+end
+
+-- Each faction's turn: building moves on, bundles are set, wealth is paid.
+function SotR_Estates_Turn(faction)
+  local fname = faction:name()
+  if fname == "rebels" then return end
+  pcall(sotr_est_restrict, faction)
+  local okh, human = pcall(function() return faction:is_human() end)
+  human = okh and human
+  local regions = faction:region_list()
+  local wealth, done = 0, {}
+  for i = 0, regions:num_items() - 1 do
+    local rname = regions:item_at(i):name()
+    for idx, s in pairs(SOTR_EST[rname] or {}) do
+      if (s.b or 0) > 0 then
+        s.n = (s.n or 1) - 1
+        if s.n <= 0 then
+          s.t, s.b, s.n, s.p = s.b, 0, 0, 0
+          local c = SOTR_EST_CHAINS[s.c]
+          if c then table.insert(done, c.name .. " " .. (c.tiers[s.t] or "") .. " in " .. sotr_region_title(rname)) end
+        end
+      end
+      local c = SOTR_EST_CHAINS[s.c]
+      if c and (s.t or 0) > 0 then wealth = wealth + (c.wealth[s.t] or 0) end
+    end
+    pcall(sotr_est_apply, rname)
+  end
+  local share = sotr_land_share(fname)
+  local paid = math.floor(wealth * share)
+  if paid > 0 then pcall(function() cm:treasury_mod(fname, paid) end) end
+  SOTR_EST_INCOME[fname] = {wealth = wealth, paid = paid, share = share}
+  if human then
+    sotr_est_log(string.format("%s: estates make %d wealth; the land tax takes %d%%, %d to the treasury%s", fname, wealth,
+      math.floor(share * 100 + 0.5), paid, #done > 0 and ("; finished: " .. table.concat(done, ", ")) or ""))
+    if SOTR_EST_OPEN then SOTR_EST_PENDING = true; pcall(function() cm:add_time_trigger("sotr_est_redraw", 0.2) end) end
+  else
+    local ok, err = pcall(sotr_est_ai, faction)
+    if not ok then sotr_est_log("AI building failed for " .. fname .. ": " .. tostring(err)) end
+  end
+end
+
+function SotR_Estates_Load()
+  local okl, local_name = pcall(function() return cm:get_local_faction() end)
+  if not okl then return end
+  local faction = cm:model():world():faction_by_key(local_name)
+  pcall(sotr_est_restrict, faction)
+  local count = 0
+  for _, slots in pairs(SOTR_EST) do for _ in pairs(slots) do count = count + 1 end end
+  sotr_est_log(string.format("on load: %d estates in %d chains; %d settlement levels moved to the province",
+    count, #SOTR_EST_ORDER, (function() local n = 0 for _ in pairs(SOTR_EST_MOVED) do n = n + 1 end return n end)()))
+end
+
+cm:register_saving_game_callback(
+  function(context)
+    local out = {}
+    for r, slots in pairs(SOTR_EST) do
+      local parts = {}
+      for i, s in pairs(slots) do
+        if s.c then table.insert(parts, string.format("%d:%s:%d:%d:%d:%d", i, s.c, s.t or 0, s.b or 0, s.n or 0, s.p or 0)) end
+      end
+      if #parts > 0 then out[r] = table.concat(parts, ",") end
+    end
+    cm:save_value("SOTR_ESTATES", sotr_gw_pack(out), context)
+    cm:save_value("SOTR_ESTATES_ON", sotr_gw_pack(SOTR_EST_ON), context)
+  end
+)
+
+cm:register_loading_game_callback(
+  function(context)
+    local raw = {}
+    sotr_gw_unpack(cm:load_value("SOTR_ESTATES", "", context), raw, false)
+    for r, text in pairs(raw) do
+      local slots = {}
+      for i, c, t, b, n, p in string.gmatch(text, "(%d+):([%w_]+):(%d+):(%d+):(%d+):(%d+)") do
+        if SOTR_EST_CHAINS[c] then
+          slots[tonumber(i)] = {c = c, t = tonumber(t), b = tonumber(b), n = tonumber(n), p = tonumber(p)}
+        end
+      end
+      SOTR_EST[r] = slots
+    end
+    sotr_gw_unpack(cm:load_value("SOTR_ESTATES_ON", "", context), SOTR_EST_ON, false)
+  end
+)
+
+-- ---------------------------------------------------------------------------
+-- The Province panel: a second copy of MK1212's HRE panel, opened from a
+-- button on the settlement panel. It lists the province's ten slots; picking
+-- one shows what is there and what can be built.
+function sotr_est_parts()
+  local panel = UIComponent(cm:ui_root():Find("SotR_Est_Panel"))
+  return panel, UIComponent(panel:Find("parchment"))
+end
+
+function sotr_est_create()
+  local root = cm:ui_root()
+  if root:Find("SotR_Est_Panel") then return end
+  root:CreateComponent("SotR_Est_Panel", "UI/new/hre_panel")
+  local panel, parchment = sotr_est_parts()
+  pcall(function() UIComponent(panel:Find("button_vote")):SetVisible(false) end)
+  pcall(function() UIComponent(panel:Find("button_back_candidate")):SetVisible(false) end)
+  for i = 0, parchment:ChildCount() - 1 do pcall(function() UIComponent(parchment:Find(i)):SetVisible(false) end) end
+  pcall(function() UIComponent(panel:Find("policies_panel")):SetVisible(false) end)
+  pcall(function() UIComponent(panel:Find("hre_policies")):SetVisible(false) end)
+  pcall(function() UIComponent(panel:Find("dy_heading_text")):SetStateText("Province") end)
+  local info_child = UIComponent(UIComponent(panel:Find("hre_info")):Find("tab_child"))
+  local qx0, qy0 = parchment:Position()
+  local px0 = panel:Position()
+  pcall(sotr_parchment, info_child, "SotR_Est_Left", px0 + 40, qy0, qx0 - px0 - 60, select(2, parchment:Bounds()))
+  info_child:CreateComponent("SotR_Est_Side", "UI/campaign ui/script_dummy")
+  parchment:CreateComponent("SotR_Est_View", "UI/campaign ui/script_dummy")
+  panel:SetVisible(false)
+  sotr_est_log("panel built")
+end
+
+function sotr_est_close()
+  local p = cm:ui_root():Find("SotR_Est_Panel")
+  if p then UIComponent(p):SetVisible(false) end
+  SOTR_EST_OPEN = false
+end
+
+function sotr_est_open(region_name)
+  if not region_name or region_name == "" then return end
+  local ok, err = pcall(sotr_est_create)
+  if not ok then sotr_est_log("create failed: " .. tostring(err)) return end
+  pcall(sotr_market_close)
+  if SOTR_EST_REGION ~= region_name then SOTR_EST_SEL = nil end
+  SOTR_EST_REGION = region_name
+  local panel = sotr_est_parts()
+  panel:SetVisible(true)
+  SOTR_EST_OPEN = true
+  local ok2, err2 = pcall(sotr_est_draw)
+  if not ok2 then sotr_est_log("draw failed: " .. tostring(err2)) end
+end
+
+function sotr_est_goods_text(goods)
+  local parts = {}
+  for good, n in pairs(goods or {}) do
+    table.insert(parts, n .. " " .. ((SOTR_GOODS_NAMES and SOTR_GOODS_NAMES[good]) or good))
+  end
+  table.sort(parts)
+  return table.concat(parts, ", ")
+end
+
+function sotr_est_tier_text(c, tier)
+  local lines = {}
+  local g = sotr_est_goods_text(c.goods[tier])
+  if g ~= "" then table.insert(lines, "Goods a turn: " .. g) end
+  if (c.wealth[tier] or 0) > 0 then table.insert(lines, "Wealth a turn: " .. c.wealth[tier]) end
+  if c.fx[tier] and c.fx[tier] ~= "" then table.insert(lines, c.fx[tier]) end
+  return table.concat(lines, "\n")
+end
+
+function sotr_est_draw()
+  local panel, parchment = sotr_est_parts()
+  local view = UIComponent(panel:Find("SotR_Est_View"))
+  local side = UIComponent(panel:Find("SotR_Est_Side"))
+  view:DestroyChildren(); side:DestroyChildren()
+  local rname = SOTR_EST_REGION
+  local region = cm:model():world():region_manager():region_by_key(rname)
+  local owner = region:owning_faction()
+  local oname = owner:name()
+  local me = cm:get_local_faction()
+  local mine = oname == me
+  local qx, qy = parchment:Position()
+  local qw, qh = parchment:Bounds()
+  local px, py = panel:Position()
+  local title = sotr_region_title(rname)
+  pcall(function() UIComponent(panel:Find("tx_emperor")):SetStateText(title) end)
+  local inc = SOTR_EST_INCOME[oname]
+  pcall(function() UIComponent(panel:Find("tx_pretender")):SetStateText(inc and ("Estates: " .. inc.paid .. " a turn") or "Estates") end)
+  local y = qy + 30
+  pcall(function()
+    local t = UIComponent(parchment:Find("dy_faction_name"))
+    t:SetVisible(true); t:SetStateText("Estates of " .. title)
+    local bar = parchment:Find("hbar")
+    if bar then
+      bar = UIComponent(bar); bar:SetVisible(true)
+      local _, by = bar:Position()
+      local _, bh = bar:Bounds()
+      y = math.max(y, by + bh + 12)
+    end
+  end)
+  -- left: the slots
+  local x0, w0 = qx + 40, math.floor(qw / 2) - 50
+  local layout = sotr_est_layout(rname)
+  local slots = SOTR_EST[rname] or {}
+  for idx, kind in ipairs(layout) do
+    local s = slots[idx]
+    local c = s and SOTR_EST_CHAINS[s.c]
+    local text = SOTR_EST_SLOT_NAMES[kind] .. ": "
+    local tip = nil
+    if c and (s.t or 0) > 0 then
+      text = text .. c.tiers[s.t] .. " (" .. c.name .. " " .. SOTR_EST_ROMAN[s.t] .. ")"
+      tip = c.name .. " " .. SOTR_EST_ROMAN[s.t] .. "||" .. sotr_est_tier_text(c, s.t)
+    elseif c then
+      text = text .. "building " .. c.tiers[s.b]
+    else
+      text = text .. "empty"
+    end
+    if s and (s.b or 0) > 0 then text = text .. string.format(" - tier %s in %d turn%s", SOTR_EST_ROMAN[s.b], s.n, s.n == 1 and "" or "s") end
+    if SOTR_EST_SEL == idx then text = "> " .. text end
+    sotr_plain(view, "SotR_Est_S" .. idx, text, x0, y + (idx - 1) * 28, w0, tip or "Click to see what can be built here.")
+  end
+  sotr_plain(view, "SotR_Est_back", "< Back to the settlement", x0, y + SOTR_EST_TOTAL * 28 + 16, w0,
+    "Close the province's estates and return to its settlement.")
+  -- right: the selected slot
+  local x1, w1 = qx + math.floor(qw / 2), math.floor(qw / 2) - 40
+  local yy = y
+  local function line(id, text, tip)
+    sotr_plain(view, id, text, x1, yy, w1, tip)
+    yy = yy + 26
+  end
+  if not SOTR_EST_SEL or not layout[SOTR_EST_SEL] then
+    line("SotR_Est_hint", "Pick a slot on the left.")
+    if not mine then line("SotR_Est_owner", "Held by " .. sotr_faction_title(oname) .. ".") end
+  else
+    local idx = SOTR_EST_SEL
+    local kind = layout[idx]
+    local s = slots[idx]
+    local c = s and SOTR_EST_CHAINS[s.c]
+    line("SotR_Est_kind", SOTR_EST_SLOT_NAMES[kind] .. " slot")
+    local money = sotr_est_treasury(me)
+    if c and (s.t or 0) > 0 then
+      line("SotR_Est_now", c.name .. ": " .. c.tiers[s.t] .. " (" .. SOTR_EST_ROMAN[s.t] .. ")", c.text)
+      for part in string.gmatch(sotr_est_tier_text(c, s.t), "[^\n]+") do line("SotR_Est_fx" .. yy, part) end
+    end
+    if mine then
+      if s and (s.b or 0) > 0 then
+        line("SotR_Est_C", string.format("Cancel building %s (refund %d)", c.tiers[s.b], s.p or 0), "Stop building and get the money back.")
+      elseif c and (s.t or 0) > 0 then
+        if s.t < SOTR_EST_TIERS and sotr_est_allowed(s.c, rname, owner, kind) then
+          local t = s.t + 1
+          line("SotR_Est_U", string.format("Upgrade to %s (%s): %d, %d turn%s%s", c.tiers[t], SOTR_EST_ROMAN[t], c.cost[t],
+            c.turns[t], c.turns[t] == 1 and "" or "s", money < c.cost[t] and " - not enough money" or ""),
+            c.name .. " " .. SOTR_EST_ROMAN[t] .. "||" .. sotr_est_tier_text(c, t))
+        end
+        line("SotR_Est_X", "Demolish " .. c.tiers[s.t], "Clear the slot for another estate. Nothing is refunded.")
+      else
+        yy = yy + 6
+        line("SotR_Est_opts", "Build:")
+        for _, key in ipairs(sotr_est_options(rname, owner, kind)) do
+          local o = SOTR_EST_CHAINS[key]
+          line("SotR_Est_O_" .. key, string.format("%s: %d, %d turn%s%s", o.name, o.cost[1], o.turns[1],
+            o.turns[1] == 1 and "" or "s", money < o.cost[1] and " - not enough money" or ""),
+            o.name .. " I: " .. o.tiers[1] .. "||" .. o.text .. "\n" .. sotr_est_tier_text(o, 1)
+            .. "\nAt tier IV (" .. o.tiers[4] .. "): " .. sotr_est_tier_text(o, 4))
+        end
+      end
+    else
+      line("SotR_Est_owner", "Held by " .. sotr_faction_title(oname) .. ".")
+    end
+  end
+  if inc and mine then
+    sotr_plain(side, "SotR_Est_income", string.format("Estates of the realm: %d wealth; the land tax pays %d a turn.", inc.wealth, inc.paid),
+      px + 60, qy + 60, qx - px - 100)
+  end
+end
+
+-- The button on the settlement panel.
+SOTR_EST_TIP = "Province||The province's estates: farms, mines, guilds, roads and the coast."
+
+function sotr_est_button()
+  local root = cm:ui_root()
+  local sp = root:Find("main_settlement_panel")
+  local b = root:Find("SotR_Est_Button")
+  if not sp or not UIComponent(sp):Visible() then
+    if b then UIComponent(b):SetVisible(false) end
+    return
+  end
+  sp = UIComponent(sp)
+  if not b then
+    root:CreateComponent("SotR_Est_Button", "UI/new/button_small_decision_map")
+    b = root:Find("SotR_Est_Button")
+    if not b then return end
+  end
+  b = UIComponent(b)
+  local x, y = sp:Position()
+  local w, h = sp:Bounds()
+  local bw, bh = b:Bounds()
+  sotr_move(b, x + w - bw - 12, y - bh - 4)
+  b:SetVisible(true)
+  pcall(function() b:SetTooltipText(SOTR_EST_TIP) end)
+  if not SOTR_EST_BUTTON_LOGGED then
+    SOTR_EST_BUTTON_LOGGED = true
+    sotr_est_log(string.format("province button at %d,%d (settlement panel %d,%d %dx%d)", x + w - bw - 12, y - bh - 4, x, y, w, h))
+  end
+end
+
+function SotR_Estates_Clicked(context)
+  local s = context.string
+  if s == "SotR_Est_Button" then
+    if SOTR_EST_OPEN then sotr_est_close() else sotr_est_open(REGION_SELECTED) end
+    return
+  end
+  if not SOTR_EST_OPEN then return end
+  local rname = SOTR_EST_REGION
+  local me = cm:get_local_faction()
+  local acted = false
+  if s == "SotR_Est_back" then
+    sotr_est_close()
+  elseif s == "button_close" then
+    local ok, grand = pcall(function() return UIComponent(UIComponent(UIComponent(context.component):Parent()):Parent()):Id() end)
+    if ok and grand == "SotR_Est_Panel" then sotr_est_close() end
+  elseif string.sub(s, 1, 9) == "SotR_Est_" then
+    local owner_ok = pcall(function() return cm:model():world():region_manager():region_by_key(rname):owning_faction():name() end)
+    local owner = owner_ok and cm:model():world():region_manager():region_by_key(rname):owning_faction() or nil
+    local mine = owner and owner:name() == me
+    local sel = SOTR_EST_SEL
+    if string.sub(s, 1, 10) == "SotR_Est_S" then
+      SOTR_EST_SEL = tonumber(string.sub(s, 11))
+      acted = true
+    elseif mine and sel and string.sub(s, 1, 11) == "SotR_Est_O_" then
+      local key = string.sub(s, 12)
+      local kind = sotr_est_layout(rname)[sel]
+      if not (SOTR_EST[rname] or {})[sel] and sotr_est_allowed(key, rname, owner, kind) then
+        if sotr_est_start(rname, sel, key, 1, me) then sotr_est_log("started " .. key .. " I in " .. rname) end
+      end
+      acted = true
+    elseif mine and sel and s == "SotR_Est_U" then
+      local slot = (SOTR_EST[rname] or {})[sel]
+      if slot and (slot.b or 0) == 0 and slot.t < SOTR_EST_TIERS
+         and sotr_est_allowed(slot.c, rname, owner, sotr_est_layout(rname)[sel]) then
+        if sotr_est_start(rname, sel, slot.c, slot.t + 1, me) then sotr_est_log("upgrading " .. slot.c .. " in " .. rname) end
+      end
+      acted = true
+    elseif mine and sel and s == "SotR_Est_C" then
+      sotr_est_cancel(rname, sel, me)
+      acted = true
+    elseif mine and sel and s == "SotR_Est_X" then
+      sotr_est_demolish(rname, sel)
+      acted = true
+    end
+  elseif s == "root" then
+    sotr_est_close()
+  end
+  if acted then
+    SOTR_EST_PENDING = true
+    pcall(function() cm:add_time_trigger("sotr_est_redraw", 0.05) end)
+  end
+end
+
+function SotR_Estates_Timer(context)
+  if context.string == "sotr_est_redraw" then
+    if not SOTR_EST_PENDING then return end
+    SOTR_EST_PENDING = false
+    if SOTR_EST_OPEN then
+      local ok, err = pcall(sotr_est_draw)
+      if not ok then sotr_est_log("draw failed: " .. tostring(err)) end
+    end
+  elseif context.string == "sotr_est_button" then
+    local ok, err = pcall(sotr_est_button)
+    if not ok then sotr_est_log("button failed: " .. tostring(err)) end
+  elseif context.string == "sotr_init" then
+    local ok, err = pcall(SotR_Estates_Load)
+    if not ok then sotr_est_log("load failed: " .. tostring(err)) end
+  end
+end
+
+function SotR_Estates_Add_Listeners()
+  local events = {
+    {"ComponentLClickUp", function(context) pcall(SotR_Estates_Clicked, context) end},
+    {"TimeTrigger", function(context) pcall(SotR_Estates_Timer, context) end},
+    {"PanelOpenedCampaign", function(context)
+      if context.string == "settlement_panel" then pcall(function() cm:add_time_trigger("sotr_est_button", 0.1) end)
+      elseif SOTR_EST_OPEN then pcall(sotr_est_close) end
+    end},
+    {"PanelClosedCampaign", function(context)
+      if context.string == "settlement_panel" then
+        pcall(sotr_est_close)
+        pcall(function() local b = cm:ui_root():Find("SotR_Est_Button"); if b then UIComponent(b):SetVisible(false) end end)
+      end
+    end},
+    {"SettlementSelected", function(context)
+      pcall(function() cm:add_time_trigger("sotr_est_button", 0.1) end)
+      if SOTR_EST_OPEN then
+        pcall(function()
+          SOTR_EST_REGION = context:garrison_residence():region():name()
+          SOTR_EST_SEL = nil
+          SOTR_EST_PENDING = true
+          cm:add_time_trigger("sotr_est_redraw", 0.1)
+        end)
+      end
+    end},
+    {"ComponentMouseOn", function(context)
+      if context.string == "SotR_Est_Button" then pcall(function() UIComponent(context.component):SetTooltipText(SOTR_EST_TIP) end) end
+    end},
+    {"FactionTurnEnd", function(context)
+      local ok, human = pcall(function() return context:faction():is_human() end)
+      if ok and human then pcall(sotr_est_close) end
+    end},
+  }
+  for _, e in ipairs(events) do
+    local ok, err = pcall(function() cm:add_listener("SotR_Estates_" .. e[1], e[1], true, e[2], true) end)
+    if not ok then sotr_est_log("listener " .. e[1] .. " failed: " .. tostring(err)) end
+  end
+end
+'''
+
+
 def _great_works_lua() -> bytes:
     entries = ",\n".join(f'  ["{key}"] = "{kind}"' for key, kind in sorted(GREAT_WORK_LEVELS.items()))
     return ('''-- State of the Realm v0.3.8: great works, one built per faction.
@@ -3386,6 +4020,19 @@ function sotr_goods_faction(faction)
               rneed[rname] = rneed[rname] + n
             end
           end
+        end
+      end
+    end
+    -- 0.8.0: the province's estates
+    local oke, eg = pcall(function() return sotr_est_goods and sotr_est_goods(rname) end)
+    if oke and eg then
+      local why = SOTR_SUPPLY_CUTS[rname]
+      for good, n in pairs(eg) do
+        if why then
+          cut[rname] = cut[rname] or {why = why, goods = {}}
+          sotr_add(cut[rname].goods, good, n)
+        else
+          sotr_add(prod, good, n); sotr_add(rprod[rname], good, n)
         end
       end
     end
@@ -4770,10 +5417,11 @@ cm:register_loading_game_callback(
   end
 )
 
-''' + MARKET_LUA + '''
+''' + MARKET_LUA + ESTATES_LUA + '''
 function Add_MK1212_Common_Listeners()
 \tpcall(SotR_Great_Works_Add_Listeners);
-\tpcall(SotR_Market_Add_Listeners);''').encode()
+\tpcall(SotR_Market_Add_Listeners);
+\tpcall(SotR_Estates_Add_Listeners);''').encode()
 
 
 PATCHES = PATCHES + (
@@ -4784,13 +5432,38 @@ PATCHES = PATCHES + (
         edits=(
             Edit(b"function Add_MK1212_Common_Listeners()", _great_works_lua()),
             Edit(b"\tFACTION_TURN = context:faction():name();",
-                 b"\tFACTION_TURN = context:faction():name(); pcall(SotR_Great_Works_Turn, context:faction()); pcall(SotR_Goods_Turn, context:faction());"),
+                 b"\tFACTION_TURN = context:faction():name(); pcall(SotR_Great_Works_Turn, context:faction()); pcall(SotR_Estates_Turn, context:faction()); pcall(SotR_Goods_Turn, context:faction());"),
         ),
     ),
 )
 # MK1212's 16 December 2026 update fixed these itself: governors' temporary
 # immortality is now kept and cleared by MK1212, the buffer-state spear units
 # point at real units, and the HRE debug log is off.
+# 0.8.0: MK1212's population script counts each region's buildings; the
+# province's estates stand for the farms and other buildings they replace, so
+# their growth and population caps are added in the same place.
+_EST_GROWTH_ANCHOR = (b'\tfor i = 1, 5 do\r\n\t\tPOPULATION_REGIONS_GROWTH_FACTORS[region_name] = '
+                      b'POPULATION_REGIONS_GROWTH_FACTORS[region_name].."buildings_"')
+_EST_GROWTH_CODE = (b'\tif SotR_Estates_Sources then\r\n'
+                    b'\t\tlocal sotr_ok, sotr_src = pcall(SotR_Estates_Sources, region_name);\r\n'
+                    b'\t\tif sotr_ok and sotr_src then\r\n'
+                    b'\t\t\tfor _, sotr_key in ipairs(sotr_src) do\r\n'
+                    b'\t\t\t\tlocal sotr_g = POPULATION_BUILDINGS_TO_GROWTH[sotr_key];\r\n'
+                    b'\t\t\t\tif sotr_g then\r\n'
+                    b'\t\t\t\t\tfor j = 1, 5 do growth[j] = growth[j] + sotr_g[j]; end\r\n'
+                    b'\t\t\t\t\tsoft_cap = soft_cap + sotr_g[6]; hard_cap = hard_cap + sotr_g[7];\r\n'
+                    b'\t\t\t\tend\r\n'
+                    b'\t\t\tend\r\n'
+                    b'\t\tend\r\n'
+                    b'\tend\r\n\r\n')
+PATCHES = PATCHES + (
+    Patch(
+        key="estates-growth",
+        path="campaigns/main_attila/mechanics/population/mechanics_population.lua",
+        description="province estates add the population growth of the buildings they stand for",
+        edits=(Edit(_EST_GROWTH_ANCHOR, _EST_GROWTH_CODE + _EST_GROWTH_ANCHOR),),
+    ),
+)
 UPSTREAM_FIXED = ("immortality-leak", "buffer-spear-units", "debug-log-path")
 PATCHES = tuple(p for p in PATCHES if p.key not in UPSTREAM_FIXED)
 
@@ -6028,6 +6701,479 @@ def _goods_data(t: _Tables):
     GOODS_SUMMARY.update(produce=len(prod), use=len(use), tiers=len(tier), goods=len(base))
 
 
+# ===========================================================================
+# v0.8.0: province estates
+# ===========================================================================
+# Attila has no buildings outside the settlement, so a province's estates are
+# kept by the script: ten slots per province, shown in a Province panel beside
+# the settlement's own ten (MK1212 has one settlement per province). Each
+# estate has four tiers. A tier's effects are an effect bundle on the region,
+# copied where possible from the settlement building it replaces; its goods and
+# wealth are counted by the script, and its population growth is added to
+# MK1212's own. Farms, resource buildings and monasteries leave the settlement
+# build menu (buildings already standing stay).
+#
+# Slots: 1 religious, 1 guild, 2 infrastructure, 1 special resource; 2 coastal
+# on a coast or a large lake, 3 on an island, none inland; the rest farmland.
+EST_TOTAL, EST_TIERS = 10, 4
+EST_FERTILITY = 3           # a region's fertility, for farm wealth that scales with it
+EST_FIXED_SLOTS = ("religious", "guild", "infra", "infra", "special")
+# Region (without att_reg_): (zone, coastal slots). Zones choose the crops a
+# province can grow: N north, W west and central Europe, M Mediterranean,
+# I Iberia and the Maghreb, L the Levant, Egypt and Iraq, A Arabia and the Horn,
+# P Persia, the Caucasus and Khorasan, S the steppe, D the desert.
+EST_REGIONS = {
+    "aegyptus_alexandria": ("L", 2), "aegyptus_berenice": ("A", 2), "aegyptus_oxyrhynchus": ("L", 0),
+    "aethiopia_adulis": ("A", 2), "aethiopia_aksum": ("A", 0), "aethiopia_pachoras": ("D", 0),
+    "africa_carthago": ("I", 2), "africa_constantina": ("I", 2), "africa_hadrumentum": ("I", 2),
+    "aquitania_avaricum": ("W", 0), "aquitania_burdigala": ("W", 2), "aquitania_elusa": ("W", 2),
+    "arabia_felix_eudaemon": ("A", 2), "arabia_felix_omana": ("A", 2), "arabia_felix_zafar": ("A", 2),
+    "arabia_magna_dumatha": ("D", 0), "arabia_magna_hira": ("A", 2), "arabia_magna_yathrib": ("A", 2),
+    "armenia_duin": ("P", 0), "armenia_payttakaran": ("P", 2), "armenia_tosp": ("P", 0),
+    "asia_cyzicus": ("M", 2), "asia_ephesus": ("M", 2), "asia_synnada": ("M", 0),
+    "asorstan_arbela": ("L", 0), "asorstan_ctesiphon": ("L", 0), "asorstan_meshan": ("L", 2),
+    "baetica_corduba": ("I", 0), "baetica_hispalis": ("I", 2), "baetica_malaca": ("I", 2),
+    "belgica_augusta_treverorum": ("W", 0), "belgica_colonia_agrippina": ("N", 2), "belgica_durocorterum": ("N", 2),
+    "bithynia_amasea": ("M", 2), "bithynia_ancyra": ("M", 0), "bithynia_nicomedia": ("M", 2),
+    "britannia_inferior_eboracum": ("N", 2), "britannia_inferior_lindum": ("N", 2),
+    "britannia_inferior_segontium": ("N", 2), "britannia_superior_camulodunon": ("N", 2),
+    "britannia_superior_corinium": ("N", 2), "britannia_superior_londinium": ("N", 2),
+    "caledonia_et_hibernia_eblana": ("N", 3), "caledonia_et_hibernia_eildon": ("N", 2),
+    "caledonia_et_hibernia_tuesis": ("N", 2),
+    "cappadocia_caesarea_eusebia": ("P", 0), "cappadocia_melitene": ("P", 0), "cappadocia_trapezus": ("M", 2),
+    "carthaginensis_carthago_nova": ("I", 2), "carthaginensis_segobriga": ("I", 2), "carthaginensis_toletum": ("I", 0),
+    "caucasia_gabala": ("P", 2), "caucasia_kotais": ("M", 2), "caucasia_mtskheta": ("P", 0),
+    "cilicia_iconium": ("M", 0), "cilicia_myra": ("M", 2), "cilicia_tarsus": ("M", 2),
+    "dacia_apulum": ("W", 0), "dacia_petrodava": ("N", 0), "dacia_romula": ("W", 0),
+    "dalmatia_domavia": ("M", 0), "dalmatia_salona": ("M", 2), "dalmatia_siscia": ("W", 0),
+    "dardania_scupi": ("M", 2), "dardania_serdica": ("M", 0), "dardania_viminacium": ("M", 0),
+    "frisia_angulus": ("N", 2), "frisia_flevum": ("N", 2), "frisia_tulifurdum": ("N", 0),
+    "gallaecia_asturica": ("I", 2), "gallaecia_bracara": ("I", 2), "gallaecia_brigantium": ("I", 2),
+    "germania_aregelia": ("N", 0), "germania_lupfurdum": ("N", 0), "germania_uburzis": ("W", 0),
+    "germano_sarmatia_duna": ("N", 2), "germano_sarmatia_oium": ("N", 2), "germano_sarmatia_palteskja": ("N", 0),
+    "gothiscandza_ascaucalis": ("N", 0), "gothiscandza_gothiscandza": ("N", 2), "gothiscandza_rugion": ("N", 2),
+    "hercynia_budorgis": ("N", 0), "hercynia_casurgis": ("W", 0), "hercynia_nitrahwa": ("W", 0),
+    "hyperborea_kariskos": ("N", 0), "hyperborea_moramar": ("N", 0), "hyperborea_sylis": ("N", 0),
+    "italia_fiorentia": ("M", 2), "italia_neapolis": ("M", 2), "italia_roma": ("M", 2),
+    "khwarasan_abarshahr": ("P", 2), "khwarasan_harey": ("P", 0), "khwarasan_merv": ("P", 0),
+    "libya_augila": ("D", 0), "libya_paraetonium": ("D", 2), "libya_ptolemais": ("I", 2),
+    "liguria_genua": ("M", 2), "liguria_mediolanum": ("M", 0), "liguria_segusio": ("W", 0),
+    "lugdunensis_lugdunum": ("W", 0), "lugdunensis_rotomagus": ("W", 2), "lugdunensis_turonum": ("W", 0),
+    "lusitania_emerita_augusta": ("I", 0), "lusitania_olisipo": ("I", 2), "lusitania_pax_augusta": ("I", 2),
+    "macedonia_corinthus": ("M", 2), "macedonia_dyrrhachium": ("M", 2), "macedonia_thessalonica": ("M", 2),
+    "magna_graecia_rhegium": ("M", 2), "magna_graecia_syracusae": ("M", 3), "magna_graecia_tarentum": ("M", 2),
+    "makran_harmosia": ("A", 2), "makran_phra": ("D", 0), "makran_pura": ("A", 2),
+    "mauretania_caesarea": ("I", 2), "mauretania_tamousiga": ("I", 2), "mauretania_tingis": ("I", 2),
+    "maxima_sequanorum_argentoratum": ("W", 0), "maxima_sequanorum_octodurus": ("W", 0),
+    "maxima_sequanorum_vesontio": ("W", 0),
+    "media_atropatene_ecbatana": ("P", 0), "media_atropatene_ganzaga": ("P", 0), "media_atropatene_rhaga": ("P", 2),
+    "mediterraneus_occidentalis_ajax": ("M", 3), "mediterraneus_occidentalis_caralis": ("M", 3),
+    "mediterraneus_occidentalis_palma": ("I", 3), "mediterraneus_orientalis_constantia": ("L", 3),
+    "mediterraneus_orientalis_gortyna": ("M", 3), "mediterraneus_orientalis_rhodes": ("M", 3),
+    "narbonensis_aquae_sextiae": ("M", 2), "narbonensis_narbo": ("M", 2), "narbonensis_vienna": ("W", 0),
+    "osroene_amida": ("L", 0), "osroene_edessa": ("L", 0), "osroene_nisibis": ("L", 0),
+    "palaestinea_aelia_capitolina": ("L", 2), "palaestinea_aila": ("D", 2), "palaestinea_nova_trajana_bostra": ("L", 0),
+    "pannonia_savaria": ("W", 0), "pannonia_sirmium": ("W", 0), "pannonia_sopianae": ("W", 0),
+    "persis_behdeshir": ("P", 0), "persis_siraf": ("P", 2), "persis_stakhr": ("P", 0),
+    "phazania_cydamus": ("D", 0), "phazania_dimmidi": ("D", 0), "phazania_garama": ("D", 0),
+    "raetia_et_noricum_augusta_vindelicorum": ("W", 0), "raetia_et_noricum_iuvavum": ("W", 0),
+    "raetia_et_noricum_virunum": ("W", 0),
+    "sarmatia_asiatica_anacopia": ("S", 2), "sarmatia_asiatica_samandar": ("S", 2), "sarmatia_asiatica_tanais": ("S", 2),
+    "sarmatia_europaea_chersonessus": ("M", 2), "sarmatia_europaea_gelonus": ("S", 0), "sarmatia_europaea_olbia": ("S", 2),
+    "scandza_alabu": ("N", 2), "scandza_hafn": ("N", 3), "scandza_hrefnesholt": ("N", 2),
+    "scythia_bolghar": ("N", 0), "scythia_ra": ("S", 0), "scythia_sarai": ("S", 2),
+    "spahan_issatis": ("D", 0), "spahan_spahan": ("P", 0), "spahan_susa": ("L", 2),
+    "syria_antiochia": ("L", 2), "syria_emesa": ("L", 0), "syria_tyrus": ("L", 2),
+    "tarraconensis_caesaraugusta": ("I", 0), "tarraconensis_pompaelo": ("I", 2), "tarraconensis_tarraco": ("I", 2),
+    "thracia_constantinopolis": ("M", 2), "thracia_marcianopolis": ("M", 2), "thracia_trimontium": ("M", 2),
+    "transcarpathia_arheimar": ("N", 0), "transcarpathia_belz": ("N", 0), "transcarpathia_leopolis": ("N", 0),
+    "transcaspia_dahistan": ("S", 2), "transcaspia_kath": ("S", 2), "transcaspia_siahkuh": ("S", 2),
+    "tripolitana_leptis_magna": ("I", 2), "tripolitana_macomades": ("D", 2), "tripolitana_sabrata": ("I", 2),
+    "venetia_aquileia": ("M", 2), "venetia_ravenna": ("M", 2), "venetia_verona": ("M", 0),
+}
+EST_RESOURCE_TABLE = "start_pos_region_slot_templates"
+
+
+def _est_wes(branch, n):
+    return f"mk_bld_weskingdoms_agriculture_{branch}_{n}"
+
+
+def _est_res(name, first=None, rest=None):
+    first = first or name
+    rest = rest or name
+    return (f"att_bld_all_resources_{first}_1", f"att_bld_all_resources_{rest}_2",
+            f"att_bld_all_resources_{rest}_3", f"att_bld_all_resources_{rest}_4")
+
+
+EST_FARM1 = _est_wes("generic", 1)
+# key: name, slot, tier names, source levels (one per tier), and options:
+#   goods      {good: (t1..t4)} replaces the sources' own goods
+#   scale      (t1..t4) multiplies a source's effects, goods and wealth
+#   extra      [(effect, scope, (t1..t4))] added to the bundle
+#   wealth     (t1..t4) replaces the sources' wealth
+#   cost/turns (t1..t4) replace the sources' own
+#   zones      zones that may build it; resources: region resources that may
+#   muslim     True: only Muslim realms; False: never Muslim realms
+#   coastal    True: only coastal provinces
+EST_CHAINS = {
+    # --- farmland -------------------------------------------------------------
+    "grain": dict(name="Grain Fields", slot="farm", tiers=("Strip Fields", "Wheat Fields", "Great Fields", "Granary Estate"),
+                  src=(EST_FARM1, _est_wes("grain", 2), _est_wes("grain", 3), _est_wes("grain", 4)),
+                  text="Wheat, barley and rye: the bread of the province."),
+    "cattle": dict(name="Cattle Pasture", slot="farm", tiers=("Common Pasture", "Cattle Farm", "Cattle Ranch", "Great Herds"),
+                   src=(EST_FARM1, _est_wes("cattle", 2), _est_wes("cattle", 3), _est_wes("cattle", 4)),
+                   goods={"res_mk_grain": (5, 0, 0, 0)}, text="Oxen for the plough, cows for milk and meat."),
+    "sheep": dict(name="Sheepfold", slot="farm", tiers=("Common Grazing", "Sheep Farm", "Sheep Run", "Great Flocks"),
+                  src=(EST_FARM1, _est_wes("sheep", 2), _est_wes("sheep", 3), _est_wes("sheep", 4)),
+                  goods={"res_sotr_wool": (10, 20, 30, 40)}, text="Wool for the weavers, mutton for the table."),
+    "pigs": dict(name="Pig Farm", slot="farm", tiers=("Pannage", "Pig Farm", "Piggery", "Great Piggery"),
+                 src=(EST_FARM1, _est_wes("pigs", 2), _est_wes("pigs", 3), _est_wes("pigs", 4)), muslim=False,
+                 goods={"res_mk_grain": (5, 0, 0, 0)}, text="Pigs fattened on acorns in the woods."),
+    "horses": dict(name="Stud Farm", slot="farm", tiers=("Paddock", "Stud Farm", "Great Stud", "Royal Stud"),
+                   src=(EST_FARM1, "sotr_bld_weskingdoms_agriculture_horses_2", "sotr_bld_weskingdoms_agriculture_horses_3",
+                        "sotr_bld_weskingdoms_agriculture_horses_4"),
+                   goods={"res_sotr_horses": (10, 20, 30, 40)}, text="Horses bred for war and for the road."),
+    "timber": dict(name="Woodland", slot="farm", tiers=("Coppice", "Logging Camp", "Timber Yards", "Managed Forest"),
+                   src=_est_res("wood"), zones="NWMIPSL", text="Timber for building, ships and fuel."),
+    "royal": dict(name="Royal Reserve", slot="farm", tiers=("Hunting Grounds", "Chase", "Royal Forest", "Royal Reserve"),
+                  src=_est_res("furs"), scale=(0.5, 0.5, 0.5, 0.5), zones="NWMIPS",
+                  extra=[("att_effect_public_order_base", "province_to_province_own", (1, 1, 2, 3))],
+                  text="Woods kept for the hunt of the crown and its nobles; game, furs and loyalty."),
+    "flax": dict(name="Flax Fields", slot="farm", tiers=("Flax Plots", "Flax Fields", "Flax Farm", "Great Flax Farm"),
+                 src=(EST_FARM1, _est_wes("grain", 2), "sotr_bld_weskingdoms_agriculture_flax_3",
+                      "sotr_bld_weskingdoms_agriculture_flax_4"),
+                 goods={"res_sotr_flax": (10, 20, 30, 40)}, zones="NWMIL", text="Flax, retted and spun into linen."),
+    "hemp": dict(name="Hemp Fields", slot="farm", tiers=("Hemp Plots", "Hemp Fields", "Hemp Farm", "Great Hemp Farm"),
+                 src=(EST_FARM1, _est_wes("grain", 2), "sotr_bld_weskingdoms_agriculture_hemp_3",
+                      "sotr_bld_weskingdoms_agriculture_hemp_4"),
+                 goods={"res_sotr_hemp": (10, 20, 30, 40)}, zones="NWM", text="Hemp for rope, sailcloth and sacking."),
+    "cotton": dict(name="Cotton Fields", slot="farm", tiers=("Cotton Plots", "Cotton Fields", "Cotton Farm", "Cotton Plantation"),
+                   src=(EST_FARM1, _est_wes("grain", 2), "sotr_bld_arakingdoms_agriculture_cotton_3",
+                        "sotr_bld_arakingdoms_agriculture_cotton_4"),
+                   goods={"res_sotr_cotton": (10, 20, 30, 40)}, zones="ILAP", text="Cotton, picked and ginned for the weavers."),
+    "rice": dict(name="Rice Paddies", slot="farm", tiers=("Rice Plots", "Rice Paddies", "Irrigated Paddies", "Great Rice Fields"),
+                 src=(EST_FARM1, _est_wes("grain", 2), "sotr_bld_arakingdoms_agriculture_rice_3",
+                      "sotr_bld_arakingdoms_agriculture_rice_4"),
+                 goods={"res_sotr_rice": (5, 10, 15, 20)}, zones="ILP", text="Rice, grown in flooded, irrigated fields."),
+    "dates": dict(name="Date Groves", slot="farm", tiers=("Oasis Gardens", "Date Grove", "Palm Groves", "Great Date Groves"),
+                  src=(EST_FARM1, _est_wes("grain", 2), "sotr_bld_arakingdoms_agriculture_dates_3",
+                       "sotr_bld_arakingdoms_agriculture_dates_4"),
+                  goods={"res_sotr_dates": (5, 10, 15, 20)}, zones="ADL", text="Dates, food of the oasis and the caravan."),
+    # --- special resource -------------------------------------------------------
+    "iron": dict(name="Iron Mine", slot="special", tiers=("Bog Iron Pits", "Iron Mine", "Deep Iron Mine", "Iron Mines and Forges"),
+                 src=("att_bld_all_resources_iron_1",) + tuple(f"att_bld_all_resources_iron_blacksmith_{n}" for n in (2, 3, 4)),
+                 resources=("att_major_iron",), text="Iron ore, smelted for arms, tools and nails."),
+    "gold": dict(name="Gold Mine", slot="special", tiers=("Gold Panning", "Gold Mine", "Deep Gold Mine", "Great Gold Mines"),
+                 src=("att_bld_all_resources_gold_1",) + tuple(f"att_bld_all_resources_gold_mine_{n}" for n in (2, 3, 4)),
+                 resources=("att_major_gold",), text="Gold, for coin, ornament and the treasury."),
+    "silver": dict(name="Silver Mine", slot="special", tiers=("Silver Diggings", "Silver Mine", "Deep Silver Mine", "Great Silver Mines"),
+                   src=("sotr_bld_all_resources_silver_1",) + tuple(f"sotr_bld_all_resources_silver_mine_{n}" for n in (2, 3, 4)),
+                   resources=("att_major_gold", "att_major_iron", "att_major_dyes", "att_major_marble"),
+                   text="Silver, the metal of Europe's coinage."),
+    "copper": dict(name="Copper Mine", slot="special", tiers=("Copper Diggings", "Copper Mine", "Deep Copper Mine", "Great Copper Mines"),
+                   src=_est_res("dyes"), resources=("att_major_dyes",), text="Copper for bronze, brass and bells."),
+    "glass": dict(name="Glass Sands", slot="special", tiers=("Sand Pits", "Glass Sands", "Glass Furnaces", "Great Glassworks"),
+                  src=_est_res("lead"), resources=("att_major_lead",), text="Sand and ash, melted into glass."),
+    "stone": dict(name="Stone Quarry", slot="special", tiers=("Stone Pits", "Quarry", "Great Quarry", "Masons' Quarries"),
+                  src=("att_bld_all_resources_marble_1",) + tuple(f"att_bld_all_resources_marble_mason_{n}" for n in (2, 3, 4)),
+                  resources=("att_major_marble",), text="Stone for walls, churches and bridges."),
+    "salt": dict(name="Salt Mine", slot="special", tiers=("Brine Springs", "Salt Mine", "Deep Salt Mine", "Great Salt Mines"),
+                 src=_est_res("salt"), resources=("att_major_salt",), zones="D",
+                 text="Rock salt and brine, to keep meat and fish through the winter."),
+    "wax": dict(name="Bee Gardens", slot="special", tiers=("Wild Hives", "Bee Gardens", "Forest Apiaries", "Great Apiaries"),
+                src=_est_res("gems"), resources=("att_major_gems",), text="Beeswax for the candles of church and court."),
+    "furs": dict(name="Fur Trapping", slot="special", tiers=("Trap Lines", "Fur Trappers", "Fur Traders' Posts", "Great Fur Grounds"),
+                 src=_est_res("furs"), resources=("att_major_furs",), zones="NS", text="Furs from the northern forests and the steppe."),
+    "forest": dict(name="Great Forest", slot="special", tiers=("Old Woods", "Great Forest", "Shipwrights' Forest", "Crown Forest"),
+                   src=_est_res("wood"), resources=("att_major_wood",), text="The tall timber the shipyards and cathedrals need."),
+    "wine": dict(name="Vineyards", slot="special", tiers=("Vines", "Vineyard", "Great Vineyard", "Famous Vineyards"),
+                 src=("att_bld_all_resources_orchards_1",) + tuple(f"att_bld_all_resources_orchards_vineyard_{n}" for n in (2, 3, 4)),
+                 goods={"res_rom_wine": (20, 40, 60, 80)}, resources=("att_major_wine",), zones="WMI",
+                 text="Wine for the table, the market and the Mass."),
+    "olives": dict(name="Olive Groves", slot="special", tiers=("Olive Trees", "Olive Grove", "Olive Presses", "Great Olive Groves"),
+                   src=_est_res("olives"), resources=("att_major_olives",), zones="MIL", text="Oil for food, lamps and soap."),
+    "silk": dict(name="Mulberry Groves", slot="special", tiers=("Mulberry Trees", "Silkworm Sheds", "Silk Farms", "Great Silk Estates"),
+                 src=_est_res("silk"), resources=("att_major_silk",), zones="MLP", text="Silkworms fed on mulberry leaves."),
+    "sugar": dict(name="Sugar Cane", slot="special", tiers=("Cane Plots", "Cane Fields", "Sugar Mills", "Sugar Plantations"),
+                  src=("mk_bld_all_resources_sugar_1", "mk_bld_all_resources_sugar_2", "mk_bld_all_resources_sugar_3",
+                       "mk_bld_all_resources_sugar_4"), resources=("mk_major_sugar",), zones="IL",
+                  text="Cane crushed and boiled into sugar, the costliest sweetness."),
+    "saffron": dict(name="Saffron Fields", slot="special", tiers=("Crocus Plots", "Saffron Fields", "Saffron Farm", "Great Saffron Fields"),
+                    src=(EST_FARM1, _est_wes("grain", 2), "sotr_bld_arakingdoms_agriculture_saffron_3",
+                         "sotr_bld_arakingdoms_agriculture_saffron_4"),
+                    goods={"res_sotr_saffron": (3, 5, 8, 10)}, zones="IP", text="Saffron, picked by hand from the crocus."),
+    "incense": dict(name="Incense Trees", slot="special", tiers=("Wild Trees", "Incense Garden", "Incense Groves", "Great Incense Groves"),
+                    src=(EST_FARM1, _est_wes("grain", 2), "sotr_bld_arakingdoms_agriculture_incense_3",
+                         "sotr_bld_arakingdoms_agriculture_incense_4"),
+                    goods={"res_sotr_incense": (10, 20, 30, 40)}, zones="A", text="Frankincense and myrrh, tapped from the trees."),
+    # --- religious --------------------------------------------------------------
+    "monastery": dict(name="Monastery", slot="religious", tiers=("Hermitage", "Priory", "Abbey", "Great Abbey"),
+                      src=("att_bld_religion_catholic_major_monestary_2", "att_bld_religion_catholic_major_monestary_2",
+                           "att_bld_religion_catholic_major_monestary_3", "att_bld_religion_catholic_major_monestary_4"),
+                      scale=(0.5, 1, 1, 1), muslim=False,
+                      text="Monks and nuns at prayer and at work: fields, bees, books and the poor."),
+    "khanqah": dict(name="Khanqah", slot="religious", tiers=("Zawiya", "Khanqah", "Great Khanqah", "Ribat"),
+                    src=("mk_bld_religion_sunni_major_khanqah_2", "mk_bld_religion_sunni_major_khanqah_2",
+                         "mk_bld_religion_sunni_major_khanqah_3", "mk_bld_religion_sunni_major_khanqah_4"),
+                    scale=(0.5, 1, 1, 1), muslim=True,
+                    text="A Sufi lodge in the countryside: teaching, alms and shelter for travellers."),
+    # --- infrastructure ---------------------------------------------------------
+    "roads": dict(name="Roads and Tolls", slot="infra", tiers=("Tracks", "Paved Roads", "Bridges and Ferries", "Toll Houses"),
+                  cost=(800, 1600, 3000, 4500), turns=(1, 2, 3, 4), wealth=(25, 50, 100, 200),
+                  extra=[("att_effect_building_road", "region_to_region_own", (10, 20, 30, 40)),
+                         ("att_effect_economy_gdp_mod_commerce_land", "province_to_region_own", (3, 6, 9, 12))],
+                  text="Roads, bridges and ferries; the tolls pay for them."),
+    "water": dict(name="Dikes and Drainage", slot="infra", tiers=("Ditches", "Irrigation", "Dikes", "Drained Marshland"),
+                  cost=(800, 1600, 3000, 4500), turns=(1, 2, 3, 4),
+                  extra=[("att_effect_food_production_fertility", "region_to_region_own", (5, 10, 15, 20)),
+                         ("att_effect_sanitation_buildings", "region_to_region_own", (1, 1, 2, 2)),
+                         ("att_effect_economy_gdp_mod_agriculture_farming", "province_to_region_own", (5, 10, 15, 20))],
+                  text="Ditches, channels and dikes: more land, better harvests."),
+    "watch": dict(name="Watchtowers", slot="infra", tiers=("Beacons", "Watchtowers", "Outposts", "Border Forts"),
+                  cost=(800, 1600, 3000, 4500), turns=(1, 2, 3, 4),
+                  extra=[("att_effect_public_order_base", "province_to_province_own", (1, 2, 3, 4)),
+                         ("att_effect_force_all_campaign_replenishment_rate", "province_to_army_own", (1, 2, 3, 4))],
+                  text="Towers and outposts that watch the roads and the borders."),
+    # --- coastal ----------------------------------------------------------------
+    "fishery": dict(name="Fishery", slot="coastal", tiers=("Fishing Huts", "Fishery", "Fishing Fleet", "Great Fishery"),
+                    cost=(700, 1400, 2800, 4200), turns=(1, 2, 3, 4), wealth=(20, 40, 60, 80),
+                    goods={"res_att_salt": (5, 5, 5, 5)},
+                    extra=[("att_effect_food_production_fishing", "region_to_region_own", (10, 20, 35, 50))],
+                    text="Boats, nets and drying racks; salt pans beside them."),
+    "lighthouse": dict(name="Lighthouse and Coastal Watch", slot="coastal",
+                       tiers=("Coastal Watch", "Beacon Tower", "Lighthouse", "Great Lighthouse"),
+                       cost=(800, 1600, 3000, 4500), turns=(1, 2, 3, 4), goods={"res_att_salt": (5, 5, 5, 5)},
+                       extra=[("att_effect_economy_gdp_mod_commerce_sea", "province_to_region_own", (5, 10, 15, 20)),
+                              ("att_effect_public_order_base", "province_to_province_own", (0, 1, 1, 2))],
+                       text="A light for ships at night and a watch against raiders; salt pans beside it."),
+}
+EST_GUILDS = {
+    # key: (name, extras, coastal only)
+    "merchants": ("Merchants' Guild", [("att_effect_economy_gdp_mod_commerce_all", "province_to_region_own", (5, 10, 15, 20)),
+                                       ("att_effect_economy_trade_tariff_mod", "province_to_faction", (1, 2, 3, 4))], False,
+                  "Merchants who trade from the province, and push for lower tariffs."),
+    "masons": ("Masons' Guild", [("att_effect_building_construction_cost_mod", "province_to_province_own", (-5, -10, -15, -20)),
+                                 ("att_effect_building_construction_cost_mod", "province_to_region_own_factionwide", (-1, -2, -3, -4))],
+               False, "Master masons for walls, churches and bridges."),
+    "engineers": ("Engineers' Guild", [("att_effect_force_army_campaign_recruitment_cost_artillery", "province_to_province_own", (-10, -15, -20, -25)),
+                                       ("att_effect_force_army_campaign_movement_range", "province_to_army_factionwide", (1, 2, 3, 4))],
+                  False, "Builders of engines, roads and bridges."),
+    "armourers": ("Armourers' Guild", [("att_effect_force_all_campaign_recruitment_cost_heavy", "province_to_province_own", (-5, -10, -15, -20)),
+                                       ("mk_effect_building_upkeep_mod_military", "province_to_region_own", (-10, -20, -30, -40))],
+                  False, "Armourers and weaponsmiths."),
+    "horsebreeders": ("Horse Breeders' Guild", [("att_effect_force_army_campaign_recruitment_cost_cavalry", "province_to_province_own", (-5, -10, -15, -20)),
+                                                ("att_effect_force_army_campaign_experience_base_cavalry", "province_to_province_own", (0, 1, 1, 2))],
+                      False, "Breeders and trainers of warhorses."),
+    "woodsmen": ("Woodsmen's Guild", [("att_effect_force_army_campaign_recruitment_cost_ranged_infantry", "province_to_province_own", (-5, -10, -15, -20)),
+                                      ("att_effect_force_army_battle_bow_unit_missile_range", "province_to_force_factionwide", (0, 2, 4, 5))],
+                 False, "Foresters, bowyers and archers."),
+    "scholars": ("Scholars' Guild", [("att_effect_technology_research_points_mod", "province_to_faction", (1, 2, 3, 5))],
+                 False, "Masters and students: law, medicine and the arts."),
+    "theologians": ("Theologians' Guild", [("att_effect_agent_recruitment_xp_dignitary", "province_to_province_own", (1, 1, 2, 2)),
+                                           ("att_effect_agent_recruitment_cap_dignitary", "province_to_faction", (0, 1, 1, 2))],
+                    False, "Doctors of divinity who train the clergy."),
+    "thieves": ("Thieves' Guild", [("att_effect_agent_recruitment_xp_champion", "province_to_province_own", (1, 1, 2, 2)),
+                                   ("att_effect_agent_recruitment_cap_champion", "province_to_faction", (0, 1, 1, 2))],
+                False, "Fences, informers and cutpurses, for hire."),
+    "explorers": ("Explorers' Guild", [("att_effect_force_army_campaign_movement_range", "province_to_army_factionwide", (2, 3, 4, 5)),
+                                       ("att_effect_force_navy_campaign_movement_range", "province_to_navy_factionwide", (2, 3, 4, 5))],
+                  False, "Pilots, guides and mapmakers."),
+    "shipwrights": ("Shipwrights' Guild", [("att_effect_force_navy_campaign_recruitment_cost_naval", "province_to_province_own", (-10, -15, -20, -25))],
+                    True, "Shipwrights and ropewalks."),
+}
+for _key, (_name, _extra, _coastal, _text) in EST_GUILDS.items():
+    EST_CHAINS["guild_" + _key] = dict(name=_name, slot="guild", tiers=("Chapter", "Lodge", "Guildhall", "Great Guildhall"),
+                                       cost=(1500, 3000, 5000, 8000), turns=(2, 3, 4, 5), extra=_extra, coastal=_coastal,
+                                       wealth=(25, 50, 75, 100) if _key == "merchants" else (0, 0, 0, 0), text=_text)
+EST_COPIES = {"farm": 5, "coastal": 3, "infra": 2}   # bundles for up to this many of one estate in a province
+EST_DEFAULT_COST, EST_DEFAULT_TURNS = (1000, 2000, 3500, 5000), (1, 2, 3, 4)
+# Settlement chains whose levels leave the build menu: farms, resource sites and
+# monasteries (their tiers live on as estates).
+EST_MOVED_CHAINS = tuple(f"mk_bch_{k}kingdoms_agriculture" for k in
+                         ("afr", "ara", "cen", "cru", "eas", "ibe", "ita", "moo", "nom", "ort", "sla", "wes")) + (
+    "att_bch_resources_dyes", "att_bch_resources_furs", "att_bch_resources_gems", "att_bch_resources_gold",
+    "att_bch_resources_gold_dummy", "att_bch_resources_iron", "att_bch_resources_iron_dummy", "att_bch_resources_lead",
+    "att_bch_resources_marble", "att_bch_resources_marble_dummy", "att_bch_resources_olives", "att_bch_resources_orchards",
+    "att_bch_resources_orchards_dummy", "att_bch_resources_salt", "att_bch_resources_silk", "att_bch_resources_wood",
+    "mk_bch_resources_sugar", "sotr_bch_resources_silver", "mk_bch_easkingdoms_grazing_grounds")
+EST_SKIP_EFFECTS = ("mk_effect_population_dummy", "sotr_effect_town_wealth_growth", "sotr_effect_slaves_")
+EST_SCOPES = {"building_to_region_own": "region_to_region_own", "building_to_province_own": "region_to_province_own"}
+EST_WORDS = {
+    "att_effect_food_production_farming_grain": ("food from crops", False),
+    "att_effect_food_production_farming_animal_husbandry": ("food from herds", False),
+    "att_effect_food_production_fertility": ("food (with fertility)", False),
+    "att_effect_food_production_fishing": ("food from fishing", False),
+    "att_effect_food_production_reserves": ("food reserves", False),
+    "att_effect_food_consumption": ("food eaten", False),
+    "att_effect_public_order_sanitation": ("public order (squalor)", False),
+    "att_effect_sanitation_squalor_buildings": ("squalor", False),
+    "att_effect_sanitation_buildings": ("sanitation", False),
+    "att_effect_province_tax_rate": ("tax", True),
+    "att_effect_building_road": ("road quality", False),
+    "att_effect_economy_gdp_mod_commerce_sea": ("sea trade wealth", True),
+    "att_effect_economy_gdp_mod_agriculture_farming": ("farming wealth", True),
+    "att_effect_economy_gdp_mod_livestock": ("herding wealth", True),
+    "att_effect_force_all_campaign_replenishment_rate": ("replenishment", True),
+    "att_effect_force_army_campaign_recruitment_cost_artillery": ("artillery cost", True),
+    "att_effect_force_army_campaign_recruitment_cost_ranged_infantry": ("missile infantry cost", True),
+    "att_effect_force_army_campaign_movement_range": ("army movement", True),
+    "att_effect_force_navy_campaign_movement_range": ("fleet movement", True),
+    "att_effect_force_army_campaign_experience_base_cavalry": ("cavalry starting rank", False),
+    "att_effect_force_army_battle_bow_unit_missile_range": ("bow range", True),
+    "att_effect_agent_recruitment_xp_dignitary": ("priest starting rank", False),
+    "att_effect_agent_recruitment_cap_dignitary": ("priests", False),
+    "att_effect_agent_recruitment_xp_champion": ("spy starting rank", False),
+    "att_effect_agent_recruitment_cap_champion": ("spies", False),
+    "att_effect_economy_trade_tariff_mod": ("tariffs", True),
+    "mk_effect_building_upkeep_mod_military": ("military building upkeep", True),
+    "mk_effect_building_construction_cost_mod_adjacent": ("building cost next door", True),
+    "mk_effect_force_army_campaign_recruitment_cost_cannons": ("cannon cost", True),
+    "mk_effect_force_army_campaign_recruitment_time_cannons": ("cannon training time", False),
+    "att_effect_unit_equipment_cavalry_horse_bonus_i": ("better horses", False),
+    "att_effect_unit_equipment_cavalry_horse_bonus_ii": ("better horses", False),
+    "att_effect_unit_equipment_cavalry_horse_bonus_iii": ("better horses", False),
+    "att_effect_economy_gdp_mod_culture": ("culture wealth", True),
+    "att_effect_economy_gdp_mod_commerce_all": ("commerce wealth", True),
+    "att_effect_public_order_penalty_other_religions": ("unrest from other religions", True),
+}
+EST_SUMMARY = {}
+
+
+def _est_lua(v):
+    if isinstance(v, bool):
+        return "true" if v else "false"
+    if isinstance(v, (int, float)):
+        return repr(round(v, 3)) if isinstance(v, float) else str(v)
+    if isinstance(v, str):
+        return '"' + v.replace("\\", "\\\\").replace('"', '\\"').replace("\n", " ") + '"'
+    if isinstance(v, (list, tuple)):
+        return "{" + ",".join(_est_lua(x) for x in v) + "}"
+    if isinstance(v, dict):
+        return "{" + ",".join(f'["{k}"]={_est_lua(x)}' for k, x in sorted(v.items())) + "}"
+    raise TypeError(type(v))
+
+
+def _est_bundle(key, tier):
+    return f"sotr_bundle_estate_{key}_{tier}"
+
+
+def _estates(t: _Tables):
+    global GOODS_LUA_DATA
+    levels = {r[0]: r for r in t.get("building_levels")}
+    fx = {}
+    for r in t.get("building_effects_junction"):
+        fx.setdefault(r[0], []).append(r)
+    produces = {r[0]: r[2] for r in t.get("effect_bonus_value_resource_junction") if r[1] == "production"}
+    effects = {r[0] for r in t.get("effects")}
+    scopes = {r[2] for r in t.get("effect_bundles_to_effects_junctions")} | set(EST_SCOPES.values())
+    scopes |= {r[2] for r in t.get("building_effects_junction")}
+    chains_lua, order, bundles, rows = {}, [], [], []
+    for key, spec in EST_CHAINS.items():
+        src = spec.get("src")
+        if src:
+            for level in src:
+                if level not in levels:
+                    raise PatchError(f"{SOTR_NAME} {SOTR_VERSION}: estate '{key}' copies {level}, which MK1212 no longer has")
+        scale = spec.get("scale", (1, 1, 1, 1))
+        cost, turns, wealth, goods, words = [], [], [], [], []
+        for i in range(EST_TIERS):
+            tier, f = i + 1, scale[i]
+            effects_here, made, rich = {}, {}, 0.0
+            if src:
+                for r in fx.get(src[i], []):
+                    effect, scope, value = r[1], r[2], r[3]
+                    if any(effect.startswith(p) for p in EST_SKIP_EFFECTS):
+                        continue
+                    if effect in produces:
+                        made[produces[effect]] = made.get(produces[effect], 0) + value * f
+                        continue
+                    if scope == "building_to_building_own":
+                        if effect.startswith("att_effect_economy_gdp_") and "_mod_" not in effect:
+                            rich += value * f * (EST_FERTILITY if "fertility" in effect else 1)
+                        continue
+                    if effect.startswith("att_effect_religion_conversion_") and not effect.endswith("_state"):
+                        effect = "att_effect_religion_conversion_state"
+                    scope = EST_SCOPES.get(scope, scope)
+                    effects_here[(effect, scope)] = effects_here.get((effect, scope), 0) + value * f
+            for effect, scope, values in spec.get("extra", ()):
+                if values[i]:
+                    effects_here[(effect, scope)] = effects_here.get((effect, scope), 0) + values[i]
+            if "goods" in spec:
+                made = {g: v[i] for g, v in spec["goods"].items() if v[i]}
+            if "wealth" in spec:
+                rich = spec["wealth"][i]
+            bundle = _est_bundle(key, tier)
+            parts = []
+            for (effect, scope), value in sorted(effects_here.items()):
+                if effect not in effects:
+                    raise PatchError(f"{SOTR_NAME} {SOTR_VERSION}: estate effect {effect} no longer exists in MK1212")
+                if scope not in scopes:
+                    raise PatchError(f"{SOTR_NAME} {SOTR_VERSION}: estate scope {scope} is unknown")
+                value = round(value, 2)
+                if value == 0:
+                    continue
+                for n in range(1, EST_COPIES.get(spec["slot"], 1) + 1):
+                    rows.append([bundle + (f"x{n}" if n > 1 else ""), effect, scope, float(value * n), "start_turn_completed"])
+                w, pct = EST_WORDS.get(effect) or EFFECT_WORDS.get(effect) or (effect.replace("att_effect_", "").replace("_", " "), False)
+                number = f"{value:+g}"
+                parts.append(f"{number}{'%' if pct else ''} {w}")
+            for n in range(1, EST_COPIES.get(spec["slot"], 1) + 1):
+                key_n = bundle + (f"x{n}" if n > 1 else "")
+                title = f"{spec['name']}: {spec['tiers'][i]}" + (f" (x{n})" if n > 1 else "")
+                bundles.append([key_n, spec["text"], title, "wealth_positive.png", "region"])
+                LOCALISATION[f"effect_bundles_localised_title_{key_n}"] = title
+                LOCALISATION[f"effect_bundles_localised_description_{key_n}"] = spec["text"]
+            base = levels[src[i]] if src else None
+            cost.append(int(spec["cost"][i]) if "cost" in spec else (int(round(base[4] * f, -1)) if base else EST_DEFAULT_COST[i]))
+            turns.append(int(spec["turns"][i]) if "turns" in spec else (max(1, min(int(base[3]), i + 2)) if base else EST_DEFAULT_TURNS[i]))
+            wealth.append(int(round(rich)))
+            goods.append({g: int(round(v)) for g, v in made.items() if round(v) > 0})
+            words.append("; ".join(parts))
+        entry = {"name": spec["name"], "slot": spec["slot"], "tiers": list(spec["tiers"]), "cost": cost, "turns": turns,
+                 "wealth": wealth, "goods": goods, "fx": words, "text": spec["text"]}
+        if src:
+            entry["src"] = list(src)
+        if "zones" in spec:
+            entry["zones"] = {z: 1 for z in spec["zones"]}
+        if "resources" in spec:
+            entry["res"] = {r: 1 for r in spec["resources"]}
+        if "muslim" in spec:
+            entry["muslim"] = spec["muslim"]
+        if spec.get("coastal"):
+            entry["coastal"] = True
+        chains_lua[key] = entry
+        order.append(key)
+    t.append("effect_bundles", bundles, (0,), "province estates")
+    t.append("effect_bundles_to_effects_junctions", rows, (0, 1, 2), "province estates")
+    # each region's resource, from the game's own slot templates
+    resources = {}
+    try:
+        data = t.read(table_path(EST_RESOURCE_TABLE, t.paths))
+        for r in read_table(data, "SSSSS"):
+            if r[0] == "main_attila" and r[4] == "secondary" and r[3] != "rom_major_secondary":
+                resources[r[2]] = r[3]
+    except Exception as exc:  # the templates only refine the choice of special resource
+        t.note("effect_bundles", f"[estates] region resources not read: {exc}")
+    regions = {}
+    for suffix, (zone, coast) in EST_REGIONS.items():
+        key = "att_reg_" + suffix
+        regions[key] = {"z": zone, "c": coast}
+        if key in resources:
+            regions[key]["r"] = resources[key]
+    moved = sorted(k for k, r in levels.items() if r[1] in EST_MOVED_CHAINS
+                   or (("monast" in k or "monest" in k or "khanqah" in k) and "religion" in k and not k.startswith(("bel_", "cha_"))))
+    lua = ("-- province estates, generated by State of the Realm\n"
+           + f"SOTR_EST_TOTAL, SOTR_EST_TIERS = {EST_TOTAL}, {EST_TIERS}\n"
+           + "SOTR_EST_FIXED = " + _est_lua(list(EST_FIXED_SLOTS)) + "\n"
+           + "SOTR_EST_ORDER = " + _est_lua(order) + "\n"
+           + "SOTR_EST_CHAINS = {\n" + ",\n".join(f'  ["{k}"]={_est_lua(v)}' for k, v in chains_lua.items()) + "\n}\n"
+           + "SOTR_EST_REGIONS = {\n" + ",\n".join(f'  ["{k}"]={_est_lua(v)}' for k, v in sorted(regions.items())) + "\n}\n"
+           + "SOTR_EST_MOVED = {\n" + ",\n".join(f'  ["{k}"]=true' for k in moved) + "\n}\n")
+    GOODS_LUA_DATA = GOODS_LUA_DATA + lua.encode()
+    EST_SUMMARY.update(chains=len(chains_lua), bundles=len(bundles), effects=len(rows), regions=len(regions),
+                       resources=len(resources), moved=len(moved))
+
+
 GOODS_SUMMARY = {}
 
 # --- v0.4.16: the market button in MK1212's own button bar ---------------------
@@ -6244,6 +7390,7 @@ def pack_changes(relative_paths: set[str], read, extra_file=None):
     _population_growth(t)
     _sanitation_growth(t)
     _goods_data(t)
+    _estates(t)
     edits = t.edits() + layout_edits
     for path, changes in LOC_OVERRIDES.items():
         if path not in relative_paths:

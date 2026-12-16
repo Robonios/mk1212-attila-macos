@@ -1,13 +1,16 @@
 --- a/campaigns/main_attila/mechanics/population/mechanics_population.lua
 +++ b/campaigns/main_attila/mechanics/population/mechanics_population.lua
-@@ -380,5 +380,5 @@
+@@ -380,7 +380,7 @@
+ 						local unit_strength = math.floor((unit_cost * (force_unit_strengths[i] / 100)) + 0.5);
  						local unit_class = unit_population_table[2];
  
 -						replenishment_costs[unit_class] = unit_cost - unit_strength;
 +						replenishment_costs[unit_class] = replenishment_costs[unit_class] + (unit_cost - unit_strength);
  					end
  				end
-@@ -505,6 +505,6 @@
+ 
+@@ -505,8 +505,8 @@
+ 		local population = POPULATION_REGIONS_POPULATIONS[region_name][i];
  		local manpower = POPULATION_REGIONS_MANPOWER[region_name][i];
  	
 -		POPULATION_REGIONS_POPULATIONS[region_name][i] = toupper(population - (population * POPULATION_REBELLION_POPULATION_LOSS));
@@ -16,3 +19,24 @@
 +		POPULATION_REGIONS_MANPOWER[region_name][i] = math.floor(manpower - (manpower * POPULATION_REBELLION_POPULATION_LOSS));
  	end
  end
+ 
+@@ -600,6 +600,19 @@
+ 		end
+ 	end
+ 
++	if SotR_Estates_Sources then
++		local sotr_ok, sotr_src = pcall(SotR_Estates_Sources, region_name);
++		if sotr_ok and sotr_src then
++			for _, sotr_key in ipairs(sotr_src) do
++				local sotr_g = POPULATION_BUILDINGS_TO_GROWTH[sotr_key];
++				if sotr_g then
++					for j = 1, 5 do growth[j] = growth[j] + sotr_g[j]; end
++					soft_cap = soft_cap + sotr_g[6]; hard_cap = hard_cap + sotr_g[7];
++				end
++			end
++		end
++	end
++
+ 	for i = 1, 5 do
+ 		POPULATION_REGIONS_GROWTH_FACTORS[region_name] = POPULATION_REGIONS_GROWTH_FACTORS[region_name].."buildings_"..tostring(i).."#"..tostring(growth[i] * 100).."#@";
+ 	end
