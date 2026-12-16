@@ -1,6 +1,6 @@
 --- a/campaigns/main_attila/common/mk1212_common.lua
 +++ b/campaigns/main_attila/common/mk1212_common.lua
-@@ -25,14 +25,8541 @@
+@@ -25,14 +25,8636 @@
  local __PENDING_IMMORTALITY_CLEAR = {}
  
  local function __clear_temp_immortality(cqi)
@@ -6406,6 +6406,65 @@
 +  return prod, use, staples, rprod, rneed, mints, cut
 +end
 +
++-- Where each realm's merchants stand (0.7.0). Returns buyer -> list of
++-- partners where it holds a trade mission; adds caravan contracts to the
++-- partners lists; records every merchant on the realm's data for the panel.
++function sotr_merchants_scan(factions, partners, names)
++  local missions = {}
++  local capitals = {}
++  for _, n in ipairs(names) do
++    local okc, cap = pcall(function() return factions[n].obj:home_region():name() end)
++    if okc and cap then capitals[cap] = n end
++  end
++  local function trades(a, b)
++    for _, x in ipairs(partners[a] or {}) do if x == b then return true end end
++    return false
++  end
++  local count = {mission = 0, contract = 0, idle = 0}
++  for _, n in ipairs(names) do
++    local d = factions[n]
++    d.merchants = {}
++    missions[n] = {}
++    local okl, chars = pcall(function() return d.obj:character_list() end)
++    if okl and chars then
++      for i = 0, chars:num_items() - 1 do
++        local c = chars:item_at(i)
++        local ok, info = pcall(function()
++          if not c:character_type("champion") or not c:has_region() then return nil end
++          local rname = c:region():name()
++          local target = capitals[rname]
++          local entry = {region = rname, target = target, kind = "idle"}
++          if not target or target == n or not factions[target] then return entry end
++          local okw, war = pcall(function() return d.obj:at_war_with(factions[target].obj) end)
++          if okw and war then entry.kind = "war"; return entry end
++          if trades(n, target) then
++            entry.kind = "mission"
++            table.insert(missions[n], target)
++            return entry
++          end
++          for _, b in ipairs(partners[n] or {}) do
++            if b ~= target and trades(b, target) then
++              entry.kind, entry.via = "contract", b
++              table.insert(partners[n], target)
++              table.insert(partners[target], n)
++              return entry
++            end
++          end
++          entry.kind = "no_route"
++          return entry
++        end)
++        if ok and info then
++          table.insert(d.merchants, info)
++          count[info.kind] = (count[info.kind] or 0) + 1
++        end
++      end
++    end
++  end
++  sotr_goods_log(string.format("merchants: %d trade missions, %d caravan contracts, %d elsewhere",
++    count.mission or 0, count.contract or 0, (count.idle or 0) + (count.no_route or 0) + (count.war or 0)))
++  return missions
++end
++
 +function sotr_goods_world(hold_prices)
 +  local list = cm:model():world():faction_list()
 +  local factions, names, supply, demand, basket = {}, {}, {}, {}, {}
@@ -6472,9 +6531,43 @@
 +    end
 +  end
 +  table.sort(names)
++  -- Merchants (0.7.0): read where every realm's merchants stand. One in a
++  -- partner's capital is a trade mission; one in the capital of a realm it does
++  -- not trade with opens a caravan contract through a partner both trade with.
++  local okm, missions = pcall(sotr_merchants_scan, factions, partners, names)
++  if not okm then sotr_goods_log("merchants failed: " .. tostring(missions)); missions = {} end
++  local remaining = {}
 +  for _, n in ipairs(names) do
 +    local d = factions[n]
 +    local vol = SOTR_TRADE_VOLUME[sotr_trade_level(n)] or 1
++    remaining[n] = {}
++    for good, left in pairs(d.need) do
++      if left < 0 then remaining[n][good] = -left * vol end
++    end
++  end
++  local function buy(n, sellers)
++    local d = factions[n]
++    for good, want in pairs(remaining[n]) do
++      for _, p in ipairs(sellers) do
++        if want <= 0 then break end
++        local have = spare[p] and spare[p][good] or 0
++        if have > 0 then
++          local take = math.min(want, have)
++          spare[p][good] = have - take
++          want = want - take
++          d.imp[good] = (d.imp[good] or 0) + take
++          factions[p].exp[good] = (factions[p].exp[good] or 0) + take
++        end
++      end
++      remaining[n][good] = want
++    end
++  end
++  -- first, realms with a trade mission buy from that partner before anyone else
++  for _, n in ipairs(names) do
++    if missions[n] and #missions[n] > 0 then buy(n, missions[n]) end
++  end
++  for _, n in ipairs(names) do
++    local d = factions[n]
 +    local sellers = {}
 +    for _, p in ipairs(partners[n]) do table.insert(sellers, p) end
 +    table.sort(sellers, function(a, b)
@@ -6482,22 +6575,7 @@
 +      if la ~= lb then return la < lb end
 +      return a < b
 +    end)
-+    for good, left in pairs(d.need) do
-+      if left < 0 then
-+        local want = -left * vol
-+        for _, p in ipairs(sellers) do
-+          if want <= 0 then break end
-+          local have = spare[p][good] or 0
-+          if have > 0 then
-+            local take = math.min(want, have)
-+            spare[p][good] = have - take
-+            want = want - take
-+            d.imp[good] = (d.imp[good] or 0) + take
-+            factions[p].exp[good] = (factions[p].exp[good] or 0) + take
-+          end
-+        end
-+      end
-+    end
++    buy(n, sellers)
 +    d.partners = #partners[n]
 +    d.partner_list = partners[n]
 +  end
@@ -8148,6 +8226,23 @@
 +      math.floor(sl.traded)), slave_tip)
 +    sy = sy + 10
 +  end
++  if d.merchants and #d.merchants > 0 then
++    local merchant_tip = "Merchants are your champions, recruited at markets and bazaars. A merchant in a trading partner's capital is a trade mission: your realm buys that partner's spare goods before anyone else. A merchant in the capital of a realm you do not trade with opens a caravan contract through a partner you both trade with, and you trade as partners while he stays. At war, or with no partner in common, he does nothing."
++    local shown, elsewhere = 0, 0
++    head(string.format("Merchants (%d)", #d.merchants))
++    for _, m in ipairs(d.merchants) do
++      local where = m.target and (sotr_region_title(m.region) .. " (" .. sotr_faction_title(m.target) .. ")") or nil
++      local text = nil
++      if m.kind == "mission" then text = where .. ": trade mission"
++      elseif m.kind == "contract" then text = where .. ": caravan contract through " .. sotr_faction_title(m.via)
++      elseif m.kind == "no_route" then text = where .. ": no partner in common"
++      elseif m.kind == "war" then text = where .. ": at war"
++      else elsewhere = elsewhere + 1 end
++      if text and shown < 4 then line(text, merchant_tip); shown = shown + 1 end
++    end
++    if elsewhere > 0 then line(string.format("%d not in a foreign capital", elsewhere), merchant_tip) end
++    sy = sy + 10
++  end
 +  local cut_list = {}
 +  for r, info in pairs(d.cut or {}) do table.insert(cut_list, {sotr_region_title(r), info}) end
 +  table.sort(cut_list, function(a, b) return a[1] < b[1] end)
@@ -8544,7 +8639,7 @@
  	cm:add_listener(
  		"FactionTurnStart_Global",
  		"FactionTurnStart",
-@@ -127,7 +8654,7 @@
+@@ -127,7 +8749,7 @@
  end
  
  function FactionTurnStart_Global(context)

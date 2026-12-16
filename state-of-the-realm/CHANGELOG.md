@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.7.0 — 16 December 2026
+
+- The merchant, the first part of v0.7. Attila has three field agents and no varieties of them (its database has no agent subtypes), and MK1212 uses all three: the Assassin (champion), the Priest (dignitary) and the Spy. As agreed, the Spy takes over the Assassin's work and the champion becomes the Merchant:
+  - The Spy gains the Assassin's Military Training, Call to Arms, Assault Unit, Harass Army, Sabotage Army, Oppress, Trap, Guerrilla Activity and Raid Settlement (Sabotage Building and Sabotage Walls it already had); it keeps its own Assassinate.
+  - The Merchant moves half as far again as the champion did (5,250), keeps only Military Supply, and is recruited at markets and bazaars only (no longer at courts, taverns or brothels). A realm can have one merchant, plus one for every market or bazaar level it holds.
+  - A merchant standing in a trading partner's capital is a trade mission: your realm buys that partner's spare goods before any other realm does.
+  - A merchant standing in the capital of a realm you do not trade with opens a caravan contract through a partner you both trade with: the two realms trade as partners in the goods model while he stays. At war, or with no partner in common, he does nothing.
+  - The market panel lists your merchants and what each is doing; the goods log counts missions and contracts each turn.
+- Not yet: off-map trade nodes for merchants (next), merchant families (v1.0).
+
 ## 0.6.5 — 16 December 2026
 
 - Fix: town wealth fell every turn. The engine's tax-level call answers a number where Normal is about 100 (61 to 65 for Burgundy at the second-lowest setting), which 0.6.3 read as the highest tax (-16 a town). It is now read in bands: up to 45 lowest, up to 80 low, up to 120 normal, up to 160 high, above that highest. The goods log records the player's reading when it changes.

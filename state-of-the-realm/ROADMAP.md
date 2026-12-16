@@ -56,6 +56,7 @@ v0.1, v0.2 and the first v0.3 releases have shipped. Every release is in the [Gi
 
 | Version | Date | State | What it holds |
 | --- | --- | --- | --- |
+| 0.7.0 | 16 Dec 2026 | In testing | The merchant (the champion, reworked), trade missions and caravan contracts; the Spy takes the Assassin's actions |
 | 0.6.5 | 16 Dec 2026 | In testing | Town wealth tax fix; growth from turn 1 and explained; sanitation growth; mint copper, silver, gold; production balanced to MK1212; Jewish communities and great works add town wealth |
 | 0.6.4 | 16 Dec 2026 | In testing | Industry for every culture: weavers, tailors, glassworks, smithies, carpenters and paper mills everywhere; Fine Clothing; Local and Export variants closed |
 | 0.6.3 | 16 Dec 2026 | In testing | Town wealth follows the land tax, not the trade tax |
@@ -90,7 +91,7 @@ v0.1, v0.2 and the first v0.3 releases have shipped. Every release is in the [Gi
 | 0.2.0 to 0.2.4 | 4 to 5 Dec 2026 | Shipped | Gold, wool, horses, silver mining, the mint; beeswax, wool and horse requirements |
 | 0.1.0 | 4 Dec 2026 | Shipped | Eight fixes to MK1212's campaign scripts |
 
-Next, in order: v0.7, merchants and off-map trade. v0.6 is complete for now (population drives growth since 0.6.0, town wealth since 0.6.1, reworked in 0.6.2); settlement tiers 5 and 6 are paused and moved to the end for discussion. Still to test in play: internal supply lines (0.4.24). Every release is checked against the current MK1212 Workshop packs; the last check was the update of 5 December 2026.
+Next, in order: off-map trade nodes for merchants (the rest of v0.7), then v0.8, the province layer. The merchant, trade missions and caravan contracts since 0.7.0. Still to test in play: internal supply lines (0.4.24). Every release is checked against the current MK1212 Workshop packs; the last check was the update of 5 December 2026.
 
 ## v0.1 — Upstream fixes
 
@@ -447,6 +448,8 @@ Empire and Shogun 2 kept a stock of wealth in each settlement that grew over tim
 Brings back the Medieval 2 merchant, rebuilt for Attila, where goods come from buildings rather than map resources. Merchants are a reskinned dignitary subtype (new agent types are closed), and every merchant mechanic runs through the goods model. Feasible.
 
 ### The agent
+
+**Found and agreed 16 December 2026:** Attila has no agent subtypes, so a merchant cannot sit beside the three agents MK1212 uses. The Spy takes over the Assassin's (champion's) actions, and the champion becomes the Merchant. **Built in 0.7.0:** movement 5,250 (half as far again), recruited at markets and bazaars, one plus one per market or bazaar level; trade missions and caravan contracts read from where merchants stand.
 
 - **Fast:** movement range is one effect (`att_effect_agent_movement_range_mod`), carried today only by ancillaries. Merchants get a large native bonus; speed is their whole advantage.
 - **Capped by buildings:** merchant buildings raise the faction cap. MK1212 has barely touched agent caps, so this is clear ground.

@@ -17,7 +17,7 @@ import struct
 from dataclasses import dataclass
 
 SOTR_NAME = "State of the Realm"
-SOTR_VERSION = "0.6.5"
+SOTR_VERSION = "0.7.0"
 
 
 class PatchError(RuntimeError):
@@ -336,6 +336,9 @@ def write_loc(entries: dict[str, str]) -> bytes:
 
 # Schemas, decoded from MK1212's own tables and checked by exact byte count.
 SCHEMAS = {
+    "agents": "SIIBOSOIIB",
+    "agent_actions": "SSSSSSSSSSSOOOOSSFFFO",
+    "agent_culture_details": "SSOIOIOOO",
     "effect_bundles": "SSSSS",
     "effect_bundles_to_effects_junctions": "SSSFO",
     "cai_construction_system_building_values": "O" * 10 + "I" * 18 + "O",
@@ -2248,6 +2251,23 @@ local function sotr_market_fill_goods(panel, parchment, faction_name, d)
       math.floor(sl.traded)), slave_tip)
     sy = sy + 10
   end
+  if d.merchants and #d.merchants > 0 then
+    local merchant_tip = "Merchants are your champions, recruited at markets and bazaars. A merchant in a trading partner's capital is a trade mission: your realm buys that partner's spare goods before anyone else. A merchant in the capital of a realm you do not trade with opens a caravan contract through a partner you both trade with, and you trade as partners while he stays. At war, or with no partner in common, he does nothing."
+    local shown, elsewhere = 0, 0
+    head(string.format("Merchants (%d)", #d.merchants))
+    for _, m in ipairs(d.merchants) do
+      local where = m.target and (sotr_region_title(m.region) .. " (" .. sotr_faction_title(m.target) .. ")") or nil
+      local text = nil
+      if m.kind == "mission" then text = where .. ": trade mission"
+      elseif m.kind == "contract" then text = where .. ": caravan contract through " .. sotr_faction_title(m.via)
+      elseif m.kind == "no_route" then text = where .. ": no partner in common"
+      elseif m.kind == "war" then text = where .. ": at war"
+      else elsewhere = elsewhere + 1 end
+      if text and shown < 4 then line(text, merchant_tip); shown = shown + 1 end
+    end
+    if elsewhere > 0 then line(string.format("%d not in a foreign capital", elsewhere), merchant_tip) end
+    sy = sy + 10
+  end
   local cut_list = {}
   for r, info in pairs(d.cut or {}) do table.insert(cut_list, {sotr_region_title(r), info}) end
   table.sort(cut_list, function(a, b) return a[1] < b[1] end)
@@ -3205,6 +3225,65 @@ local function sotr_goods_faction(faction)
   return prod, use, staples, rprod, rneed, mints, cut
 end
 
+-- Where each realm's merchants stand (0.7.0). Returns buyer -> list of
+-- partners where it holds a trade mission; adds caravan contracts to the
+-- partners lists; records every merchant on the realm's data for the panel.
+function sotr_merchants_scan(factions, partners, names)
+  local missions = {}
+  local capitals = {}
+  for _, n in ipairs(names) do
+    local okc, cap = pcall(function() return factions[n].obj:home_region():name() end)
+    if okc and cap then capitals[cap] = n end
+  end
+  local function trades(a, b)
+    for _, x in ipairs(partners[a] or {}) do if x == b then return true end end
+    return false
+  end
+  local count = {mission = 0, contract = 0, idle = 0}
+  for _, n in ipairs(names) do
+    local d = factions[n]
+    d.merchants = {}
+    missions[n] = {}
+    local okl, chars = pcall(function() return d.obj:character_list() end)
+    if okl and chars then
+      for i = 0, chars:num_items() - 1 do
+        local c = chars:item_at(i)
+        local ok, info = pcall(function()
+          if not c:character_type("champion") or not c:has_region() then return nil end
+          local rname = c:region():name()
+          local target = capitals[rname]
+          local entry = {region = rname, target = target, kind = "idle"}
+          if not target or target == n or not factions[target] then return entry end
+          local okw, war = pcall(function() return d.obj:at_war_with(factions[target].obj) end)
+          if okw and war then entry.kind = "war"; return entry end
+          if trades(n, target) then
+            entry.kind = "mission"
+            table.insert(missions[n], target)
+            return entry
+          end
+          for _, b in ipairs(partners[n] or {}) do
+            if b ~= target and trades(b, target) then
+              entry.kind, entry.via = "contract", b
+              table.insert(partners[n], target)
+              table.insert(partners[target], n)
+              return entry
+            end
+          end
+          entry.kind = "no_route"
+          return entry
+        end)
+        if ok and info then
+          table.insert(d.merchants, info)
+          count[info.kind] = (count[info.kind] or 0) + 1
+        end
+      end
+    end
+  end
+  sotr_goods_log(string.format("merchants: %d trade missions, %d caravan contracts, %d elsewhere",
+    count.mission or 0, count.contract or 0, (count.idle or 0) + (count.no_route or 0) + (count.war or 0)))
+  return missions
+end
+
 function sotr_goods_world(hold_prices)
   local list = cm:model():world():faction_list()
   local factions, names, supply, demand, basket = {}, {}, {}, {}, {}
@@ -3271,9 +3350,43 @@ function sotr_goods_world(hold_prices)
     end
   end
   table.sort(names)
+  -- Merchants (0.7.0): read where every realm's merchants stand. One in a
+  -- partner's capital is a trade mission; one in the capital of a realm it does
+  -- not trade with opens a caravan contract through a partner both trade with.
+  local okm, missions = pcall(sotr_merchants_scan, factions, partners, names)
+  if not okm then sotr_goods_log("merchants failed: " .. tostring(missions)); missions = {} end
+  local remaining = {}
   for _, n in ipairs(names) do
     local d = factions[n]
     local vol = SOTR_TRADE_VOLUME[sotr_trade_level(n)] or 1
+    remaining[n] = {}
+    for good, left in pairs(d.need) do
+      if left < 0 then remaining[n][good] = -left * vol end
+    end
+  end
+  local function buy(n, sellers)
+    local d = factions[n]
+    for good, want in pairs(remaining[n]) do
+      for _, p in ipairs(sellers) do
+        if want <= 0 then break end
+        local have = spare[p] and spare[p][good] or 0
+        if have > 0 then
+          local take = math.min(want, have)
+          spare[p][good] = have - take
+          want = want - take
+          d.imp[good] = (d.imp[good] or 0) + take
+          factions[p].exp[good] = (factions[p].exp[good] or 0) + take
+        end
+      end
+      remaining[n][good] = want
+    end
+  end
+  -- first, realms with a trade mission buy from that partner before anyone else
+  for _, n in ipairs(names) do
+    if missions[n] and #missions[n] > 0 then buy(n, missions[n]) end
+  end
+  for _, n in ipairs(names) do
+    local d = factions[n]
     local sellers = {}
     for _, p in ipairs(partners[n]) do table.insert(sellers, p) end
     table.sort(sellers, function(a, b)
@@ -3281,22 +3394,7 @@ function sotr_goods_world(hold_prices)
       if la ~= lb then return la < lb end
       return a < b
     end)
-    for good, left in pairs(d.need) do
-      if left < 0 then
-        local want = -left * vol
-        for _, p in ipairs(sellers) do
-          if want <= 0 then break end
-          local have = spare[p][good] or 0
-          if have > 0 then
-            local take = math.min(want, have)
-            spare[p][good] = have - take
-            want = want - take
-            d.imp[good] = (d.imp[good] or 0) + take
-            factions[p].exp[good] = (factions[p].exp[good] or 0) + take
-          end
-        end
-      end
-    end
+    buy(n, sellers)
     d.partners = #partners[n]
     d.partner_list = partners[n]
   end
@@ -4870,6 +4968,72 @@ def _sanitation_growth(t: _Tables):
     t.append("building_effects_junction", rows, (0, 1, 2), "sanitation raises population growth")
 
 
+# --- v0.7.0: the merchant (agreed 16 December 2026) ---------------------------------
+# Attila has three field agents and no varieties of them (no subtype tables), and
+# MK1212 uses all three: the Assassin (champion), the Priest (dignitary) and the
+# Spy. So the Spy takes over the Assassin's work, and the champion becomes the
+# Merchant: fast, recruited at markets and bazaars, with its hostile actions
+# gone. What a merchant does is read by the script from where it stands.
+MERCHANT_SPEED = 1.5                 # the merchant's movement against the old champion's
+MERCHANT_CAP = 1                     # merchants a realm can have before markets add more
+MERCHANT_KEEPS = ("passive_ability",)   # the champion's actions the merchant keeps (Military Supply)
+SPY_TAKES = ("assist_army", "assist_province", "hinder_army", "hinder_agent", "hinder_province", "hinder_settlement")
+MERCHANT_TEXT = ("A trader with goods, letters of credit and friends in foreign courts. A merchant standing in a "
+                 "trading partner's capital puts your realm first in line for its goods; in the capital of a realm "
+                 "you do not trade with, he opens a caravan contract through a partner you both trade with.")
+
+
+def _merchants(t: _Tables):
+    agents = t.get("agents")
+    champ = next((r for r in agents if r[0] == "champion"), None)
+    if champ is None:
+        raise PatchError(f"{SOTR_NAME} {SOTR_VERSION}: MK1212 has no champion agent")
+    champ[1] = int(champ[1] * MERCHANT_SPEED)
+    champ[7] = MERCHANT_CAP
+    t.note("agents", f"[merchant] the champion becomes the merchant: movement {champ[1]}, base cap {MERCHANT_CAP}")
+    actions = t.get("agent_actions")
+    keep, moved = [], 0
+    spy_has = {(r[0], r[9]) for r in actions if r[1] == "spy"}
+    names = read_loc(t.read("text/db/agent_actions.loc"))
+    for r in actions:
+        if r[1] != "champion":
+            keep.append(r)
+            continue
+        if r[0] in MERCHANT_KEEPS and not r[15].startswith("cha_"):
+            keep.append(r)
+            continue
+        if r[0] in SPY_TAKES and not r[15].startswith("cha_") and (r[0], r[9]) not in spy_has \
+                and r[15] != "att_agent_action_champion_hinder_character_assault":
+            new = list(r)
+            new[1], new[2], new[15] = "spy", "subterfuge", "sotr_spy_" + r[15]
+            keep.append(new)
+            for part in ("name", "description"):
+                text = names.get(f"agent_actions_localised_action_{part}_{r[15]}")
+                if text:
+                    LOCALISATION[f"agent_actions_localised_action_{part}_{new[15]}"] = text
+            moved += 1
+    actions[:] = keep
+    t.note("agent_actions", f"[merchant] {moved} of the Assassin's actions moved to the Spy; the merchant keeps Military Supply")
+    for r in t.get("agent_culture_details"):
+        if r[0] == "champion":
+            LOCALISATION[f"agent_culture_details_onscreen_name_{r[3]}"] = "Merchant"
+            LOCALISATION[f"agent_culture_details_description_text_{r[3]}"] = MERCHANT_TEXT
+    # Merchants are recruited at markets and bazaars only; their cap rises with them.
+    rows = t.get("building_effects_junction")
+    enable = "att_effect_agent_enable_recruitment_champion"
+    def market(key):
+        return re.search(r"_civic_(major|minor)_(market|bazaar)_\d", key) is not None
+    kept = [row for row in rows if not (row[1] == enable and not market(row[0]))]
+    removed = len(rows) - len(kept)
+    rows[:] = kept
+    have = {row[0] for row in rows if row[1] == enable}
+    levels = [r[0] for r in t.get("building_levels") if market(r[0])]
+    added = [[k, enable, "province_to_province_own", 1.0, 0.0, 0.0] for k in levels if k not in have]
+    added += [[k, "att_effect_agent_recruitment_cap_champion", "faction_to_faction_own", 1.0, 0.0, 0.0] for k in levels]
+    t.append("building_effects_junction", added, (0, 1, 2), "merchants at markets and bazaars")
+    t.note("building_effects_junction", f"[merchant] champion recruitment taken from {removed} non-market buildings")
+
+
 def _goods_effects(t: _Tables):
     known = {r[0] for r in t.get("effects")}
     bundles, rows = [], []
@@ -5307,6 +5471,7 @@ def pack_changes(relative_paths: set[str], read, extra_file=None):
     _town_wealth(t)
     _trade_mod(t)
     _slaves(t)
+    _merchants(t)
     _population_growth(t)
     _sanitation_growth(t)
     _goods_data(t)
