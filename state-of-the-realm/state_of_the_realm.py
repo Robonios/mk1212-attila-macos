@@ -17,7 +17,7 @@ import struct
 from dataclasses import dataclass
 
 SOTR_NAME = "State of the Realm"
-SOTR_VERSION = "0.7.1"
+SOTR_VERSION = "0.7.2"
 
 
 class PatchError(RuntimeError):
@@ -1152,6 +1152,20 @@ def _variants_closed(t: _Tables):
 
 
 EXTRA_FILES["ui/campaign ui/pips/resource_fine_clothing.png"] = "resource_fine_clothing.png"
+EXTRA_FILES["ui/campaign ui/pips/resource_ivory.png"] = "resource_ivory.png"
+IVORY = "res_sotr_ivory"
+
+
+def _ivory(t: _Tables):
+    """0.7.2: ivory, a good no region makes; it comes only from the frontier."""
+    t.append("resources", [[IVORY, "tusks", "settlement_castle", 80, PIPS + "resource_ivory.png", 600, True]], label="ivory")
+    t.append("resources_to_campaign_junctions", [["main_attila", IVORY]], (0, 1), "ivory")
+    t.append("commodities", [[IVORY, 20.0, 1.0]], label="ivory")
+    LOCALISATION[f"resources_onscreen_text_{IVORY}"] = "Ivory"
+    LOCALISATION[f"resources_description_{IVORY}"] = "Tusks from beyond the Sahara and the Nile."
+    LOCALISATION[f"resources_long_description_{IVORY}"] = (
+        "Ivory is not found in any region on the map. Merchants buy it from the caravans of the Sudan and the "
+        "Nubian road, at the southern edge of the map.")
 
 
 # --- v0.3: chain variants ----------------------------------------------------
@@ -1659,6 +1673,7 @@ local function sotr_trade_wealth(faction_name, d, rate, scale)
   for r, v in pairs(per_region) do d.merchant_regions[r] = v end
   local bill = 0
   for good, n in pairs(d.imp or {}) do bill = bill + n * sotr_price_of(good) * scale end
+  for good, n in pairs(d.node_imp or {}) do bill = bill - n * sotr_price_of(good) * scale * (SOTR_NODE_DISCOUNT or 0) end
   if total_need > 0 then
     for r, need in pairs(d.rneed) do per_region[r] = (per_region[r] or 0) - bill * need / total_need end
   end
@@ -1732,6 +1747,7 @@ function sotr_trade_turn(faction_name, d)
   local sales, bill = 0, 0
   for good, n in pairs(d.exp or {}) do sales = sales + n * sotr_price_of(good) * scale end
   for good, n in pairs(d.imp or {}) do bill = bill + n * sotr_price_of(good) * scale end
+  for good, n in pairs(d.node_imp or {}) do bill = bill - n * sotr_price_of(good) * scale * (SOTR_NODE_DISCOUNT or 0) end
   local okt, engine = pcall(function() return d.obj:trade_value() end)
   engine = okt and tonumber(engine) or 0
   local t = {level = level, sales = math.floor(sales), crown = math.floor(sales * rate),
@@ -2258,13 +2274,19 @@ local function sotr_market_fill_goods(panel, parchment, faction_name, d)
     sy = sy + 10
   end
   if d.merchants and #d.merchants > 0 then
-    local merchant_tip = "Merchants are your champions, recruited at markets, bazaars and trade ports. A merchant set to Trade Mission in a trading partner's capital holds a trade mission: your realm buys that partner's spare goods before anyone else. A merchant in the capital of a realm you do not trade with opens a caravan contract through a partner you both trade with, and you trade as partners while he stays. At war, or with no partner in common, he does nothing."
+    local merchant_tip = "Merchants are your champions, recruited at markets, bazaars and trade ports. A merchant set to Trade Mission in a trading partner's capital holds a trade mission: your realm buys that partner's spare goods before anyone else. A merchant in the capital of a realm you do not trade with opens a caravan contract through a partner you both trade with, and you trade as partners while he stays. At war, or with no partner in common, he does nothing. At the edge of the map, a merchant at or beyond the frontier's caravan towns trades with lands beyond it: south of Marrakesh, Ghadames or Germa (gold, slaves, ivory); south of Dongola or Lalibela (ivory, gold, slaves); east of Urgench, Merv or Herat (silk, spices, horses); north or east of Bilyar or Suwar (furs, slaves, wax); in Hormuz or Aden (spices, incense, silk). Each frontier's goods are shared among the merchants there and cost half the world price."
     local shown, elsewhere = 0, 0
     head(string.format("Merchants (%d)", #d.merchants))
     for _, m in ipairs(d.merchants) do
       local where = m.target and (sotr_region_title(m.region) .. " (" .. sotr_faction_title(m.target) .. ")") or nil
       local text = nil
-      if m.kind == "mission" then text = where .. ": trade mission"
+      if m.kind == "node" then
+        local nd = SOTR_NODE_BY_KEY[m.node]
+        local gl = {}
+        for good, _ in pairs(nd and nd.goods or {}) do table.insert(gl, SOTR_GOODS_NAMES[good] or good) end
+        table.sort(gl)
+        text = (nd and nd.name or m.node) .. ": buying " .. table.concat(gl, ", ")
+      elseif m.kind == "mission" then text = where .. ": trade mission"
       elseif m.kind == "contract" then text = where .. ": caravan contract through " .. sotr_faction_title(m.via)
       elseif m.kind == "no_route" then text = where .. ": no partner in common"
       elseif m.kind == "war" then text = where .. ": at war"
@@ -2272,7 +2294,7 @@ local function sotr_market_fill_goods(panel, parchment, faction_name, d)
       else elsewhere = elsewhere + 1 end
       if text and shown < 4 then line(text, merchant_tip); shown = shown + 1 end
     end
-    if elsewhere > 0 then line(string.format("%d not in a foreign capital", elsewhere), merchant_tip) end
+    if elsewhere > 0 then line(string.format("%d not in a foreign capital or at the frontier", elsewhere), merchant_tip) end
     sy = sy + 10
   end
   local cut_list = {}
@@ -3232,11 +3254,104 @@ local function sotr_goods_faction(faction)
   return prod, use, staples, rprod, rneed, mints, cut
 end
 
+-- Off-map trade (0.7.2): merchants at or beyond the frontier's caravan towns
+-- trade with lands off the map. Each frontier's goods a turn are shared among
+-- the merchants there, cost half the world price, and are bought whatever the
+-- realm already has. y grows northward, x eastward.
+SOTR_NODES = {
+  {key = "sudan", name = "Saharan caravans", where = "south of Marrakesh, Ghadames or Germa", modes = {"south"},
+   anchors = {"att_reg_mauretania_tamousiga", "att_reg_phazania_cydamus", "att_reg_phazania_garama"},
+   goods = {res_sotr_gold = 40, res_att_slaves = 30, res_sotr_ivory = 20}},
+  {key = "nubia", name = "Nubian road", where = "south of Dongola or Lalibela", modes = {"south"},
+   anchors = {"att_reg_aethiopia_pachoras", "att_reg_aethiopia_aksum"},
+   goods = {res_sotr_ivory = 30, res_sotr_gold = 20, res_att_slaves = 20}},
+  {key = "silk", name = "Silk Road", where = "east of Urgench, Merv or Herat", modes = {"east"},
+   anchors = {"att_reg_transcaspia_kath", "att_reg_khwarasan_merv", "att_reg_khwarasan_harey"},
+   goods = {res_rom_textiles = 40, res_att_spices = 10, res_sotr_horses = 10}},
+  {key = "furs", name = "Fur road", where = "north or east of Bilyar or Suwar", modes = {"north", "east"},
+   anchors = {"att_reg_scythia_bolghar", "att_reg_scythia_ra"},
+   goods = {res_rom_leather = 40, res_att_slaves = 15, res_att_gems = 15}},
+  {key = "indies", name = "Indian Ocean trade", where = "in Hormuz or Aden", modes = {"near"},
+   anchors = {"att_reg_makran_harmosia", "att_reg_arabia_felix_eudaemon"},
+   goods = {res_att_spices = 40, res_sotr_incense = 15, res_rom_textiles = 10}},
+}
+SOTR_NODE_BAND, SOTR_NODE_NEAR, SOTR_NODE_DISCOUNT = 40, 8, 0.5
+SOTR_NODE_BY_KEY = {}
+for _, nd in ipairs(SOTR_NODES) do SOTR_NODE_BY_KEY[nd.key] = nd end
+
+function sotr_node_anchors()
+  if SOTR_NODE_POS then return SOTR_NODE_POS end
+  local pos, found, wanted = {}, 0, 0
+  for _, nd in ipairs(SOTR_NODES) do
+    pos[nd.key] = {}
+    for _, rk in ipairs(nd.anchors) do
+      wanted = wanted + 1
+      local ok, x, y = pcall(function()
+        local st = cm:model():world():region_manager():region_by_key(rk):settlement()
+        return st:logical_position_x(), st:logical_position_y()
+      end)
+      if ok and x then
+        table.insert(pos[nd.key], {x = x, y = y, region = rk}); found = found + 1
+        sotr_goods_log(string.format("frontier %s: %s at %d,%d", nd.key, rk, x, y))
+      end
+    end
+  end
+  sotr_goods_log(string.format("frontier towns found: %d of %d", found, wanted))
+  SOTR_NODE_POS = pos
+  return pos
+end
+
+function sotr_node_at(x, y)
+  local pos = sotr_node_anchors()
+  for _, nd in ipairs(SOTR_NODES) do
+    for _, a in ipairs(pos[nd.key] or {}) do
+      for _, mode in ipairs(nd.modes) do
+        if (mode == "south" and math.abs(x - a.x) <= SOTR_NODE_BAND and y <= a.y + 1)
+          or (mode == "north" and math.abs(x - a.x) <= SOTR_NODE_BAND and y >= a.y - 1)
+          or (mode == "east" and math.abs(y - a.y) <= SOTR_NODE_BAND and x >= a.x - 1)
+          or (mode == "near" and (x - a.x) ^ 2 + (y - a.y) ^ 2 <= SOTR_NODE_NEAR ^ 2) then
+          return nd
+        end
+      end
+    end
+  end
+  return nil
+end
+
+function sotr_node_nearest(x, y)
+  local best, bd = nil, nil
+  for key, list in pairs(sotr_node_anchors()) do
+    for _, a in ipairs(list) do
+      local dist = math.sqrt((x - a.x) ^ 2 + (y - a.y) ^ 2)
+      if not bd or dist < bd then best, bd = a.region, dist end
+    end
+  end
+  return best, bd
+end
+
+-- Each frontier's goods, shared among the merchants there, go to their realms.
+function sotr_node_trade(factions, visits, supply)
+  local per = {}
+  for _, v in ipairs(visits) do per[v.node.key] = (per[v.node.key] or 0) + 1 end
+  for _, v in ipairs(visits) do
+    local d = factions[v.faction]
+    d.node_imp = d.node_imp or {}
+    for good, amount in pairs(v.node.goods) do
+      if SOTR_GOODS_BASE[good] then
+        local take = amount / per[v.node.key]
+        d.imp[good] = (d.imp[good] or 0) + take
+        d.node_imp[good] = (d.node_imp[good] or 0) + take
+        sotr_add(supply, good, take)
+      end
+    end
+  end
+end
+
 -- Where each realm's merchants stand (0.7.0). Returns buyer -> list of
 -- partners where it holds a trade mission; adds caravan contracts to the
 -- partners lists; records every merchant on the realm's data for the panel.
 function sotr_merchants_scan(factions, partners, names)
-  local missions = {}
+  local missions, visits = {}, {}
   local capitals = {}
   for _, n in ipairs(names) do
     local okc, cap = pcall(function() return factions[n].obj:home_region():name() end)
@@ -3252,11 +3367,26 @@ function sotr_merchants_scan(factions, partners, names)
     d.merchants = {}
     missions[n] = {}
     local okl, chars = pcall(function() return d.obj:character_list() end)
+    local okh0, human0 = pcall(function() return d.obj:is_human() end)
     if okl and chars then
       for i = 0, chars:num_items() - 1 do
         local c = chars:item_at(i)
         local ok, info = pcall(function()
-          if not c:character_type("champion") or not c:has_region() then return nil end
+          if not c:character_type("champion") then return nil end
+          local okp, px, py = pcall(function() return c:logical_position_x(), c:logical_position_y() end)
+          if okp and px then
+            local nd = sotr_node_at(px, py)
+            if okh0 and human0 then
+              local near, dist = sotr_node_nearest(px, py)
+              sotr_goods_log(string.format("merchant at %d,%d: %s (nearest frontier town %s, %.0f away)", px, py,
+                nd and nd.name or "no frontier", tostring(near), dist or -1))
+            end
+            if nd then
+              table.insert(visits, {faction = n, node = nd})
+              return {node = nd.key, kind = "node"}
+            end
+          end
+          if not c:has_region() then return nil end
           local rname = c:region():name()
           local target = capitals[rname]
           local entry = {region = rname, target = target, kind = "idle"}
@@ -3295,9 +3425,10 @@ function sotr_merchants_scan(factions, partners, names)
       end
     end
   end
-  sotr_goods_log(string.format("merchants: %d trade missions, %d caravan contracts, %d elsewhere",
-    count.mission or 0, count.contract or 0, (count.idle or 0) + (count.no_route or 0) + (count.war or 0)))
-  return missions
+  sotr_goods_log(string.format("merchants: %d trade missions, %d caravan contracts, %d at the frontier, %d elsewhere",
+    count.mission or 0, count.contract or 0, count.node or 0,
+    (count.idle or 0) + (count.no_route or 0) + (count.war or 0) + (count.no_stance or 0)))
+  return missions, visits
 end
 
 function sotr_goods_world(hold_prices)
@@ -3369,14 +3500,17 @@ function sotr_goods_world(hold_prices)
   -- Merchants (0.7.0): read where every realm's merchants stand. One in a
   -- partner's capital is a trade mission; one in the capital of a realm it does
   -- not trade with opens a caravan contract through a partner both trade with.
-  local okm, missions = pcall(sotr_merchants_scan, factions, partners, names)
-  if not okm then sotr_goods_log("merchants failed: " .. tostring(missions)); missions = {} end
+  local okm, missions, visits = pcall(sotr_merchants_scan, factions, partners, names)
+  if not okm then sotr_goods_log("merchants failed: " .. tostring(missions)); missions, visits = {}, {} end
+  local okn, node_err = pcall(sotr_node_trade, factions, visits or {}, supply)
+  if not okn then sotr_goods_log("frontier trade failed: " .. tostring(node_err)) end
   local remaining = {}
   for _, n in ipairs(names) do
     local d = factions[n]
     local vol = SOTR_TRADE_VOLUME[sotr_trade_level(n)] or 1
     remaining[n] = {}
     for good, left in pairs(d.need) do
+      left = left + (d.imp[good] or 0)
       if left < 0 then remaining[n][good] = -left * vol end
     end
   end
@@ -4509,7 +4643,7 @@ BASE_VALUES = {
     "res_sotr_paper": 14.0, "res_mk_silver": 14.0,
     "res_rom_leather": 16.0, "res_rom_textiles": 16.0,
     "res_sotr_incense": 18.0, "res_att_spices": 18.0,
-    "res_sotr_saffron": 24.0, "res_sotr_gold": 28.0,
+    "res_sotr_saffron": 24.0, "res_sotr_gold": 28.0, "res_sotr_ivory": 20.0,
 }
 
 
@@ -4570,6 +4704,7 @@ GOOD_EFFECTS = {
     "res_sotr_paper": ("Paper", [("att_effect_technology_research_points_mod", F_FACTION, 5, 10)], []),
     "res_sotr_fine_clothing": ("Fine Clothing", [("att_effect_economy_gdp_mod_commerce_all", F_REGION, 5, 10)], []),
     "res_att_industry": ("Manufactured Goods", [("att_effect_economy_gdp_mod_industry", F_REGION, 5, 10)], []),
+    "res_sotr_ivory": ("Ivory", [("att_effect_building_construction_cost_mod_religious", F_REGION, -5, -10)], []),
 }
 
 
@@ -5087,11 +5222,12 @@ MERCHANT_ACTIONS = [
      ("Trade Mission", "This merchant holds a trade mission in a foreign capital.",
       "A foreign merchant holds a trade mission in this province.", "wealth_positive.png")),
     ("hinder_army", "sotr_merchant_bribe_deserters", "Bribe Deserters",
-     "[[col:yellow]]Pays soldiers in the target army to desert: one unit loses half its men, or all of them on a critical success.[[/col]]",
+     "[[col:yellow]]Pays soldiers in the target army to desert: one unit loses 40% of its men; on a critical success, two units do.[[/col]]",
      {"success": ("sotr_merchant_bribe_deserters_success", "force", 1, [],
-                  [("target_army_damage_single_unit", 50.0, "", "", True)]),
+                  [("target_army_damage_single_unit", 40.0, "", "", True)]),
       "critical_success": ("sotr_merchant_bribe_deserters_critical_success", "force", 1, [],
-                           [("target_army_damage_single_unit", 100.0, "", "", True)])},
+                           [("target_army_damage_single_unit", 40.0, "", "", True),
+                            ("target_army_damage_single_unit", 40.0, "", "", True)])},
      ("Bribe Deserters", "This merchant has bought soldiers out of an enemy army.",
       "Soldiers in this army have been bribed to desert.", "replenishment_negative.png")),
     ("hinder_settlement", "sotr_merchant_disrupt_commerce", "Disrupt Commerce",
@@ -5126,7 +5262,9 @@ MERCHANT_TEXT = ("A trader with goods, letters of credit and friends in foreign 
                  "bazaars and trade ports. Set up a Trade Mission once in a trading partner's capital and your realm "
                  "is first in line for its goods while he stays; in the capital of a realm you do not trade with, he "
                  "opens a caravan contract through a partner you both trade with. He can also bribe soldiers to desert "
-                 "and corner a rival settlement's markets.")
+                 "and corner a rival settlement's markets. At the edge of the map, at or beyond the caravan towns, he "
+                 "trades with lands off the map: gold, slaves and ivory from beyond the Sahara and the Nile, silk from "
+                 "the east, furs from the north, spices from the Indian Ocean.")
 
 
 def _merchants(t: _Tables):
@@ -5306,7 +5444,7 @@ GOODS_BASKET = {
     **{g: (2, 1) for g in ("res_mk_sugar", "res_rom_lead", "res_sotr_paper", "res_sotr_horses", "res_att_slaves")},
     # luxuries
     **{g: (1, 1) for g in ("res_att_spices", "res_rom_textiles", "res_rom_leather", "res_sotr_saffron", "res_sotr_fine_clothing",
-                           "res_sotr_incense", "res_sotr_gold", "res_mk_silver")},
+                           "res_sotr_incense", "res_sotr_gold", "res_mk_silver", "res_sotr_ivory")},
 }
 GOODS_NOT_FOR_MUSLIMS = ("res_rom_wine",)
 MUSLIM_RELIGIONS = ("att_rel_semitic_paganism", "mk_rel_shia_islam", "mk_rel_ibadi_islam", "cha_rel_islam")
@@ -5673,6 +5811,7 @@ def pack_changes(relative_paths: set[str], read, extra_file=None):
     _teutonic_garrisons(t)
     _wave2(t)
     _industry_for_all(t)
+    _ivory(t)
     _chain_variants(t)
     _variants_closed(t)
     _great_works(t)

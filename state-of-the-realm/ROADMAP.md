@@ -56,7 +56,8 @@ v0.1, v0.2 and the first v0.3 releases have shipped. Every release is in the [Gi
 
 | Version | Date | State | What it holds |
 | --- | --- | --- | --- |
-| 0.7.1 | 16 Dec 2026 | In testing | One Spy tree for spy and assassin skills; the merchant's own five actions and skill tree; merchants at trade ports |
+| 0.7.2 | 16 Dec 2026 | In testing | Off-map trade at five frontiers; ivory; bribes never take a whole unit |
+| 0.7.1 | 16 Dec 2026 | Superseded | One Spy tree for spy and assassin skills; the merchant's own five actions and skill tree; merchants at trade ports |
 | 0.7.0 | 16 Dec 2026 | Superseded | The merchant (the champion, reworked), trade missions and caravan contracts; the Spy takes the Assassin's actions |
 | 0.6.5 | 16 Dec 2026 | In testing | Town wealth tax fix; growth from turn 1 and explained; sanitation growth; mint copper, silver, gold; production balanced to MK1212; Jewish communities and great works add town wealth |
 | 0.6.4 | 16 Dec 2026 | In testing | Industry for every culture: weavers, tailors, glassworks, smithies, carpenters and paper mills everywhere; Fine Clothing; Local and Export variants closed |
@@ -92,7 +93,7 @@ v0.1, v0.2 and the first v0.3 releases have shipped. Every release is in the [Gi
 | 0.2.0 to 0.2.4 | 4 to 5 Dec 2026 | Shipped | Gold, wool, horses, silver mining, the mint; beeswax, wool and horse requirements |
 | 0.1.0 | 4 Dec 2026 | Shipped | Eight fixes to MK1212's campaign scripts |
 
-Next, in order: off-map trade nodes for merchants (the rest of v0.7), then v0.8, the province layer. The merchant, trade missions and caravan contracts since 0.7.0; the merged Spy tree and the merchant's actions since 0.7.1. Off-map nodes planned: sub-Saharan Africa (ivory, slaves, gold) and the east (silk, furs, spices). Still to test in play: internal supply lines (0.4.24). Every release is checked against the current MK1212 Workshop packs; the last check was the update of 5 December 2026.
+Next, in order: tune the off-map frontiers after testing (the rest of v0.7), then v0.8, the province layer. The merchant, trade missions and caravan contracts since 0.7.0; the merged Spy tree and the merchant's actions since 0.7.1. Off-map trade at five frontiers since 0.7.2. Still to test in play: internal supply lines (0.4.24). Every release is checked against the current MK1212 Workshop packs; the last check was the update of 5 December 2026.
 
 ## v0.1 — Upstream fixes
 

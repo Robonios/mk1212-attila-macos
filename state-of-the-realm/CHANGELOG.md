@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.7.2 — 16 December 2026
+
+- Off-map trade. A merchant at or beyond the caravan towns at the edge of the map trades with the lands beyond it. Each frontier's goods a turn are shared among all the merchants there (any realm's), are bought whatever the realm already has (so they can make a surplus), and cost half the world price. The market panel shows each merchant's frontier and what he is buying.
+
+  | Frontier | Where the merchant stands | Goods a turn |
+  | --- | --- | --- |
+  | Saharan caravans | South of Marrakesh, Ghadames or Germa | Gold 40, slaves 30, ivory 20 |
+  | Nubian road | South of Dongola or Lalibela | Ivory 30, gold 20, slaves 20 |
+  | Silk Road | East of Urgench, Merv or Herat | Silk 40, spices 10, horses 10 |
+  | Fur road | North or east of Bilyar or Suwar | Furs 40, slaves 15, wax 15 |
+  | Indian Ocean trade | In Hormuz or Aden | Spices 40, incense 15, silk 10 |
+
+  "At or beyond" means within 40 map units sideways of the town and no nearer the middle of the map than it, so standing in the town counts. Slaves bought add to the realm's slave stock as other slave imports do.
+- Ivory, a new luxury good no region makes; it comes only from the two African frontiers. A surplus: -5% / -10% religious building cost.
+- Bribe Deserters never takes a whole unit: one unit loses 40% of its men; on a critical success, two units do (the engine may pick the same unit twice).
+- The goods log records the frontier towns' positions when a session starts and, each turn, where each of the player's merchants stands and the nearest frontier town, so the frontiers can be tuned after a test.
+
 ## 0.7.1 — 16 December 2026
 
 - One tree for the Spy, holding the spy's and the assassin's skills, as asked. A spy reaches rank 10 at most, so there are not enough points for both halves: the player and the AI must make each spy more of a spy or more of an assassin. Spy craft on the left (Local Agents, Smuggler, Black Market; Sabotage, Sapping; Tracking; Misdirection), the assassin's trade on the right (Thugs and Knife Work for Harass Army and Assault Unit; Assassin and Coercion for Assassinate and Extort; Training and Bodyguard; Opportunism for Exploit Corruption), from one shared root (Eyes & Ears). The spy's three starting skills (Arsonist, Subterfuge, Surveillance) are unchanged.
