@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.7.5 — 16 December 2026
+
+- Brought up to MK1212's Workshop update of 16 December 2026 (11 of 13 packs changed).
+  - MK1212 now gives every subculture its own spy and assassin trees, each with two roots, so the merged Spy tree is rebuilt per subculture: the spy's intelligence half on the left (Surveillance, Local Agents, Subterfuge, Smuggler, Eyes & Ears, Black Market), a sabotage column in the middle (Arsonist, Sabotage, Sapping, Papal Intrigue) and the assassin's half on the right (Assassin, Thugs, Determined, Terror, Assault Unit, Opportunism). Gone from the Spy: Determined, Tracking and Misdirection (spy), and the assassin's Provision, Fear, Training, Coercion, Practice and Bodyguard. The assassin's skills unlock Assassinate, Exploit Corruption, Harass Army, Assault Unit and Guerrilla Activity for the spy.
+  - MK1212 fixed three things the launcher used to patch: governors' temporary immortality, the buffer-state spear units and the HRE debug log path. Those patches are retired.
+  - The goods turn now hooks MK1212's faction-turn start directly (it used to follow the retired immortality fix).
+
 ## 0.7.4 — 16 December 2026
 
 - Trade nodes at the edges of the map, in place of 0.7.2's frontier towns. A merchant within reach of a node (25 map units) trades with the lands beyond it; the nodes are marked on the map where the game's script allows it (the goods log says whether it did). The points are first guesses, to be moved after testing: Sudan caravan route, far south in the Sahara (gold 40, slaves 30, ivory 20); Nubian road, up the Nile beyond Dongola (ivory 30, gold 20, slaves 20); Silk Road, at the eastern edge beyond Merv (silk 40, spices 10, horses 10); Fur road, on the steppe beyond Saqsin (furs 40, slaves 15, wax 15); Indian Ocean, at sea beyond Hormuz (spices 40, incense 15, silk 10).

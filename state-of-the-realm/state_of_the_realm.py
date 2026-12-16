@@ -17,7 +17,7 @@ import struct
 from dataclasses import dataclass
 
 SOTR_NAME = "State of the Realm"
-SOTR_VERSION = "0.7.4"
+SOTR_VERSION = "0.7.5"
 
 
 class PatchError(RuntimeError):
@@ -4511,11 +4511,16 @@ PATCHES = PATCHES + (
         description="great works: each faction may build one; captured ones keep working for their owner",
         edits=(
             Edit(b"function Add_MK1212_Common_Listeners()", _great_works_lua()),
-            Edit(b"SotR_Drain_Pending_Immortality();",
-                 b"SotR_Drain_Pending_Immortality(); pcall(SotR_Great_Works_Turn, context:faction()); pcall(SotR_Goods_Turn, context:faction());"),
+            Edit(b"\tFACTION_TURN = context:faction():name();",
+                 b"\tFACTION_TURN = context:faction():name(); pcall(SotR_Great_Works_Turn, context:faction()); pcall(SotR_Goods_Turn, context:faction());"),
         ),
     ),
 )
+# MK1212's 16 December 2026 update fixed these itself: governors' temporary
+# immortality is now kept and cleared by MK1212, the buffer-state spear units
+# point at real units, and the HRE debug log is off.
+UPSTREAM_FIXED = ("immortality-leak", "buffer-spear-units", "debug-log-path")
+PATCHES = tuple(p for p in PATCHES if p.key not in UPSTREAM_FIXED)
 
 
 def _propagate_requirements(t: _Tables):
@@ -5153,54 +5158,35 @@ MERCHANT_CAP = 10                    # 0.7.4: the ceiling (as MK1212 had it); ma
 # 0.7.1: the Assassin's actions the Spy takes over, with the effect that unlocks
 # each from the merged skill tree. Every other Assassin action goes; the ones
 # MK1212's trees never unlocked could not be used anyway.
-# 0.7.3: the Spy's unlocks use effects of their own (the base game's enable
-# effects already point at the Assassin's records), each given by one skill of
-# the merged tree: (skill, new effect, agent action record, scope, action name).
-SPY_UNLOCKS = [
-    ("mk_skill_assassin_training", "sotr_effect_enable_spy_military_training",
-     "sotr_spy_att_agent_action_champion_assist_army_military_training", "agent_to_agent_action_assist_army", "Military Training"),
-    ("mk_skill_assassin_misdirection", "sotr_effect_enable_spy_assault_unit",
-     "sotr_spy_att_agent_action_champion_hinder_army_assault_unit", "agent_to_agent_action_hinder_army", "Assault Unit"),
-    ("mk_skill_assassin_thugs", "sotr_effect_enable_spy_harass_army",
-     "sotr_spy_att_agent_action_champion_hinder_army_harass_army", "agent_to_agent_action_hinder_army", "Harass Army"),
-    ("mk_skill_assassin_assassin", "sotr_effect_enable_spy_assassinate",
-     "att_agent_action_spy_hinder_character_assassinate", "agent_to_agent_action_hinder_character", "Assassinate"),
-    ("mk_skill_assassin_coercion", "sotr_effect_enable_spy_extort",
-     "att_agent_action_spy_hinder_character_extort", "agent_to_agent_action_hinder_agent", "Extort"),
-    ("mk_skill_assassin_opportunism", "sotr_effect_enable_spy_exploit_corruption",
-     "att_agent_action_spy_hinder_settlement_exploit_corruption", "agent_to_agent_action_hinder_settlement", "Exploit Corruption"),
-]
-SPY_TAKES = {rec[len("sotr_spy_"):] for _, _, rec, _, _ in SPY_UNLOCKS if rec.startswith("sotr_spy_")}
-# The merged Spy tree: spy craft on the left, the assassin's trade on the
-# right, one root shared. node -> (indent, tier); links run (later node,
-# node it grows from, side entered, side left): 1 bottom, 2 left, 3 top, 4 right.
-SPY_TREE = {
-    "mk_skill_spy_eyes_and_ears": (3.5, 0),
-    "mk_skill_spy_local_agents": (1.0, 1), "mk_skill_spy_sabotage": (2.0, 1), "mk_skill_spy_tracking": (3.0, 1),
-    "mk_skill_spy_smuggler": (1.0, 2), "mk_skill_spy_sapping": (2.0, 2),
-    "mk_skill_spy_black_market": (1.0, 3), "mk_skill_spy_misdirection": (2.5, 4),
-    "mk_skill_assassin_thugs": (4.0, 1), "mk_skill_assassin_assassin": (5.0, 1), "mk_skill_assassin_training": (6.0, 1),
-    "mk_skill_assassin_misdirection": (4.0, 2), "mk_skill_assassin_coercion": (5.0, 2), "mk_skill_assassin_bodyguard": (6.0, 2),
-    "mk_skill_assassin_opportunism": (4.5, 4),
+# 0.7.5 (MK1212's 16 December update): every subculture has its own spy and
+# assassin trees, each with two roots. The merged Spy tree keeps, per
+# subculture, the spy's intelligence half (left), a sabotage column in the
+# middle and the assassin's killing half (right): node base name -> (indent,
+# tier). The rest of both trees goes. Links among kept nodes stay as MK1212
+# drew them; the two that change shape are redrawn below.
+SPY_KEEP = {
+    "spy_surveillance": (1.0, 0), "spy_local_agents": (0.0, 1), "spy_subterfuge": (2.0, 1),
+    "spy_smuggler": (0.0, 2), "spy_eyes_and_ears": (2.0, 2), "spy_black_market": (1.0, 3),
+    "spy_arsonist": (3.0, 0), "spy_sabotage": (3.0, 1), "spy_sapping": (3.0, 2), "spy_papal_intrigue": (3.0, 3),
+    "assassin_assassin": (5.0, 0), "assassin_thugs": (4.0, 1), "assassin_determined": (6.0, 1),
+    "assassin_terror": (4.0, 2), "assassin_assault_unit": (6.0, 2), "assassin_opportunism": (5.0, 3),
 }
-SPY_LINKS = [
-    ("mk_skill_spy_local_agents", "mk_skill_spy_eyes_and_ears", 4, 1),
-    ("mk_skill_spy_sabotage", "mk_skill_spy_eyes_and_ears", 4, 1),
-    ("mk_skill_spy_tracking", "mk_skill_spy_eyes_and_ears", 3, 1),
-    ("mk_skill_assassin_thugs", "mk_skill_spy_eyes_and_ears", 3, 1),
-    ("mk_skill_assassin_assassin", "mk_skill_spy_eyes_and_ears", 2, 1),
-    ("mk_skill_assassin_training", "mk_skill_spy_eyes_and_ears", 2, 1),
-    ("mk_skill_spy_smuggler", "mk_skill_spy_local_agents", 3, 1),
-    ("mk_skill_spy_sapping", "mk_skill_spy_sabotage", 3, 1),
-    ("mk_skill_spy_black_market", "mk_skill_spy_smuggler", 3, 1),
-    ("mk_skill_spy_misdirection", "mk_skill_spy_sapping", 3, 4),
-    ("mk_skill_spy_misdirection", "mk_skill_spy_tracking", 3, 2),
-    ("mk_skill_assassin_misdirection", "mk_skill_assassin_thugs", 3, 1),
-    ("mk_skill_assassin_coercion", "mk_skill_assassin_assassin", 3, 1),
-    ("mk_skill_assassin_bodyguard", "mk_skill_assassin_training", 3, 1),
-    ("mk_skill_assassin_opportunism", "mk_skill_assassin_misdirection", 3, 4),
-    ("mk_skill_assassin_opportunism", "mk_skill_assassin_coercion", 3, 2),
+SPY_LINK_FIX = {("spy_sabotage", "spy_arsonist"): (3, 1), ("spy_papal_intrigue", "spy_sapping"): (3, 1)}
+# The assassin's skills unlock the Spy's copies (or the Spy's own actions)
+# through effects of their own: (MK1212's effect, new effect, action, name).
+SPY_UNLOCKS = [
+    ("att_effect_agent_action_enable_champion_hinder_army_harass_army", "sotr_effect_enable_spy_harass_army",
+     "sotr_spy_att_agent_action_champion_hinder_army_harass_army", "Harass Army"),
+    ("att_effect_agent_action_enable_champion_hinder_army_assault_unit", "sotr_effect_enable_spy_assault_unit",
+     "sotr_spy_att_agent_action_champion_hinder_army_assault_unit", "Assault Unit"),
+    ("att_effect_agent_action_enable_champion_hinder_province_guerrilla", "sotr_effect_enable_spy_guerrilla",
+     "sotr_spy_att_agent_action_champion_hinder_province_guerrilla", "Guerrilla Activity"),
+    ("cha_effect_agent_action_assassinate_enable", "sotr_effect_enable_spy_assassinate",
+     "att_agent_action_spy_hinder_character_assassinate", "Assassinate"),
+    ("cha_effect_agent_action_exploit_corruption_enable", "sotr_effect_enable_spy_exploit_corruption",
+     "att_agent_action_spy_hinder_settlement_exploit_corruption", "Exploit Corruption"),
 ]
+SPY_TAKES = {rec[len("sotr_spy_"):] for _, _, rec, _ in SPY_UNLOCKS if rec.startswith("sotr_spy_")}
 # 0.7.4: the merchant's own skills and tree (the old Assassin set), modelled on
 # the Priest's: starting skills on the left, a root, three branches and a top.
 # skill -> (icon, name, quote, [(effect, scope, level 1, level 2)])
@@ -5417,19 +5403,25 @@ def _merchants(t: _Tables):
     NEW_TABLES["db/action_results_tables/sotr_state_of_the_realm"] = (_new_table("action_results", results), "merchant action results")
     NEW_TABLES["db/action_results_additional_outcomes_tables/sotr_state_of_the_realm"] = (
         _new_table("action_results_additional_outcomes", outcomes), "merchant action outcomes")
-    unlocks = [["active", effect, record] for _, effect, record, _, _ in SPY_UNLOCKS]
+    _skill_trees(t)
+    unlocks = [["active", effect, record] for _, effect, record, _ in SPY_UNLOCKS]
     unlocks += [[bonus, effect, action] for effect, (bonus, action, _) in MERCHANT_UNLOCKS.items()]
     t.append("effects", [[effect, "agent_action.png", 50, "agent_action.png"] for effect in MERCHANT_UNLOCKS],
              label="merchant unlocks")
     for effect, (_, _, text) in MERCHANT_UNLOCKS.items():
         LOCALISATION[f"effects_description_{effect}"] = text
-    t.append("effects", [[effect, "agent_action.png", 50, "agent_action.png"] for _, effect, _, _, _ in SPY_UNLOCKS],
+    t.append("effects", [[effect, "agent_action.png", 50, "agent_action.png"] for _, effect, _, _ in SPY_UNLOCKS],
              label="spy unlocks")
-    for _, effect, _, _, name in SPY_UNLOCKS:
+    for _, effect, _, name in SPY_UNLOCKS:
         LOCALISATION[f"effects_description_{effect}"] = f"Enables: [[col:yellow]]{name}[[/col]]"
-    t.append("character_skill_level_to_effects_junctions",
-             [[skill, effect, scope, level, 1.0] for skill, effect, _, scope, _ in SPY_UNLOCKS for level in (1, 2)],
-             (0, 1, 2, 3), "spy unlocks")
+    spy_skills = {r[1] for r in t.get("character_skill_nodes") if r[2] == "mk_spy_skills"}
+    new_of = {old: new for old, new, _, _ in SPY_UNLOCKS}
+    added = [[r[0], new_of[r[1]], r[2], r[3], r[4]] for r in t.get("character_skill_level_to_effects_junctions")
+             if r[0] in spy_skills and r[1] in new_of]
+    if {a[1] for a in added} != set(new_of.values()):
+        raise PatchError(f"{SOTR_NAME} {SOTR_VERSION}: the merged Spy tree no longer unlocks all of "
+                         f"{sorted(set(new_of.values()) - {a[1] for a in added})}")
+    t.append("character_skill_level_to_effects_junctions", added, (0, 1, 2, 3), "spy unlocks")
     NEW_TABLES["db/effect_bonus_value_agent_action_record_junctions_tables/sotr_state_of_the_realm"] = (
         _new_table("effect_bonus_value_agent_action_record_junctions", unlocks), "spy actions unlocked by the merged tree")
     LOCALISATION["effects_description_att_effect_agent_enable_recruitment_champion"] = "Enables agent recruitment: Merchants"
@@ -5438,7 +5430,6 @@ def _merchants(t: _Tables):
         if r[0] == "champion":
             LOCALISATION[f"agent_culture_details_onscreen_name_{r[3]}"] = "Merchant"
             LOCALISATION[f"agent_culture_details_description_text_{r[3]}"] = MERCHANT_TEXT
-    _skill_trees(t)
     # Merchants are recruited at markets, bazaars and trade ports; their cap rises with them.
     rows = t.get("building_effects_junction")
     enable = "att_effect_agent_enable_recruitment_champion"
@@ -5456,26 +5447,43 @@ def _merchants(t: _Tables):
                                         f"{len(levels)} market and trade-port levels recruit merchants")
 
 
+def _skill_base(row):
+    """'mk_skill_m_spy_sapping_eastern_desert' -> 'spy_sapping' (None for other rows)."""
+    if not row[7] or not row[7].startswith("att_sub_cult_"):
+        return None
+    suffix = "_" + row[7][len("att_sub_cult_"):]
+    key = row[5]
+    if not (key.startswith("mk_skill_") and key.endswith(suffix) and key[10:11] == "_"):
+        return None
+    return key[len("mk_skill_x_"):-len(suffix)]
+
+
 def _skill_trees(t: _Tables):
-    """0.7.1: one Spy tree holding the spy's and the assassin's skills; the
-    Assassin's old set becomes the merchant's."""
+    """One Spy tree per subculture holding spy and assassin skills (0.7.1,
+    redone for MK1212's per-subculture trees in 0.7.5); the Assassin's set
+    becomes the merchant's."""
     nodes, links = t.get("character_skill_nodes"), t.get("character_skill_node_links")
     sets = ("mk_spy_skills", "mk_assassin_skills")
-    by_key = {r[5]: r for r in nodes}
-    for k in list(SPY_TREE):
-        if k not in by_key or by_key[k][2] not in sets:
-            raise PatchError(f"{SOTR_NAME} {SOTR_VERSION}: skill node {k} is not where MK1212 kept it")
-    visible = {r[5] for r in nodes if r[2] in sets and "_back_" not in r[5]}
+    per_sub = {}
+    for r in nodes:
+        base = _skill_base(r) if r[2] in sets else None
+        if base in SPY_KEEP:
+            per_sub.setdefault(r[7], set()).add(base)
+    if not per_sub or any(found != set(SPY_KEEP) for found in per_sub.values()):
+        missing = {sub: sorted(set(SPY_KEEP) - found) for sub, found in per_sub.items() if found != set(SPY_KEEP)}
+        raise PatchError(f"{SOTR_NAME} {SOTR_VERSION}: MK1212's spy and assassin trees changed shape: {missing or 'none found'}")
+    visible = {r[5] for r in nodes if r[2] in sets and r[7] is not None}
+    base_of = {}
     keep_nodes = []
     for r in nodes:
-        if r[5] in SPY_TREE:
-            r[2], (r[4], r[6]) = "mk_spy_skills", SPY_TREE[r[5]]
-            r[4], r[6] = float(r[4]), float(r[6])
-            r[8] = 0 if r[5].startswith("mk_skill_assassin_") else r[8]
+        if r[2] not in sets or r[7] is None:
             keep_nodes.append(r)
-        elif r[5] in visible and r[5] not in ("mk_skill_spy_arsonist", "mk_skill_spy_subterfuge", "mk_skill_spy_surveillance"):
             continue
-        else:
+        base = _skill_base(r)
+        if base in SPY_KEEP:
+            r[2], (r[4], r[6]) = "mk_spy_skills", SPY_KEEP[base]
+            r[4], r[6] = float(r[4]), float(r[6])
+            base_of[r[5]] = base
             keep_nodes.append(r)
     removed = len(nodes) - len(keep_nodes)
     for k, (skill, indent, tier, poc) in MERCHANT_TREE.items():
@@ -5497,8 +5505,17 @@ def _skill_trees(t: _Tables):
     nodes[:] = keep_nodes
     t.note("character_skill_nodes", f"[skills] spy and assassin trees merged into the Spy's; {removed} nodes dropped; "
                                     "the Assassin's set becomes the merchant's")
-    links[:] = [l for l in links if l[0] not in visible and l[2] not in visible]
-    new = [[a, 1, b, pa, pb, 0.0, 0.0] for a, b, pa, pb in SPY_LINKS + MERCHANT_LINKS]
+    kept = []
+    for l in links:
+        if l[0] in visible or l[2] in visible:
+            if l[0] not in base_of or l[2] not in base_of:
+                continue
+            fix = SPY_LINK_FIX.get((base_of[l[0]], base_of[l[2]]))
+            if fix:
+                l[3], l[4], l[5], l[6] = fix[0], fix[1], 0.0, 0.0
+        kept.append(l)
+    links[:] = kept
+    new = [[a, 1, b, pa, pb, 0.0, 0.0] for a, b, pa, pb in MERCHANT_LINKS]
     t.append("character_skill_node_links", new, (0, 2), "merged spy tree and merchant tree")
 
 

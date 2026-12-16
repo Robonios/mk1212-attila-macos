@@ -56,7 +56,8 @@ v0.1, v0.2 and the first v0.3 releases have shipped. Every release is in the [Gi
 
 | Version | Date | State | What it holds |
 | --- | --- | --- | --- |
-| 0.7.4 | 16 Dec 2026 | In testing | Trade nodes at the map edges; the merchant's skill tree; merchant cap and own-province fixes; dates without fertility |
+| 0.7.5 | 16 Dec 2026 | In testing | Up to MK1212's 16 December update: per-subculture merged Spy trees; three patches MK1212 fixed itself retired |
+| 0.7.4 | 16 Dec 2026 | Superseded | Trade nodes at the map edges; the merchant's skill tree; merchant cap and own-province fixes; dates without fertility |
 | 0.7.3 | 16 Dec 2026 | Superseded | Fix: launch crash (deleted agent actions the base game points at) |
 | 0.7.2 | 16 Dec 2026 | Superseded | Off-map trade at five frontiers; ivory; bribes never take a whole unit |
 | 0.7.1 | 16 Dec 2026 | Superseded | One Spy tree for spy and assassin skills; the merchant's own five actions and skill tree; merchants at trade ports |
@@ -95,7 +96,7 @@ v0.1, v0.2 and the first v0.3 releases have shipped. Every release is in the [Gi
 | 0.2.0 to 0.2.4 | 4 to 5 Dec 2026 | Shipped | Gold, wool, horses, silver mining, the mint; beeswax, wool and horse requirements |
 | 0.1.0 | 4 Dec 2026 | Shipped | Eight fixes to MK1212's campaign scripts |
 
-Next, in order: tune the off-map frontiers after testing (the rest of v0.7), then v0.8, the province layer. The merchant, trade missions and caravan contracts since 0.7.0; the merged Spy tree and the merchant's actions since 0.7.1. Off-map trade at five frontiers since 0.7.2. Still to test in play: internal supply lines (0.4.24). Every release is checked against the current MK1212 Workshop packs; the last check was the update of 5 December 2026.
+Next, in order: tune the off-map frontiers after testing (the rest of v0.7), then v0.8, the province layer. The merchant, trade missions and caravan contracts since 0.7.0; the merged Spy tree and the merchant's actions since 0.7.1. Off-map trade at five frontiers since 0.7.2. Still to test in play: internal supply lines (0.4.24). Every release is checked against the current MK1212 Workshop packs; the last check was the update of 16 December 2026.
 
 ## v0.1 — Upstream fixes
 

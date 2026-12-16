@@ -1,76 +1,10 @@
 --- a/campaigns/main_attila/common/mk1212_common.lua
 +++ b/campaigns/main_attila/common/mk1212_common.lua
-@@ -25,14 +25,8779 @@
- local __PENDING_IMMORTALITY_CLEAR = {}
- 
- local function __clear_temp_immortality(cqi)
--  local char = cm:get_character_by_cqi(cqi)
-+  local char = cm:model():character_for_command_queue_index(cqi)
-   if char and not char:is_null_interface() then
-     cm:set_character_immortality("character_cqi:"..cqi, false)
-   end
-   __PENDING_IMMORTALITY_CLEAR[cqi] = nil
+@@ -40,7 +40,8714 @@
+ 	end
  end
  
 -function Add_MK1212_Common_Listeners()
-+-- State of the Realm v0.1: release governors left immortal by region transfers.
-+SOTR_IMMORTALITY_SWEEP_DONE = SOTR_IMMORTALITY_SWEEP_DONE or false;
-+
-+local function sotr_is_protected_immortal(faction_name, cqi)
-+  if faction_name == "mk_fact_papacy" then return true end
-+  if CRUSADE_DEFENSIVE_FORCES then
-+    for i = 1, #CRUSADE_DEFENSIVE_FORCES do
-+      if tostring(CRUSADE_DEFENSIVE_FORCES[i]) == tostring(cqi) then return true end
-+    end
-+  end
-+  return false
-+end
-+
-+local function sotr_immortality_sweep()
-+  local faction_list = cm:model():world():faction_list()
-+  for i = 0, faction_list:num_items() - 1 do
-+    local faction = faction_list:item_at(i)
-+    local characters = faction:character_list()
-+    for j = 0, characters:num_items() - 1 do
-+      local cqi = characters:item_at(j):command_queue_index()
-+      if not sotr_is_protected_immortal(faction:name(), cqi) then
-+        pcall(function() cm:set_character_immortality("character_cqi:"..cqi, false) end)
-+      end
-+    end
-+  end
-+  SOTR_IMMORTALITY_SWEEP_DONE = true
-+end
-+
-+function SotR_Drain_Pending_Immortality()
-+  for cqi, _ in pairs(__PENDING_IMMORTALITY_CLEAR) do
-+    pcall(__clear_temp_immortality, cqi)
-+    __PENDING_IMMORTALITY_CLEAR[cqi] = nil
-+  end
-+  if not SOTR_IMMORTALITY_SWEEP_DONE then
-+    pcall(sotr_immortality_sweep)
-+  end
-+end
-+
-+cm:register_saving_game_callback(
-+  function(context)
-+    local keys = {}
-+    for cqi, _ in pairs(__PENDING_IMMORTALITY_CLEAR) do table.insert(keys, tostring(cqi)) end
-+    cm:save_value("SOTR_PENDING_IMMORTALITY", table.concat(keys, ","), context)
-+    cm:save_value("SOTR_IMMORTALITY_SWEEP_DONE", SOTR_IMMORTALITY_SWEEP_DONE == true, context)
-+  end
-+)
-+
-+cm:register_loading_game_callback(
-+  function(context)
-+    local saved = cm:load_value("SOTR_PENDING_IMMORTALITY", "", context)
-+    for cqi in string.gmatch(saved, "[^,]+") do
-+      local number = tonumber(cqi)
-+      if number then __PENDING_IMMORTALITY_CLEAR[number] = true end
-+    end
-+    SOTR_IMMORTALITY_SWEEP_DONE = cm:load_value("SOTR_IMMORTALITY_SWEEP_DONE", false, context)
-+  end
-+)
-+
 +-- State of the Realm v0.3.8: great works, one built per faction.
 +SOTR_GW_LEVELS = {
 +  ["sotr_gw_arsenal_all_resources_port_military_4"] = "arsenal",
@@ -8782,12 +8716,12 @@
  	cm:add_listener(
  		"FactionTurnStart_Global",
  		"FactionTurnStart",
-@@ -127,7 +8892,7 @@
+@@ -142,7 +8849,7 @@
  end
  
  function FactionTurnStart_Global(context)
 -	FACTION_TURN = context:faction():name();
-+	FACTION_TURN = context:faction():name(); SotR_Drain_Pending_Immortality(); pcall(SotR_Great_Works_Turn, context:faction()); pcall(SotR_Goods_Turn, context:faction());
++	FACTION_TURN = context:faction():name(); pcall(SotR_Great_Works_Turn, context:faction()); pcall(SotR_Goods_Turn, context:faction());
  	SACKED_SETTLEMENTS = {}; -- Array is reset every faction turn.
  
- 	-- Crash fix by postponing AI region transfers by 1 turn.
+ 	-- Safety net: if the timer after a region transfer never fired (or the game was saved and loaded first), remove the immortality now.
