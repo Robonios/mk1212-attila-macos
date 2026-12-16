@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.6.2 — 16 December 2026
+
+- Town wealth reworked, as agreed on 16 December. The whole stock now counts as the region's wealth each turn ("Wealth: N from the town's wealth"), taxed at the realm's tax rate like any other wealth, and there is no cap. It grows each turn by what the region's buildings add:
+  - the settlement +1 to +4 by tier;
+  - a building that produces a trade good +2, +4, +6, +8 (tiers I to IV);
+  - farms and herds that produce no trade good +1 to +4;
+  - the civic line +1 to +4;
+  - markets, bazaars and trade ports +4, +8, +12 (tiers II to IV);
+  - fishing ports +1 to +4; military ports +1 at every tier.
+  - Each building shows its share as "Town wealth: +N a turn".
+- The trade tax changes every town's wealth each turn: Minimal +1, Low -2, Normal -4, High -8, Very High -16. A town's wealth never falls below zero.
+- A town under siege, raided or blockaded does not grow. Occupying takes 10%, sacking half, razing all (unchanged).
+- The merchants' share of trade no longer feeds town wealth directly; it stays as trade wealth.
+- The market panel shows the realm's town wealth and its change this turn. Towns start with none; stocks from 0.6.1 are dropped.
+- Roadmap: settlement tiers 5 and 6 (and the upgrade lock after a sack) are paused and moved to the end for discussion.
+
 ## 0.6.1 — 15 December 2026
 
 - Town wealth, as in Empire and Shogun 2. Each region keeps a stock of wealth in the save: it grows each turn by its settlement's tier times 20, plus a tenth of the merchants' share of the goods the region sold abroad, up to 4,000 per tier, and pays 2% of itself each turn as "Town wealth" (a flat wealth effect, "Wealth: N from the town's wealth", one icon per region). Occupying a town takes 10% of its stock, sacking 50%, razing all; the goods log records each loss. Rich trading towns become prizes in war. All figures are first guesses, to be tuned in play.

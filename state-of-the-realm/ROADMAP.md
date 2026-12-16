@@ -56,7 +56,8 @@ v0.1, v0.2 and the first v0.3 releases have shipped. Every release is in the [Gi
 
 | Version | Date | State | What it holds |
 | --- | --- | --- | --- |
-| 0.6.1 | 15 Dec 2026 | In testing | Town wealth: a stock per region, paid out each turn, lost to sacks |
+| 0.6.2 | 16 Dec 2026 | In testing | Town wealth reworked: grows from buildings and the trade tax, no cap, counted whole as wealth |
+| 0.6.1 | 15 Dec 2026 | Superseded | Town wealth: a stock per region, paid out each turn, lost to sacks |
 | 0.6.0 | 15 Dec 2026 | In testing | Population drives growth: building growth replaced by growth from each region's people |
 | 0.5.2 | 15 Dec 2026 | In testing | Starting slaves on the first turn; replenishing slave soldiers takes slaves; slave markets show their output |
 | 0.5.1 | 15 Dec 2026 | Tested | Slave soldiers: ghulams and mamluks recruited from the realm's slaves |
@@ -86,7 +87,7 @@ v0.1, v0.2 and the first v0.3 releases have shipped. Every release is in the [Gi
 | 0.2.0 to 0.2.4 | 4 to 5 Dec 2026 | Shipped | Gold, wool, horses, silver mining, the mint; beeswax, wool and horse requirements |
 | 0.1.0 | 4 Dec 2026 | Shipped | Eight fixes to MK1212's campaign scripts |
 
-Next, in order: settlement tiers 5 and 6 with the upgrade lock after a sack (the rest of v0.6), then v0.7, merchants and off-map trade. Population drives growth since 0.6.0; town wealth since 0.6.1. Still to test in play: internal supply lines (0.4.24). Every release is checked against the current MK1212 Workshop packs; the last check was the update of 5 December 2026.
+Next, in order: v0.7, merchants and off-map trade. v0.6 is complete for now (population drives growth since 0.6.0, town wealth since 0.6.1, reworked in 0.6.2); settlement tiers 5 and 6 are paused and moved to the end for discussion. Still to test in play: internal supply lines (0.4.24). Every release is checked against the current MK1212 Workshop packs; the last check was the update of 5 December 2026.
 
 ## v0.1 — Upstream fixes
 
@@ -432,24 +433,11 @@ Buildings and research that affect growth then affect it through population.
 
 **Built in 0.6.0 (write-back):** building growth (371 levels) set to zero; each region gets growth points from the people its classes add each turn, through one factor per campaign calibrated so the world grows as fast as before; -20 to +40 a region. Food and technology growth are left to the engine for now.
 
-### Settlement tiers 5 and 6
-
-The 4-tier cap is a data convention, not an engine limit: 47 chains already ship five levels. Tiers 5 and 6 (hamlet to great city, as in earlier Medieval titles) add `building_levels` rows that reuse tier 4 art. They give a longer sense of progress and can be tied to research slots and population thresholds.
-
-**Caveat:** a tier 5 city looks identical to tier 4 on the campaign and battle maps until an artist adds visuals.
-
-### Population loss after a sack
-
-Sacking already removes 20% of each class. The original idea (falling below a tier's threshold demotes the settlement) cannot be done directly; see Not feasible. Workable versions:
-
-- **Upgrade lock (preferred):** a settlement below its tier's threshold cannot upgrade anything and suffers an effect bundle until population recovers.
-- **Destroy and rebuild:** destroy the top building and let the player rebuild at the lower level. Harsh, and costs construction time.
-
 ### Town wealth
 
 Empire and Shogun 2 kept a stock of wealth in each settlement that grew over time; the engine still carries its text, but it is switched off in Attila, so it would be scripted. Each region holds a stock that grows slowly from buildings, technology and part of the merchants' share of trade, grows more slowly under high taxes, and pays out each turn as wealth (the flat wealth effect above). Looting or sacking a settlement wipes part of it (the game reports both to scripts), so rich trading towns become prizes in war. To be tuned once trade income is settled.
 
-**Built in 0.6.1:** +20 a turn per settlement tier plus a tenth of the region's merchants' share, capped at 4,000 per tier; pays 2% a turn as flat wealth; occupy -10%, sack -50%, raze all. The tax link waits for class taxation.
+**Built in 0.6.1, reworked in 0.6.2 (agreed 16 December 2026):** the whole stock counts as the region's wealth each turn, taxed like any other, with no cap. It grows each turn by what the region's buildings add: the settlement +1 to +4 by tier; a building producing a trade good +2/+4/+6/+8; farms and herds producing none +1 to +4; the civic line +1 to +4; markets, bazaars and trade ports +4/+8/+12 (tiers II to IV); fishing ports +1 to +4; military ports +1. The trade tax adds or takes per town: Minimal +1, Low -2, Normal -4, High -8, Very High -16. No growth while under siege, raided or blockaded. Occupy -10%, sack -50%, raze all. Buildings show "Town wealth: +N a turn". Settlement tiers 5 and 6, if built, would give +5 and +6.
 
 ## v0.7 — Merchants and off-map trade
 
@@ -722,6 +710,23 @@ Lower-priority additions after v1.2, to be ordered as the earlier versions land.
 - **More historical events.** Variety on top of what MK1212 already has; candidates to be listed.
 - **Coalitions.** Partly covered by the Imperium diplomatic penalty; a stronger version may fit v1.0.
 - **Overextension.** Pressure from every province beyond a capacity threshold. May overlap with Imperium; to be checked.
+
+## Paused: settlement tiers 5 and 6
+
+Paused on 16 December 2026: the other updates may be enough once calibrated. To be discussed at the end of the roadmap.
+
+### Settlement tiers 5 and 6 (to discuss)
+
+The 4-tier cap is a data convention, not an engine limit: 47 chains already ship five levels. Tiers 5 and 6 (hamlet to great city, as in earlier Medieval titles) add `building_levels` rows that reuse tier 4 art. They give a longer sense of progress and can be tied to research slots and population thresholds.
+
+**Caveat:** a tier 5 city looks identical to tier 4 on the campaign and battle maps until an artist adds visuals.
+
+### Population loss after a sack (to discuss)
+
+Sacking already removes 20% of each class. The original idea (falling below a tier's threshold demotes the settlement) cannot be done directly; see Not feasible. Workable versions:
+
+- **Upgrade lock (preferred):** a settlement below its tier's threshold cannot upgrade anything and suffers an effect bundle until population recovers.
+- **Destroy and rebuild:** destroy the top building and let the player rebuild at the lower level. Harsh, and costs construction time.
 
 ## Design decisions
 
