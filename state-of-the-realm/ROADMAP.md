@@ -56,7 +56,8 @@ v0.1, v0.2 and the first v0.3 releases have shipped. Every release is in the [Gi
 
 | Version | Date | State | What it holds |
 | --- | --- | --- | --- |
-| 0.7.10 | 16 Dec 2026 | In testing | Acquire Business; Atlantic gold node; marker kinds on trial |
+| 0.7.11 | 16 Dec 2026 | In testing | Arrival message and immediate recount at trade nodes; node goods sold on; land tax shown in the top bar |
+| 0.7.10 | 16 Dec 2026 | Superseded | Acquire Business; Atlantic gold node; marker kinds on trial |
 | 0.7.9 | 16 Dec 2026 | Superseded | Town wealth and merchants' trade taxed into the treasury; demand only for known goods; nodes moved; markers only with a merchant selected |
 | 0.7.8 | 16 Dec 2026 | Superseded | One-good trade nodes at the map edges; markers fixed; full goods ledger and merchant list; no 2-second UI loop |
 | 0.7.7 | 16 Dec 2026 | Superseded | Town demand follows town wealth |

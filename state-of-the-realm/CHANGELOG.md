@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.7.11 — 16 December 2026
+
+- A merchant reaching a trade node now shows at once. When he stops moving there (checked a moment after his icon moves, or when a character is selected or deselected, since the game has no arrival event), a "Trade node reached" message names the node and its goods, and the market is worked out again on the spot: the goods, the trade figures and the top bar's trade income change the same turn, not at the next.
+- Goods bought at a trade node are now part of the realm's stock: what the realm does not need is sold on to its trading partners, so a node earns trade income as well as goods (before, node goods only met the realm's own needs).
+- The top bar's trade income now includes the land tax on the merchants' trade and on town wealth (0.7.9 paid both but did not show them there).
+
 ## 0.7.10 — 16 December 2026
 
 - The merchant's sixth action, Acquire Business, as in Medieval II: against a rival agent, buys out his business and removes him from the game; meant for rival merchants holding a trade node or a trade mission. Unlocked by Trader (and Man of Means, for merchants recruited earlier). The game cannot limit an agent action to one kind of agent, so it works on any agent.

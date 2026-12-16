@@ -17,7 +17,7 @@ import struct
 from dataclasses import dataclass
 
 SOTR_NAME = "State of the Realm"
-SOTR_VERSION = "0.7.10"
+SOTR_VERSION = "0.7.11"
 
 
 class PatchError(RuntimeError):
@@ -1169,6 +1169,24 @@ def _variants_closed(t: _Tables):
 EXTRA_FILES["ui/campaign ui/pips/resource_fine_clothing.png"] = "resource_fine_clothing.png"
 EXTRA_FILES["ui/campaign ui/pips/resource_ivory.png"] = "resource_ivory.png"
 IVORY = "res_sotr_ivory"
+# 0.7.11: the message when a merchant reaches a trade node (kept in step with SOTR_NODES).
+NODE_MESSAGES = {
+    "sudan_gold": ("Gold of the Sudan", "30 gold"), "taghaza_salt": ("Saharan salt", "30 salt"),
+    "atlantic_gold": ("Atlantic gold coast", "20 gold"), "fezzan_slaves": ("Fezzan slave road", "30 slaves"),
+    "nubia_gold": ("Nubian gold", "20 gold"), "abyssinia_ivory": ("Ivory of the Blue Nile", "25 ivory"),
+    "zanj_ivory": ("Zanj coast ivory", "25 ivory"), "zanj_slaves": ("Zanj slaves", "25 slaves"),
+    "socotra_incense": ("Socotra incense", "25 incense"), "malabar_spices": ("Malabar pepper", "30 spices"),
+    "gujarat_cotton": ("Gujarat cotton", "25 cotton"), "silk_road": ("Silk Road", "30 silk"),
+    "steppe_horses": ("Steppe horses", "25 horses"), "fur_road": ("Fur road", "30 furs"),
+    "volga_wax": ("Volga wax and honey", "20 beeswax"),
+}
+LOCALISATION["message_event_text_text_sotr_node_title"] = "Trade node reached"
+for _k, (_name, _goods) in NODE_MESSAGES.items():
+    LOCALISATION[f"message_event_text_text_sotr_node_{_k}"] = _name
+    LOCALISATION[f"message_event_text_text_sotr_node_{_k}_secondary"] = (
+        f"Your merchant has reached {_name}. While he stays, the realm buys {_goods} a turn here at half the world "
+        "price, shared with any other merchant at the node; what the realm does not need is sold on to its trading "
+        "partners. The market panel shows the goods and the trade income from now on.")
 
 
 def _ivory(t: _Tables):
@@ -1752,7 +1770,7 @@ function sotr_trade_mod_apply(faction_name)
   if last and last.engine and last.engine > 0 then
     local base = last.engine / (1 + (last.mod or 0) / 100)
     if base > 0 then
-      local target = sotr_trade_expect(last, sotr_trade_level(faction_name))
+      local target = sotr_trade_expect(last, sotr_trade_level(faction_name)) + (last.landtax or 0) + (last.townpaid or 0)
       want = math.floor((target / base - 1) * 20 + 0.5) * 5
       want = math.max(SOTR_TRADE_MOD_MIN, math.min(SOTR_TRADE_MOD_MAX, want))
     end
@@ -1771,7 +1789,7 @@ function sotr_trade_mod_apply(faction_name)
   pcall(function() cm:add_time_trigger("sotr_hide_bundles", 0.2) end)
 end
 
-function sotr_trade_turn(faction_name, d)
+function sotr_trade_turn(faction_name, d, preview)
   local level = sotr_trade_level(faction_name)
   local rate = SOTR_TRADE_RATE[level]
   local scale = SOTR_TRADE_SCALE or 1
@@ -1791,6 +1809,16 @@ function sotr_trade_turn(faction_name, d)
     t.mod = SOTR_TRADE_MOD_ON or 0
     SOTR_TRADE_LAST = t
     pcall(sotr_trade_mod_apply, faction_name)
+  end
+  if preview then
+    local share = sotr_land_share(faction_name)
+    local net = 0
+    for good, n in pairs(d.exp or {}) do if (d.prod[good] or 0) > 0 then net = net + n * sotr_price_of(good) * scale * (1 - rate) end end
+    t.net = math.floor(net - bill); t.landtax = math.floor((net - bill) * share); t.share = share
+    t.townpaid = SOTR_TRADE_LAST and SOTR_TRADE_LAST.townpaid or 0
+    SOTR_TRADE_LAST = t; d.trade = t
+    pcall(sotr_trade_mod_apply, faction_name)
+    return t
   end
   if not SOTR_TRADE_LIVE or not SOTR_TRADE_SCALE then
     t.delta = 0; t.wealth_note = SOTR_TRADE_SCALE and "not applied (trade tax off)" or "not applied (not calibrated yet)"
@@ -2610,6 +2638,8 @@ function SotR_Market_Add_Listeners()
       pcall(function() cm:add_time_trigger("sotr_hide_bundles", 0.1) end)
     end},
     {"SettlementSelected", function(context) pcall(sotr_node_markers_hide) end},
+    {"MapIconMoved", function(context) pcall(function() cm:add_time_trigger("sotr_node_check", 0.5) end) end},
+    {"CharacterDeselected", function(context) pcall(function() cm:add_time_trigger("sotr_node_check", 0.3) end) end},
     {"PanelClosedCampaign", function(context)
       pcall(function() cm:add_time_trigger("sotr_hide_bundles", 0.1) end)
     end},
@@ -2618,6 +2648,7 @@ function SotR_Market_Add_Listeners()
       if ok and human then pcall(function() cm:add_time_trigger("sotr_hide_bundles", 1.0) end) end
     end},
     {"CharacterSelected", function(context)
+      pcall(function() cm:add_time_trigger("sotr_node_check", 0.3) end)
       -- 0.7.9: trade nodes are marked while one of the player's merchants is selected
       pcall(function()
         local c = context:character()
@@ -2717,6 +2748,9 @@ function SotR_Market_Timer(context)
     -- unanswered); the icons are hidden again when panels open or close and
     -- at the start of each turn instead.
     pcall(sotr_hide_bundles, "loop")
+  elseif context.string == "sotr_node_check" then
+    local ok, err = pcall(sotr_node_arrivals)
+    if not ok then sotr_goods_log("trade node check failed: " .. tostring(err)) end
   elseif context.string == "sotr_market_redraw" then
     -- clicks redraw here, a moment later: destroying the component that was
     -- just clicked inside its own click event leaves the list deaf to clicks
@@ -3506,6 +3540,52 @@ function sotr_node_at(x, y)
   return nil
 end
 
+-- 0.7.11: a merchant reaching a node is noticed when he stops moving (the
+-- game has no event for that, so the check runs a moment after his icon moves
+-- or a character is selected or deselected): a message, then the market is
+-- worked out again at once, so the goods and the trade income show this turn.
+SOTR_NODE_AT = SOTR_NODE_AT or {}   -- merchant cqi -> node key, this session
+function sotr_node_arrivals()
+  local fname = cm:get_local_faction()
+  local f = cm:model():world():faction_by_key(fname)
+  local chars = f:character_list()
+  local arrived, left = {}, 0
+  local seen = {}
+  for i = 0, chars:num_items() - 1 do
+    local c = chars:item_at(i)
+    if c:character_type("champion") then
+      local cqi = c:command_queue_index()
+      local nd = sotr_node_at(c:logical_position_x(), c:logical_position_y())
+      local now = nd and nd.key or false
+      seen[cqi] = true
+      if SOTR_NODE_AT[cqi] == nil then
+        SOTR_NODE_AT[cqi] = now   -- first sight this session: no message
+      elseif SOTR_NODE_AT[cqi] ~= now then
+        if now then table.insert(arrived, nd) else left = left + 1 end
+        SOTR_NODE_AT[cqi] = now
+      end
+    end
+  end
+  for cqi, _ in pairs(SOTR_NODE_AT) do if not seen[cqi] then SOTR_NODE_AT[cqi] = nil end end
+  if #arrived == 0 and left == 0 then return end
+  for _, nd in ipairs(arrived) do
+    sotr_goods_log("trade node reached: " .. nd.name)
+    pcall(function()
+      cm:show_message_event(fname, "message_event_text_text_sotr_node_title", "message_event_text_text_sotr_node_" .. nd.key,
+        "message_event_text_text_sotr_node_" .. nd.key .. "_secondary", true, 936)
+    end)
+  end
+  -- work the market out again now (prices held), and the trade income with it
+  local ok, err = pcall(sotr_goods_world, true)
+  if not ok then sotr_goods_log("recount after arrival failed: " .. tostring(err)); return end
+  local d = SOTR_GOODS and SOTR_GOODS[fname]
+  if d then
+    pcall(sotr_trade_turn, fname, d, true)
+    pcall(sotr_goods_apply_bundles, fname, d)
+  end
+  if SOTR_MARKET_OPEN then SOTR_MARKET_PENDING = "refresh"; pcall(function() cm:add_time_trigger("sotr_market_redraw", 0.05) end) end
+end
+
 function sotr_node_nearest(x, y)
   local best, bd = nil, nil
   for _, nd in ipairs(SOTR_NODES) do
@@ -3688,32 +3768,33 @@ function sotr_goods_world(hold_prices)
   -- buildings and towns), at the volume its trade tax allows; each realm buys
   -- what it lacks, at the volume its own tax (as a tariff) allows, from its
   -- partners, the lowest-taxed sellers first.
+  -- Merchants (0.7.0): read where every realm's merchants stand. One in a
+  -- partner's capital is a trade mission; one in the capital of a realm it does
+  -- not trade with opens a caravan contract through a partner both trade with.
+  -- 0.7.11: read before the realms' spare goods, so goods bought at trade
+  -- nodes count towards them and can be sold on to partners.
+  table.sort(names)
+  local okm, missions, visits = pcall(sotr_merchants_scan, factions, partners, names)
+  if not okm then sotr_goods_log("merchants failed: " .. tostring(missions)); missions, visits = {}, {} end
+  local okn, node_err = pcall(sotr_node_trade, factions, visits or {}, supply)
+  if not okn then sotr_goods_log("frontier trade failed: " .. tostring(node_err)) end
   local spare = {}
   for n, d in pairs(factions) do
     d.need = {}
     local vol = SOTR_TRADE_VOLUME[sotr_trade_level(n)] or 1
     spare[n] = {}
     for good, _ in pairs(SOTR_GOODS_BASE) do
-      local left = (d.prod[good] or 0) - (d.use[good] or 0) - (d.staples[good] or 0)
+      local left = (d.prod[good] or 0) + ((d.node_imp or {})[good] or 0) - (d.use[good] or 0) - (d.staples[good] or 0)
       d.need[good] = left
       if left > 0 then spare[n][good] = left * vol end
     end
   end
-  table.sort(names)
-  -- Merchants (0.7.0): read where every realm's merchants stand. One in a
-  -- partner's capital is a trade mission; one in the capital of a realm it does
-  -- not trade with opens a caravan contract through a partner both trade with.
-  local okm, missions, visits = pcall(sotr_merchants_scan, factions, partners, names)
-  if not okm then sotr_goods_log("merchants failed: " .. tostring(missions)); missions, visits = {}, {} end
-  local okn, node_err = pcall(sotr_node_trade, factions, visits or {}, supply)
-  if not okn then sotr_goods_log("frontier trade failed: " .. tostring(node_err)) end
   local remaining = {}
   for _, n in ipairs(names) do
     local d = factions[n]
     local vol = SOTR_TRADE_VOLUME[sotr_trade_level(n)] or 1
     remaining[n] = {}
     for good, left in pairs(d.need) do
-      left = left + (d.imp[good] or 0)
       if left < 0 then remaining[n][good] = -left * vol end
     end
   end
@@ -3822,7 +3903,9 @@ SOTR_GOODS_APPLIED_B = {} -- faction -> bundle -> on, for shortages and coinage 
 -- A good's state for a realm (0.4.21), against its own need (buildings and
 -- towns) after imports: 2 great surplus, 1 surplus, 0 sufficient, -1 deficit.
 function sotr_goods_stock(d, good)
-  return ((d.need and d.need[good]) or (d.bal and d.bal[good]) or 0) + ((d.imp or {})[good] or 0)
+  local imp = ((d.imp or {})[good] or 0)
+  if d.need and d.need[good] then imp = imp - ((d.node_imp or {})[good] or 0) end   -- 0.7.11: already in need
+  return ((d.need and d.need[good]) or (d.bal and d.bal[good]) or 0) + imp
 end
 
 function sotr_goods_level(d, good)
@@ -4549,6 +4632,10 @@ function SotR_Goods_Turn(faction)
   local okw, town_stock, town_growth = pcall(sotr_town_wealth_turn, faction, d)
   if not okw then sotr_goods_log("town wealth failed for " .. faction_name .. ": " .. tostring(town_stock)) end
   d.town = okw and {stock = town_stock, growth = town_growth, paid = d.town_paid or 0, share = d.town_share or 0} or nil
+  if okw and d.trade and d.trade == SOTR_TRADE_LAST then
+    SOTR_TRADE_LAST.townpaid = d.town_paid or 0
+    pcall(sotr_trade_mod_apply, faction_name)
+  end
   if not okg then sotr_goods_log("growth failed for " .. faction_name .. ": " .. tostring(growth_total)) end
   if not oks then sotr_goods_log("slaves failed for " .. faction_name .. ": " .. tostring(slaves_info)) end
   if not okt then sotr_goods_log("trade failed for " .. faction_name .. ": " .. tostring(trade_err)) end
