@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.7.10 — 16 December 2026
+
+- The merchant's sixth action, Acquire Business, as in Medieval II: against a rival agent, buys out his business and removes him from the game; meant for rival merchants holding a trade node or a trade mission. Unlocked by Trader (and Man of Means, for merchants recruited earlier). The game cannot limit an agent action to one kind of agent, so it works on any agent.
+- A new trade node at sea: the Atlantic gold coast, off the coast south of Marrakesh (gold 20).
+- Trade-node markers: the game offers a few kinds of marker and no custom icons (no anchor). For one test, the nodes cycle through the kinds the game may accept (move_to, select, look_at, objective, pointer); the goods log lists which node shows which, so the best can be kept for all.
+
 ## 0.7.9 — 16 December 2026
 
 - Fix: town wealth and the merchants' share of trade were never taxed. Both were set on each region as a flat amount of wealth through an effect bundle, which the game shows in the province's effect list but does not count: a region's wealth breakdown sums its buildings only (Baghdad: the five building types add up exactly to its 5,286). Both are now taxed at the land tax and paid to the treasury directly (lowest 15%, low 25%, normal 35%, high 45%, highest 55%); the market panel shows what each pays. The merchants' share is taxed net of what the regions pay for imports, so a realm that imports more than it exports pays the difference. The old bundles are removed.

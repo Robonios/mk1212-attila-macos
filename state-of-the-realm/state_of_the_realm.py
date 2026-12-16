@@ -17,7 +17,7 @@ import struct
 from dataclasses import dataclass
 
 SOTR_NAME = "State of the Realm"
-SOTR_VERSION = "0.7.9"
+SOTR_VERSION = "0.7.10"
 
 
 class PatchError(RuntimeError):
@@ -3373,6 +3373,8 @@ SOTR_NODES = {
    x = 305, y = 160, anchors = {"att_reg_phazania_garama", "att_reg_phazania_cydamus"}, goods = {res_sotr_gold = 30}},
   {key = "taghaza_salt", name = "Saharan salt", where = "the desert south of Marrakesh",
    x = 45, y = 200, anchors = {"att_reg_mauretania_tamousiga"}, goods = {res_att_salt = 30}},
+  {key = "atlantic_gold", name = "Atlantic gold coast", where = "the Atlantic off the coast south of Marrakesh",
+   x = 6, y = 205, anchors = {"att_reg_mauretania_tamousiga"}, goods = {res_sotr_gold = 20}},
   {key = "fezzan_slaves", name = "Fezzan slave road", where = "the desert south-east of Germa",
    x = 350, y = 160, anchors = {"att_reg_phazania_garama"}, goods = {res_att_slaves = 30}},
   {key = "nubia_gold", name = "Nubian gold", where = "the Nile beyond Dongola",
@@ -3442,17 +3444,31 @@ function sotr_node_markers()
     sotr_goods_log("trade nodes: no display positions from the towns; markers placed at logical positions")
   end
   local made, how = 0, "none"
+  -- 0.7.10: the engine has a few kinds of marker and no custom icons; until one
+  -- is chosen, the nodes cycle through the kinds so each can be seen in play.
+  local kinds = SOTR_NODE_MARKER_KINDS or {"move_to_vfx", "select_vfx", "look_at_vfx", "objective_vfx", "pointer"}
   local tries = {
-    {"cm:add_marker", function(k, x, y) cm:add_marker(k, "move_to_vfx", x, y, 1) end},
-    {"game_interface:add_marker", function(k, x, y) scripting.game_interface:add_marker(k, "move_to_vfx", x, y, 1) end},
+    {"cm:add_marker", function(k, t, x, y) cm:add_marker(k, t, x, y, 1) end},
+    {"game_interface:add_marker", function(k, t, x, y) scripting.game_interface:add_marker(k, t, x, y, 1) end},
   }
+  local used = {}
   for _, t in ipairs(tries) do
     local ok_all = true
-    for _, nd in ipairs(SOTR_NODES) do
-      local ok, err = pcall(t[2], "sotr_node_" .. nd.key, ax * nd.x + bx, ay * nd.y + by)
-      if ok then made = made + 1 else ok_all = false; sotr_goods_log("trade node marker via " .. t[1] .. " failed: " .. tostring(err)); break end
+    for i, nd in ipairs(SOTR_NODES) do
+      local kind = kinds[(i - 1) % #kinds + 1]
+      local ok, err = pcall(t[2], "sotr_node_" .. nd.key, kind, ax * nd.x + bx, ay * nd.y + by)
+      if not ok and kind ~= "move_to_vfx" then
+        kind = "move_to_vfx"
+        ok, err = pcall(t[2], "sotr_node_" .. nd.key, kind, ax * nd.x + bx, ay * nd.y + by)
+      end
+      if ok then made = made + 1; table.insert(used, nd.name .. "=" .. kind)
+      else ok_all = false; sotr_goods_log("trade node marker via " .. t[1] .. " failed: " .. tostring(err)); break end
     end
     if ok_all then how = t[1]; break end
+  end
+  if not SOTR_NODE_KINDS_LOGGED then
+    SOTR_NODE_KINDS_LOGGED = true
+    sotr_goods_log("trade node markers: " .. table.concat(used, ", "))
   end
   sotr_goods_log(string.format("trade nodes: %d marked on the map (%s)", made, how))
 end
@@ -5365,6 +5381,7 @@ MERCHANT_SKILLS = {
         [("sotr_effect_enable_merchant_supply_trade", _A + "passive", 1, 1),
          ("sotr_effect_enable_merchant_organise_markets", _A + "assist_province", 1, 1),
          ("sotr_effect_enable_merchant_trade_mission", _A + "hinder_province", 1, 1),
+         ("sotr_effect_enable_merchant_acquire_business", _A + "hinder_agent", 1, 1),
          ("att_effect_agent_attribute_zeal_mod", "character_to_character_own", 0, 1)]),
     "sotr_skill_merchant_caravaneer": ("cha_skill_rider.png", "Caravaneer", "The road is long, and the camels know it better than you.",
         [("att_effect_agent_movement_range_mod", "character_to_character_own", 10, 20)]),
@@ -5372,6 +5389,7 @@ MERCHANT_SKILLS = {
         [("sotr_effect_enable_merchant_supply_trade", _A + "passive", 1, 1),
          ("sotr_effect_enable_merchant_organise_markets", _A + "assist_province", 1, 1),
          ("sotr_effect_enable_merchant_trade_mission", _A + "hinder_province", 1, 1),
+         ("sotr_effect_enable_merchant_acquire_business", _A + "hinder_agent", 1, 1),
          ("att_effect_agent_attribute_zeal_mod", "character_to_character_own", 1, 2)]),
     "sotr_skill_merchant_guild_ties": ("cha_skill_bureaucrat.png", "Guild Ties", "Every guild master owes someone a favour.",
         [("att_effect_building_construction_cost_mod_civic", "character_to_province_own", -5, -10)]),
@@ -5420,6 +5438,7 @@ MERCHANT_LINKS = [
 ]
 # Which merchant action each new effect unlocks or sharpens: effect -> (bonus value, action)
 MERCHANT_UNLOCKS = {
+    "sotr_effect_enable_merchant_acquire_business": ("active", "sotr_merchant_acquire_business", "Enables: [[col:yellow]]Acquire Business[[/col]]"),
     "sotr_effect_enable_merchant_supply_trade": ("active", "sotr_merchant_supply_trade", "Enables: [[col:yellow]]Supply Trade[[/col]]"),
     "sotr_effect_enable_merchant_organise_markets": ("active", "sotr_merchant_organise_markets", "Enables: [[col:yellow]]Organise Markets[[/col]]"),
     "sotr_effect_enable_merchant_trade_mission": ("active", "sotr_merchant_trade_mission", "Enables: [[col:yellow]]Trade Mission[[/col]]"),
@@ -5459,6 +5478,14 @@ MERCHANT_ACTIONS = [
                       [("att_effect_economy_gdp_mod_commerce_all", "province_to_region_own", 4.0, "target")], [])},
      ("Trade Mission", "This merchant holds a trade mission in a foreign capital.",
       "A foreign merchant holds a trade mission in this province.", "wealth_positive.png")),
+    ("hinder_agent", "sotr_merchant_acquire_business", "Acquire Business",
+     "[[col:yellow]]Buys out a rival agent's business, as merchants did in Medieval II: the target leaves the game. Best used on rival merchants holding a trade node or a trade mission.[[/col]]",
+     {"success": ("sotr_merchant_acquire_business_success", "character", 1, [],
+                  [("target_agent_killed", 0.0, "", "", True)]),
+      "critical_success": ("sotr_merchant_acquire_business_critical_success", "character", 1, [],
+                           [("target_agent_killed", 0.0, "", "", True)])},
+     ("Business Acquired", "This merchant has bought out a rival's business.",
+      "This agent's business has been bought out by a rival.", "wealth_positive.png")),
     ("hinder_army", "sotr_merchant_bribe_deserters", "Bribe Deserters",
      "[[col:yellow]]Pays soldiers in the target army to desert: one unit loses 40% of its men; on a critical success, the rest of the army loses some men too.[[/col]]",
      {"success": ("sotr_merchant_bribe_deserters_success", "force", 1, [],
@@ -5538,7 +5565,7 @@ def _merchants(t: _Tables):
         hinder = ability.startswith("hinder_")
         if hinder:
             kind = {"hinder_army": "hinder_army", "hinder_settlement": "hinder_province",
-                    "hinder_province": None}[ability]
+                    "hinder_province": None, "hinder_agent": "hinder_character"}[ability]
         if hinder and kind:
             slots = list(_hinder(kind))
         else:

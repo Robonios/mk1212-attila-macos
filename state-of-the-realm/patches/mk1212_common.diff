@@ -1,6 +1,6 @@
 --- a/campaigns/main_attila/common/mk1212_common.lua
 +++ b/campaigns/main_attila/common/mk1212_common.lua
-@@ -40,7 +40,8883 @@
+@@ -40,7 +40,8899 @@
  	end
  end
  
@@ -6376,6 +6376,8 @@
 +   x = 305, y = 160, anchors = {"att_reg_phazania_garama", "att_reg_phazania_cydamus"}, goods = {res_sotr_gold = 30}},
 +  {key = "taghaza_salt", name = "Saharan salt", where = "the desert south of Marrakesh",
 +   x = 45, y = 200, anchors = {"att_reg_mauretania_tamousiga"}, goods = {res_att_salt = 30}},
++  {key = "atlantic_gold", name = "Atlantic gold coast", where = "the Atlantic off the coast south of Marrakesh",
++   x = 6, y = 205, anchors = {"att_reg_mauretania_tamousiga"}, goods = {res_sotr_gold = 20}},
 +  {key = "fezzan_slaves", name = "Fezzan slave road", where = "the desert south-east of Germa",
 +   x = 350, y = 160, anchors = {"att_reg_phazania_garama"}, goods = {res_att_slaves = 30}},
 +  {key = "nubia_gold", name = "Nubian gold", where = "the Nile beyond Dongola",
@@ -6445,17 +6447,31 @@
 +    sotr_goods_log("trade nodes: no display positions from the towns; markers placed at logical positions")
 +  end
 +  local made, how = 0, "none"
++  -- 0.7.10: the engine has a few kinds of marker and no custom icons; until one
++  -- is chosen, the nodes cycle through the kinds so each can be seen in play.
++  local kinds = SOTR_NODE_MARKER_KINDS or {"move_to_vfx", "select_vfx", "look_at_vfx", "objective_vfx", "pointer"}
 +  local tries = {
-+    {"cm:add_marker", function(k, x, y) cm:add_marker(k, "move_to_vfx", x, y, 1) end},
-+    {"game_interface:add_marker", function(k, x, y) scripting.game_interface:add_marker(k, "move_to_vfx", x, y, 1) end},
++    {"cm:add_marker", function(k, t, x, y) cm:add_marker(k, t, x, y, 1) end},
++    {"game_interface:add_marker", function(k, t, x, y) scripting.game_interface:add_marker(k, t, x, y, 1) end},
 +  }
++  local used = {}
 +  for _, t in ipairs(tries) do
 +    local ok_all = true
-+    for _, nd in ipairs(SOTR_NODES) do
-+      local ok, err = pcall(t[2], "sotr_node_" .. nd.key, ax * nd.x + bx, ay * nd.y + by)
-+      if ok then made = made + 1 else ok_all = false; sotr_goods_log("trade node marker via " .. t[1] .. " failed: " .. tostring(err)); break end
++    for i, nd in ipairs(SOTR_NODES) do
++      local kind = kinds[(i - 1) % #kinds + 1]
++      local ok, err = pcall(t[2], "sotr_node_" .. nd.key, kind, ax * nd.x + bx, ay * nd.y + by)
++      if not ok and kind ~= "move_to_vfx" then
++        kind = "move_to_vfx"
++        ok, err = pcall(t[2], "sotr_node_" .. nd.key, kind, ax * nd.x + bx, ay * nd.y + by)
++      end
++      if ok then made = made + 1; table.insert(used, nd.name .. "=" .. kind)
++      else ok_all = false; sotr_goods_log("trade node marker via " .. t[1] .. " failed: " .. tostring(err)); break end
 +    end
 +    if ok_all then how = t[1]; break end
++  end
++  if not SOTR_NODE_KINDS_LOGGED then
++    SOTR_NODE_KINDS_LOGGED = true
++    sotr_goods_log("trade node markers: " .. table.concat(used, ", "))
 +  end
 +  sotr_goods_log(string.format("trade nodes: %d marked on the map (%s)", made, how))
 +end
@@ -8885,7 +8901,7 @@
  	cm:add_listener(
  		"FactionTurnStart_Global",
  		"FactionTurnStart",
-@@ -142,7 +9018,7 @@
+@@ -142,7 +9034,7 @@
  end
  
  function FactionTurnStart_Global(context)
