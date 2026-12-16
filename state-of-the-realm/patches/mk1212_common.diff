@@ -1,6 +1,6 @@
 --- a/campaigns/main_attila/common/mk1212_common.lua
 +++ b/campaigns/main_attila/common/mk1212_common.lua
-@@ -40,7 +40,8814 @@
+@@ -40,7 +40,8883 @@
  	end
  end
  
@@ -6373,19 +6373,19 @@
 +  -- the game's logical map positions (y grows northward); anchors are nearby
 +  -- towns, used to place the map markers.
 +  {key = "sudan_gold", name = "Gold of the Sudan", where = "the Sahara south of Ghadames and Germa",
-+   x = 300, y = 140, anchors = {"att_reg_phazania_garama", "att_reg_phazania_cydamus"}, goods = {res_sotr_gold = 30}},
++   x = 305, y = 160, anchors = {"att_reg_phazania_garama", "att_reg_phazania_cydamus"}, goods = {res_sotr_gold = 30}},
 +  {key = "taghaza_salt", name = "Saharan salt", where = "the desert south of Marrakesh",
-+   x = 40, y = 180, anchors = {"att_reg_mauretania_tamousiga"}, goods = {res_att_salt = 30}},
++   x = 45, y = 200, anchors = {"att_reg_mauretania_tamousiga"}, goods = {res_att_salt = 30}},
 +  {key = "fezzan_slaves", name = "Fezzan slave road", where = "the desert south-east of Germa",
-+   x = 370, y = 140, anchors = {"att_reg_phazania_garama"}, goods = {res_att_slaves = 30}},
++   x = 350, y = 160, anchors = {"att_reg_phazania_garama"}, goods = {res_att_slaves = 30}},
 +  {key = "nubia_gold", name = "Nubian gold", where = "the Nile beyond Dongola",
 +   x = 560, y = 90, anchors = {"att_reg_aethiopia_pachoras"}, goods = {res_sotr_gold = 20}},
-+  {key = "abyssinia_ivory", name = "Ivory of Abyssinia", where = "the southern edge beyond Lalibela",
-+   x = 630, y = 10, anchors = {"att_reg_aethiopia_aksum"}, goods = {res_sotr_ivory = 25}},
-+  {key = "zanj_ivory", name = "Zanj coast ivory", where = "the sea off the Horn of Africa",
-+   x = 765, y = 15, anchors = {"att_reg_arabia_felix_eudaemon"}, goods = {res_sotr_ivory = 25}},
-+  {key = "zanj_slaves", name = "Zanj slaves", where = "the sea south of the Horn of Africa",
-+   x = 735, y = 5, anchors = {"att_reg_arabia_felix_eudaemon"}, goods = {res_att_slaves = 25}},
++  {key = "abyssinia_ivory", name = "Ivory of the Blue Nile", where = "the Nile at the southern edge of the map",
++   x = 610, y = 35, anchors = {"att_reg_aethiopia_aksum"}, goods = {res_sotr_ivory = 25}},
++  {key = "zanj_ivory", name = "Zanj coast ivory", where = "the sea beyond the tip of the Horn of Africa",
++   x = 825, y = 32, anchors = {"att_reg_arabia_felix_eudaemon"}, goods = {res_sotr_ivory = 25}},
++  {key = "zanj_slaves", name = "Zanj slaves", where = "the Gulf of Aden off the Horn of Africa",
++   x = 760, y = 38, anchors = {"att_reg_arabia_felix_eudaemon"}, goods = {res_att_slaves = 25}},
 +  {key = "socotra_incense", name = "Socotra incense", where = "the sea east of Aden",
 +   x = 800, y = 55, anchors = {"att_reg_arabia_felix_eudaemon"}, goods = {res_sotr_incense = 25}},
 +  {key = "malabar_spices", name = "Malabar pepper", where = "the Arabian Sea at the eastern edge",
@@ -6396,19 +6396,30 @@
 +   x = 926, y = 338, anchors = {"att_reg_khwarasan_merv", "att_reg_khwarasan_harey"}, goods = {res_rom_textiles = 30}},
 +  {key = "steppe_horses", name = "Steppe horses", where = "the eastern steppe beyond the Volga",
 +   x = 898, y = 475, anchors = {"att_reg_scythia_ra"}, goods = {res_sotr_horses = 25}},
-+  {key = "fur_road", name = "Fur road", where = "the north-eastern forests beyond Bilyar",
-+   x = 830, y = 640, anchors = {"att_reg_scythia_bolghar"}, goods = {res_rom_leather = 30}},
-+  {key = "volga_wax", name = "Volga wax and honey", where = "the forests west of Bilyar",
-+   x = 790, y = 600, anchors = {"att_reg_scythia_bolghar"}, goods = {res_att_gems = 20}},
++  {key = "fur_road", name = "Fur road", where = "the foot of the Urals east of Bilyar",
++   x = 860, y = 625, anchors = {"att_reg_scythia_bolghar"}, goods = {res_rom_leather = 30}},
++  {key = "volga_wax", name = "Volga wax and honey", where = "the foot of the Urals south-east of Bilyar",
++   x = 855, y = 590, anchors = {"att_reg_scythia_bolghar"}, goods = {res_att_gems = 20}},
 +}
 +SOTR_NODE_REACH, SOTR_NODE_DISCOUNT = 20, 0.5
 +SOTR_NODE_BY_KEY = {}
 +for _, nd in ipairs(SOTR_NODES) do SOTR_NODE_BY_KEY[nd.key] = nd end
 +
 +-- Marks the nodes on the map (not kept in a save, so done each session).
++-- 0.7.9: the markers show only while one of the player's merchants is
++-- selected, so the map's edges are not lined with arrows the rest of the time.
++function sotr_node_markers_hide()
++  if not SOTR_NODE_SHOWN then return end
++  SOTR_NODE_SHOWN = false
++  for _, nd in ipairs(SOTR_NODES) do
++    pcall(function() cm:remove_marker("sotr_node_" .. nd.key) end)
++    pcall(function() scripting.game_interface:remove_marker("sotr_node_" .. nd.key) end)
++  end
++end
++
 +function sotr_node_markers()
-+  if SOTR_NODE_MARKED then return end
-+  SOTR_NODE_MARKED = true
++  if SOTR_NODE_SHOWN then return end
++  SOTR_NODE_SHOWN = true
 +  -- Markers take display coordinates, not the logical ones the script reads
 +  -- (0.7.6's markers sat about half as far again from the map's corner). Fit
 +  -- display = a * logical + b on each axis from the anchor towns.
@@ -6471,7 +6482,6 @@
 +    sotr_goods_log(string.format("trade node %s at %d,%d", nd.key, nd.x, nd.y))
 +  end
 +  SOTR_NODE_POS = pos
-+  pcall(sotr_node_markers)
 +  return pos
 +end
 +
@@ -6637,6 +6647,7 @@
 +  end
 +  local partners = {}
 +  for _, n in ipairs(names) do partners[n] = {} end
++  SOTR_KNOWN_PENDING = true
 +  for i = 1, #names do
 +    for k = i + 1, #names do
 +      local a, b = factions[names[i]].obj, factions[names[k]].obj
@@ -6644,6 +6655,20 @@
 +      if ok and yes then
 +        table.insert(partners[names[i]], names[k]); table.insert(partners[names[k]], names[i])
 +      end
++    end
++  end
++  -- 0.7.9: towns only want goods the realm knows: grain, salt and timber,
++  -- what it makes, and what a trading partner makes. A good that does not reach
++  -- the realm's economy is neither short nor in surplus.
++  for n, d in pairs(factions) do
++    local known = {res_mk_grain = true, res_att_salt = true, res_rom_timber = true}
++    for good, k in pairs(d.prod) do if k > 0 then known[good] = true end end
++    for _, p in ipairs(partners[n] or {}) do
++      for good, k in pairs(factions[p] and factions[p].prod or {}) do if k > 0 then known[good] = true end end
++    end
++    d.known = known
++    for good, _ in pairs(d.staples) do
++      if not known[good] then d.staples[good] = 0 end
 +    end
 +  end
 +  -- Trade (0.4.17): each realm offers what is left after its own need (its
@@ -7457,7 +7482,7 @@
 +    if SOTR_SUPPLY_CUTS and SOTR_SUPPLY_CUTS[rname] then growth = 0 end
 +    local stock = math.max(0, (SOTR_TOWN_WEALTH[rname] or 0) + growth)
 +    SOTR_TOWN_WEALTH[rname] = stock
-+    local want = sotr_town_step(stock)
++    local want = 0   -- 0.7.9: town wealth is taxed into the treasury instead
 +    local have = SOTR_TOWN_WEALTH_ON[rname] or 0
 +    if call and want ~= have then
 +      if have ~= 0 then pcall(call.remove, call.obj, "sotr_bundle_town_wealth_" .. have, rname) end
@@ -7467,6 +7492,10 @@
 +    stock_total = stock_total + stock
 +    growth_total = growth_total + growth
 +  end
++  local share = sotr_land_share(fname)
++  local paid = math.floor(stock_total * share)
++  if SOTR_TRADE_LIVE ~= false then pcall(function() cm:treasury_mod(fname, paid) end) end
++  if d then d.town_paid, d.town_share = paid, share end
 +  return math.floor(stock_total), growth_total
 +end
 +
@@ -7506,7 +7535,7 @@
 +  local okg, growth_total, growth_changed = pcall(sotr_growth_turn, faction)
 +  local okw, town_stock, town_growth = pcall(sotr_town_wealth_turn, faction, d)
 +  if not okw then sotr_goods_log("town wealth failed for " .. faction_name .. ": " .. tostring(town_stock)) end
-+  d.town = okw and {stock = town_stock, growth = town_growth} or nil
++  d.town = okw and {stock = town_stock, growth = town_growth, paid = d.town_paid or 0, share = d.town_share or 0} or nil
 +  if not okg then sotr_goods_log("growth failed for " .. faction_name .. ": " .. tostring(growth_total)) end
 +  if not oks then sotr_goods_log("slaves failed for " .. faction_name .. ": " .. tostring(slaves_info)) end
 +  if not okt then sotr_goods_log("trade failed for " .. faction_name .. ": " .. tostring(trade_err)) end
@@ -7531,7 +7560,8 @@
 +        tostring(slaves_info.units_open), tostring(slaves_info.units_closed)))
 +    end
 +    if okw then
-+      sotr_goods_log(string.format("town wealth: %d in the realm's towns, counted as wealth; %+d this turn", town_stock, town_growth))
++      sotr_goods_log(string.format("town wealth: %d in the realm's towns, %+d this turn; land tax %d%% pays %d to the treasury",
++        town_stock, town_growth, math.floor((d.town_share or 0) * 100 + 0.5), d.town_paid or 0))
 +    end
 +    if okg and growth_total then
 +      sotr_goods_log(string.format("growth from population: %d points across the realm (%d regions changed); %.1f people per point",
@@ -7746,6 +7776,18 @@
 +
 +-- The merchants' share goes to the regions that made the goods; the import bill
 +-- is shared by the regions by how much their towns need.
++-- 0.7.9: the game does not count a flat amount of wealth set on a region by an
++-- effect bundle (a region's wealth breakdown sums its buildings only), so the
++-- merchants' share and town wealth were never taxed. Both now reach the
++-- treasury directly, at the share the land tax takes, and the old bundles are
++-- removed. Share by land tax level (lowest to highest).
++SOTR_LAND_TAX_SHARE = {0.15, 0.25, 0.35, 0.45, 0.55}
++function sotr_land_share(faction_name)
++  local level = 3
++  pcall(function() level = sotr_land_tax_level(cm:model():world():faction_by_key(faction_name)) end)
++  return SOTR_LAND_TAX_SHARE[level] or 0.35, level
++end
++
 +local function sotr_trade_wealth(faction_name, d, rate, scale)
 +  local per_region, total_need = {}, 0
 +  for r, need in pairs(d.rneed or {}) do total_need = total_need + need; per_region[r] = 0 end
@@ -7769,9 +7811,12 @@
 +  local call = sotr_region_call()
 +  if call then
 +    local count = 0
++    local net = 0
++    for _, amount in pairs(per_region) do net = net + amount end
++    d.merchant_net = net
 +    for r, amount in pairs(per_region) do
-+      local new = math.floor(amount / 25 + 0.5) * 25
-+      if new ~= SOTR_REGION_WEALTH[r] then
++      local new = 0   -- 0.7.9: no longer set on the region (see SOTR_LAND_TAX_SHARE)
++      if (SOTR_REGION_WEALTH[r] or 0) ~= 0 and new ~= SOTR_REGION_WEALTH[r] then
 +        sotr_set_wealth("r", r, SOTR_REGION_WEALTH[r], new,
 +          function(key, target) call.apply(call.obj, key, target, 0) end,
 +          function(key, target) call.remove(call.obj, key, target) end)
@@ -7783,7 +7828,8 @@
 +  else
 +    local total, regions = 0, 0
 +    for _, amount in pairs(per_region) do total = total + amount; regions = regions + 1 end
-+    local each = regions > 0 and math.floor(total / regions / 25 + 0.5) * 25 or 0
++    d.merchant_net = total
++    local each = 0   -- 0.7.9: see SOTR_LAND_TAX_SHARE
 +    if each ~= SOTR_FACTION_WEALTH[faction_name] then
 +      sotr_set_wealth("f", faction_name, SOTR_FACTION_WEALTH[faction_name], each,
 +        function(key, target) cm:apply_effect_bundle(key, target, 0) end,
@@ -7861,6 +7907,11 @@
 +  end
 +  local okw, note = pcall(sotr_trade_wealth, faction_name, d, rate, scale)
 +  t.wealth_note = okw and note or ("failed: " .. tostring(note))
++  local share = sotr_land_share(faction_name)
++  t.net = math.floor(d.merchant_net or 0)
++  t.landtax = math.floor((d.merchant_net or 0) * share)
++  t.share = share
++  pcall(function() cm:treasury_mod(faction_name, t.landtax) end)
 +  return t
 +end
 +
@@ -8348,6 +8399,11 @@
 +      "The crown's share goes to the treasury. The merchants' share stays in the economy as wealth from trade goods in the regions that made the goods; the land tax collects part of it.")
 +    line(string.format("Imports bought:  %d     Tariffs:  %d", t.bill, t.tariff),
 +      "The regions pay for what the realm imports, out of their wealth; the crown collects the tariff.")
++    if t.landtax then
++      line(string.format("Merchants' trade, net of imports:  %d;  land tax %d%%:  %+d", t.net or 0,
++        math.floor((t.share or 0) * 100 + 0.5), t.landtax),
++        "The merchants' share of exports, less what the realm's regions pay for imports, taxed at the land tax: the game does not count wealth set on a region by the script, so the tax is paid to the treasury directly.")
++    end
 +    line(string.format("Trade income to the treasury:  %d", t.crown + t.tariff),
 +      string.format("Replaces the engine's own trade income (%d this turn), which is taken back.", t.engine))
 +  else
@@ -8366,8 +8422,11 @@
 +  end
 +  if d.town then
 +    head(string.format("Town wealth: %d", d.town.stock))
-+    line(string.format("%+d this turn across the realm's towns", d.town.growth),
-+      "Each town keeps a stock of wealth, counted as its region's wealth each turn and taxed like any other. It grows by what the town's buildings add (shown on each building as \"Town wealth: +N a turn\") and with the land tax (the finance screen's tax level): lowest +1, low -2, normal -4, high -8, highest -16 a town. Towns under siege, raided or blockaded do not grow. Occupying a town takes 10%, sacking half, razing all. Towns buy goods with it: a town with 250 town wealth buys its full share of staples (a quarter even with none), 500 its everyday goods, 1000 its fine goods, 2000 its luxuries; less wealth, proportionally less.")
++    line(string.format("%+d this turn; land tax %d%% pays %d to the treasury", d.town.growth,
++      math.floor((d.town.share or 0) * 100 + 0.5), d.town.paid or 0),
++      "Town wealth is taxed each turn at the land tax (lowest 15%, low 25%, normal 35%, high 45%, highest 55%) and paid to the treasury directly; the game does not count wealth set on a region by the script, so it does not appear in the region's wealth breakdown.")
++    line("It grows with the towns' buildings; high land tax shrinks it",
++      "Each town keeps a stock of wealth, taxed each turn at the land tax and paid to the treasury. It grows by what the town's buildings add (shown on each building as \"Town wealth: +N a turn\") and with the land tax (the finance screen's tax level): lowest +1, low -2, normal -4, high -8, highest -16 a town. Towns under siege, raided or blockaded do not grow. Occupying a town takes 10%, sacking half, razing all. Towns buy goods with it: a town with 250 town wealth buys its full share of staples (a quarter even with none), 500 its everyday goods, 1000 its fine goods, 2000 its luxuries; less wealth, proportionally less.")
 +    sy = sy + 10
 +  end
 +  local sl = SOTR_SLAVES_LAST and SOTR_SLAVES_LAST[faction_name]
@@ -8654,6 +8713,7 @@
 +      pcall(sotr_market_close)
 +      pcall(function() cm:add_time_trigger("sotr_hide_bundles", 0.1) end)
 +    end},
++    {"SettlementSelected", function(context) pcall(sotr_node_markers_hide) end},
 +    {"PanelClosedCampaign", function(context)
 +      pcall(function() cm:add_time_trigger("sotr_hide_bundles", 0.1) end)
 +    end},
@@ -8662,6 +8722,15 @@
 +      if ok and human then pcall(function() cm:add_time_trigger("sotr_hide_bundles", 1.0) end) end
 +    end},
 +    {"CharacterSelected", function(context)
++      -- 0.7.9: trade nodes are marked while one of the player's merchants is selected
++      pcall(function()
++        local c = context:character()
++        if c:character_type("champion") and c:faction():name() == cm:get_local_faction() then
++          sotr_node_anchors(); sotr_node_markers()
++        else
++          sotr_node_markers_hide()
++        end
++      end)
 +      -- 0.7.8: where the selected character stands, for placing trade nodes
 +      pcall(function()
 +        local c = context:character()
@@ -8816,7 +8885,7 @@
  	cm:add_listener(
  		"FactionTurnStart_Global",
  		"FactionTurnStart",
-@@ -142,7 +8949,7 @@
+@@ -142,7 +9018,7 @@
  end
  
  function FactionTurnStart_Global(context)

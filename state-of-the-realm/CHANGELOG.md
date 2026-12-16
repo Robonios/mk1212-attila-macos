@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.7.9 — 16 December 2026
+
+- Fix: town wealth and the merchants' share of trade were never taxed. Both were set on each region as a flat amount of wealth through an effect bundle, which the game shows in the province's effect list but does not count: a region's wealth breakdown sums its buildings only (Baghdad: the five building types add up exactly to its 5,286). Both are now taxed at the land tax and paid to the treasury directly (lowest 15%, low 25%, normal 35%, high 45%, highest 55%); the market panel shows what each pays. The merchants' share is taxed net of what the regions pay for imports, so a realm that imports more than it exports pays the difference. The old bundles are removed.
+- Towns only want goods their realm knows, as discussed on 16 December: grain, salt and timber always; anything else only if the realm makes it or a trading partner does. A good that does not reach a realm's economy is neither short nor in surplus, so England is not short of rice nor a realm without olive groves or partners short of olive oil. Goods buildings need are unchanged.
+- Trade nodes moved after the test of 16 December: Saharan salt and the two Sahara nodes to the edge of the fog south of Marrakesh and Germa; the Abyssinian ivory node, which sat on a mountain, to the Nile at the southern edge (Ivory of the Blue Nile); the two Zanj nodes off the Horn of Africa's coast (beyond its tip, and in the Gulf of Aden); the Fur road and Volga wax nodes to the foot of the Urals east of Bilyar.
+- The trade-node markers show only while one of your merchants is selected, so the map's edges are not lined with arrows the rest of the time.
+
 ## 0.7.8 — 16 December 2026
 
 - Trade nodes as in Empire: one good each, more of them, at the edges of the map (first guesses, to be moved after testing). Within 20 map units a merchant buys the node's good each turn, shared with any other merchants there, at half the world price: Gold of the Sudan (gold 30) and Saharan salt (salt 30) in the Sahara; the Fezzan slave road (slaves 30); Nubian gold (gold 20) beyond Dongola; Ivory of Abyssinia (ivory 25) at the southern edge; Zanj coast ivory (25), Zanj slaves (25) and Socotra incense (25) at sea round the Horn of Africa; Malabar pepper (spices 30) and Gujarat cotton (cotton 25) at the eastern edge of the Arabian Sea; the Silk Road (silk 30) at the eastern edge beyond Merv; Steppe horses (25) beyond the Volga; the Fur road (furs 30) and Volga wax and honey (wax 20) beyond Bilyar.
