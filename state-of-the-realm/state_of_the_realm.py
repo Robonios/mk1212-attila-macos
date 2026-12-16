@@ -17,7 +17,7 @@ import struct
 from dataclasses import dataclass
 
 SOTR_NAME = "State of the Realm"
-SOTR_VERSION = "0.8.0"
+SOTR_VERSION = "0.8.1"
 
 
 class PatchError(RuntimeError):
@@ -3150,6 +3150,15 @@ function sotr_est_create()
   pcall(function() UIComponent(panel:Find("policies_panel")):SetVisible(false) end)
   pcall(function() UIComponent(panel:Find("hre_policies")):SetVisible(false) end)
   pcall(function() UIComponent(panel:Find("dy_heading_text")):SetStateText("Province") end)
+  local function relabel(c, depth)
+    for i = 0, c:ChildCount() - 1 do
+      local child = UIComponent(c:Find(i))
+      local okt, text = pcall(function() return child:GetStateText() end)
+      if okt and text == "Details" then pcall(function() child:SetStateText("Estates") end) end
+      if depth > 0 and tostring(child:Id()) ~= "parchment" then relabel(child, depth - 1) end
+    end
+  end
+  pcall(relabel, panel, 4)
   local info_child = UIComponent(UIComponent(panel:Find("hre_info")):Find("tab_child"))
   local qx0, qy0 = parchment:Position()
   local px0 = panel:Position()
@@ -3198,6 +3207,49 @@ function sotr_est_tier_text(c, tier)
   return table.concat(lines, "\n")
 end
 
+-- 0.8.1: the province's slots as picture cards on the left page, as in the
+-- mockup; the selected slot's picture, details and choices on the right.
+-- The pictures are small interface layouts of our own showing MK1212's own
+-- building art (scripts cannot set an image; a layout carries one).
+SOTR_EST_CARD_W, SOTR_EST_CARD_H = 104, 73
+SOTR_EST_COLS, SOTR_EST_PITCH_X, SOTR_EST_PITCH_Y = 4, 118, 128
+SOTR_EST_ART_OK = true
+
+function sotr_est_art(parent, id, layout, x, y, tip)
+  if not SOTR_EST_ART_OK or not layout then return nil end
+  local ok, c = pcall(function()
+    parent:CreateComponent(id, "UI/new/" .. layout)
+    local c = UIComponent(parent:Find(id))
+    sotr_move(c, x, y)
+    pcall(function() c:SetStateText("") end)
+    if tip then pcall(function() c:SetTooltipText(tip) end) end
+    return c
+  end)
+  if not ok then
+    SOTR_EST_ART_OK = false
+    sotr_est_log("estate pictures off: " .. tostring(c))
+    return nil
+  end
+  return c
+end
+
+function sotr_est_label(parent, id, text, x, y, w, tip)
+  parent:CreateComponent(id, "UI/new/tx_votes")
+  local c = UIComponent(parent:Find(id))
+  sotr_move(c, x, y)
+  pcall(function() c:Resize(w, 22) end)
+  c:SetStateText(text)
+  if tip then pcall(function() c:SetTooltipText(tip) end) else pcall(function() c:SetInteractive(false) end) end
+  return c
+end
+
+function sotr_est_icon(key, tier, big)
+  local icons = SOTR_EST_ICONS and SOTR_EST_ICONS[key]
+  local icon = icons and icons[math.max(1, math.min(4, tier or 1))]
+  if not icon then return nil end
+  return (big and "sotr_estbig_" or "sotr_est_") .. icon
+end
+
 function sotr_est_draw()
   local panel, parchment = sotr_est_parts()
   local view = UIComponent(panel:Find("SotR_Est_View"))
@@ -3213,94 +3265,112 @@ function sotr_est_draw()
   local qw, qh = parchment:Bounds()
   local px, py = panel:Position()
   local title = sotr_region_title(rname)
-  pcall(function() UIComponent(panel:Find("tx_emperor")):SetStateText(title) end)
   local inc = SOTR_EST_INCOME[oname]
-  pcall(function() UIComponent(panel:Find("tx_pretender")):SetStateText(inc and ("Estates: " .. inc.paid .. " a turn") or "Estates") end)
-  local y = qy + 30
+  pcall(function() UIComponent(panel:Find("tx_emperor")):SetStateText("Estates") end)
+  pcall(function() UIComponent(panel:Find("tx_pretender")):SetStateText(title) end)
+  local top = qy + 30
   pcall(function()
     local t = UIComponent(parchment:Find("dy_faction_name"))
-    t:SetVisible(true); t:SetStateText("Estates of " .. title)
+    t:SetVisible(true)
     local bar = parchment:Find("hbar")
     if bar then
       bar = UIComponent(bar); bar:SetVisible(true)
       local _, by = bar:Position()
       local _, bh = bar:Bounds()
-      y = math.max(y, by + bh + 12)
+      top = math.max(top, by + bh + 12)
     end
   end)
-  -- left: the slots
-  local x0, w0 = qx + 40, math.floor(qw / 2) - 50
+  -- left page: the ten slots as cards
+  local lx = px + 70
+  local lw = qx - px - 110
   local layout = sotr_est_layout(rname)
   local slots = SOTR_EST[rname] or {}
+  local info = SOTR_EST_REGIONS[rname] or {c = 0}
+  local kind_text = (info.c or 0) >= 3 and "an island" or ((info.c or 0) > 0 and "on the coast" or "inland")
+  sotr_est_label(side, "SotR_Est_head", "Estates of " .. title, lx, top - 6, lw)
+  sotr_est_label(side, "SotR_Est_sub", string.format("Ten estates, %s%s", kind_text,
+    (inc and mine) and string.format("; the realm's estates pay %d a turn", inc.paid) or ""), lx, top + 18, lw)
+  local y0 = top + 56
+  local pitch_x = math.max(SOTR_EST_CARD_W + 8, math.min(SOTR_EST_PITCH_X, math.floor(lw / SOTR_EST_COLS)))
   for idx, kind in ipairs(layout) do
+    local col, row = (idx - 1) % SOTR_EST_COLS, math.floor((idx - 1) / SOTR_EST_COLS)
+    local x, y = lx + col * pitch_x, y0 + row * SOTR_EST_PITCH_Y
     local s = slots[idx]
     local c = s and SOTR_EST_CHAINS[s.c]
-    local text = SOTR_EST_SLOT_NAMES[kind] .. ": "
-    local tip = nil
-    if c and (s.t or 0) > 0 then
-      text = text .. c.tiers[s.t] .. " (" .. c.name .. " " .. SOTR_EST_ROMAN[s.t] .. ")"
-      tip = c.name .. " " .. SOTR_EST_ROMAN[s.t] .. "||" .. sotr_est_tier_text(c, s.t)
+    local tier = s and (s.t or 0) or 0
+    local name, status, tip
+    if c and tier > 0 then
+      name = c.name .. " " .. SOTR_EST_ROMAN[tier]
+      status = (s.b or 0) > 0 and string.format("to %s in %d turn%s", SOTR_EST_ROMAN[s.b], s.n, s.n == 1 and "" or "s")
+               or SOTR_EST_SLOT_NAMES[kind]
+      tip = c.name .. " " .. SOTR_EST_ROMAN[tier] .. ": " .. c.tiers[tier] .. "||" .. sotr_est_tier_text(c, tier)
     elseif c then
-      text = text .. "building " .. c.tiers[s.b]
+      name = c.name
+      status = string.format("building: %d turn%s", s.n, s.n == 1 and "" or "s")
+      tip = c.name .. " " .. SOTR_EST_ROMAN[s.b] .. "||Being built."
     else
-      text = text .. "empty"
+      name = "+ " .. SOTR_EST_SLOT_NAMES[kind]
+      status = "empty"
+      tip = SOTR_EST_SLOT_NAMES[kind] .. "||Empty. Click to choose what to build."
     end
-    if s and (s.b or 0) > 0 then text = text .. string.format(" - tier %s in %d turn%s", SOTR_EST_ROMAN[s.b], s.n, s.n == 1 and "" or "s") end
-    if SOTR_EST_SEL == idx then text = "> " .. text end
-    sotr_plain(view, "SotR_Est_S" .. idx, text, x0, y + (idx - 1) * 28, w0, tip or "Click to see what can be built here.")
+    sotr_est_art(side, "SotR_Est_F" .. idx, SOTR_EST_SEL == idx and "sotr_est_frame_sel" or "sotr_est_frame", x - 3, y - 3)
+    local picture = c and sotr_est_icon(s.c, tier > 0 and tier or s.b) or "sotr_est_empty"
+    sotr_est_art(side, "SotR_Est_P" .. idx, picture, x, y, tip)
+    sotr_est_label(side, "SotR_Est_S" .. idx, (SOTR_EST_SEL == idx and "> " or "") .. name, x - 2, y + SOTR_EST_CARD_H + 4,
+      pitch_x - 4, tip)
+    sotr_est_label(side, "SotR_Est_K" .. idx, status, x - 2, y + SOTR_EST_CARD_H + 24, pitch_x - 4, tip)
   end
-  sotr_plain(view, "SotR_Est_back", "< Back to the settlement", x0, y + SOTR_EST_TOTAL * 28 + 16, w0,
+  sotr_est_label(side, "SotR_Est_back", "< Back to the settlement", lx, y0 + 3 * SOTR_EST_PITCH_Y + 4, lw,
     "Close the province's estates and return to its settlement.")
-  -- right: the selected slot
-  local x1, w1 = qx + math.floor(qw / 2), math.floor(qw / 2) - 40
-  local yy = y
+  -- right page: the selected slot
+  local x1, w1 = qx + 40, qw - 80
+  local yy = top
   local function line(id, text, tip)
-    sotr_plain(view, id, text, x1, yy, w1, tip)
+    sotr_est_label(view, id, text, x1, yy, w1, tip)
     yy = yy + 26
   end
   if not SOTR_EST_SEL or not layout[SOTR_EST_SEL] then
-    line("SotR_Est_hint", "Pick a slot on the left.")
+    line("SotR_Est_hint", "Pick an estate on the left to see it, build or upgrade.")
     if not mine then line("SotR_Est_owner", "Held by " .. sotr_faction_title(oname) .. ".") end
-  else
-    local idx = SOTR_EST_SEL
-    local kind = layout[idx]
-    local s = slots[idx]
-    local c = s and SOTR_EST_CHAINS[s.c]
-    line("SotR_Est_kind", SOTR_EST_SLOT_NAMES[kind] .. " slot")
-    local money = sotr_est_treasury(me)
-    if c and (s.t or 0) > 0 then
-      line("SotR_Est_now", c.name .. ": " .. c.tiers[s.t] .. " (" .. SOTR_EST_ROMAN[s.t] .. ")", c.text)
-      for part in string.gmatch(sotr_est_tier_text(c, s.t), "[^\n]+") do line("SotR_Est_fx" .. yy, part) end
-    end
-    if mine then
-      if s and (s.b or 0) > 0 then
-        line("SotR_Est_C", string.format("Cancel building %s (refund %d)", c.tiers[s.b], s.p or 0), "Stop building and get the money back.")
-      elseif c and (s.t or 0) > 0 then
-        if s.t < SOTR_EST_TIERS and sotr_est_allowed(s.c, rname, owner, kind) then
-          local t = s.t + 1
-          line("SotR_Est_U", string.format("Upgrade to %s (%s): %d, %d turn%s%s", c.tiers[t], SOTR_EST_ROMAN[t], c.cost[t],
-            c.turns[t], c.turns[t] == 1 and "" or "s", money < c.cost[t] and " - not enough money" or ""),
-            c.name .. " " .. SOTR_EST_ROMAN[t] .. "||" .. sotr_est_tier_text(c, t))
-        end
-        line("SotR_Est_X", "Demolish " .. c.tiers[s.t], "Clear the slot for another estate. Nothing is refunded.")
-      else
-        yy = yy + 6
-        line("SotR_Est_opts", "Build:")
-        for _, key in ipairs(sotr_est_options(rname, owner, kind)) do
-          local o = SOTR_EST_CHAINS[key]
-          line("SotR_Est_O_" .. key, string.format("%s: %d, %d turn%s%s", o.name, o.cost[1], o.turns[1],
-            o.turns[1] == 1 and "" or "s", money < o.cost[1] and " - not enough money" or ""),
-            o.name .. " I: " .. o.tiers[1] .. "||" .. o.text .. "\n" .. sotr_est_tier_text(o, 1)
-            .. "\nAt tier IV (" .. o.tiers[4] .. "): " .. sotr_est_tier_text(o, 4))
-        end
-      end
-    else
-      line("SotR_Est_owner", "Held by " .. sotr_faction_title(oname) .. ".")
-    end
+    return
   end
-  if inc and mine then
-    sotr_plain(side, "SotR_Est_income", string.format("Estates of the realm: %d wealth; the land tax pays %d a turn.", inc.wealth, inc.paid),
-      px + 60, qy + 60, qx - px - 100)
+  local idx = SOTR_EST_SEL
+  local kind = layout[idx]
+  local s = slots[idx]
+  local c = s and SOTR_EST_CHAINS[s.c]
+  local tier = s and (s.t or 0) or 0
+  local money = sotr_est_treasury(me)
+  if c then
+    local big = sotr_est_art(view, "SotR_Est_big", sotr_est_icon(s.c, tier > 0 and tier or s.b, true), x1, yy)
+    if big then yy = yy + 150 end
+  end
+  line("SotR_Est_kind", SOTR_EST_SLOT_NAMES[kind] .. " slot")
+  if c and tier > 0 then
+    line("SotR_Est_now", c.name .. " " .. SOTR_EST_ROMAN[tier] .. ": " .. c.tiers[tier], c.text)
+    for part in string.gmatch(sotr_est_tier_text(c, tier), "[^\n]+") do line("SotR_Est_fx" .. yy, part) end
+  end
+  yy = yy + 8
+  if not mine then
+    line("SotR_Est_owner", "Held by " .. sotr_faction_title(oname) .. ".")
+  elseif s and (s.b or 0) > 0 then
+    line("SotR_Est_C", string.format("Cancel building %s (refund %d)", c.tiers[s.b], s.p or 0), "Stop building and get the money back.")
+  elseif c and tier > 0 then
+    if tier < SOTR_EST_TIERS and sotr_est_allowed(s.c, rname, owner, kind) then
+      local t = tier + 1
+      line("SotR_Est_U", string.format("Upgrade to %s %s: %d, %d turn%s%s", c.name, SOTR_EST_ROMAN[t], c.cost[t],
+        c.turns[t], c.turns[t] == 1 and "" or "s", money < c.cost[t] and " (not enough money)" or ""),
+        c.name .. " " .. SOTR_EST_ROMAN[t] .. ": " .. c.tiers[t] .. "||" .. sotr_est_tier_text(c, t))
+    end
+    line("SotR_Est_X", "Demolish " .. c.name, "Clear the slot for another estate. Nothing is refunded.")
+  else
+    line("SotR_Est_opts", "Build:")
+    for _, key in ipairs(sotr_est_options(rname, owner, kind)) do
+      local o = SOTR_EST_CHAINS[key]
+      line("SotR_Est_O_" .. key, string.format("%s: %d, %d turn%s%s", o.name, o.cost[1], o.turns[1],
+        o.turns[1] == 1 and "" or "s", money < o.cost[1] and " (not enough money)" or ""),
+        o.name .. " I: " .. o.tiers[1] .. "||" .. o.text .. "\n" .. sotr_est_tier_text(o, 1)
+        .. "\n\nAt tier IV (" .. o.tiers[4] .. "): " .. sotr_est_tier_text(o, 4))
+    end
   end
 end
 
@@ -3354,8 +3424,9 @@ function SotR_Estates_Clicked(context)
     local owner = owner_ok and cm:model():world():region_manager():region_by_key(rname):owning_faction() or nil
     local mine = owner and owner:name() == me
     local sel = SOTR_EST_SEL
-    if string.sub(s, 1, 10) == "SotR_Est_S" then
-      SOTR_EST_SEL = tonumber(string.sub(s, 11))
+    local pre = string.sub(s, 1, 10)
+    if pre == "SotR_Est_S" or pre == "SotR_Est_P" or pre == "SotR_Est_K" or pre == "SotR_Est_F" then
+      SOTR_EST_SEL = tonumber(string.sub(s, 11)) or SOTR_EST_SEL
       acted = true
     elseif mine and sel and string.sub(s, 1, 11) == "SotR_Est_O_" then
       local key = string.sub(s, 12)
@@ -6985,6 +7056,55 @@ for _key, (_name, _extra, _coastal, _text) in EST_GUILDS.items():
     EST_CHAINS["guild_" + _key] = dict(name=_name, slot="guild", tiers=("Chapter", "Lodge", "Guildhall", "Great Guildhall"),
                                        cost=(1500, 3000, 5000, 8000), turns=(2, 3, 4, 5), extra=_extra, coastal=_coastal,
                                        wealth=(25, 50, 75, 100) if _key == "merchants" else (0, 0, 0, 0), text=_text)
+EST_ICONS = {  # estate: icon per tier (ui/buildings/icons, MK1212's own art)
+    "grain": ('mk_bld_weskingdoms_agriculture_generic_1', 'mk_bld_weskingdoms_agriculture_grain_2', 'mk_bld_weskingdoms_agriculture_grain_3', 'mk_bld_weskingdoms_agriculture_grain_4'),
+    "cattle": ('mk_bld_weskingdoms_agriculture_generic_1', 'mk_bld_weskingdoms_agriculture_cattle_2', 'mk_bld_weskingdoms_agriculture_cattle_3', 'mk_bld_weskingdoms_agriculture_cattle_4'),
+    "sheep": ('mk_bld_weskingdoms_agriculture_generic_1', 'mk_bld_weskingdoms_agriculture_sheep_2', 'mk_bld_weskingdoms_agriculture_sheep_3', 'mk_bld_weskingdoms_agriculture_sheep_4'),
+    "pigs": ('mk_bld_weskingdoms_agriculture_generic_1', 'mk_bld_weskingdoms_agriculture_pigs_2', 'mk_bld_weskingdoms_agriculture_pigs_3', 'mk_bld_weskingdoms_agriculture_pigs_4'),
+    "horses": ('mk_bld_eastkingdoms_grazinggrounds_1', 'mk_bld_eastkingdoms_grazinggrounds_2', 'mk_bld_eastkingdoms_grazinggrounds_3', 'mk_bld_eastkingdoms_grazinggrounds_4'),
+    "timber": ('mk_bld_resources_lumber_01', 'mk_bld_resources_lumber_02', 'mk_bld_resources_lumber_03', 'mk_bld_resources_lumber_04'),
+    "royal": ('mk_bld_resources_furs_01', 'mk_bld_resources_furs_02', 'mk_bld_resources_furs_03', 'mk_bld_resources_furs_04'),
+    "flax": ('mk_bld_weskingdoms_agriculture_generic_1', 'mk_bld_weskingdoms_agriculture_grain_2', 'mk_bld_weskingdoms_agriculture_grain_3', 'mk_bld_weskingdoms_agriculture_grain_4'),
+    "hemp": ('mk_bld_weskingdoms_agriculture_generic_1', 'mk_bld_weskingdoms_agriculture_grain_2', 'mk_bld_weskingdoms_agriculture_grain_3', 'mk_bld_weskingdoms_agriculture_grain_4'),
+    "cotton": ('mk_bld_weskingdoms_agriculture_generic_1', 'mk_bld_weskingdoms_agriculture_grain_2', 'mk_bld_eastkingdoms_agriculture_grain_3', 'mk_bld_eastkingdoms_agriculture_grain_4'),
+    "rice": ('mk_bld_weskingdoms_agriculture_generic_1', 'mk_bld_weskingdoms_agriculture_grain_2', 'mk_bld_eastkingdoms_agriculture_grain_3', 'mk_bld_eastkingdoms_agriculture_grain_4'),
+    "dates": ('mk_bld_weskingdoms_agriculture_generic_1', 'mk_bld_weskingdoms_agriculture_grain_2', 'mk_bld_eastkingdoms_agriculture_grain_3', 'mk_bld_eastkingdoms_agriculture_grain_4'),
+    "iron": ('mk_bld_resources_iron_01', 'mk_bld_resources_iron_02', 'mk_bld_resources_iron_03', 'mk_bld_resources_iron_04'),
+    "gold": ('mk_bld_resources_gold_01', 'mk_bld_resources_gold_02', 'mk_bld_resources_gold_03', 'mk_bld_resources_gold_04'),
+    "silver": ('mk_bld_resources_silver_01', 'mk_bld_resources_silver_02', 'mk_bld_resources_silver_03', 'mk_bld_resources_silver_04'),
+    "copper": ('mk_bld_resources_copper_01', 'mk_bld_resources_copper_02', 'mk_bld_resources_copper_03', 'mk_bld_resources_copper_04'),
+    "glass": ('mk_bld_resources_glass_01', 'mk_bld_resources_glass_02', 'mk_bld_resources_glass_03', 'mk_bld_resources_glass_04'),
+    "stone": ('mk_bld_resources_stone_01', 'mk_bld_resources_stone_02', 'mk_bld_resources_stone_03', 'mk_bld_resources_stone_04'),
+    "salt": ('mk_bld_resources_salt_01', 'mk_bld_resources_salt_02', 'mk_bld_resources_salt_03', 'mk_bld_resources_salt_04'),
+    "wax": ('mk_bld_resources_wax_01', 'mk_bld_resources_wax_02', 'mk_bld_resources_wax_03', 'mk_bld_resources_wax_04'),
+    "furs": ('mk_bld_resources_furs_01', 'mk_bld_resources_furs_02', 'mk_bld_resources_furs_03', 'mk_bld_resources_furs_04'),
+    "forest": ('mk_bld_resources_lumber_01', 'mk_bld_resources_lumber_02', 'mk_bld_resources_lumber_03', 'mk_bld_resources_lumber_04'),
+    "wine": ('mk_bld_resources_wine_01', 'mk_bld_resources_wine_02', 'mk_bld_resources_wine_03', 'mk_bld_resources_wine_04'),
+    "olives": ('mk_bld_resources_olive_01', 'mk_bld_resources_olive_02', 'mk_bld_resources_olive_03', 'mk_bld_resources_olive_04'),
+    "silk": ('mk_bld_resources_silk_01', 'mk_bld_resources_silk_02', 'mk_bld_resources_silk_03', 'mk_bld_resources_silk_04'),
+    "sugar": ('mk_bld_resources_sugar_01', 'mk_bld_resources_sugar_02', 'mk_bld_resources_sugar_03', 'mk_bld_resources_sugar_04'),
+    "saffron": ('mk_bld_weskingdoms_agriculture_generic_1', 'mk_bld_weskingdoms_agriculture_grain_2', 'mk_bld_eastkingdoms_agriculture_grain_3', 'mk_bld_eastkingdoms_agriculture_grain_4'),
+    "incense": ('mk_bld_weskingdoms_agriculture_generic_1', 'mk_bld_weskingdoms_agriculture_grain_2', 'mk_bld_eastkingdoms_agriculture_grain_3', 'mk_bld_eastkingdoms_agriculture_grain_4'),
+    "monastery": ('mk_bld_religion_catholic_monastery_2', 'mk_bld_religion_catholic_monastery_2', 'mk_bld_religion_catholic_monastery_3', 'mk_bld_religion_catholic_monastery_4'),
+    "khanqah": ('mk_bld_religion_sunni_khanqah_2', 'mk_bld_religion_sunni_khanqah_2', 'mk_bld_religion_sunni_khanqah_3', 'mk_bld_religion_sunni_khanqah_4'),
+    "roads": ('mk_bld_nomkingdoms_yam_1', 'mk_bld_nomkingdoms_yam_2', 'mk_bld_nomkingdoms_yam_3', 'mk_bld_nomkingdoms_yam_4'),
+    "water": ('mk_bld_itakingdoms_water_1', 'mk_bld_itakingdoms_water_2', 'mk_bld_itakingdoms_water_3', 'mk_bld_itakingdoms_water_4'),
+    "watch": ('mk_bld_weskingdoms_military_garrison_1', 'mk_bld_weskingdoms_military_garrison_2', 'mk_bld_weskingdoms_military_garrison_3', 'mk_bld_weskingdoms_military_garrison_4'),
+    "fishery": ('mk_bld_westkingdoms_port_fish_1', 'mk_bld_westkingdoms_port_fish_2', 'mk_bld_westkingdoms_port_fish_3', 'mk_bld_westkingdoms_port_fish_3'),
+    "lighthouse": ('mk_bld_westkingdoms_port_trade_1', 'mk_bld_westkingdoms_port_trade_2', 'mk_bld_westkingdoms_port_trade_3', 'mk_bld_westkingdoms_port_trade_3'),
+    "guild_merchants": ('mk_bld_weskingdoms_civic_market_1', 'mk_bld_weskingdoms_civic_market_2', 'mk_bld_weskingdoms_civic_market_3', 'mk_bld_weskingdoms_civic_market_3'),
+    "guild_masons": ('mk_bld_itakingdoms_civic_bricklayer_2', 'mk_bld_itakingdoms_civic_bricklayer_2', 'mk_bld_itakingdoms_civic_bricklayer_3', 'mk_bld_itakingdoms_civic_bricklayer_4'),
+    "guild_engineers": ('mk_bld_weskingdoms_military_siege_1', 'mk_bld_weskingdoms_military_siege_2', 'mk_bld_weskingdoms_military_siege_3', 'mk_bld_weskingdoms_military_siege_3'),
+    "guild_armourers": ('mk_bld_weskingdoms_military_armory_1', 'mk_bld_weskingdoms_military_armory_2', 'mk_bld_weskingdoms_military_armory_3', 'mk_bld_weskingdoms_military_armory_4'),
+    "guild_horsebreeders": ('mk_bld_nommigs_military_cavalry_1', 'mk_bld_nommigs_military_cavalry_2', 'mk_bld_nommigs_military_cavalry_3', 'mk_bld_nommigs_military_cavalry_3'),
+    "guild_woodsmen": ('mk_bld_resources_lumber_01', 'mk_bld_resources_lumber_02', 'mk_bld_resources_lumber_03', 'mk_bld_resources_lumber_04'),
+    "guild_scholars": ('mk_bld_weskingdoms_civic_school_1', 'mk_bld_weskingdoms_civic_school_2', 'mk_bld_weskingdoms_civic_school_3', 'mk_bld_weskingdoms_civic_school_3'),
+    "guild_theologians": ('mk_bld_religion_catholic_generic', 'mk_bld_religion_catholic_generic', 'mk_bld_religion_catholic_generic', 'mk_bld_religion_catholic_generic'),
+    "guild_thieves": ('mk_bld_weskingdoms_civic_tavern_1', 'mk_bld_weskingdoms_civic_tavern_2', 'mk_bld_weskingdoms_civic_tavern_3', 'mk_bld_weskingdoms_civic_tavern_3'),
+    "guild_explorers": ('mk_bld_westkingdoms_port_generic', 'mk_bld_westkingdoms_port_generic', 'mk_bld_westkingdoms_port_generic', 'mk_bld_westkingdoms_port_generic'),
+    "guild_shipwrights": ('mk_bld_westkingdoms_port_military_1', 'mk_bld_westkingdoms_port_military_2', 'mk_bld_westkingdoms_port_military_3', 'mk_bld_westkingdoms_port_military_3'),
+}
+EST_CARD, EST_BIG = (104, 73), (200, 141)   # picture sizes on the Province panel
 EST_COPIES = {"farm": 5, "coastal": 3, "infra": 2}   # bundles for up to this many of one estate in a province
 EST_DEFAULT_COST, EST_DEFAULT_TURNS = (1000, 2000, 3500, 5000), (1, 2, 3, 4)
 # Settlement chains whose levels leave the build menu: farms, resource sites and
@@ -7168,6 +7288,7 @@ def _estates(t: _Tables):
            + "SOTR_EST_ORDER = " + _est_lua(order) + "\n"
            + "SOTR_EST_CHAINS = {\n" + ",\n".join(f'  ["{k}"]={_est_lua(v)}' for k, v in chains_lua.items()) + "\n}\n"
            + "SOTR_EST_REGIONS = {\n" + ",\n".join(f'  ["{k}"]={_est_lua(v)}' for k, v in sorted(regions.items())) + "\n}\n"
+           + "SOTR_EST_ICONS = {\n" + ",\n".join(f'  ["{k}"]={_est_lua(list(v))}' for k, v in sorted(EST_ICONS.items())) + "\n}\n"
            + "SOTR_EST_MOVED = {\n" + ",\n".join(f'  ["{k}"]=true' for k in moved) + "\n}\n")
     GOODS_LUA_DATA = GOODS_LUA_DATA + lua.encode()
     EST_SUMMARY.update(chains=len(chains_lua), bundles=len(bundles), effects=len(rows), regions=len(regions),
@@ -7274,6 +7395,13 @@ STYLE_LAYOUTS = {   # layout: (image, width, height, rgba)
 }
 
 
+EST_CARD_SHAPES = {   # layout: (image, size, rgba)
+    "ui/new/sotr_est_frame": ("sotr_est_frame.png", (110, 79), (70, 52, 30, 255)),
+    "ui/new/sotr_est_frame_sel": ("sotr_est_frame_sel.png", (110, 79), (201, 162, 79, 255)),
+    "ui/new/sotr_est_empty": ("sotr_est_empty.png", (104, 73), (135, 111, 69, 90)),
+}
+
+
 def _solid_png(rgba, size=4) -> bytes:
     import zlib
     def chunk(kind, body):
@@ -7293,7 +7421,7 @@ def _style_layout(data: bytes, index: int, image: str, width: int, height: int) 
         fail("image path")
     at = data.index(old)
     image_uid = data[at - 4:at]
-    path = ("ui\\skins\\default\\" + image).encode()
+    path = (image if "\\" in image else "ui\\skins\\default\\" + image).encode()
     size = struct.pack("<II", width, height)
     if data[at + len(old):at + len(old) + 8] != struct.pack("<II", 16, 16):
         fail("image size")
@@ -7315,7 +7443,7 @@ def _style_layout(data: bytes, index: int, image: str, width: int, height: int) 
         seen.add(m.group(1))
     seen.add(image_uid)
     for k, uid in enumerate(sorted(seen)):
-        fresh = b"S" + bytes([0x53, 0x30 + index, 0x41 + k])
+        fresh = b"S" + bytes([0x53 + index // 200, 0x30 + index % 200, 0x41 + k])
         if out.count(uid) < 1 or fresh in data:
             fail("ids")
         out = out.replace(uid, fresh)
@@ -7332,6 +7460,18 @@ def _style_files(relative_paths, read):
         files.append((layout, _style_layout(data, index, image, width, height),
                       f"{SOTR_NAME} {SOTR_VERSION}: market table styling ({layout})"))
         files.append((f"ui/skins/default/{image}", _solid_png(rgba), f"{SOTR_NAME} {SOTR_VERSION}: market table styling ({image})"))
+    # 0.8.1: the Province panel's cards: a frame, a selected frame, an empty
+    # slot, and every estate picture at card and large size (MK1212's own art)
+    index = len(STYLE_LAYOUTS)
+    for layout, (image, (width, height), rgba) in EST_CARD_SHAPES.items():
+        files.append((layout, _style_layout(data, index, image, width, height), f"{SOTR_NAME} {SOTR_VERSION}: estate cards ({layout})"))
+        files.append((f"ui/skins/default/{image}", _solid_png(rgba), f"{SOTR_NAME} {SOTR_VERSION}: estate cards ({image})"))
+        index += 1
+    for icon in sorted({i for tiers in EST_ICONS.values() for i in tiers}):
+        for prefix, size, suffix in (("sotr_est_", EST_CARD, ""), ("sotr_estbig_", EST_BIG, "_large")):
+            files.append((f"ui/new/{prefix}{icon}", _style_layout(data, index, f"ui\\buildings\\icons\\{icon}{suffix}.png", *size),
+                          f"{SOTR_NAME} {SOTR_VERSION}: estate picture {icon}"))
+            index += 1
     return files
 
 

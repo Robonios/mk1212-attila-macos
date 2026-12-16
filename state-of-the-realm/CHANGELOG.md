@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.8.1 — 16 December 2026
+
+- The Province panel redrawn as in the mockup: the ten estates are picture cards on the left page, four to a row, each with its building's picture (MK1212's own building art), its name and tier, and its slot or building progress below; an empty slot shows a "+" and its kind. The selected card is framed in gold. The right page shows the selected estate's large picture, its effects and its choices (build, upgrade, cancel, demolish). 0.8.0 drew everything as text on the right page and left the left page empty.
+- Scripts cannot set a picture on the interface, so each picture is a small interface layout of our own pointing at MK1212's building art (126 pictures at two sizes), built at launch like the market table's styling. If they cannot be made, the panel falls back to text.
+
 ## 0.8.0 — 16 December 2026
 
 The province layer begins: province estates, as agreed on 16 December.
