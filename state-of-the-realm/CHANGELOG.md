@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.7.4 — 16 December 2026
+
+- Trade nodes at the edges of the map, in place of 0.7.2's frontier towns. A merchant within reach of a node (25 map units) trades with the lands beyond it; the nodes are marked on the map where the game's script allows it (the goods log says whether it did). The points are first guesses, to be moved after testing: Sudan caravan route, far south in the Sahara (gold 40, slaves 30, ivory 20); Nubian road, up the Nile beyond Dongola (ivory 30, gold 20, slaves 20); Silk Road, at the eastern edge beyond Merv (silk 40, spices 10, horses 10); Fur road, on the steppe beyond Saqsin (furs 40, slaves 15, wax 15); Indian Ocean, at sea beyond Hormuz (spices 40, incense 15, silk 10).
+- The merchant's own skill tree, modelled on the Priest's. Starting skills: Trader (unlocks Supply Trade, Organise Markets and Trade Mission; then +1 zeal) and Caravaneer (+10% / +20% movement). Root: Man of Means (+1 / +2 zeal; also unlocks the three actions, for merchants recruited before this version). Commerce branch: Black Market, Guild Ties (-5% / -10% civic building cost in the province), Banker (+5% / +10% wealth in the province). Dealing branch: Bribery (unlocks Bribe Deserters; then +20% critical chance), Cornering the Market (unlocks Disrupt Commerce; then +20% critical chance), Smuggler. Connections branch: Eyes & Ears, Silver Tongue (+1 / +2 authority), Bodyguard. Top: Merchant Prince (+10% / +20% commerce wealth in the province). Fear, Practice and Determined are gone from his tree.
+- Fix: the merchant could not deploy in his own province ("you must unlock Organise Markets"): the game needs a skill to unlock every deployed action.
+- Fix: the merchant cap stayed at 1 whatever the markets and ports. The agents table's cap is a ceiling, not a starting number; it is back to MK1212's 10, so each market, bazaar and trade-port level raises the cap. Their tooltips now say Merchants, not Assassins/Champions.
+- Bribe Deserters, critical success: one unit loses 40% and the rest of the army a few men (two identical outcomes on one result, as in 0.7.2, are not something the base game ever does, and are a suspect for the crash).
+- Date groves no longer depend on fertility, like camel herds: flat food 60 / 80 and farm wealth 250 / 350 at tiers III / IV.
+
 ## 0.7.3 — 16 December 2026
 
 - Fix: the game crashed on launch from 0.7.0 on. 0.7.0 deleted the Assassin's actions from the agent actions table, but the base game's own tables still point at those records (which skill effect unlocks which action), and a pointer to a missing record stops the game loading. The champion's old actions now stay in the table, locked: nothing in the merchant's tree unlocks them, so he still has only his own five.

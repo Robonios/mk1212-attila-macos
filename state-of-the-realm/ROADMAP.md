@@ -56,7 +56,8 @@ v0.1, v0.2 and the first v0.3 releases have shipped. Every release is in the [Gi
 
 | Version | Date | State | What it holds |
 | --- | --- | --- | --- |
-| 0.7.3 | 16 Dec 2026 | In testing | Fix: launch crash (deleted agent actions the base game points at) |
+| 0.7.4 | 16 Dec 2026 | In testing | Trade nodes at the map edges; the merchant's skill tree; merchant cap and own-province fixes; dates without fertility |
+| 0.7.3 | 16 Dec 2026 | Superseded | Fix: launch crash (deleted agent actions the base game points at) |
 | 0.7.2 | 16 Dec 2026 | Superseded | Off-map trade at five frontiers; ivory; bribes never take a whole unit |
 | 0.7.1 | 16 Dec 2026 | Superseded | One Spy tree for spy and assassin skills; the merchant's own five actions and skill tree; merchants at trade ports |
 | 0.7.0 | 16 Dec 2026 | Superseded | The merchant (the champion, reworked), trade missions and caravan contracts; the Spy takes the Assassin's actions |

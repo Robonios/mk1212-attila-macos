@@ -17,7 +17,7 @@ import struct
 from dataclasses import dataclass
 
 SOTR_NAME = "State of the Realm"
-SOTR_VERSION = "0.7.3"
+SOTR_VERSION = "0.7.4"
 
 
 class PatchError(RuntimeError):
@@ -369,6 +369,8 @@ SCHEMAS = {
     "character_skill_nodes": "OSSOFSFOI",
     "character_skill_node_links": "SISIIFF",
     "character_skill_level_to_effects_junctions": "SSSIF",
+    "character_skills": "SSSSOIBBBF",
+    "character_skill_level_details": "OOSISOI",
 }
 LEVEL_RESOURCE, LEVEL_ID = 17, 18
 BUILDING_LEVELS = ("db/building_levels_tables/building_levels", SCHEMAS["building_levels"])
@@ -965,6 +967,8 @@ CROP_FOOD = {"flax": 0.3, "cotton": 0.15, "incense": 0.1, "hemp": 0.3, "rice": 0
 # and picked by hand; rice and dates are mostly eaten where they grow.
 CROP_AMOUNT = {"saffron": 0.25, "rice": 0.5, "dates": 0.5}
 # Food crops (rice, dates) keep most of the food, so their wealth rises less.
+DATES_FOOD = {3: 60, 4: 80}      # flat food (camel herds 90/110: dates feed fewer)
+DATES_WEALTH = {3: 250, 4: 350}  # flat farm wealth (camel herds 350/450)
 CROP_WEALTH = {"flax": 1.5, "cotton": 1.5, "incense": 1.5, "hemp": 1.5, "rice": 1.1, "saffron": 1.5, "dates": 1.2}
 
 
@@ -978,6 +982,16 @@ def _wave2_branch(t: _Tables, good, mapping, drop_effect, halve_food, names, tex
     def effects(row):
         if row[1] == drop_effect:
             return None
+        if good == "dates":   # 0.7.4: oasis palms, like camel herds, do not depend on fertility
+            n = int(row[0][-1]) if row[0][-1].isdigit() else 3
+            if row[1] == "att_effect_food_production_fertility":
+                return None
+            if row[1] == "att_effect_food_production_farming_grain":
+                row[3], row[4] = float(DATES_FOOD[n]), float(DATES_FOOD[n] // 2)
+                return row
+            if row[1] == "att_effect_economy_gdp_fertility_agriculture":
+                row[1], row[3], row[4] = "att_effect_economy_gdp_agriculture_farming", float(DATES_WEALTH[n]), float(DATES_WEALTH[n] // 2)
+                return row
         if halve_food and row[1].startswith("att_effect_food_production"):
             row[3], row[4] = round(row[3] * CROP_FOOD[good]), round(row[4] * CROP_FOOD[good])
         elif halve_food and row[1].startswith("att_effect_economy_gdp"):
@@ -2275,7 +2289,7 @@ local function sotr_market_fill_goods(panel, parchment, faction_name, d)
     sy = sy + 10
   end
   if d.merchants and #d.merchants > 0 then
-    local merchant_tip = "Merchants are your champions, recruited at markets, bazaars and trade ports. A merchant set to Trade Mission in a trading partner's capital holds a trade mission: your realm buys that partner's spare goods before anyone else. A merchant in the capital of a realm you do not trade with opens a caravan contract through a partner you both trade with, and you trade as partners while he stays. At war, or with no partner in common, he does nothing. At the edge of the map, a merchant at or beyond the frontier's caravan towns trades with lands beyond it: south of Marrakesh, Ghadames or Germa (gold, slaves, ivory); south of Dongola or Lalibela (ivory, gold, slaves); east of Urgench, Merv or Herat (silk, spices, horses); north or east of Bilyar or Suwar (furs, slaves, wax); in Hormuz or Aden (spices, incense, silk). Each frontier's goods are shared among the merchants there and cost half the world price."
+    local merchant_tip = "Merchants are your champions, recruited at markets, bazaars and trade ports. A merchant set to Trade Mission in a trading partner's capital holds a trade mission: your realm buys that partner's spare goods before anyone else. A merchant in the capital of a realm you do not trade with opens a caravan contract through a partner you both trade with, and you trade as partners while he stays. At war, or with no partner in common, he does nothing. Trade nodes at the edges of the map trade with the lands beyond it: a merchant who reaches one buys its goods each turn: the Sudan caravan route, far south in the Sahara (gold, slaves, ivory); the Nubian road, up the Nile beyond Dongola (ivory, gold, slaves); the Silk Road, at the eastern edge beyond Merv (silk, spices, horses); the Fur road, on the steppe beyond Saqsin (furs, slaves, wax); the Indian Ocean, at sea beyond Hormuz (spices, incense, silk). Each node's goods are shared among the merchants there and cost half the world price."
     local shown, elsewhere = 0, 0
     head(string.format("Merchants (%d)", #d.merchants))
     for _, m in ipairs(d.merchants) do
@@ -2295,7 +2309,7 @@ local function sotr_market_fill_goods(panel, parchment, faction_name, d)
       else elsewhere = elsewhere + 1 end
       if text and shown < 4 then line(text, merchant_tip); shown = shown + 1 end
     end
-    if elsewhere > 0 then line(string.format("%d not in a foreign capital or at the frontier", elsewhere), merchant_tip) end
+    if elsewhere > 0 then line(string.format("%d not in a foreign capital or at a trade node", elsewhere), merchant_tip) end
     sy = sy + 10
   end
   local cut_list = {}
@@ -3255,77 +3269,85 @@ local function sotr_goods_faction(faction)
   return prod, use, staples, rprod, rneed, mints, cut
 end
 
--- Off-map trade (0.7.2): merchants at or beyond the frontier's caravan towns
--- trade with lands off the map. Each frontier's goods a turn are shared among
--- the merchants there, cost half the world price, and are bought whatever the
--- realm already has. y grows northward, x eastward.
+-- Off-map trade (0.7.4): trade nodes at the edges of the map, marked on the
+-- map where the game allows. A merchant within reach of a node trades with the
+-- lands beyond it. Each node's goods a turn are shared among the merchants
+-- there, cost half the world price, and are bought whatever the realm already
+-- has. y grows northward, x eastward. The points are first guesses, to be
+-- moved once tested: the goods log records where merchants stand.
 SOTR_NODES = {
-  {key = "sudan", name = "Saharan caravans", where = "south of Marrakesh, Ghadames or Germa", modes = {"south"},
-   anchors = {"att_reg_mauretania_tamousiga", "att_reg_phazania_cydamus", "att_reg_phazania_garama"},
+  {key = "sudan", name = "Sudan caravan route", where = "far south of Germa and Ghadames, in the Sahara",
+   x = 300, y = 110, anchors = {"att_reg_phazania_garama", "att_reg_phazania_cydamus", "att_reg_mauretania_tamousiga"},
    goods = {res_sotr_gold = 40, res_att_slaves = 30, res_sotr_ivory = 20}},
-  {key = "nubia", name = "Nubian road", where = "south of Dongola or Lalibela", modes = {"south"},
-   anchors = {"att_reg_aethiopia_pachoras", "att_reg_aethiopia_aksum"},
+  {key = "nubia", name = "Nubian road", where = "south of Dongola, up the Nile",
+   x = 560, y = 55, anchors = {"att_reg_aethiopia_pachoras", "att_reg_aethiopia_aksum"},
    goods = {res_sotr_ivory = 30, res_sotr_gold = 20, res_att_slaves = 20}},
-  {key = "silk", name = "Silk Road", where = "east of Urgench, Merv or Herat", modes = {"east"},
-   anchors = {"att_reg_transcaspia_kath", "att_reg_khwarasan_merv", "att_reg_khwarasan_harey"},
+  {key = "silk", name = "Silk Road", where = "the eastern edge of the map, east of Merv",
+   x = 926, y = 338, anchors = {"att_reg_transcaspia_kath", "att_reg_khwarasan_merv", "att_reg_khwarasan_harey"},
    goods = {res_rom_textiles = 40, res_att_spices = 10, res_sotr_horses = 10}},
-  {key = "furs", name = "Fur road", where = "north or east of Bilyar or Suwar", modes = {"north", "east"},
-   anchors = {"att_reg_scythia_bolghar", "att_reg_scythia_ra"},
+  {key = "furs", name = "Fur road", where = "the steppe east of the Volga, beyond Saqsin",
+   x = 898, y = 475, anchors = {"att_reg_scythia_sarai", "att_reg_scythia_ra", "att_reg_scythia_bolghar"},
    goods = {res_rom_leather = 40, res_att_slaves = 15, res_att_gems = 15}},
-  {key = "indies", name = "Indian Ocean trade", where = "in Hormuz or Aden", modes = {"near"},
-   anchors = {"att_reg_makran_harmosia", "att_reg_arabia_felix_eudaemon"},
+  {key = "indies", name = "Indian Ocean", where = "the sea beyond Hormuz",
+   x = 885, y = 150, anchors = {"att_reg_makran_harmosia", "att_reg_arabia_felix_eudaemon"},
    goods = {res_att_spices = 40, res_sotr_incense = 15, res_rom_textiles = 10}},
 }
-SOTR_NODE_BAND, SOTR_NODE_NEAR, SOTR_NODE_DISCOUNT = 40, 8, 0.5
+SOTR_NODE_REACH, SOTR_NODE_DISCOUNT = 25, 0.5
 SOTR_NODE_BY_KEY = {}
 for _, nd in ipairs(SOTR_NODES) do SOTR_NODE_BY_KEY[nd.key] = nd end
 
+-- Marks the nodes on the map (not kept in a save, so done each session).
+function sotr_node_markers()
+  if SOTR_NODE_MARKED then return end
+  SOTR_NODE_MARKED = true
+  local made, how = 0, "none"
+  local tries = {
+    {"cm:add_marker", function(k, x, y) cm:add_marker(k, "move_to_vfx", x, y, 1) end},
+    {"game_interface:add_marker", function(k, x, y) scripting.game_interface:add_marker(k, "move_to_vfx", x, y, 1) end},
+  }
+  for _, t in ipairs(tries) do
+    local ok_all = true
+    for _, nd in ipairs(SOTR_NODES) do
+      local ok, err = pcall(t[2], "sotr_node_" .. nd.key, nd.x, nd.y)
+      if ok then made = made + 1 else ok_all = false; sotr_goods_log("trade node marker via " .. t[1] .. " failed: " .. tostring(err)) ; break end
+    end
+    if ok_all then how = t[1]; break end
+  end
+  sotr_goods_log(string.format("trade nodes: %d marked on the map (%s)", made, how))
+end
+
 function sotr_node_anchors()
   if SOTR_NODE_POS then return SOTR_NODE_POS end
-  local pos, found, wanted = {}, 0, 0
+  local pos = {}
   for _, nd in ipairs(SOTR_NODES) do
     pos[nd.key] = {}
     for _, rk in ipairs(nd.anchors) do
-      wanted = wanted + 1
       local ok, x, y = pcall(function()
         local st = cm:model():world():region_manager():region_by_key(rk):settlement()
         return st:logical_position_x(), st:logical_position_y()
       end)
-      if ok and x then
-        table.insert(pos[nd.key], {x = x, y = y, region = rk}); found = found + 1
-        sotr_goods_log(string.format("frontier %s: %s at %d,%d", nd.key, rk, x, y))
-      end
+      if ok and x then table.insert(pos[nd.key], {x = x, y = y, region = rk}) end
     end
+    sotr_goods_log(string.format("trade node %s at %d,%d", nd.key, nd.x, nd.y))
   end
-  sotr_goods_log(string.format("frontier towns found: %d of %d", found, wanted))
   SOTR_NODE_POS = pos
+  pcall(sotr_node_markers)
   return pos
 end
 
 function sotr_node_at(x, y)
-  local pos = sotr_node_anchors()
+  sotr_node_anchors()
   for _, nd in ipairs(SOTR_NODES) do
-    for _, a in ipairs(pos[nd.key] or {}) do
-      for _, mode in ipairs(nd.modes) do
-        if (mode == "south" and math.abs(x - a.x) <= SOTR_NODE_BAND and y <= a.y + 1)
-          or (mode == "north" and math.abs(x - a.x) <= SOTR_NODE_BAND and y >= a.y - 1)
-          or (mode == "east" and math.abs(y - a.y) <= SOTR_NODE_BAND and x >= a.x - 1)
-          or (mode == "near" and (x - a.x) ^ 2 + (y - a.y) ^ 2 <= SOTR_NODE_NEAR ^ 2) then
-          return nd
-        end
-      end
-    end
+    if (x - nd.x) ^ 2 + (y - nd.y) ^ 2 <= SOTR_NODE_REACH ^ 2 then return nd end
   end
   return nil
 end
 
 function sotr_node_nearest(x, y)
   local best, bd = nil, nil
-  for key, list in pairs(sotr_node_anchors()) do
-    for _, a in ipairs(list) do
-      local dist = math.sqrt((x - a.x) ^ 2 + (y - a.y) ^ 2)
-      if not bd or dist < bd then best, bd = a.region, dist end
-    end
+  for _, nd in ipairs(SOTR_NODES) do
+    local dist = math.sqrt((x - nd.x) ^ 2 + (y - nd.y) ^ 2)
+    if not bd or dist < bd then best, bd = nd.key, dist end
   end
   return best, bd
 end
@@ -3379,8 +3401,8 @@ function sotr_merchants_scan(factions, partners, names)
             local nd = sotr_node_at(px, py)
             if okh0 and human0 then
               local near, dist = sotr_node_nearest(px, py)
-              sotr_goods_log(string.format("merchant at %d,%d: %s (nearest frontier town %s, %.0f away)", px, py,
-                nd and nd.name or "no frontier", tostring(near), dist or -1))
+              sotr_goods_log(string.format("merchant at %d,%d: %s (nearest trade node %s, %.0f away)", px, py,
+                nd and nd.name or "no trade node", tostring(near), dist or -1))
             end
             if nd then
               table.insert(visits, {faction = n, node = nd})
@@ -3426,7 +3448,7 @@ function sotr_merchants_scan(factions, partners, names)
       end
     end
   end
-  sotr_goods_log(string.format("merchants: %d trade missions, %d caravan contracts, %d at the frontier, %d elsewhere",
+  sotr_goods_log(string.format("merchants: %d trade missions, %d caravan contracts, %d at trade nodes, %d elsewhere",
     count.mission or 0, count.contract or 0, count.node or 0,
     (count.idle or 0) + (count.no_route or 0) + (count.war or 0) + (count.no_stance or 0)))
   return missions, visits
@@ -5127,7 +5149,7 @@ def _sanitation_growth(t: _Tables):
 # Merchant: fast, recruited at markets and bazaars, with its hostile actions
 # gone. What a merchant does is read by the script from where it stands.
 MERCHANT_SPEED = 1.5                 # the merchant's movement against the old champion's
-MERCHANT_CAP = 1                     # merchants a realm can have before markets add more
+MERCHANT_CAP = 10                    # 0.7.4: the ceiling (as MK1212 had it); markets and ports raise the cap from 0
 # 0.7.1: the Assassin's actions the Spy takes over, with the effect that unlocks
 # each from the merged skill tree. Every other Assassin action goes; the ones
 # MK1212's trees never unlocked could not be used anyway.
@@ -5179,24 +5201,78 @@ SPY_LINKS = [
     ("mk_skill_assassin_opportunism", "mk_skill_assassin_misdirection", 3, 4),
     ("mk_skill_assassin_opportunism", "mk_skill_assassin_coercion", 3, 2),
 ]
-# The merchant's tree (the old Assassin set): node -> (skill, indent, tier).
+# 0.7.4: the merchant's own skills and tree (the old Assassin set), modelled on
+# the Priest's: starting skills on the left, a root, three branches and a top.
+# skill -> (icon, name, quote, [(effect, scope, level 1, level 2)])
+_A = "agent_to_agent_action_"
+MERCHANT_SKILLS = {
+    "sotr_skill_merchant_trader": ("cha_skill_merchant.png", "Trader", "Buy cheap, sell dear, and keep the ledger honest.",
+        [("sotr_effect_enable_merchant_supply_trade", _A + "passive", 1, 1),
+         ("sotr_effect_enable_merchant_organise_markets", _A + "assist_province", 1, 1),
+         ("sotr_effect_enable_merchant_trade_mission", _A + "hinder_province", 1, 1),
+         ("att_effect_agent_attribute_zeal_mod", "character_to_character_own", 0, 1)]),
+    "sotr_skill_merchant_caravaneer": ("cha_skill_rider.png", "Caravaneer", "The road is long, and the camels know it better than you.",
+        [("att_effect_agent_movement_range_mod", "character_to_character_own", 10, 20)]),
+    "sotr_skill_merchant_means": ("cha_skill_patron.png", "Man of Means", "Credit opens more doors than swords.",
+        [("sotr_effect_enable_merchant_supply_trade", _A + "passive", 1, 1),
+         ("sotr_effect_enable_merchant_organise_markets", _A + "assist_province", 1, 1),
+         ("sotr_effect_enable_merchant_trade_mission", _A + "hinder_province", 1, 1),
+         ("att_effect_agent_attribute_zeal_mod", "character_to_character_own", 1, 2)]),
+    "sotr_skill_merchant_guild_ties": ("cha_skill_bureaucrat.png", "Guild Ties", "Every guild master owes someone a favour.",
+        [("att_effect_building_construction_cost_mod_civic", "character_to_province_own", -5, -10)]),
+    "sotr_skill_merchant_banker": ("cha_skill_landowner.png", "Banker", "Lend to princes, and princes will owe you.",
+        [("att_effect_economy_gdp_mod_all", "character_to_region_own_provincewide", 5, 10)]),
+    "sotr_skill_merchant_bribery": ("cha_skill_racketeer.png", "Bribery", "Every soldier has a price; most are cheap.",
+        [("sotr_effect_enable_merchant_bribe_deserters", _A + "hinder_army", 1, 1),
+         ("sotr_effect_merchant_bribe_deserters_critical", _A + "own", 0, 20)]),
+    "sotr_skill_merchant_cornering": ("cha_skill_extortion.png", "Cornering the Market", "Buy every sack of grain, and name your price.",
+        [("sotr_effect_enable_merchant_disrupt_commerce", _A + "hinder_settlement", 1, 1),
+         ("sotr_effect_merchant_disrupt_commerce_critical", _A + "own", 0, 20)]),
+    "sotr_skill_merchant_sweet_talker": ("cha_skill_sweet_talker.png", "Silver Tongue", "A fair word costs nothing and sells everything.",
+        [("att_effect_agent_attribute_authority_mod", "character_to_character_own", 1, 2)]),
+    "sotr_skill_merchant_prince": ("cha_skill_politician.png", "Merchant Prince", "Kings borrow from him; cities name streets for him.",
+        [("att_effect_economy_gdp_mod_commerce_all", "character_to_region_own_provincewide", 10, 20)]),
+}
+# node -> (skill, indent, tier, points on creation)
 MERCHANT_TREE = {
-    "mk_skill_assassin_determined": ("mk_skill_assassin_determined", 3.5, 0),
-    "mk_skill_assassin_practice": ("mk_skill_assassin_practice", 2.0, 1),
-    "sotr_merchant_black_market": ("mk_skill_spy_black_market", 3.5, 1),
-    "mk_skill_assassin_eyes_ears": ("mk_skill_assassin_eyes_ears", 5.0, 1),
-    "mk_skill_assassin_fear": ("mk_skill_assassin_fear", 2.0, 2),
-    "sotr_merchant_smuggler": ("mk_skill_spy_smuggler", 3.5, 2),
-    "sotr_merchant_bodyguard": ("mk_skill_assassin_bodyguard", 5.0, 2),
+    "sotr_merchant_trader": ("sotr_skill_merchant_trader", 0.0, 1, 1),
+    "sotr_merchant_caravaneer": ("sotr_skill_merchant_caravaneer", 0.0, 2, 1),
+    "sotr_merchant_means": ("sotr_skill_merchant_means", 3.5, 0, 0),
+    "sotr_merchant_black_market": ("mk_skill_spy_black_market", 2.0, 1, 0),
+    "sotr_merchant_guild_ties": ("sotr_skill_merchant_guild_ties", 2.0, 2, 0),
+    "sotr_merchant_banker": ("sotr_skill_merchant_banker", 2.0, 3, 0),
+    "sotr_merchant_bribery": ("sotr_skill_merchant_bribery", 3.5, 1, 0),
+    "sotr_merchant_cornering": ("sotr_skill_merchant_cornering", 3.5, 2, 0),
+    "sotr_merchant_smuggler": ("mk_skill_spy_smuggler", 3.5, 3, 0),
+    "sotr_merchant_eyes_ears": ("mk_skill_assassin_eyes_ears", 5.0, 1, 0),
+    "sotr_merchant_sweet_talker": ("sotr_skill_merchant_sweet_talker", 5.0, 2, 0),
+    "sotr_merchant_bodyguard": ("mk_skill_assassin_bodyguard", 5.0, 3, 0),
+    "sotr_merchant_prince": ("sotr_skill_merchant_prince", 3.5, 4, 0),
 }
 MERCHANT_LINKS = [
-    ("mk_skill_assassin_practice", "mk_skill_assassin_determined", 4, 1),
-    ("sotr_merchant_black_market", "mk_skill_assassin_determined", 3, 1),
-    ("mk_skill_assassin_eyes_ears", "mk_skill_assassin_determined", 2, 1),
-    ("mk_skill_assassin_fear", "mk_skill_assassin_practice", 3, 1),
-    ("sotr_merchant_smuggler", "sotr_merchant_black_market", 3, 1),
-    ("sotr_merchant_bodyguard", "mk_skill_assassin_eyes_ears", 3, 1),
+    ("sotr_merchant_black_market", "sotr_merchant_means", 4, 1),
+    ("sotr_merchant_bribery", "sotr_merchant_means", 3, 1),
+    ("sotr_merchant_eyes_ears", "sotr_merchant_means", 2, 1),
+    ("sotr_merchant_guild_ties", "sotr_merchant_black_market", 3, 1),
+    ("sotr_merchant_banker", "sotr_merchant_guild_ties", 3, 1),
+    ("sotr_merchant_cornering", "sotr_merchant_bribery", 3, 1),
+    ("sotr_merchant_smuggler", "sotr_merchant_cornering", 3, 1),
+    ("sotr_merchant_sweet_talker", "sotr_merchant_eyes_ears", 3, 1),
+    ("sotr_merchant_bodyguard", "sotr_merchant_sweet_talker", 3, 1),
+    ("sotr_merchant_prince", "sotr_merchant_banker", 2, 4),
+    ("sotr_merchant_prince", "sotr_merchant_smuggler", 3, 1),
+    ("sotr_merchant_prince", "sotr_merchant_bodyguard", 4, 2),
 ]
+# Which merchant action each new effect unlocks or sharpens: effect -> (bonus value, action)
+MERCHANT_UNLOCKS = {
+    "sotr_effect_enable_merchant_supply_trade": ("active", "sotr_merchant_supply_trade", "Enables: [[col:yellow]]Supply Trade[[/col]]"),
+    "sotr_effect_enable_merchant_organise_markets": ("active", "sotr_merchant_organise_markets", "Enables: [[col:yellow]]Organise Markets[[/col]]"),
+    "sotr_effect_enable_merchant_trade_mission": ("active", "sotr_merchant_trade_mission", "Enables: [[col:yellow]]Trade Mission[[/col]]"),
+    "sotr_effect_enable_merchant_bribe_deserters": ("active", "sotr_merchant_bribe_deserters", "Enables: [[col:yellow]]Bribe Deserters[[/col]]"),
+    "sotr_effect_enable_merchant_disrupt_commerce": ("active", "sotr_merchant_disrupt_commerce", "Enables: [[col:yellow]]Disrupt Commerce[[/col]]"),
+    "sotr_effect_merchant_bribe_deserters_critical": ("critical_success_mod", "sotr_merchant_bribe_deserters", "Bribe Deserters: %+n% critical success chance"),
+    "sotr_effect_merchant_disrupt_commerce_critical": ("critical_success_mod", "sotr_merchant_disrupt_commerce", "Disrupt Commerce: %+n% critical success chance"),
+}
 MERCHANT_RECRUIT = r"(_civic_(major|minor)_(market|bazaar)_\d|_port_(trade|spice)_\d)"
 _DUMMY = ("att_agent_action_outcome_dummy_failure_critical", "att_agent_action_outcome_dummy_success_critical",
           "att_agent_action_outcome_dummy_failure", "att_agent_action_dummy_failure_opportune",
@@ -5229,12 +5305,12 @@ MERCHANT_ACTIONS = [
      ("Trade Mission", "This merchant holds a trade mission in a foreign capital.",
       "A foreign merchant holds a trade mission in this province.", "wealth_positive.png")),
     ("hinder_army", "sotr_merchant_bribe_deserters", "Bribe Deserters",
-     "[[col:yellow]]Pays soldiers in the target army to desert: one unit loses 40% of its men; on a critical success, two units do.[[/col]]",
+     "[[col:yellow]]Pays soldiers in the target army to desert: one unit loses 40% of its men; on a critical success, the rest of the army loses some men too.[[/col]]",
      {"success": ("sotr_merchant_bribe_deserters_success", "force", 1, [],
                   [("target_army_damage_single_unit", 40.0, "", "", True)]),
       "critical_success": ("sotr_merchant_bribe_deserters_critical_success", "force", 1, [],
                            [("target_army_damage_single_unit", 40.0, "", "", True),
-                            ("target_army_damage_single_unit", 40.0, "", "", True)])},
+                            ("target_army_damage_units", 10.0, "", "", True)])},
      ("Bribe Deserters", "This merchant has bought soldiers out of an enemy army.",
       "Soldiers in this army have been bribed to desert.", "replenishment_negative.png")),
     ("hinder_settlement", "sotr_merchant_disrupt_commerce", "Disrupt Commerce",
@@ -5269,9 +5345,9 @@ MERCHANT_TEXT = ("A trader with goods, letters of credit and friends in foreign 
                  "bazaars and trade ports. Set up a Trade Mission once in a trading partner's capital and your realm "
                  "is first in line for its goods while he stays; in the capital of a realm you do not trade with, he "
                  "opens a caravan contract through a partner you both trade with. He can also bribe soldiers to desert "
-                 "and corner a rival settlement's markets. At the edge of the map, at or beyond the caravan towns, he "
-                 "trades with lands off the map: gold, slaves and ivory from beyond the Sahara and the Nile, silk from "
-                 "the east, furs from the north, spices from the Indian Ocean.")
+                 "and corner a rival settlement's markets. At the trade nodes on the edges of the map he trades with "
+                 "lands off the map: gold, slaves and ivory from beyond the Sahara and the Nile, silk from the east, "
+                 "furs from the steppe, spices from the Indian Ocean.")
 
 
 def _merchants(t: _Tables):
@@ -5342,6 +5418,11 @@ def _merchants(t: _Tables):
     NEW_TABLES["db/action_results_additional_outcomes_tables/sotr_state_of_the_realm"] = (
         _new_table("action_results_additional_outcomes", outcomes), "merchant action outcomes")
     unlocks = [["active", effect, record] for _, effect, record, _, _ in SPY_UNLOCKS]
+    unlocks += [[bonus, effect, action] for effect, (bonus, action, _) in MERCHANT_UNLOCKS.items()]
+    t.append("effects", [[effect, "agent_action.png", 50, "agent_action.png"] for effect in MERCHANT_UNLOCKS],
+             label="merchant unlocks")
+    for effect, (_, _, text) in MERCHANT_UNLOCKS.items():
+        LOCALISATION[f"effects_description_{effect}"] = text
     t.append("effects", [[effect, "agent_action.png", 50, "agent_action.png"] for _, effect, _, _, _ in SPY_UNLOCKS],
              label="spy unlocks")
     for _, effect, _, _, name in SPY_UNLOCKS:
@@ -5351,6 +5432,8 @@ def _merchants(t: _Tables):
              (0, 1, 2, 3), "spy unlocks")
     NEW_TABLES["db/effect_bonus_value_agent_action_record_junctions_tables/sotr_state_of_the_realm"] = (
         _new_table("effect_bonus_value_agent_action_record_junctions", unlocks), "spy actions unlocked by the merged tree")
+    LOCALISATION["effects_description_att_effect_agent_enable_recruitment_champion"] = "Enables agent recruitment: Merchants"
+    LOCALISATION["effects_description_att_effect_agent_recruitment_cap_champion"] = "Maximum amount of active Merchants increased by %+n"
     for r in t.get("agent_culture_details"):
         if r[0] == "champion":
             LOCALISATION[f"agent_culture_details_onscreen_name_{r[3]}"] = "Merchant"
@@ -5379,7 +5462,7 @@ def _skill_trees(t: _Tables):
     nodes, links = t.get("character_skill_nodes"), t.get("character_skill_node_links")
     sets = ("mk_spy_skills", "mk_assassin_skills")
     by_key = {r[5]: r for r in nodes}
-    for k in list(SPY_TREE) + [k for k, (sk, *_ ) in MERCHANT_TREE.items() if not k.startswith("sotr_")]:
+    for k in list(SPY_TREE):
         if k not in by_key or by_key[k][2] not in sets:
             raise PatchError(f"{SOTR_NAME} {SOTR_VERSION}: skill node {k} is not where MK1212 kept it")
     visible = {r[5] for r in nodes if r[2] in sets and "_back_" not in r[5]}
@@ -5390,18 +5473,27 @@ def _skill_trees(t: _Tables):
             r[4], r[6] = float(r[4]), float(r[6])
             r[8] = 0 if r[5].startswith("mk_skill_assassin_") else r[8]
             keep_nodes.append(r)
-        elif r[5] in MERCHANT_TREE:
-            _, r[4], r[6] = MERCHANT_TREE[r[5]]
-            r[4], r[6] = float(r[4]), float(r[6])
-            keep_nodes.append(r)
         elif r[5] in visible and r[5] not in ("mk_skill_spy_arsonist", "mk_skill_spy_subterfuge", "mk_skill_spy_surveillance"):
             continue
         else:
             keep_nodes.append(r)
     removed = len(nodes) - len(keep_nodes)
-    for k, (skill, indent, tier) in MERCHANT_TREE.items():
-        if k.startswith("sotr_"):
-            keep_nodes.append([None, skill, "mk_assassin_skills", None, float(indent), k, float(tier), None, 0])
+    for k, (skill, indent, tier, poc) in MERCHANT_TREE.items():
+        keep_nodes.append([None, skill, "mk_assassin_skills", None, float(indent), k, float(tier), None, poc])
+    # the merchant's own skills
+    t.append("character_skills", [[icon, k, quote, name, None, 0, False, False, False, 0.0]
+                                  for k, (icon, name, quote, _) in MERCHANT_SKILLS.items()], (1,), "merchant skills")
+    t.append("character_skill_level_details", [[None, None, "x", lvl, k, None, 0] for k in MERCHANT_SKILLS for lvl in (1, 2)],
+             (3, 4), "merchant skills")
+    fx = []
+    for k, (_, name, quote, effects) in MERCHANT_SKILLS.items():
+        LOCALISATION[f"character_skills_localised_name_{k}"] = name
+        LOCALISATION[f"character_skills_localised_description_{k}"] = quote
+        for effect, scope, v1, v2 in effects:
+            for lvl, v in ((1, v1), (2, v2)):
+                if v:
+                    fx.append([k, effect, scope, lvl, float(v)])
+    t.append("character_skill_level_to_effects_junctions", fx, (0, 1, 2, 3), "merchant skills")
     nodes[:] = keep_nodes
     t.note("character_skill_nodes", f"[skills] spy and assassin trees merged into the Spy's; {removed} nodes dropped; "
                                     "the Assassin's set becomes the merchant's")
