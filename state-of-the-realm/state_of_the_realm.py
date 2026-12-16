@@ -17,7 +17,7 @@ import struct
 from dataclasses import dataclass
 
 SOTR_NAME = "State of the Realm"
-SOTR_VERSION = "0.7.2"
+SOTR_VERSION = "0.7.3"
 
 
 class PatchError(RuntimeError):
@@ -368,6 +368,7 @@ SCHEMAS = {
     "effect_bonus_value_ids_unit_sets": "SSS",
     "character_skill_nodes": "OSSOFSFOI",
     "character_skill_node_links": "SISIIFF",
+    "character_skill_level_to_effects_junctions": "SSSIF",
 }
 LEVEL_RESOURCE, LEVEL_ID = 17, 18
 BUILDING_LEVELS = ("db/building_levels_tables/building_levels", SCHEMAS["building_levels"])
@@ -5130,18 +5131,24 @@ MERCHANT_CAP = 1                     # merchants a realm can have before markets
 # 0.7.1: the Assassin's actions the Spy takes over, with the effect that unlocks
 # each from the merged skill tree. Every other Assassin action goes; the ones
 # MK1212's trees never unlocked could not be used anyway.
-SPY_TAKES = {
-    "att_agent_action_champion_assist_army_military_training": "att_effect_agent_action_enable_champion_assist_army_military_training",
-    "att_agent_action_champion_hinder_army_assault_unit": "att_effect_agent_action_enable_champion_hinder_army_assault_unit",
-    "att_agent_action_champion_hinder_army_harass_army": "att_effect_agent_action_enable_champion_hinder_army_harass_army",
-}
-# The Assassin's skills that unlocked his own copies of Spy actions unlock the
-# Spy's own instead, so the merged tree decides what a spy can do.
+# 0.7.3: the Spy's unlocks use effects of their own (the base game's enable
+# effects already point at the Assassin's records), each given by one skill of
+# the merged tree: (skill, new effect, agent action record, scope, action name).
 SPY_UNLOCKS = [
-    ("cha_effect_agent_action_assassinate_enable", "att_agent_action_spy_hinder_character_assassinate"),
-    ("cha_effect_agent_action_extort_enable", "att_agent_action_spy_hinder_character_extort"),
-    ("cha_effect_agent_action_exploit_corruption_enable", "att_agent_action_spy_hinder_settlement_exploit_corruption"),
+    ("mk_skill_assassin_training", "sotr_effect_enable_spy_military_training",
+     "sotr_spy_att_agent_action_champion_assist_army_military_training", "agent_to_agent_action_assist_army", "Military Training"),
+    ("mk_skill_assassin_misdirection", "sotr_effect_enable_spy_assault_unit",
+     "sotr_spy_att_agent_action_champion_hinder_army_assault_unit", "agent_to_agent_action_hinder_army", "Assault Unit"),
+    ("mk_skill_assassin_thugs", "sotr_effect_enable_spy_harass_army",
+     "sotr_spy_att_agent_action_champion_hinder_army_harass_army", "agent_to_agent_action_hinder_army", "Harass Army"),
+    ("mk_skill_assassin_assassin", "sotr_effect_enable_spy_assassinate",
+     "att_agent_action_spy_hinder_character_assassinate", "agent_to_agent_action_hinder_character", "Assassinate"),
+    ("mk_skill_assassin_coercion", "sotr_effect_enable_spy_extort",
+     "att_agent_action_spy_hinder_character_extort", "agent_to_agent_action_hinder_agent", "Extort"),
+    ("mk_skill_assassin_opportunism", "sotr_effect_enable_spy_exploit_corruption",
+     "att_agent_action_spy_hinder_settlement_exploit_corruption", "agent_to_agent_action_hinder_settlement", "Exploit Corruption"),
 ]
+SPY_TAKES = {rec[len("sotr_spy_"):] for _, _, rec, _, _ in SPY_UNLOCKS if rec.startswith("sotr_spy_")}
 # The merged Spy tree: spy craft on the left, the assassin's trade on the
 # right, one root shared. node -> (indent, tier); links run (later node,
 # node it grows from, side entered, side left): 1 bottom, 2 left, 3 top, 4 right.
@@ -5282,6 +5289,7 @@ def _merchants(t: _Tables):
         if r[1] != "champion":
             keep.append(r)
             continue
+        keep.append(r)   # 0.7.3: kept; the base game's tables point at these records
         if r[15] in SPY_TAKES:
             new = list(r)
             new[1], new[2], new[15] = "spy", "subterfuge", "sotr_spy_" + r[15]
@@ -5291,8 +5299,6 @@ def _merchants(t: _Tables):
                 if text:
                     LOCALISATION[f"agent_actions_localised_action_{part}_{new[15]}"] = text
             moved += 1
-        else:
-            dropped += 1
     if moved != len(SPY_TAKES):
         raise PatchError(f"{SOTR_NAME} {SOTR_VERSION}: MK1212's Assassin no longer has all of {sorted(SPY_TAKES)}")
     # The merchant's own five actions.
@@ -5328,15 +5334,21 @@ def _merchants(t: _Tables):
         LOCALISATION[f"agent_actions_localised_action_name_{uid}"] = name
         LOCALISATION[f"agent_actions_localised_action_description_{uid}"] = text
     actions[:] = keep
-    t.note("agent_actions", f"[merchant] {moved} Assassin actions go to the Spy, {dropped} others removed; "
+    t.note("agent_actions", f"[merchant] {moved} Assassin actions copied to the Spy (the Assassin's own stay, locked); "
                             f"the merchant gets {len(MERCHANT_ACTIONS)} actions of his own")
     t.append("effect_bundles", bundles, (0,), "merchant actions")
     t.append("effect_bundles_to_effects_junctions", effects, (0, 1, 2), "merchant actions")
     NEW_TABLES["db/action_results_tables/sotr_state_of_the_realm"] = (_new_table("action_results", results), "merchant action results")
     NEW_TABLES["db/action_results_additional_outcomes_tables/sotr_state_of_the_realm"] = (
         _new_table("action_results_additional_outcomes", outcomes), "merchant action outcomes")
-    unlocks = [["active", effect, "sotr_spy_" + uid] for uid, effect in SPY_TAKES.items()]
-    unlocks += [["active", effect, uid] for effect, uid in SPY_UNLOCKS]
+    unlocks = [["active", effect, record] for _, effect, record, _, _ in SPY_UNLOCKS]
+    t.append("effects", [[effect, "agent_action.png", 50, "agent_action.png"] for _, effect, _, _, _ in SPY_UNLOCKS],
+             label="spy unlocks")
+    for _, effect, _, _, name in SPY_UNLOCKS:
+        LOCALISATION[f"effects_description_{effect}"] = f"Enables: [[col:yellow]]{name}[[/col]]"
+    t.append("character_skill_level_to_effects_junctions",
+             [[skill, effect, scope, level, 1.0] for skill, effect, _, scope, _ in SPY_UNLOCKS for level in (1, 2)],
+             (0, 1, 2, 3), "spy unlocks")
     NEW_TABLES["db/effect_bonus_value_agent_action_record_junctions_tables/sotr_state_of_the_realm"] = (
         _new_table("effect_bonus_value_agent_action_record_junctions", unlocks), "spy actions unlocked by the merged tree")
     for r in t.get("agent_culture_details"):

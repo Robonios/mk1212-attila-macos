@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.7.3 — 16 December 2026
+
+- Fix: the game crashed on launch from 0.7.0 on. 0.7.0 deleted the Assassin's actions from the agent actions table, but the base game's own tables still point at those records (which skill effect unlocks which action), and a pointer to a missing record stops the game loading. The champion's old actions now stay in the table, locked: nothing in the merchant's tree unlocks them, so he still has only his own five.
+- The merged Spy tree now unlocks the spy's actions with six effects of its own, given by the assassin skills (Training, Knife Work, Thugs, Assassin, Coercion, Opportunism), instead of pointing the base game's unlock effects at other actions. Their tooltips read "Enables: …" as before.
+
 ## 0.7.2 — 16 December 2026
 
 - Off-map trade. A merchant at or beyond the caravan towns at the edge of the map trades with the lands beyond it. Each frontier's goods a turn are shared among all the merchants there (any realm's), are bought whatever the realm already has (so they can make a surplus), and cost half the world price. The market panel shows each merchant's frontier and what he is buying.
