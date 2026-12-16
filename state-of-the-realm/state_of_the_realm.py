@@ -17,7 +17,7 @@ import struct
 from dataclasses import dataclass
 
 SOTR_NAME = "State of the Realm"
-SOTR_VERSION = "0.8.2"
+SOTR_VERSION = "0.8.3"
 
 
 class PatchError(RuntimeError):
@@ -3202,7 +3202,48 @@ function sotr_est_convert_region(region, faction, stats)
   if changed then pcall(sotr_est_apply, rname) end
 end
 
+-- 0.8.3: the game's dismantle call takes a slot's key (a text), not the slot;
+-- 0.8.2 passed the slot itself, which broke the game's state and crashed it.
+-- Until the slot keys are known from the log, the hand-over only records them.
+SOTR_EST_HANDOVER = false
+
+function sotr_est_probe_slots()
+  local okl, local_name = pcall(function() return cm:get_local_faction() end)
+  if not okl then return end
+  local faction = cm:model():world():faction_by_key(local_name)
+  local region = faction:home_region()
+  local lists = {}
+  pcall(function() table.insert(lists, {"region", region:slot_list()}) end)
+  pcall(function() table.insert(lists, {"settlement", region:settlement():slot_list()}) end)
+  for _, pair in ipairs(lists) do
+    local list = pair[2]
+    local okn, n = pcall(function() return list:num_items() end)
+    sotr_est_log(string.format("slots of %s via %s: %s", region:name(), pair[1], tostring(okn and n or "?")))
+    if okn and type(n) == "number" then
+      for i = 0, math.min(n, 12) - 1 do
+        local slot = list:item_at(i)
+        local parts = {}
+        for _, m in ipairs({"name", "key", "slot_key", "type", "template_key", "ui_key", "has_building"}) do
+          local ok, v = pcall(function() return slot[m](slot) end)
+          table.insert(parts, m .. "=" .. (ok and tostring(v) or "-"))
+        end
+        local okb, b = pcall(function() return slot:has_building() and slot:building():name() or "" end)
+        table.insert(parts, "building=" .. (okb and tostring(b) or "-"))
+        sotr_est_log("  slot " .. i .. ": " .. table.concat(parts, " "))
+      end
+    end
+  end
+end
+
 function sotr_est_convert_all()
+  if not SOTR_EST_HANDOVER then
+    local okt, turn = pcall(function() return cm:model():turn_number() end)
+    if okt and turn <= 1 and not SOTR_EST_CONVERTED then
+      sotr_est_log("new campaign: the hand-over of settlement farms waits for the slot keys (0.8.3); recording them")
+      pcall(sotr_est_probe_slots)
+    end
+    return
+  end
   if SOTR_EST_CONVERTED then return end
   local okt, turn = pcall(function() return cm:model():turn_number() end)
   SOTR_EST_CONVERTED = 1

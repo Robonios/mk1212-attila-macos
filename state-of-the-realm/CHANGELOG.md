@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.3 — 16 December 2026
+
+- Fix: a new campaign crashed after 0.8.2's hand-over began. The game's dismantle call takes a slot's key (a text), and 0.8.2 passed it the slot itself: the first building was removed, then the game's lists stopped answering (the goods log shows "attempt to perform arithmetic on a function value") and the game crashed. The hand-over is switched off; on turn 1 of a new campaign the goods log now records the capital's building slots and what each answers to, so the right slot key can be used in the next version.
+
 ## 0.8.2 — 16 December 2026
 
 - A new campaign hands every settlement's farms, resource buildings and monasteries (and khanqahs) over to its province on turn 1, for every faction: each becomes an estate of the same tier in a free slot of its kind (farms to farmland, mines and crops to the special resource, monasteries to the religious slot), and the settlement building is demolished, leaving its slot empty. Where a province has no free slot of that kind, the better building is kept as the estate. It runs once per campaign, at the start only; saves of campaigns already under way are not touched.
