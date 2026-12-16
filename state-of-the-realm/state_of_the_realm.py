@@ -17,7 +17,7 @@ import struct
 from dataclasses import dataclass
 
 SOTR_NAME = "State of the Realm"
-SOTR_VERSION = "0.7.0"
+SOTR_VERSION = "0.7.1"
 
 
 class PatchError(RuntimeError):
@@ -366,6 +366,8 @@ SCHEMAS = {
     "effect_bonus_value_basic_junction": "SS",
     "effect_bonus_value_religion_junction": "SSS",
     "effect_bonus_value_ids_unit_sets": "SSS",
+    "character_skill_nodes": "OSSOFSFOI",
+    "character_skill_node_links": "SISIIFF",
 }
 LEVEL_RESOURCE, LEVEL_ID = 17, 18
 BUILDING_LEVELS = ("db/building_levels_tables/building_levels", SCHEMAS["building_levels"])
@@ -527,6 +529,10 @@ LOCALISATION.update({
 })
 # Renamed in MK1212's own text files (keys MK1212 already defines).
 LOC_OVERRIDES = {
+    "text/db/character_skills.loc": {
+        "character_skills_localised_name_mk_skill_assassin_misdirection": "Knife Work",
+        "character_skills_localised_description_mk_skill_assassin_misdirection": "A knife in a crowded camp, and one company fewer by morning.",
+    },
     "text/db/resources.loc": {
         f"resources_onscreen_text_{OLD_GOLD}": "Gold Dust",
     },
@@ -2252,7 +2258,7 @@ local function sotr_market_fill_goods(panel, parchment, faction_name, d)
     sy = sy + 10
   end
   if d.merchants and #d.merchants > 0 then
-    local merchant_tip = "Merchants are your champions, recruited at markets and bazaars. A merchant in a trading partner's capital is a trade mission: your realm buys that partner's spare goods before anyone else. A merchant in the capital of a realm you do not trade with opens a caravan contract through a partner you both trade with, and you trade as partners while he stays. At war, or with no partner in common, he does nothing."
+    local merchant_tip = "Merchants are your champions, recruited at markets, bazaars and trade ports. A merchant set to Trade Mission in a trading partner's capital holds a trade mission: your realm buys that partner's spare goods before anyone else. A merchant in the capital of a realm you do not trade with opens a caravan contract through a partner you both trade with, and you trade as partners while he stays. At war, or with no partner in common, he does nothing."
     local shown, elsewhere = 0, 0
     head(string.format("Merchants (%d)", #d.merchants))
     for _, m in ipairs(d.merchants) do
@@ -2262,6 +2268,7 @@ local function sotr_market_fill_goods(panel, parchment, faction_name, d)
       elseif m.kind == "contract" then text = where .. ": caravan contract through " .. sotr_faction_title(m.via)
       elseif m.kind == "no_route" then text = where .. ": no partner in common"
       elseif m.kind == "war" then text = where .. ": at war"
+      elseif m.kind == "no_stance" then text = where .. ": choose Trade Mission"
       else elsewhere = elsewhere + 1 end
       if text and shown < 4 then line(text, merchant_tip); shown = shown + 1 end
     end
@@ -3256,6 +3263,15 @@ function sotr_merchants_scan(factions, partners, names)
           if not target or target == n or not factions[target] then return entry end
           local okw, war = pcall(function() return d.obj:at_war_with(factions[target].obj) end)
           if okw and war then entry.kind = "war"; return entry end
+          -- 0.7.1: a player's merchant must be set to Trade Mission, if the
+          -- game lets the script see it; the AI's count by where they stand.
+          local okb, set = pcall(function() return c:has_effect_bundle("sotr_bundle_sotr_merchant_trade_mission_cannot_fail_actor") end)
+          if SOTR_MERCHANT_STANCE_SEEN == nil then
+            SOTR_MERCHANT_STANCE_SEEN = okb
+            sotr_goods_log("merchants: trade mission stance " .. (okb and "visible to the script" or "not visible; position counts"))
+          end
+          local okh, human = pcall(function() return d.obj:is_human() end)
+          if okb and okh and human and not set then entry.kind = "no_stance"; return entry end
           if trades(n, target) then
             entry.kind = "mission"
             table.insert(missions[n], target)
@@ -4976,11 +4992,141 @@ def _sanitation_growth(t: _Tables):
 # gone. What a merchant does is read by the script from where it stands.
 MERCHANT_SPEED = 1.5                 # the merchant's movement against the old champion's
 MERCHANT_CAP = 1                     # merchants a realm can have before markets add more
-MERCHANT_KEEPS = ("passive_ability",)   # the champion's actions the merchant keeps (Military Supply)
-SPY_TAKES = ("assist_army", "assist_province", "hinder_army", "hinder_agent", "hinder_province", "hinder_settlement")
-MERCHANT_TEXT = ("A trader with goods, letters of credit and friends in foreign courts. A merchant standing in a "
-                 "trading partner's capital puts your realm first in line for its goods; in the capital of a realm "
-                 "you do not trade with, he opens a caravan contract through a partner you both trade with.")
+# 0.7.1: the Assassin's actions the Spy takes over, with the effect that unlocks
+# each from the merged skill tree. Every other Assassin action goes; the ones
+# MK1212's trees never unlocked could not be used anyway.
+SPY_TAKES = {
+    "att_agent_action_champion_assist_army_military_training": "att_effect_agent_action_enable_champion_assist_army_military_training",
+    "att_agent_action_champion_hinder_army_assault_unit": "att_effect_agent_action_enable_champion_hinder_army_assault_unit",
+    "att_agent_action_champion_hinder_army_harass_army": "att_effect_agent_action_enable_champion_hinder_army_harass_army",
+}
+# The Assassin's skills that unlocked his own copies of Spy actions unlock the
+# Spy's own instead, so the merged tree decides what a spy can do.
+SPY_UNLOCKS = [
+    ("cha_effect_agent_action_assassinate_enable", "att_agent_action_spy_hinder_character_assassinate"),
+    ("cha_effect_agent_action_extort_enable", "att_agent_action_spy_hinder_character_extort"),
+    ("cha_effect_agent_action_exploit_corruption_enable", "att_agent_action_spy_hinder_settlement_exploit_corruption"),
+]
+# The merged Spy tree: spy craft on the left, the assassin's trade on the
+# right, one root shared. node -> (indent, tier); links run (later node,
+# node it grows from, side entered, side left): 1 bottom, 2 left, 3 top, 4 right.
+SPY_TREE = {
+    "mk_skill_spy_eyes_and_ears": (3.5, 0),
+    "mk_skill_spy_local_agents": (1.0, 1), "mk_skill_spy_sabotage": (2.0, 1), "mk_skill_spy_tracking": (3.0, 1),
+    "mk_skill_spy_smuggler": (1.0, 2), "mk_skill_spy_sapping": (2.0, 2),
+    "mk_skill_spy_black_market": (1.0, 3), "mk_skill_spy_misdirection": (2.5, 4),
+    "mk_skill_assassin_thugs": (4.0, 1), "mk_skill_assassin_assassin": (5.0, 1), "mk_skill_assassin_training": (6.0, 1),
+    "mk_skill_assassin_misdirection": (4.0, 2), "mk_skill_assassin_coercion": (5.0, 2), "mk_skill_assassin_bodyguard": (6.0, 2),
+    "mk_skill_assassin_opportunism": (4.5, 4),
+}
+SPY_LINKS = [
+    ("mk_skill_spy_local_agents", "mk_skill_spy_eyes_and_ears", 4, 1),
+    ("mk_skill_spy_sabotage", "mk_skill_spy_eyes_and_ears", 4, 1),
+    ("mk_skill_spy_tracking", "mk_skill_spy_eyes_and_ears", 3, 1),
+    ("mk_skill_assassin_thugs", "mk_skill_spy_eyes_and_ears", 3, 1),
+    ("mk_skill_assassin_assassin", "mk_skill_spy_eyes_and_ears", 2, 1),
+    ("mk_skill_assassin_training", "mk_skill_spy_eyes_and_ears", 2, 1),
+    ("mk_skill_spy_smuggler", "mk_skill_spy_local_agents", 3, 1),
+    ("mk_skill_spy_sapping", "mk_skill_spy_sabotage", 3, 1),
+    ("mk_skill_spy_black_market", "mk_skill_spy_smuggler", 3, 1),
+    ("mk_skill_spy_misdirection", "mk_skill_spy_sapping", 3, 4),
+    ("mk_skill_spy_misdirection", "mk_skill_spy_tracking", 3, 2),
+    ("mk_skill_assassin_misdirection", "mk_skill_assassin_thugs", 3, 1),
+    ("mk_skill_assassin_coercion", "mk_skill_assassin_assassin", 3, 1),
+    ("mk_skill_assassin_bodyguard", "mk_skill_assassin_training", 3, 1),
+    ("mk_skill_assassin_opportunism", "mk_skill_assassin_misdirection", 3, 4),
+    ("mk_skill_assassin_opportunism", "mk_skill_assassin_coercion", 3, 2),
+]
+# The merchant's tree (the old Assassin set): node -> (skill, indent, tier).
+MERCHANT_TREE = {
+    "mk_skill_assassin_determined": ("mk_skill_assassin_determined", 3.5, 0),
+    "mk_skill_assassin_practice": ("mk_skill_assassin_practice", 2.0, 1),
+    "sotr_merchant_black_market": ("mk_skill_spy_black_market", 3.5, 1),
+    "mk_skill_assassin_eyes_ears": ("mk_skill_assassin_eyes_ears", 5.0, 1),
+    "mk_skill_assassin_fear": ("mk_skill_assassin_fear", 2.0, 2),
+    "sotr_merchant_smuggler": ("mk_skill_spy_smuggler", 3.5, 2),
+    "sotr_merchant_bodyguard": ("mk_skill_assassin_bodyguard", 5.0, 2),
+}
+MERCHANT_LINKS = [
+    ("mk_skill_assassin_practice", "mk_skill_assassin_determined", 4, 1),
+    ("sotr_merchant_black_market", "mk_skill_assassin_determined", 3, 1),
+    ("mk_skill_assassin_eyes_ears", "mk_skill_assassin_determined", 2, 1),
+    ("mk_skill_assassin_fear", "mk_skill_assassin_practice", 3, 1),
+    ("sotr_merchant_smuggler", "sotr_merchant_black_market", 3, 1),
+    ("sotr_merchant_bodyguard", "mk_skill_assassin_eyes_ears", 3, 1),
+]
+MERCHANT_RECRUIT = r"(_civic_(major|minor)_(market|bazaar)_\d|_port_(trade|spice)_\d)"
+_DUMMY = ("att_agent_action_outcome_dummy_failure_critical", "att_agent_action_outcome_dummy_success_critical",
+          "att_agent_action_outcome_dummy_failure", "att_agent_action_dummy_failure_opportune",
+          "att_agent_action_outcome_dummy_success")
+def _hinder(kind):
+    return ("att_agent_action_outcome_dummy_cannot_fail", f"att_agent_action_all_failure_critical_{kind}", None,
+            f"att_agent_action_all_failure_{kind}", f"att_agent_action_all_failure_opportune_{kind}", None)
+# The merchant's five actions: (ability, id, name, description, results, odds).
+# results: key -> (actor bundle, target bundle, target turns, bundle effects, outcomes)
+MERCHANT_ACTIONS = [
+    ("passive_ability", "sotr_merchant_supply_trade", "Supply Trade",
+     "[[col:yellow]]Sells provisions to armies in the local region, which replenish faster, also in foreign lands. Raises commerce wealth in the province by 4%.[[/col]]",
+     {"cannot_fail": ("sotr_merchant_supply_trade_cannot_fail", "region", 1,
+                      [("att_effect_agent_action_outcome_target_army_replenishment_enable_foreign_territroy", "character_to_region_own", 1.0, "actor"),
+                       ("att_effect_economy_gdp_mod_commerce_all", "region_to_region_own_provincewide", 4.0, "target")],
+                      [("generic_bonus_value", 4.0, "att_effect_agent_action_outcome_target_army_replenishment_increase",
+                        "character_to_force_regionwide", False)])},
+     ("Supply Trade", "This merchant sells provisions to the armies in his region.",
+      "Armies here are being provisioned by a merchant.", "replenishment_positive.png")),
+    ("assist_province", "sotr_merchant_organise_markets", "Organise Markets",
+     "[[col:yellow]]Organises fairs and markets in the local province: +10% commerce wealth while the merchant stays.[[/col]]",
+     {"cannot_fail": ("sotr_merchant_organise_markets_cannot_fail", "province", 1,
+                      [("att_effect_economy_gdp_mod_commerce_all", "province_to_region_own", 10.0, "target")], [])},
+     ("Organised Markets", "This merchant is organising fairs and markets in the province.",
+      "A merchant is organising fairs and markets in this province.", "wealth_positive.png")),
+    ("hinder_province", "sotr_merchant_trade_mission", "Trade Mission",
+     "[[col:yellow]]Set up once in a foreign capital and it holds while the merchant stays. With a trading partner: a trade mission, first call on the partner's spare goods. With a realm you do not trade with: a caravan contract through a partner you both trade with. The host province gains 4% commerce wealth.[[/col]]",
+     {"cannot_fail": ("sotr_merchant_trade_mission_cannot_fail", "province", 1,
+                      [("att_effect_economy_gdp_mod_commerce_all", "province_to_region_own", 4.0, "target")], [])},
+     ("Trade Mission", "This merchant holds a trade mission in a foreign capital.",
+      "A foreign merchant holds a trade mission in this province.", "wealth_positive.png")),
+    ("hinder_army", "sotr_merchant_bribe_deserters", "Bribe Deserters",
+     "[[col:yellow]]Pays soldiers in the target army to desert: one unit loses half its men, or all of them on a critical success.[[/col]]",
+     {"success": ("sotr_merchant_bribe_deserters_success", "force", 1, [],
+                  [("target_army_damage_single_unit", 50.0, "", "", True)]),
+      "critical_success": ("sotr_merchant_bribe_deserters_critical_success", "force", 1, [],
+                           [("target_army_damage_single_unit", 100.0, "", "", True)])},
+     ("Bribe Deserters", "This merchant has bought soldiers out of an enemy army.",
+      "Soldiers in this army have been bribed to desert.", "replenishment_negative.png")),
+    ("hinder_settlement", "sotr_merchant_disrupt_commerce", "Disrupt Commerce",
+     "[[col:yellow]]Corners the target settlement's markets: -25% commerce wealth in its province for a turn, -40% for two turns on a critical success.[[/col]]",
+     {"success": ("sotr_merchant_disrupt_commerce_success", "region", 1,
+                  [("att_effect_economy_gdp_mod_commerce_all", "region_to_region_own_provincewide", -25.0, "target")], []),
+      "critical_success": ("sotr_merchant_disrupt_commerce_critical_success", "region", 2,
+                           [("att_effect_economy_gdp_mod_commerce_all", "region_to_region_own_provincewide", -40.0, "target")], [])},
+     ("Disrupted Commerce", "This merchant has cornered an enemy settlement's markets.",
+      "This province's markets have been cornered by a foreign merchant.", "wealth_negative.png")),
+]
+# New tables' headers, as the base game writes them (GUID, version).
+NEW_TABLE_HEADS = {
+    "action_results": ("5db0b77c-a3a2-4367-9767-5867647dccc2", 1, "SSSII"),
+    "action_results_additional_outcomes": ("58764740-b572-4cf9-b58a-f64ec6a6da15", 3, "SSFOOSOBO"),
+    "effect_bonus_value_agent_action_record_junctions": ("b3e393ca-611f-4dfa-9e1c-eae979be7837", 0, "SSS"),
+}
+NEW_TABLES = {}
+
+
+def _new_table(table, rows):
+    guid, version, schema = NEW_TABLE_HEADS[table]
+    head = b"\xfd\xfe\xfc\xff" + _encode("W", guid)
+    if version:
+        head += b"\xfc\xfd\xfe\xff" + struct.pack("<i", version)
+    data = head + b"\x01" + struct.pack("<I", len(rows)) + b"".join(
+        _encode(code, value) for row in rows for code, value in zip(schema, row))
+    if read_table(data, schema) != rows:
+        raise PatchError(f"{SOTR_NAME}: new {table} table did not round-trip")
+    return data
+MERCHANT_TEXT = ("A trader with goods, letters of credit and friends in foreign courts. Recruited at markets, "
+                 "bazaars and trade ports. Set up a Trade Mission once in a trading partner's capital and your realm "
+                 "is first in line for its goods while he stays; in the capital of a realm you do not trade with, he "
+                 "opens a caravan contract through a partner you both trade with. He can also bribe soldiers to desert "
+                 "and corner a rival settlement's markets.")
 
 
 def _merchants(t: _Tables):
@@ -4992,18 +5138,13 @@ def _merchants(t: _Tables):
     champ[7] = MERCHANT_CAP
     t.note("agents", f"[merchant] the champion becomes the merchant: movement {champ[1]}, base cap {MERCHANT_CAP}")
     actions = t.get("agent_actions")
-    keep, moved = [], 0
-    spy_has = {(r[0], r[9]) for r in actions if r[1] == "spy"}
+    keep, moved, dropped = [], 0, 0
     names = read_loc(t.read("text/db/agent_actions.loc"))
     for r in actions:
         if r[1] != "champion":
             keep.append(r)
             continue
-        if r[0] in MERCHANT_KEEPS and not r[15].startswith("cha_"):
-            keep.append(r)
-            continue
-        if r[0] in SPY_TAKES and not r[15].startswith("cha_") and (r[0], r[9]) not in spy_has \
-                and r[15] != "att_agent_action_champion_hinder_character_assault":
+        if r[15] in SPY_TAKES:
             new = list(r)
             new[1], new[2], new[15] = "spy", "subterfuge", "sotr_spy_" + r[15]
             keep.append(new)
@@ -5012,17 +5153,64 @@ def _merchants(t: _Tables):
                 if text:
                     LOCALISATION[f"agent_actions_localised_action_{part}_{new[15]}"] = text
             moved += 1
+        else:
+            dropped += 1
+    if moved != len(SPY_TAKES):
+        raise PatchError(f"{SOTR_NAME} {SOTR_VERSION}: MK1212's Assassin no longer has all of {sorted(SPY_TAKES)}")
+    # The merchant's own five actions.
+    results, outcomes, bundles, effects = [], [], [], []
+    for ability, uid, name, text, res, (btitle, actor_text, target_text, icon) in MERCHANT_ACTIONS:
+        hinder = ability.startswith("hinder_")
+        if hinder:
+            kind = {"hinder_army": "hinder_army", "hinder_settlement": "hinder_province",
+                    "hinder_province": None}[ability]
+        if hinder and kind:
+            slots = list(_hinder(kind))
+        else:
+            slots = [None] + list(_DUMMY)
+        order = ["cannot_fail", "critical_failure", "critical_success", "failure", "opportune_failure", "success"]
+        for slot, (key, target_scope, turns, bfx, outs) in res.items():
+            slots[order.index(slot)] = key
+            actor, target = f"sotr_bundle_{key}_actor", f"sotr_bundle_{key}_target"
+            results.append([actor, key, target, 1, turns])
+            bundles.append([actor, actor_text, btitle, icon, "character"])
+            bundles.append([target, target_text, btitle, icon, target_scope])
+            for title, desc, b in ((btitle, actor_text, actor), (btitle, target_text, target)):
+                LOCALISATION[f"effect_bundles_localised_title_{b}"] = title
+                LOCALISATION[f"effect_bundles_localised_description_{b}"] = desc
+            for effect, scope, value, who in bfx:
+                effects.append([actor if who == "actor" else target, effect, scope, float(value), "start_turn_completed"])
+            for i, (outcome, value, effect, scope, affects) in enumerate(outs):
+                outcomes.append([outcome, key, float(value), effect, scope, f"{key}_outcome_{i}", "", affects,
+                                 "start_round_completed"])
+        if None in slots:
+            raise PatchError(f"{SOTR_NAME}: merchant action {uid} is missing a result")
+        odds = (1.5, 0.5, 1.0) if not (hinder and kind) else (1.25, 0.75, 1.25)
+        keep.append([ability, "champion", "zeal", *slots, name, text, None, None, None, None, uid, "zeal", *odds, None])
+        LOCALISATION[f"agent_actions_localised_action_name_{uid}"] = name
+        LOCALISATION[f"agent_actions_localised_action_description_{uid}"] = text
     actions[:] = keep
-    t.note("agent_actions", f"[merchant] {moved} of the Assassin's actions moved to the Spy; the merchant keeps Military Supply")
+    t.note("agent_actions", f"[merchant] {moved} Assassin actions go to the Spy, {dropped} others removed; "
+                            f"the merchant gets {len(MERCHANT_ACTIONS)} actions of his own")
+    t.append("effect_bundles", bundles, (0,), "merchant actions")
+    t.append("effect_bundles_to_effects_junctions", effects, (0, 1, 2), "merchant actions")
+    NEW_TABLES["db/action_results_tables/sotr_state_of_the_realm"] = (_new_table("action_results", results), "merchant action results")
+    NEW_TABLES["db/action_results_additional_outcomes_tables/sotr_state_of_the_realm"] = (
+        _new_table("action_results_additional_outcomes", outcomes), "merchant action outcomes")
+    unlocks = [["active", effect, "sotr_spy_" + uid] for uid, effect in SPY_TAKES.items()]
+    unlocks += [["active", effect, uid] for effect, uid in SPY_UNLOCKS]
+    NEW_TABLES["db/effect_bonus_value_agent_action_record_junctions_tables/sotr_state_of_the_realm"] = (
+        _new_table("effect_bonus_value_agent_action_record_junctions", unlocks), "spy actions unlocked by the merged tree")
     for r in t.get("agent_culture_details"):
         if r[0] == "champion":
             LOCALISATION[f"agent_culture_details_onscreen_name_{r[3]}"] = "Merchant"
             LOCALISATION[f"agent_culture_details_description_text_{r[3]}"] = MERCHANT_TEXT
-    # Merchants are recruited at markets and bazaars only; their cap rises with them.
+    _skill_trees(t)
+    # Merchants are recruited at markets, bazaars and trade ports; their cap rises with them.
     rows = t.get("building_effects_junction")
     enable = "att_effect_agent_enable_recruitment_champion"
     def market(key):
-        return re.search(r"_civic_(major|minor)_(market|bazaar)_\d", key) is not None
+        return re.search(MERCHANT_RECRUIT, key) is not None
     kept = [row for row in rows if not (row[1] == enable and not market(row[0]))]
     removed = len(rows) - len(kept)
     rows[:] = kept
@@ -5030,8 +5218,46 @@ def _merchants(t: _Tables):
     levels = [r[0] for r in t.get("building_levels") if market(r[0])]
     added = [[k, enable, "province_to_province_own", 1.0, 0.0, 0.0] for k in levels if k not in have]
     added += [[k, "att_effect_agent_recruitment_cap_champion", "faction_to_faction_own", 1.0, 0.0, 0.0] for k in levels]
-    t.append("building_effects_junction", added, (0, 1, 2), "merchants at markets and bazaars")
-    t.note("building_effects_junction", f"[merchant] champion recruitment taken from {removed} non-market buildings")
+    t.append("building_effects_junction", added, (0, 1, 2), "merchants at markets, bazaars and trade ports")
+    t.note("building_effects_junction", f"[merchant] champion recruitment taken from {removed} other buildings; "
+                                        f"{len(levels)} market and trade-port levels recruit merchants")
+
+
+def _skill_trees(t: _Tables):
+    """0.7.1: one Spy tree holding the spy's and the assassin's skills; the
+    Assassin's old set becomes the merchant's."""
+    nodes, links = t.get("character_skill_nodes"), t.get("character_skill_node_links")
+    sets = ("mk_spy_skills", "mk_assassin_skills")
+    by_key = {r[5]: r for r in nodes}
+    for k in list(SPY_TREE) + [k for k, (sk, *_ ) in MERCHANT_TREE.items() if not k.startswith("sotr_")]:
+        if k not in by_key or by_key[k][2] not in sets:
+            raise PatchError(f"{SOTR_NAME} {SOTR_VERSION}: skill node {k} is not where MK1212 kept it")
+    visible = {r[5] for r in nodes if r[2] in sets and "_back_" not in r[5]}
+    keep_nodes = []
+    for r in nodes:
+        if r[5] in SPY_TREE:
+            r[2], (r[4], r[6]) = "mk_spy_skills", SPY_TREE[r[5]]
+            r[4], r[6] = float(r[4]), float(r[6])
+            r[8] = 0 if r[5].startswith("mk_skill_assassin_") else r[8]
+            keep_nodes.append(r)
+        elif r[5] in MERCHANT_TREE:
+            _, r[4], r[6] = MERCHANT_TREE[r[5]]
+            r[4], r[6] = float(r[4]), float(r[6])
+            keep_nodes.append(r)
+        elif r[5] in visible and r[5] not in ("mk_skill_spy_arsonist", "mk_skill_spy_subterfuge", "mk_skill_spy_surveillance"):
+            continue
+        else:
+            keep_nodes.append(r)
+    removed = len(nodes) - len(keep_nodes)
+    for k, (skill, indent, tier) in MERCHANT_TREE.items():
+        if k.startswith("sotr_"):
+            keep_nodes.append([None, skill, "mk_assassin_skills", None, float(indent), k, float(tier), None, 0])
+    nodes[:] = keep_nodes
+    t.note("character_skill_nodes", f"[skills] spy and assassin trees merged into the Spy's; {removed} nodes dropped; "
+                                    "the Assassin's set becomes the merchant's")
+    links[:] = [l for l in links if l[0] not in visible and l[2] not in visible]
+    new = [[a, 1, b, pa, pb, 0.0, 0.0] for a, b, pa, pb in SPY_LINKS + MERCHANT_LINKS]
+    t.append("character_skill_node_links", new, (0, 2), "merged spy tree and merchant tree")
 
 
 def _goods_effects(t: _Tables):
@@ -5487,6 +5713,8 @@ def pack_changes(relative_paths: set[str], read, extra_file=None):
         edits.append((path, write_loc(entries), f"{SOTR_NAME} {SOTR_VERSION}: renamed {len(changes)} texts"))
     additions = [("text/db/sotr_state_of_the_realm.loc", write_loc(LOCALISATION),
                   f"{SOTR_NAME} {SOTR_VERSION}: localisation")]
+    for path, (data, label) in NEW_TABLES.items():
+        additions.append((path, data, f"{SOTR_NAME} {SOTR_VERSION}: {label}"))
     if extra_file is not None:
         for path, name in EXTRA_FILES.items():
             additions.append((path, extra_file(name), f"{SOTR_NAME} {SOTR_VERSION}: icon {name}"))

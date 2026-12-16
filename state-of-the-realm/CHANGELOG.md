@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.7.1 — 16 December 2026
+
+- One tree for the Spy, holding the spy's and the assassin's skills, as asked. A spy reaches rank 10 at most, so there are not enough points for both halves: the player and the AI must make each spy more of a spy or more of an assassin. Spy craft on the left (Local Agents, Smuggler, Black Market; Sabotage, Sapping; Tracking; Misdirection), the assassin's trade on the right (Thugs and Knife Work for Harass Army and Assault Unit; Assassin and Coercion for Assassinate and Extort; Training and Bodyguard; Opportunism for Exploit Corruption), from one shared root (Eyes & Ears). The spy's three starting skills (Arsonist, Subterfuge, Surveillance) are unchanged.
+  - Assassinate, Extort and Exploit Corruption are unlocked by the assassin's skills. Harass Army, Assault Unit and Military Training come over from the Assassin, unlocked the same way.
+  - Fix to 0.7.0: the other Assassin actions it gave the Spy (Call to Arms, Sabotage Army, Oppress, Trap, Guerrilla Activity, Raid Settlement) were ones MK1212's trees never unlocked; 0.7.0's copies were open to every spy. They are gone.
+  - The assassin's "Misdirection" is renamed Knife Work, so the tree does not show two Misdirections.
+- The Merchant's own actions, one of each kind. None needs a skill.
+  - Passive, Supply Trade: armies in his region replenish faster, also in foreign lands; +4% commerce wealth in the province. It replaces Military Supply, which MK1212's trees never unlocked (0.7.0's merchant had no action he could use).
+  - Own province, Organise Markets: +10% commerce wealth while he stays.
+  - Foreign province, Trade Mission: chosen once in a capital, it holds while he stays. In a trading partner's capital it is a trade mission; elsewhere a caravan contract through a partner you both trade with. For the player, a merchant who stands in a capital without it does nothing (the panel says "choose Trade Mission"), if the game lets the script see the choice; the goods log says which on the first turn. AI merchants count by where they stand.
+  - Army, Bribe Deserters: one unit of the target army loses half its men, all of them on a critical success.
+  - Settlement, Disrupt Commerce: -25% commerce wealth in the target's province for a turn; -40% for two turns on a critical success.
+- The Merchant's skill tree (the Assassin's old set): Determined at the root, then Practice and Fear, Black Market and Smuggler, Eyes & Ears and Bodyguard.
+- Merchants are recruited at trade ports and spice ports as well as markets and bazaars, and each level raises the cap.
+
 ## 0.7.0 — 16 December 2026
 
 - The merchant, the first part of v0.7. Attila has three field agents and no varieties of them (its database has no agent subtypes), and MK1212 uses all three: the Assassin (champion), the Priest (dignitary) and the Spy. As agreed, the Spy takes over the Assassin's work and the champion becomes the Merchant:

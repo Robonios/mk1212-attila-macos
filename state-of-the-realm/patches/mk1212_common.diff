@@ -1,6 +1,6 @@
 --- a/campaigns/main_attila/common/mk1212_common.lua
 +++ b/campaigns/main_attila/common/mk1212_common.lua
-@@ -25,14 +25,8636 @@
+@@ -25,14 +25,8646 @@
  local __PENDING_IMMORTALITY_CLEAR = {}
  
  local function __clear_temp_immortality(cqi)
@@ -6437,6 +6437,15 @@
 +          if not target or target == n or not factions[target] then return entry end
 +          local okw, war = pcall(function() return d.obj:at_war_with(factions[target].obj) end)
 +          if okw and war then entry.kind = "war"; return entry end
++          -- 0.7.1: a player's merchant must be set to Trade Mission, if the
++          -- game lets the script see it; the AI's count by where they stand.
++          local okb, set = pcall(function() return c:has_effect_bundle("sotr_bundle_sotr_merchant_trade_mission_cannot_fail_actor") end)
++          if SOTR_MERCHANT_STANCE_SEEN == nil then
++            SOTR_MERCHANT_STANCE_SEEN = okb
++            sotr_goods_log("merchants: trade mission stance " .. (okb and "visible to the script" or "not visible; position counts"))
++          end
++          local okh, human = pcall(function() return d.obj:is_human() end)
++          if okb and okh and human and not set then entry.kind = "no_stance"; return entry end
 +          if trades(n, target) then
 +            entry.kind = "mission"
 +            table.insert(missions[n], target)
@@ -8227,7 +8236,7 @@
 +    sy = sy + 10
 +  end
 +  if d.merchants and #d.merchants > 0 then
-+    local merchant_tip = "Merchants are your champions, recruited at markets and bazaars. A merchant in a trading partner's capital is a trade mission: your realm buys that partner's spare goods before anyone else. A merchant in the capital of a realm you do not trade with opens a caravan contract through a partner you both trade with, and you trade as partners while he stays. At war, or with no partner in common, he does nothing."
++    local merchant_tip = "Merchants are your champions, recruited at markets, bazaars and trade ports. A merchant set to Trade Mission in a trading partner's capital holds a trade mission: your realm buys that partner's spare goods before anyone else. A merchant in the capital of a realm you do not trade with opens a caravan contract through a partner you both trade with, and you trade as partners while he stays. At war, or with no partner in common, he does nothing."
 +    local shown, elsewhere = 0, 0
 +    head(string.format("Merchants (%d)", #d.merchants))
 +    for _, m in ipairs(d.merchants) do
@@ -8237,6 +8246,7 @@
 +      elseif m.kind == "contract" then text = where .. ": caravan contract through " .. sotr_faction_title(m.via)
 +      elseif m.kind == "no_route" then text = where .. ": no partner in common"
 +      elseif m.kind == "war" then text = where .. ": at war"
++      elseif m.kind == "no_stance" then text = where .. ": choose Trade Mission"
 +      else elsewhere = elsewhere + 1 end
 +      if text and shown < 4 then line(text, merchant_tip); shown = shown + 1 end
 +    end
@@ -8639,7 +8649,7 @@
  	cm:add_listener(
  		"FactionTurnStart_Global",
  		"FactionTurnStart",
-@@ -127,7 +8749,7 @@
+@@ -127,7 +8759,7 @@
  end
  
  function FactionTurnStart_Global(context)
