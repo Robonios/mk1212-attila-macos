@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.6 — 16 December 2026
+
+- Trade nodes moved to places merchants can reach (0.7.4's eastern points were off the map, and the Indian Ocean point was on land). A merchant counts within 25 map units: Sudan caravan route, in the desert just south of Germa (Germa itself counts); Nubian road, up the Nile just beyond Dongola (Dongola counts); Silk Road, on the road between Merv and Herat (both towns count); Fur road, in the forests just beyond Bilyar (Bilyar counts); Indian Ocean, in the Arabian Sea south of Hormuz (where the test merchant sailed; Hormuz harbour does not count).
+
 ## 0.7.5 — 16 December 2026
 
 - Brought up to MK1212's Workshop update of 16 December 2026 (11 of 13 packs changed).

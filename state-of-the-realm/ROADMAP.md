@@ -56,7 +56,8 @@ v0.1, v0.2 and the first v0.3 releases have shipped. Every release is in the [Gi
 
 | Version | Date | State | What it holds |
 | --- | --- | --- | --- |
-| 0.7.5 | 16 Dec 2026 | In testing | Up to MK1212's 16 December update: per-subculture merged Spy trees; three patches MK1212 fixed itself retired |
+| 0.7.6 | 16 Dec 2026 | In testing | Trade nodes moved to reachable points |
+| 0.7.5 | 16 Dec 2026 | Superseded | Up to MK1212's 16 December update: per-subculture merged Spy trees; three patches MK1212 fixed itself retired |
 | 0.7.4 | 16 Dec 2026 | Superseded | Trade nodes at the map edges; the merchant's skill tree; merchant cap and own-province fixes; dates without fertility |
 | 0.7.3 | 16 Dec 2026 | Superseded | Fix: launch crash (deleted agent actions the base game points at) |
 | 0.7.2 | 16 Dec 2026 | Superseded | Off-map trade at five frontiers; ivory; bribes never take a whole unit |
