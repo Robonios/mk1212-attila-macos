@@ -1,6 +1,6 @@
 --- a/campaigns/main_attila/common/mk1212_common.lua
 +++ b/campaigns/main_attila/common/mk1212_common.lua
-@@ -40,7 +40,10433 @@
+@@ -40,7 +40,11027 @@
  	end
  end
  
@@ -6426,6 +6426,468 @@
 +  ["wax"]={"mk_bld_resources_wax_01","mk_bld_resources_wax_02","mk_bld_resources_wax_03","mk_bld_resources_wax_04"},
 +  ["wine"]={"mk_bld_resources_wine_01","mk_bld_resources_wine_02","mk_bld_resources_wine_03","mk_bld_resources_wine_04"}
 +}
++SOTR_EST_CONVERT = {
++  ["att_bld_all_resources_dyes_1"]={["c"]="copper",["t"]=1},
++  ["att_bld_all_resources_dyes_2"]={["c"]="copper",["t"]=2},
++  ["att_bld_all_resources_dyes_3"]={["c"]="copper",["t"]=3},
++  ["att_bld_all_resources_dyes_4"]={["c"]="copper",["t"]=4},
++  ["att_bld_all_resources_furs_1"]={["c"]="furs",["t"]=1},
++  ["att_bld_all_resources_furs_2"]={["c"]="furs",["t"]=2},
++  ["att_bld_all_resources_furs_3"]={["c"]="furs",["t"]=3},
++  ["att_bld_all_resources_furs_4"]={["c"]="furs",["t"]=4},
++  ["att_bld_all_resources_gems_1"]={["c"]="wax",["t"]=1},
++  ["att_bld_all_resources_gems_2"]={["c"]="wax",["t"]=2},
++  ["att_bld_all_resources_gems_3"]={["c"]="wax",["t"]=3},
++  ["att_bld_all_resources_gems_4"]={["c"]="wax",["t"]=4},
++  ["att_bld_all_resources_gold_1"]={["c"]="gold",["t"]=1},
++  ["att_bld_all_resources_gold_jeweler_2"]={["c"]="gold",["t"]=2},
++  ["att_bld_all_resources_gold_jeweler_3"]={["c"]="gold",["t"]=3},
++  ["att_bld_all_resources_gold_jeweler_4"]={["c"]="gold",["t"]=4},
++  ["att_bld_all_resources_gold_mine_2"]={["c"]="gold",["t"]=2},
++  ["att_bld_all_resources_gold_mine_3"]={["c"]="gold",["t"]=3},
++  ["att_bld_all_resources_gold_mine_4"]={["c"]="gold",["t"]=4},
++  ["att_bld_all_resources_iron_1"]={["c"]="iron",["t"]=1},
++  ["att_bld_all_resources_iron_armory_2"]={["c"]="iron",["t"]=2},
++  ["att_bld_all_resources_iron_armory_3"]={["c"]="iron",["t"]=3},
++  ["att_bld_all_resources_iron_armory_4"]={["c"]="iron",["t"]=4},
++  ["att_bld_all_resources_iron_blacksmith_2"]={["c"]="iron",["t"]=2},
++  ["att_bld_all_resources_iron_blacksmith_3"]={["c"]="iron",["t"]=3},
++  ["att_bld_all_resources_iron_blacksmith_4"]={["c"]="iron",["t"]=4},
++  ["att_bld_all_resources_lead_1"]={["c"]="glass",["t"]=1},
++  ["att_bld_all_resources_lead_2"]={["c"]="glass",["t"]=2},
++  ["att_bld_all_resources_lead_3"]={["c"]="glass",["t"]=3},
++  ["att_bld_all_resources_lead_4"]={["c"]="glass",["t"]=4},
++  ["att_bld_all_resources_marble_1"]={["c"]="stone",["t"]=1},
++  ["att_bld_all_resources_marble_mason_2"]={["c"]="stone",["t"]=2},
++  ["att_bld_all_resources_marble_mason_3"]={["c"]="stone",["t"]=3},
++  ["att_bld_all_resources_marble_mason_4"]={["c"]="stone",["t"]=4},
++  ["att_bld_all_resources_marble_quarry_2"]={["c"]="stone",["t"]=2},
++  ["att_bld_all_resources_marble_quarry_3"]={["c"]="stone",["t"]=3},
++  ["att_bld_all_resources_marble_quarry_4"]={["c"]="stone",["t"]=4},
++  ["att_bld_all_resources_olives_1"]={["c"]="olives",["t"]=1},
++  ["att_bld_all_resources_olives_2"]={["c"]="olives",["t"]=2},
++  ["att_bld_all_resources_olives_3"]={["c"]="olives",["t"]=3},
++  ["att_bld_all_resources_olives_4"]={["c"]="olives",["t"]=4},
++  ["att_bld_all_resources_orchards_1"]={["c"]="wine",["t"]=1},
++  ["att_bld_all_resources_orchards_fruit_2"]={["c"]="wine",["t"]=2},
++  ["att_bld_all_resources_orchards_fruit_3"]={["c"]="wine",["t"]=3},
++  ["att_bld_all_resources_orchards_fruit_4"]={["c"]="wine",["t"]=4},
++  ["att_bld_all_resources_orchards_vineyard_2"]={["c"]="wine",["t"]=2},
++  ["att_bld_all_resources_orchards_vineyard_3"]={["c"]="wine",["t"]=3},
++  ["att_bld_all_resources_orchards_vineyard_4"]={["c"]="wine",["t"]=4},
++  ["att_bld_all_resources_salt_1"]={["c"]="salt",["t"]=1},
++  ["att_bld_all_resources_salt_2"]={["c"]="salt",["t"]=2},
++  ["att_bld_all_resources_salt_3"]={["c"]="salt",["t"]=3},
++  ["att_bld_all_resources_salt_4"]={["c"]="salt",["t"]=4},
++  ["att_bld_all_resources_silk_1"]={["c"]="silk",["t"]=1},
++  ["att_bld_all_resources_silk_2"]={["c"]="silk",["t"]=2},
++  ["att_bld_all_resources_silk_3"]={["c"]="silk",["t"]=3},
++  ["att_bld_all_resources_silk_4"]={["c"]="silk",["t"]=4},
++  ["att_bld_all_resources_wood_1"]={["c"]="timber",["t"]=1},
++  ["att_bld_all_resources_wood_2"]={["c"]="timber",["t"]=2},
++  ["att_bld_all_resources_wood_3"]={["c"]="timber",["t"]=3},
++  ["att_bld_all_resources_wood_4"]={["c"]="timber",["t"]=4},
++  ["att_bld_religion_arian_major_monestary_2"]={["c"]="monastery",["t"]=2},
++  ["att_bld_religion_arian_major_monestary_3"]={["c"]="monastery",["t"]=3},
++  ["att_bld_religion_arian_major_monestary_4"]={["c"]="monastery",["t"]=4},
++  ["att_bld_religion_catholic_irish_major_monestary_2"]={["c"]="monastery",["t"]=2},
++  ["att_bld_religion_catholic_irish_major_monestary_3"]={["c"]="monastery",["t"]=3},
++  ["att_bld_religion_catholic_irish_major_monestary_4"]={["c"]="monastery",["t"]=4},
++  ["att_bld_religion_catholic_irish_minor_monestary_2"]={["c"]="monastery",["t"]=2},
++  ["att_bld_religion_catholic_irish_minor_monestary_3"]={["c"]="monastery",["t"]=3},
++  ["att_bld_religion_catholic_irish_minor_monestary_4"]={["c"]="monastery",["t"]=4},
++  ["att_bld_religion_catholic_major_monestary_2"]={["c"]="monastery",["t"]=2},
++  ["att_bld_religion_catholic_major_monestary_3"]={["c"]="monastery",["t"]=3},
++  ["att_bld_religion_catholic_major_monestary_4"]={["c"]="monastery",["t"]=4},
++  ["att_bld_religion_catholic_minor_monastery_1"]={["c"]="monastery",["t"]=2},
++  ["att_bld_religion_catholic_minor_monastery_2"]={["c"]="monastery",["t"]=3},
++  ["att_bld_religion_catholic_minor_monastery_3"]={["c"]="monastery",["t"]=4},
++  ["att_bld_religion_manichaeist_major_monestary_2"]={["c"]="monastery",["t"]=2},
++  ["att_bld_religion_manichaeist_major_monestary_3"]={["c"]="monastery",["t"]=3},
++  ["att_bld_religion_manichaeist_major_monestary_4"]={["c"]="monastery",["t"]=4},
++  ["att_bld_religion_orthodox_major_monestary_2"]={["c"]="monastery",["t"]=2},
++  ["att_bld_religion_orthodox_major_monestary_3"]={["c"]="monastery",["t"]=3},
++  ["att_bld_religion_orthodox_major_monestary_4"]={["c"]="monastery",["t"]=4},
++  ["att_bld_religion_orthodox_minor_monastery_1"]={["c"]="monastery",["t"]=2},
++  ["att_bld_religion_orthodox_minor_monastery_2"]={["c"]="monastery",["t"]=3},
++  ["att_bld_religion_orthodox_minor_monastery_3"]={["c"]="monastery",["t"]=4},
++  ["mk_bld_afrkingdoms_agriculture_cattle_2"]={["c"]="cattle",["t"]=2},
++  ["mk_bld_afrkingdoms_agriculture_cattle_3"]={["c"]="cattle",["t"]=3},
++  ["mk_bld_afrkingdoms_agriculture_cattle_4"]={["c"]="cattle",["t"]=4},
++  ["mk_bld_afrkingdoms_agriculture_generic"]={["c"]="grain",["t"]=1},
++  ["mk_bld_afrkingdoms_agriculture_goats_2"]={["c"]="sheep",["t"]=2},
++  ["mk_bld_afrkingdoms_agriculture_goats_3"]={["c"]="sheep",["t"]=3},
++  ["mk_bld_afrkingdoms_agriculture_goats_4"]={["c"]="sheep",["t"]=4},
++  ["mk_bld_afrkingdoms_agriculture_grain_2"]={["c"]="grain",["t"]=2},
++  ["mk_bld_afrkingdoms_agriculture_grain_3"]={["c"]="grain",["t"]=3},
++  ["mk_bld_afrkingdoms_agriculture_grain_4"]={["c"]="grain",["t"]=4},
++  ["mk_bld_afrkingdoms_agriculture_sheep_2"]={["c"]="sheep",["t"]=2},
++  ["mk_bld_afrkingdoms_agriculture_sheep_3"]={["c"]="sheep",["t"]=3},
++  ["mk_bld_afrkingdoms_agriculture_sheep_4"]={["c"]="sheep",["t"]=4},
++  ["mk_bld_all_resources_sugar_1"]={["c"]="sugar",["t"]=1},
++  ["mk_bld_all_resources_sugar_2"]={["c"]="sugar",["t"]=2},
++  ["mk_bld_all_resources_sugar_3"]={["c"]="sugar",["t"]=3},
++  ["mk_bld_all_resources_sugar_4"]={["c"]="sugar",["t"]=4},
++  ["mk_bld_arakingdoms_agriculture_camels_2"]={["c"]="horses",["t"]=2},
++  ["mk_bld_arakingdoms_agriculture_camels_3"]={["c"]="horses",["t"]=3},
++  ["mk_bld_arakingdoms_agriculture_camels_4"]={["c"]="horses",["t"]=4},
++  ["mk_bld_arakingdoms_agriculture_generic_1"]={["c"]="grain",["t"]=1},
++  ["mk_bld_arakingdoms_agriculture_goats_2"]={["c"]="sheep",["t"]=2},
++  ["mk_bld_arakingdoms_agriculture_goats_3"]={["c"]="sheep",["t"]=3},
++  ["mk_bld_arakingdoms_agriculture_goats_4"]={["c"]="sheep",["t"]=4},
++  ["mk_bld_arakingdoms_agriculture_grain_2"]={["c"]="grain",["t"]=2},
++  ["mk_bld_arakingdoms_agriculture_grain_3"]={["c"]="grain",["t"]=3},
++  ["mk_bld_arakingdoms_agriculture_grain_4"]={["c"]="grain",["t"]=4},
++  ["mk_bld_arakingdoms_agriculture_sheep_2"]={["c"]="sheep",["t"]=2},
++  ["mk_bld_arakingdoms_agriculture_sheep_3"]={["c"]="sheep",["t"]=3},
++  ["mk_bld_arakingdoms_agriculture_sheep_4"]={["c"]="sheep",["t"]=4},
++  ["mk_bld_cenkingdoms_agriculture_cattle_2"]={["c"]="cattle",["t"]=2},
++  ["mk_bld_cenkingdoms_agriculture_cattle_3"]={["c"]="cattle",["t"]=3},
++  ["mk_bld_cenkingdoms_agriculture_cattle_4"]={["c"]="cattle",["t"]=4},
++  ["mk_bld_cenkingdoms_agriculture_generic_1"]={["c"]="grain",["t"]=1},
++  ["mk_bld_cenkingdoms_agriculture_grain_2"]={["c"]="grain",["t"]=2},
++  ["mk_bld_cenkingdoms_agriculture_grain_3"]={["c"]="grain",["t"]=3},
++  ["mk_bld_cenkingdoms_agriculture_grain_4"]={["c"]="grain",["t"]=4},
++  ["mk_bld_cenkingdoms_agriculture_pigs_2"]={["c"]="pigs",["t"]=2},
++  ["mk_bld_cenkingdoms_agriculture_pigs_3"]={["c"]="pigs",["t"]=3},
++  ["mk_bld_cenkingdoms_agriculture_pigs_4"]={["c"]="pigs",["t"]=4},
++  ["mk_bld_cenkingdoms_agriculture_sheep_2"]={["c"]="sheep",["t"]=2},
++  ["mk_bld_cenkingdoms_agriculture_sheep_3"]={["c"]="sheep",["t"]=3},
++  ["mk_bld_cenkingdoms_agriculture_sheep_4"]={["c"]="sheep",["t"]=4},
++  ["mk_bld_crukingdoms_agriculture_cattle_2"]={["c"]="cattle",["t"]=2},
++  ["mk_bld_crukingdoms_agriculture_cattle_3"]={["c"]="cattle",["t"]=3},
++  ["mk_bld_crukingdoms_agriculture_cattle_4"]={["c"]="cattle",["t"]=4},
++  ["mk_bld_crukingdoms_agriculture_generic_1"]={["c"]="grain",["t"]=1},
++  ["mk_bld_crukingdoms_agriculture_goats_2"]={["c"]="sheep",["t"]=2},
++  ["mk_bld_crukingdoms_agriculture_goats_3"]={["c"]="sheep",["t"]=3},
++  ["mk_bld_crukingdoms_agriculture_goats_4"]={["c"]="sheep",["t"]=4},
++  ["mk_bld_crukingdoms_agriculture_grain_2"]={["c"]="grain",["t"]=2},
++  ["mk_bld_crukingdoms_agriculture_grain_3"]={["c"]="grain",["t"]=3},
++  ["mk_bld_crukingdoms_agriculture_grain_4"]={["c"]="grain",["t"]=4},
++  ["mk_bld_crukingdoms_agriculture_sheep_2"]={["c"]="sheep",["t"]=2},
++  ["mk_bld_crukingdoms_agriculture_sheep_3"]={["c"]="sheep",["t"]=3},
++  ["mk_bld_crukingdoms_agriculture_sheep_4"]={["c"]="sheep",["t"]=4},
++  ["mk_bld_easkingdoms_agriculture_camels_2"]={["c"]="horses",["t"]=2},
++  ["mk_bld_easkingdoms_agriculture_camels_3"]={["c"]="horses",["t"]=3},
++  ["mk_bld_easkingdoms_agriculture_camels_4"]={["c"]="horses",["t"]=4},
++  ["mk_bld_easkingdoms_agriculture_generic_1"]={["c"]="grain",["t"]=1},
++  ["mk_bld_easkingdoms_agriculture_goats_2"]={["c"]="sheep",["t"]=2},
++  ["mk_bld_easkingdoms_agriculture_goats_3"]={["c"]="sheep",["t"]=3},
++  ["mk_bld_easkingdoms_agriculture_goats_4"]={["c"]="sheep",["t"]=4},
++  ["mk_bld_easkingdoms_agriculture_grain_2"]={["c"]="grain",["t"]=2},
++  ["mk_bld_easkingdoms_agriculture_grain_3"]={["c"]="grain",["t"]=3},
++  ["mk_bld_easkingdoms_agriculture_grain_4"]={["c"]="grain",["t"]=4},
++  ["mk_bld_easkingdoms_agriculture_sheep_2"]={["c"]="sheep",["t"]=2},
++  ["mk_bld_easkingdoms_agriculture_sheep_3"]={["c"]="sheep",["t"]=3},
++  ["mk_bld_easkingdoms_agriculture_sheep_4"]={["c"]="sheep",["t"]=4},
++  ["mk_bld_easkingdoms_grazing_grounds_1"]={["c"]="cattle",["t"]=1},
++  ["mk_bld_easkingdoms_grazing_grounds_2"]={["c"]="cattle",["t"]=2},
++  ["mk_bld_easkingdoms_grazing_grounds_3"]={["c"]="cattle",["t"]=3},
++  ["mk_bld_easkingdoms_grazing_grounds_4"]={["c"]="cattle",["t"]=4},
++  ["mk_bld_ibekingdoms_agriculture_cattle_2"]={["c"]="cattle",["t"]=2},
++  ["mk_bld_ibekingdoms_agriculture_cattle_3"]={["c"]="cattle",["t"]=3},
++  ["mk_bld_ibekingdoms_agriculture_cattle_4"]={["c"]="cattle",["t"]=4},
++  ["mk_bld_ibekingdoms_agriculture_generic_1"]={["c"]="grain",["t"]=1},
++  ["mk_bld_ibekingdoms_agriculture_grain_2"]={["c"]="grain",["t"]=2},
++  ["mk_bld_ibekingdoms_agriculture_grain_3"]={["c"]="grain",["t"]=3},
++  ["mk_bld_ibekingdoms_agriculture_grain_4"]={["c"]="grain",["t"]=4},
++  ["mk_bld_ibekingdoms_agriculture_pigs_2"]={["c"]="pigs",["t"]=2},
++  ["mk_bld_ibekingdoms_agriculture_pigs_3"]={["c"]="pigs",["t"]=3},
++  ["mk_bld_ibekingdoms_agriculture_pigs_4"]={["c"]="pigs",["t"]=4},
++  ["mk_bld_ibekingdoms_agriculture_sheep_2"]={["c"]="sheep",["t"]=2},
++  ["mk_bld_ibekingdoms_agriculture_sheep_3"]={["c"]="sheep",["t"]=3},
++  ["mk_bld_ibekingdoms_agriculture_sheep_4"]={["c"]="sheep",["t"]=4},
++  ["mk_bld_itakingdoms_agriculture_cattle_2"]={["c"]="cattle",["t"]=2},
++  ["mk_bld_itakingdoms_agriculture_cattle_3"]={["c"]="cattle",["t"]=3},
++  ["mk_bld_itakingdoms_agriculture_cattle_4"]={["c"]="cattle",["t"]=4},
++  ["mk_bld_itakingdoms_agriculture_generic_1"]={["c"]="grain",["t"]=1},
++  ["mk_bld_itakingdoms_agriculture_goats_2"]={["c"]="sheep",["t"]=2},
++  ["mk_bld_itakingdoms_agriculture_goats_3"]={["c"]="sheep",["t"]=3},
++  ["mk_bld_itakingdoms_agriculture_goats_4"]={["c"]="sheep",["t"]=4},
++  ["mk_bld_itakingdoms_agriculture_grain_2"]={["c"]="grain",["t"]=2},
++  ["mk_bld_itakingdoms_agriculture_grain_3"]={["c"]="grain",["t"]=3},
++  ["mk_bld_itakingdoms_agriculture_grain_4"]={["c"]="grain",["t"]=4},
++  ["mk_bld_itakingdoms_agriculture_sheep_2"]={["c"]="sheep",["t"]=2},
++  ["mk_bld_itakingdoms_agriculture_sheep_3"]={["c"]="sheep",["t"]=3},
++  ["mk_bld_itakingdoms_agriculture_sheep_4"]={["c"]="sheep",["t"]=4},
++  ["mk_bld_mookingdoms_agriculture_camels_2"]={["c"]="horses",["t"]=2},
++  ["mk_bld_mookingdoms_agriculture_camels_3"]={["c"]="horses",["t"]=3},
++  ["mk_bld_mookingdoms_agriculture_camels_4"]={["c"]="horses",["t"]=4},
++  ["mk_bld_mookingdoms_agriculture_generic_1"]={["c"]="grain",["t"]=1},
++  ["mk_bld_mookingdoms_agriculture_goats_2"]={["c"]="sheep",["t"]=2},
++  ["mk_bld_mookingdoms_agriculture_goats_3"]={["c"]="sheep",["t"]=3},
++  ["mk_bld_mookingdoms_agriculture_goats_4"]={["c"]="sheep",["t"]=4},
++  ["mk_bld_mookingdoms_agriculture_grain_2"]={["c"]="grain",["t"]=2},
++  ["mk_bld_mookingdoms_agriculture_grain_3"]={["c"]="grain",["t"]=3},
++  ["mk_bld_mookingdoms_agriculture_grain_4"]={["c"]="grain",["t"]=4},
++  ["mk_bld_mookingdoms_agriculture_sheep_2"]={["c"]="sheep",["t"]=2},
++  ["mk_bld_mookingdoms_agriculture_sheep_3"]={["c"]="sheep",["t"]=3},
++  ["mk_bld_mookingdoms_agriculture_sheep_4"]={["c"]="sheep",["t"]=4},
++  ["mk_bld_nomkingdoms_agriculture_cattle_2"]={["c"]="cattle",["t"]=2},
++  ["mk_bld_nomkingdoms_agriculture_cattle_3"]={["c"]="cattle",["t"]=3},
++  ["mk_bld_nomkingdoms_agriculture_cattle_4"]={["c"]="cattle",["t"]=4},
++  ["mk_bld_nomkingdoms_agriculture_generic_1"]={["c"]="grain",["t"]=1},
++  ["mk_bld_nomkingdoms_agriculture_goats_2"]={["c"]="sheep",["t"]=2},
++  ["mk_bld_nomkingdoms_agriculture_goats_3"]={["c"]="sheep",["t"]=3},
++  ["mk_bld_nomkingdoms_agriculture_goats_4"]={["c"]="sheep",["t"]=4},
++  ["mk_bld_nomkingdoms_agriculture_grain_2"]={["c"]="grain",["t"]=2},
++  ["mk_bld_nomkingdoms_agriculture_grain_3"]={["c"]="grain",["t"]=3},
++  ["mk_bld_nomkingdoms_agriculture_grain_4"]={["c"]="grain",["t"]=4},
++  ["mk_bld_nomkingdoms_agriculture_sheep_2"]={["c"]="sheep",["t"]=2},
++  ["mk_bld_nomkingdoms_agriculture_sheep_3"]={["c"]="sheep",["t"]=3},
++  ["mk_bld_nomkingdoms_agriculture_sheep_4"]={["c"]="sheep",["t"]=4},
++  ["mk_bld_ortkingdoms_agriculture_cattle_2"]={["c"]="cattle",["t"]=2},
++  ["mk_bld_ortkingdoms_agriculture_cattle_3"]={["c"]="cattle",["t"]=3},
++  ["mk_bld_ortkingdoms_agriculture_cattle_4"]={["c"]="cattle",["t"]=4},
++  ["mk_bld_ortkingdoms_agriculture_generic"]={["c"]="grain",["t"]=1},
++  ["mk_bld_ortkingdoms_agriculture_grain_2"]={["c"]="grain",["t"]=2},
++  ["mk_bld_ortkingdoms_agriculture_grain_3"]={["c"]="grain",["t"]=3},
++  ["mk_bld_ortkingdoms_agriculture_grain_4"]={["c"]="grain",["t"]=4},
++  ["mk_bld_ortkingdoms_agriculture_pigs_2"]={["c"]="pigs",["t"]=2},
++  ["mk_bld_ortkingdoms_agriculture_pigs_3"]={["c"]="pigs",["t"]=3},
++  ["mk_bld_ortkingdoms_agriculture_pigs_4"]={["c"]="pigs",["t"]=4},
++  ["mk_bld_ortkingdoms_agriculture_sheep_2"]={["c"]="sheep",["t"]=2},
++  ["mk_bld_ortkingdoms_agriculture_sheep_3"]={["c"]="sheep",["t"]=3},
++  ["mk_bld_ortkingdoms_agriculture_sheep_4"]={["c"]="sheep",["t"]=4},
++  ["mk_bld_religion_bogomilism_major_monastery_2"]={["c"]="monastery",["t"]=2},
++  ["mk_bld_religion_bogomilism_major_monastery_3"]={["c"]="monastery",["t"]=3},
++  ["mk_bld_religion_bogomilism_major_monastery_4"]={["c"]="monastery",["t"]=4},
++  ["mk_bld_religion_bogomilism_minor_monastery_2"]={["c"]="monastery",["t"]=2},
++  ["mk_bld_religion_bogomilism_minor_monastery_3"]={["c"]="monastery",["t"]=3},
++  ["mk_bld_religion_bogomilism_minor_monastery_4"]={["c"]="monastery",["t"]=4},
++  ["mk_bld_religion_cathar_major_monastery_2"]={["c"]="monastery",["t"]=2},
++  ["mk_bld_religion_cathar_major_monastery_3"]={["c"]="monastery",["t"]=3},
++  ["mk_bld_religion_cathar_major_monastery_4"]={["c"]="monastery",["t"]=4},
++  ["mk_bld_religion_cathar_minor_monastery_2"]={["c"]="monastery",["t"]=2},
++  ["mk_bld_religion_cathar_minor_monastery_3"]={["c"]="monastery",["t"]=3},
++  ["mk_bld_religion_cathar_minor_monastery_4"]={["c"]="monastery",["t"]=4},
++  ["mk_bld_religion_eastern_major_monastery_1"]={["c"]="monastery",["t"]=2},
++  ["mk_bld_religion_eastern_major_monastery_2"]={["c"]="monastery",["t"]=3},
++  ["mk_bld_religion_eastern_major_monastery_3"]={["c"]="monastery",["t"]=4},
++  ["mk_bld_religion_eastern_minor_monastery_1"]={["c"]="monastery",["t"]=2},
++  ["mk_bld_religion_eastern_minor_monastery_2"]={["c"]="monastery",["t"]=3},
++  ["mk_bld_religion_eastern_minor_monastery_3"]={["c"]="monastery",["t"]=4},
++  ["mk_bld_religion_ibadi_major_khanqah_2"]={["c"]="khanqah",["t"]=2},
++  ["mk_bld_religion_ibadi_major_khanqah_3"]={["c"]="khanqah",["t"]=3},
++  ["mk_bld_religion_ibadi_major_khanqah_4"]={["c"]="khanqah",["t"]=4},
++  ["mk_bld_religion_ibadi_minor_khanqah_2"]={["c"]="khanqah",["t"]=2},
++  ["mk_bld_religion_ibadi_minor_khanqah_3"]={["c"]="khanqah",["t"]=3},
++  ["mk_bld_religion_ibadi_minor_khanqah_4"]={["c"]="khanqah",["t"]=4},
++  ["mk_bld_religion_shia_major_khanqah_2"]={["c"]="khanqah",["t"]=2},
++  ["mk_bld_religion_shia_major_khanqah_3"]={["c"]="khanqah",["t"]=3},
++  ["mk_bld_religion_shia_major_khanqah_4"]={["c"]="khanqah",["t"]=4},
++  ["mk_bld_religion_shia_minor_khanqah_2"]={["c"]="khanqah",["t"]=2},
++  ["mk_bld_religion_shia_minor_khanqah_3"]={["c"]="khanqah",["t"]=3},
++  ["mk_bld_religion_shia_minor_khanqah_4"]={["c"]="khanqah",["t"]=4},
++  ["mk_bld_religion_sunni_major_khanqah_2"]={["c"]="khanqah",["t"]=2},
++  ["mk_bld_religion_sunni_major_khanqah_3"]={["c"]="khanqah",["t"]=3},
++  ["mk_bld_religion_sunni_major_khanqah_4"]={["c"]="khanqah",["t"]=4},
++  ["mk_bld_religion_sunni_minor_khanqah_2"]={["c"]="khanqah",["t"]=2},
++  ["mk_bld_religion_sunni_minor_khanqah_3"]={["c"]="khanqah",["t"]=3},
++  ["mk_bld_religion_sunni_minor_khanqah_4"]={["c"]="khanqah",["t"]=4},
++  ["mk_bld_slakingdoms_agriculture_cattle_2"]={["c"]="cattle",["t"]=2},
++  ["mk_bld_slakingdoms_agriculture_cattle_3"]={["c"]="cattle",["t"]=3},
++  ["mk_bld_slakingdoms_agriculture_cattle_4"]={["c"]="cattle",["t"]=4},
++  ["mk_bld_slakingdoms_agriculture_generic_1"]={["c"]="grain",["t"]=1},
++  ["mk_bld_slakingdoms_agriculture_grain_2"]={["c"]="grain",["t"]=2},
++  ["mk_bld_slakingdoms_agriculture_grain_3"]={["c"]="grain",["t"]=3},
++  ["mk_bld_slakingdoms_agriculture_grain_4"]={["c"]="grain",["t"]=4},
++  ["mk_bld_slakingdoms_agriculture_pigs_2"]={["c"]="pigs",["t"]=2},
++  ["mk_bld_slakingdoms_agriculture_pigs_3"]={["c"]="pigs",["t"]=3},
++  ["mk_bld_slakingdoms_agriculture_pigs_4"]={["c"]="pigs",["t"]=4},
++  ["mk_bld_slakingdoms_agriculture_sheep_2"]={["c"]="sheep",["t"]=2},
++  ["mk_bld_slakingdoms_agriculture_sheep_3"]={["c"]="sheep",["t"]=3},
++  ["mk_bld_slakingdoms_agriculture_sheep_4"]={["c"]="sheep",["t"]=4},
++  ["mk_bld_weskingdoms_agriculture_cattle_2"]={["c"]="cattle",["t"]=2},
++  ["mk_bld_weskingdoms_agriculture_cattle_3"]={["c"]="cattle",["t"]=3},
++  ["mk_bld_weskingdoms_agriculture_cattle_4"]={["c"]="cattle",["t"]=4},
++  ["mk_bld_weskingdoms_agriculture_generic_1"]={["c"]="grain",["t"]=1},
++  ["mk_bld_weskingdoms_agriculture_grain_2"]={["c"]="grain",["t"]=2},
++  ["mk_bld_weskingdoms_agriculture_grain_3"]={["c"]="grain",["t"]=3},
++  ["mk_bld_weskingdoms_agriculture_grain_4"]={["c"]="grain",["t"]=4},
++  ["mk_bld_weskingdoms_agriculture_pigs_2"]={["c"]="pigs",["t"]=2},
++  ["mk_bld_weskingdoms_agriculture_pigs_3"]={["c"]="pigs",["t"]=3},
++  ["mk_bld_weskingdoms_agriculture_pigs_4"]={["c"]="pigs",["t"]=4},
++  ["mk_bld_weskingdoms_agriculture_sheep_2"]={["c"]="sheep",["t"]=2},
++  ["mk_bld_weskingdoms_agriculture_sheep_3"]={["c"]="sheep",["t"]=3},
++  ["mk_bld_weskingdoms_agriculture_sheep_4"]={["c"]="sheep",["t"]=4},
++  ["sotr_bld_afrkingdoms_agriculture_cotton_3"]={["c"]="cotton",["t"]=3},
++  ["sotr_bld_afrkingdoms_agriculture_cotton_4"]={["c"]="cotton",["t"]=4},
++  ["sotr_bld_afrkingdoms_agriculture_dates_3"]={["c"]="dates",["t"]=3},
++  ["sotr_bld_afrkingdoms_agriculture_dates_4"]={["c"]="dates",["t"]=4},
++  ["sotr_bld_afrkingdoms_agriculture_flax_3"]={["c"]="flax",["t"]=3},
++  ["sotr_bld_afrkingdoms_agriculture_flax_4"]={["c"]="flax",["t"]=4},
++  ["sotr_bld_afrkingdoms_agriculture_horses_2"]={["c"]="horses",["t"]=2},
++  ["sotr_bld_afrkingdoms_agriculture_horses_3"]={["c"]="horses",["t"]=3},
++  ["sotr_bld_afrkingdoms_agriculture_horses_4"]={["c"]="horses",["t"]=4},
++  ["sotr_bld_afrkingdoms_agriculture_incense_3"]={["c"]="incense",["t"]=3},
++  ["sotr_bld_afrkingdoms_agriculture_incense_4"]={["c"]="incense",["t"]=4},
++  ["sotr_bld_all_resources_dyes_2_export"]={["c"]="copper",["t"]=2},
++  ["sotr_bld_all_resources_dyes_2_local"]={["c"]="copper",["t"]=2},
++  ["sotr_bld_all_resources_dyes_3_export"]={["c"]="copper",["t"]=3},
++  ["sotr_bld_all_resources_dyes_3_local"]={["c"]="copper",["t"]=3},
++  ["sotr_bld_all_resources_dyes_4_export"]={["c"]="copper",["t"]=4},
++  ["sotr_bld_all_resources_dyes_4_local"]={["c"]="copper",["t"]=4},
++  ["sotr_bld_all_resources_furs_2_export"]={["c"]="furs",["t"]=2},
++  ["sotr_bld_all_resources_furs_2_local"]={["c"]="furs",["t"]=2},
++  ["sotr_bld_all_resources_furs_3_export"]={["c"]="furs",["t"]=3},
++  ["sotr_bld_all_resources_furs_3_local"]={["c"]="furs",["t"]=3},
++  ["sotr_bld_all_resources_furs_4_export"]={["c"]="furs",["t"]=4},
++  ["sotr_bld_all_resources_furs_4_local"]={["c"]="furs",["t"]=4},
++  ["sotr_bld_all_resources_gems_2_export"]={["c"]="wax",["t"]=2},
++  ["sotr_bld_all_resources_gems_2_local"]={["c"]="wax",["t"]=2},
++  ["sotr_bld_all_resources_gems_3_export"]={["c"]="wax",["t"]=3},
++  ["sotr_bld_all_resources_gems_3_local"]={["c"]="wax",["t"]=3},
++  ["sotr_bld_all_resources_gems_4_export"]={["c"]="wax",["t"]=4},
++  ["sotr_bld_all_resources_gems_4_local"]={["c"]="wax",["t"]=4},
++  ["sotr_bld_all_resources_iron_blacksmith_2_export"]={["c"]="iron",["t"]=2},
++  ["sotr_bld_all_resources_iron_blacksmith_2_local"]={["c"]="iron",["t"]=2},
++  ["sotr_bld_all_resources_iron_blacksmith_3_export"]={["c"]="iron",["t"]=3},
++  ["sotr_bld_all_resources_iron_blacksmith_3_local"]={["c"]="iron",["t"]=3},
++  ["sotr_bld_all_resources_iron_blacksmith_4_export"]={["c"]="iron",["t"]=4},
++  ["sotr_bld_all_resources_iron_blacksmith_4_local"]={["c"]="iron",["t"]=4},
++  ["sotr_bld_all_resources_lead_2_export"]={["c"]="glass",["t"]=2},
++  ["sotr_bld_all_resources_lead_2_local"]={["c"]="glass",["t"]=2},
++  ["sotr_bld_all_resources_lead_3_export"]={["c"]="glass",["t"]=3},
++  ["sotr_bld_all_resources_lead_3_local"]={["c"]="glass",["t"]=3},
++  ["sotr_bld_all_resources_lead_4_export"]={["c"]="glass",["t"]=4},
++  ["sotr_bld_all_resources_lead_4_local"]={["c"]="glass",["t"]=4},
++  ["sotr_bld_all_resources_marble_mason_2_export"]={["c"]="stone",["t"]=2},
++  ["sotr_bld_all_resources_marble_mason_2_local"]={["c"]="stone",["t"]=2},
++  ["sotr_bld_all_resources_marble_mason_3_export"]={["c"]="stone",["t"]=3},
++  ["sotr_bld_all_resources_marble_mason_3_local"]={["c"]="stone",["t"]=3},
++  ["sotr_bld_all_resources_marble_mason_4_export"]={["c"]="stone",["t"]=4},
++  ["sotr_bld_all_resources_marble_mason_4_local"]={["c"]="stone",["t"]=4},
++  ["sotr_bld_all_resources_olives_2_export"]={["c"]="olives",["t"]=2},
++  ["sotr_bld_all_resources_olives_2_local"]={["c"]="olives",["t"]=2},
++  ["sotr_bld_all_resources_olives_3_export"]={["c"]="olives",["t"]=3},
++  ["sotr_bld_all_resources_olives_3_local"]={["c"]="olives",["t"]=3},
++  ["sotr_bld_all_resources_olives_4_export"]={["c"]="olives",["t"]=4},
++  ["sotr_bld_all_resources_olives_4_local"]={["c"]="olives",["t"]=4},
++  ["sotr_bld_all_resources_orchards_vineyard_2_export"]={["c"]="wine",["t"]=2},
++  ["sotr_bld_all_resources_orchards_vineyard_2_local"]={["c"]="wine",["t"]=2},
++  ["sotr_bld_all_resources_orchards_vineyard_3_export"]={["c"]="wine",["t"]=3},
++  ["sotr_bld_all_resources_orchards_vineyard_3_local"]={["c"]="wine",["t"]=3},
++  ["sotr_bld_all_resources_orchards_vineyard_4_export"]={["c"]="wine",["t"]=4},
++  ["sotr_bld_all_resources_orchards_vineyard_4_local"]={["c"]="wine",["t"]=4},
++  ["sotr_bld_all_resources_salt_2_export"]={["c"]="salt",["t"]=2},
++  ["sotr_bld_all_resources_salt_2_local"]={["c"]="salt",["t"]=2},
++  ["sotr_bld_all_resources_salt_3_export"]={["c"]="salt",["t"]=3},
++  ["sotr_bld_all_resources_salt_3_local"]={["c"]="salt",["t"]=3},
++  ["sotr_bld_all_resources_salt_4_export"]={["c"]="salt",["t"]=4},
++  ["sotr_bld_all_resources_salt_4_local"]={["c"]="salt",["t"]=4},
++  ["sotr_bld_all_resources_silk_2_export"]={["c"]="silk",["t"]=2},
++  ["sotr_bld_all_resources_silk_2_local"]={["c"]="silk",["t"]=2},
++  ["sotr_bld_all_resources_silk_3_export"]={["c"]="silk",["t"]=3},
++  ["sotr_bld_all_resources_silk_3_local"]={["c"]="silk",["t"]=3},
++  ["sotr_bld_all_resources_silk_4_export"]={["c"]="silk",["t"]=4},
++  ["sotr_bld_all_resources_silk_4_local"]={["c"]="silk",["t"]=4},
++  ["sotr_bld_all_resources_silver_1"]={["c"]="silver",["t"]=1},
++  ["sotr_bld_all_resources_silver_mine_2"]={["c"]="silver",["t"]=2},
++  ["sotr_bld_all_resources_silver_mine_3"]={["c"]="silver",["t"]=3},
++  ["sotr_bld_all_resources_silver_mine_4"]={["c"]="silver",["t"]=4},
++  ["sotr_bld_all_resources_sugar_2_export"]={["c"]="sugar",["t"]=2},
++  ["sotr_bld_all_resources_sugar_2_local"]={["c"]="sugar",["t"]=2},
++  ["sotr_bld_all_resources_sugar_3_export"]={["c"]="sugar",["t"]=3},
++  ["sotr_bld_all_resources_sugar_3_local"]={["c"]="sugar",["t"]=3},
++  ["sotr_bld_all_resources_sugar_4_export"]={["c"]="sugar",["t"]=4},
++  ["sotr_bld_all_resources_sugar_4_local"]={["c"]="sugar",["t"]=4},
++  ["sotr_bld_all_resources_wood_2_export"]={["c"]="timber",["t"]=2},
++  ["sotr_bld_all_resources_wood_2_local"]={["c"]="timber",["t"]=2},
++  ["sotr_bld_all_resources_wood_3_export"]={["c"]="timber",["t"]=3},
++  ["sotr_bld_all_resources_wood_3_local"]={["c"]="timber",["t"]=3},
++  ["sotr_bld_all_resources_wood_4_export"]={["c"]="timber",["t"]=4},
++  ["sotr_bld_all_resources_wood_4_local"]={["c"]="timber",["t"]=4},
++  ["sotr_bld_arakingdoms_agriculture_cotton_3"]={["c"]="cotton",["t"]=3},
++  ["sotr_bld_arakingdoms_agriculture_cotton_4"]={["c"]="cotton",["t"]=4},
++  ["sotr_bld_arakingdoms_agriculture_dates_3"]={["c"]="dates",["t"]=3},
++  ["sotr_bld_arakingdoms_agriculture_dates_4"]={["c"]="dates",["t"]=4},
++  ["sotr_bld_arakingdoms_agriculture_flax_3"]={["c"]="flax",["t"]=3},
++  ["sotr_bld_arakingdoms_agriculture_flax_4"]={["c"]="flax",["t"]=4},
++  ["sotr_bld_arakingdoms_agriculture_horses_2"]={["c"]="horses",["t"]=2},
++  ["sotr_bld_arakingdoms_agriculture_horses_3"]={["c"]="horses",["t"]=3},
++  ["sotr_bld_arakingdoms_agriculture_horses_4"]={["c"]="horses",["t"]=4},
++  ["sotr_bld_arakingdoms_agriculture_incense_3"]={["c"]="incense",["t"]=3},
++  ["sotr_bld_arakingdoms_agriculture_incense_4"]={["c"]="incense",["t"]=4},
++  ["sotr_bld_arakingdoms_agriculture_rice_3"]={["c"]="rice",["t"]=3},
++  ["sotr_bld_arakingdoms_agriculture_rice_4"]={["c"]="rice",["t"]=4},
++  ["sotr_bld_arakingdoms_agriculture_saffron_3"]={["c"]="saffron",["t"]=3},
++  ["sotr_bld_arakingdoms_agriculture_saffron_4"]={["c"]="saffron",["t"]=4},
++  ["sotr_bld_cenkingdoms_agriculture_flax_3"]={["c"]="flax",["t"]=3},
++  ["sotr_bld_cenkingdoms_agriculture_flax_4"]={["c"]="flax",["t"]=4},
++  ["sotr_bld_cenkingdoms_agriculture_hemp_3"]={["c"]="hemp",["t"]=3},
++  ["sotr_bld_cenkingdoms_agriculture_hemp_4"]={["c"]="hemp",["t"]=4},
++  ["sotr_bld_cenkingdoms_agriculture_horses_2"]={["c"]="horses",["t"]=2},
++  ["sotr_bld_cenkingdoms_agriculture_horses_3"]={["c"]="horses",["t"]=3},
++  ["sotr_bld_cenkingdoms_agriculture_horses_4"]={["c"]="horses",["t"]=4},
++  ["sotr_bld_crukingdoms_agriculture_cotton_3"]={["c"]="cotton",["t"]=3},
++  ["sotr_bld_crukingdoms_agriculture_cotton_4"]={["c"]="cotton",["t"]=4},
++  ["sotr_bld_crukingdoms_agriculture_horses_2"]={["c"]="horses",["t"]=2},
++  ["sotr_bld_crukingdoms_agriculture_horses_3"]={["c"]="horses",["t"]=3},
++  ["sotr_bld_crukingdoms_agriculture_horses_4"]={["c"]="horses",["t"]=4},
++  ["sotr_bld_easkingdoms_agriculture_cotton_3"]={["c"]="cotton",["t"]=3},
++  ["sotr_bld_easkingdoms_agriculture_cotton_4"]={["c"]="cotton",["t"]=4},
++  ["sotr_bld_easkingdoms_agriculture_dates_3"]={["c"]="dates",["t"]=3},
++  ["sotr_bld_easkingdoms_agriculture_dates_4"]={["c"]="dates",["t"]=4},
++  ["sotr_bld_easkingdoms_agriculture_flax_3"]={["c"]="flax",["t"]=3},
++  ["sotr_bld_easkingdoms_agriculture_flax_4"]={["c"]="flax",["t"]=4},
++  ["sotr_bld_easkingdoms_agriculture_horses_2"]={["c"]="horses",["t"]=2},
++  ["sotr_bld_easkingdoms_agriculture_horses_3"]={["c"]="horses",["t"]=3},
++  ["sotr_bld_easkingdoms_agriculture_horses_4"]={["c"]="horses",["t"]=4},
++  ["sotr_bld_easkingdoms_agriculture_rice_3"]={["c"]="rice",["t"]=3},
++  ["sotr_bld_easkingdoms_agriculture_rice_4"]={["c"]="rice",["t"]=4},
++  ["sotr_bld_easkingdoms_agriculture_saffron_3"]={["c"]="saffron",["t"]=3},
++  ["sotr_bld_easkingdoms_agriculture_saffron_4"]={["c"]="saffron",["t"]=4},
++  ["sotr_bld_ibekingdoms_agriculture_cotton_3"]={["c"]="cotton",["t"]=3},
++  ["sotr_bld_ibekingdoms_agriculture_cotton_4"]={["c"]="cotton",["t"]=4},
++  ["sotr_bld_ibekingdoms_agriculture_flax_3"]={["c"]="flax",["t"]=3},
++  ["sotr_bld_ibekingdoms_agriculture_flax_4"]={["c"]="flax",["t"]=4},
++  ["sotr_bld_ibekingdoms_agriculture_horses_2"]={["c"]="horses",["t"]=2},
++  ["sotr_bld_ibekingdoms_agriculture_horses_3"]={["c"]="horses",["t"]=3},
++  ["sotr_bld_ibekingdoms_agriculture_horses_4"]={["c"]="horses",["t"]=4},
++  ["sotr_bld_ibekingdoms_agriculture_rice_3"]={["c"]="rice",["t"]=3},
++  ["sotr_bld_ibekingdoms_agriculture_rice_4"]={["c"]="rice",["t"]=4},
++  ["sotr_bld_ibekingdoms_agriculture_saffron_3"]={["c"]="saffron",["t"]=3},
++  ["sotr_bld_ibekingdoms_agriculture_saffron_4"]={["c"]="saffron",["t"]=4},
++  ["sotr_bld_itakingdoms_agriculture_flax_3"]={["c"]="flax",["t"]=3},
++  ["sotr_bld_itakingdoms_agriculture_flax_4"]={["c"]="flax",["t"]=4},
++  ["sotr_bld_itakingdoms_agriculture_hemp_3"]={["c"]="hemp",["t"]=3},
++  ["sotr_bld_itakingdoms_agriculture_hemp_4"]={["c"]="hemp",["t"]=4},
++  ["sotr_bld_itakingdoms_agriculture_horses_2"]={["c"]="horses",["t"]=2},
++  ["sotr_bld_itakingdoms_agriculture_horses_3"]={["c"]="horses",["t"]=3},
++  ["sotr_bld_itakingdoms_agriculture_horses_4"]={["c"]="horses",["t"]=4},
++  ["sotr_bld_mookingdoms_agriculture_cotton_3"]={["c"]="cotton",["t"]=3},
++  ["sotr_bld_mookingdoms_agriculture_cotton_4"]={["c"]="cotton",["t"]=4},
++  ["sotr_bld_mookingdoms_agriculture_dates_3"]={["c"]="dates",["t"]=3},
++  ["sotr_bld_mookingdoms_agriculture_dates_4"]={["c"]="dates",["t"]=4},
++  ["sotr_bld_mookingdoms_agriculture_flax_3"]={["c"]="flax",["t"]=3},
++  ["sotr_bld_mookingdoms_agriculture_flax_4"]={["c"]="flax",["t"]=4},
++  ["sotr_bld_mookingdoms_agriculture_horses_2"]={["c"]="horses",["t"]=2},
++  ["sotr_bld_mookingdoms_agriculture_horses_3"]={["c"]="horses",["t"]=3},
++  ["sotr_bld_mookingdoms_agriculture_horses_4"]={["c"]="horses",["t"]=4},
++  ["sotr_bld_mookingdoms_agriculture_rice_3"]={["c"]="rice",["t"]=3},
++  ["sotr_bld_mookingdoms_agriculture_rice_4"]={["c"]="rice",["t"]=4},
++  ["sotr_bld_nomkingdoms_agriculture_horses_2"]={["c"]="horses",["t"]=2},
++  ["sotr_bld_nomkingdoms_agriculture_horses_3"]={["c"]="horses",["t"]=3},
++  ["sotr_bld_nomkingdoms_agriculture_horses_4"]={["c"]="horses",["t"]=4},
++  ["sotr_bld_ortkingdoms_agriculture_horses_2"]={["c"]="horses",["t"]=2},
++  ["sotr_bld_ortkingdoms_agriculture_horses_3"]={["c"]="horses",["t"]=3},
++  ["sotr_bld_ortkingdoms_agriculture_horses_4"]={["c"]="horses",["t"]=4},
++  ["sotr_bld_slakingdoms_agriculture_flax_3"]={["c"]="flax",["t"]=3},
++  ["sotr_bld_slakingdoms_agriculture_flax_4"]={["c"]="flax",["t"]=4},
++  ["sotr_bld_slakingdoms_agriculture_hemp_3"]={["c"]="hemp",["t"]=3},
++  ["sotr_bld_slakingdoms_agriculture_hemp_4"]={["c"]="hemp",["t"]=4},
++  ["sotr_bld_slakingdoms_agriculture_horses_2"]={["c"]="horses",["t"]=2},
++  ["sotr_bld_slakingdoms_agriculture_horses_3"]={["c"]="horses",["t"]=3},
++  ["sotr_bld_slakingdoms_agriculture_horses_4"]={["c"]="horses",["t"]=4},
++  ["sotr_bld_weskingdoms_agriculture_flax_3"]={["c"]="flax",["t"]=3},
++  ["sotr_bld_weskingdoms_agriculture_flax_4"]={["c"]="flax",["t"]=4},
++  ["sotr_bld_weskingdoms_agriculture_hemp_3"]={["c"]="hemp",["t"]=3},
++  ["sotr_bld_weskingdoms_agriculture_hemp_4"]={["c"]="hemp",["t"]=4},
++  ["sotr_bld_weskingdoms_agriculture_horses_2"]={["c"]="horses",["t"]=2},
++  ["sotr_bld_weskingdoms_agriculture_horses_3"]={["c"]="horses",["t"]=3},
++  ["sotr_bld_weskingdoms_agriculture_horses_4"]={["c"]="horses",["t"]=4}
++}
 +SOTR_EST_MOVED = {
 +  ["att_bld_all_resources_dyes_1"]=true,
 +  ["att_bld_all_resources_dyes_2"]=true,
@@ -10012,6 +10474,134 @@
 +    count, #SOTR_EST_ORDER, (function() local n = 0 for _ in pairs(SOTR_EST_MOVED) do n = n + 1 end return n end)()))
 +end
 +
++-- 0.8.2: at the start of a new campaign, every farm, resource building and
++-- monastery standing in a settlement is handed over to its province as an
++-- estate of the same tier, and the settlement building is demolished, so the
++-- settlement's slots are free. Runs once, on turn 1 only (saved).
++SOTR_EST_CONVERTED = SOTR_EST_CONVERTED or nil
++SOTR_EST_DEMOLISH = nil   -- the call that demolishes a building in a slot, found once
++
++function sotr_est_find_demolish(slot)
++  if SOTR_EST_DEMOLISH ~= nil then return SOTR_EST_DEMOLISH end
++  SOTR_EST_DEMOLISH = false
++  local found = {}
++  local targets = {{"cm", cm}}
++  pcall(function() table.insert(targets, {"game_interface", cm:get_game_interface()}) end)
++  pcall(function() table.insert(targets, {"scripting.game_interface", scripting.game_interface}) end)
++  -- list what the interfaces offer for buildings, for the log
++  for _, t in ipairs(targets) do
++    pcall(function()
++      local mt = getmetatable(t[2])
++      local idx = mt and mt.__index
++      if type(idx) == "table" then
++        for name, _ in pairs(idx) do
++          if string.find(name, "dismantle") or string.find(name, "demolish") or string.find(name, "building") then
++            table.insert(found, t[1] .. ":" .. name)
++          end
++        end
++      end
++    end)
++  end
++  table.sort(found)
++  sotr_est_log("building calls offered: " .. (#found > 0 and table.concat(found, ", ") or "none listed"))
++  for _, t in ipairs(targets) do
++    for _, name in ipairs({"region_slot_instantly_dismantle_building", "instantly_dismantle_building",
++                           "instantly_dismantle_building_in_region", "dismantle_building"}) do
++      local okf, f = pcall(function() return t[2][name] end)
++      if okf and type(f) == "function" then
++        SOTR_EST_DEMOLISH = {label = t[1] .. ":" .. name, obj = t[2], fn = f}
++        sotr_est_log("demolishing through " .. SOTR_EST_DEMOLISH.label)
++        return SOTR_EST_DEMOLISH
++      end
++    end
++  end
++  sotr_est_log("no call to demolish buildings was found; settlement buildings are left standing")
++  return false
++end
++
++function sotr_est_slot_building(slot)
++  local ok, name = pcall(function()
++    if not slot:has_building() then return nil end
++    return slot:building():name()
++  end)
++  return ok and name or nil
++end
++
++function sotr_est_convert_region(region, faction, stats)
++  local rname = region:name()
++  local okl, list = pcall(function() return region:settlement():slot_list() end)
++  if not okl or not list then stats.noslots = stats.noslots + 1 return end
++  local layout = sotr_est_layout(rname)
++  SOTR_EST[rname] = SOTR_EST[rname] or {}
++  local slots = SOTR_EST[rname]
++  local changed = false
++  for i = 0, list:num_items() - 1 do
++    local slot = list:item_at(i)
++    local name = sotr_est_slot_building(slot)
++    local conv = name and SOTR_EST_CONVERT[name]
++    if conv then
++      local c = SOTR_EST_CHAINS[conv.c]
++      -- a free slot of the estate's kind; a farm estate may also use any free farmland
++      local target, weaker = nil, nil
++      for idx, kind in ipairs(layout) do
++        if kind == c.slot and not slots[idx] then target = idx break end
++      end
++      if not target then
++        for idx, kind in ipairs(layout) do
++          local s = slots[idx]
++          if kind == c.slot and s and (s.t or 0) < conv.t then weaker = idx break end
++        end
++        target = weaker
++      end
++      local demolish = sotr_est_find_demolish(slot)
++      if demolish then
++        local ok, err = pcall(demolish.fn, demolish.obj, slot)
++        local gone = sotr_est_slot_building(slot) ~= name
++        if ok and gone then
++          stats.demolished = stats.demolished + 1
++          if target then
++            slots[target] = {c = conv.c, t = conv.t, b = 0, n = 0, p = 0}
++            stats.moved = stats.moved + 1
++            changed = true
++          else
++            stats.lost = stats.lost + 1
++          end
++        else
++          stats.failed = stats.failed + 1
++          if stats.failed <= 3 then
++            sotr_est_log(string.format("could not demolish %s in %s (%s)", name, rname, ok and "still standing" or tostring(err)))
++          end
++        end
++      end
++    end
++  end
++  if changed then pcall(sotr_est_apply, rname) end
++end
++
++function sotr_est_convert_all()
++  if SOTR_EST_CONVERTED then return end
++  local okt, turn = pcall(function() return cm:model():turn_number() end)
++  SOTR_EST_CONVERTED = 1
++  if not okt or turn > 1 then
++    sotr_est_log("campaign already under way (turn " .. tostring(turn) .. "): settlement buildings stay where they are")
++    return
++  end
++  local stats = {moved = 0, demolished = 0, failed = 0, lost = 0, noslots = 0}
++  local factions = cm:model():world():faction_list()
++  for f = 0, factions:num_items() - 1 do
++    local faction = factions:item_at(f)
++    if faction:name() ~= "rebels" then
++      local regions = faction:region_list()
++      for i = 0, regions:num_items() - 1 do
++        local ok, err = pcall(sotr_est_convert_region, regions:item_at(i), faction, stats)
++        if not ok then sotr_est_log("hand-over failed in " .. tostring(regions:item_at(i):name()) .. ": " .. tostring(err)) end
++      end
++    end
++  end
++  sotr_est_log(string.format("new campaign: %d settlement buildings demolished, %d handed to their provinces as estates, %d with no free estate slot, %d could not be demolished, %d regions without slots",
++    stats.demolished, stats.moved, stats.lost, stats.failed, stats.noslots))
++end
++
 +cm:register_saving_game_callback(
 +  function(context)
 +    local out = {}
@@ -10024,6 +10614,7 @@
 +    end
 +    cm:save_value("SOTR_ESTATES", sotr_gw_pack(out), context)
 +    cm:save_value("SOTR_ESTATES_ON", sotr_gw_pack(SOTR_EST_ON), context)
++    cm:save_value("SOTR_ESTATES_CONVERTED", SOTR_EST_CONVERTED and 1 or 0, context)
 +  end
 +)
 +
@@ -10041,6 +10632,7 @@
 +      SOTR_EST[r] = slots
 +    end
 +    sotr_gw_unpack(cm:load_value("SOTR_ESTATES_ON", "", context), SOTR_EST_ON, false)
++    if tonumber(cm:load_value("SOTR_ESTATES_CONVERTED", 0, context)) == 1 then SOTR_EST_CONVERTED = 1 end
 +  end
 +)
 +
@@ -10384,6 +10976,8 @@
 +    local ok, err = pcall(sotr_est_button)
 +    if not ok then sotr_est_log("button failed: " .. tostring(err)) end
 +  elseif context.string == "sotr_init" then
++    local okc, errc = pcall(sotr_est_convert_all)
++    if not okc then sotr_est_log("new-campaign hand-over failed: " .. tostring(errc)) end
 +    local ok, err = pcall(SotR_Estates_Load)
 +    if not ok then sotr_est_log("load failed: " .. tostring(err)) end
 +  end
@@ -10435,7 +11029,7 @@
  	cm:add_listener(
  		"FactionTurnStart_Global",
  		"FactionTurnStart",
-@@ -142,7 +10568,7 @@
+@@ -142,7 +11162,7 @@
  end
  
  function FactionTurnStart_Global(context)

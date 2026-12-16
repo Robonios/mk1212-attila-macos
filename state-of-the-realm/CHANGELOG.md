@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.8.2 — 16 December 2026
+
+- A new campaign hands every settlement's farms, resource buildings and monasteries (and khanqahs) over to its province on turn 1, for every faction: each becomes an estate of the same tier in a free slot of its kind (farms to farmland, mines and crops to the special resource, monasteries to the religious slot), and the settlement building is demolished, leaving its slot empty. Where a province has no free slot of that kind, the better building is kept as the estate. It runs once per campaign, at the start only; saves of campaigns already under way are not touched.
+- The goods log records which call the game offers for demolishing buildings and how many buildings were handed over; if the game offers none, nothing is demolished or moved.
+
 ## 0.8.1 — 16 December 2026
 
 - The Province panel redrawn as in the mockup: the ten estates are picture cards on the left page, four to a row, each with its building's picture (MK1212's own building art), its name and tier, and its slot or building progress below; an empty slot shows a "+" and its kind. The selected card is framed in gold. The right page shows the selected estate's large picture, its effects and its choices (build, upgrade, cancel, demolish). 0.8.0 drew everything as text on the right page and left the left page empty.

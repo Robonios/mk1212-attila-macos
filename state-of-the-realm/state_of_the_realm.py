@@ -17,7 +17,7 @@ import struct
 from dataclasses import dataclass
 
 SOTR_NAME = "State of the Realm"
-SOTR_VERSION = "0.8.1"
+SOTR_VERSION = "0.8.2"
 
 
 class PatchError(RuntimeError):
@@ -3098,6 +3098,134 @@ function SotR_Estates_Load()
     count, #SOTR_EST_ORDER, (function() local n = 0 for _ in pairs(SOTR_EST_MOVED) do n = n + 1 end return n end)()))
 end
 
+-- 0.8.2: at the start of a new campaign, every farm, resource building and
+-- monastery standing in a settlement is handed over to its province as an
+-- estate of the same tier, and the settlement building is demolished, so the
+-- settlement's slots are free. Runs once, on turn 1 only (saved).
+SOTR_EST_CONVERTED = SOTR_EST_CONVERTED or nil
+SOTR_EST_DEMOLISH = nil   -- the call that demolishes a building in a slot, found once
+
+function sotr_est_find_demolish(slot)
+  if SOTR_EST_DEMOLISH ~= nil then return SOTR_EST_DEMOLISH end
+  SOTR_EST_DEMOLISH = false
+  local found = {}
+  local targets = {{"cm", cm}}
+  pcall(function() table.insert(targets, {"game_interface", cm:get_game_interface()}) end)
+  pcall(function() table.insert(targets, {"scripting.game_interface", scripting.game_interface}) end)
+  -- list what the interfaces offer for buildings, for the log
+  for _, t in ipairs(targets) do
+    pcall(function()
+      local mt = getmetatable(t[2])
+      local idx = mt and mt.__index
+      if type(idx) == "table" then
+        for name, _ in pairs(idx) do
+          if string.find(name, "dismantle") or string.find(name, "demolish") or string.find(name, "building") then
+            table.insert(found, t[1] .. ":" .. name)
+          end
+        end
+      end
+    end)
+  end
+  table.sort(found)
+  sotr_est_log("building calls offered: " .. (#found > 0 and table.concat(found, ", ") or "none listed"))
+  for _, t in ipairs(targets) do
+    for _, name in ipairs({"region_slot_instantly_dismantle_building", "instantly_dismantle_building",
+                           "instantly_dismantle_building_in_region", "dismantle_building"}) do
+      local okf, f = pcall(function() return t[2][name] end)
+      if okf and type(f) == "function" then
+        SOTR_EST_DEMOLISH = {label = t[1] .. ":" .. name, obj = t[2], fn = f}
+        sotr_est_log("demolishing through " .. SOTR_EST_DEMOLISH.label)
+        return SOTR_EST_DEMOLISH
+      end
+    end
+  end
+  sotr_est_log("no call to demolish buildings was found; settlement buildings are left standing")
+  return false
+end
+
+function sotr_est_slot_building(slot)
+  local ok, name = pcall(function()
+    if not slot:has_building() then return nil end
+    return slot:building():name()
+  end)
+  return ok and name or nil
+end
+
+function sotr_est_convert_region(region, faction, stats)
+  local rname = region:name()
+  local okl, list = pcall(function() return region:settlement():slot_list() end)
+  if not okl or not list then stats.noslots = stats.noslots + 1 return end
+  local layout = sotr_est_layout(rname)
+  SOTR_EST[rname] = SOTR_EST[rname] or {}
+  local slots = SOTR_EST[rname]
+  local changed = false
+  for i = 0, list:num_items() - 1 do
+    local slot = list:item_at(i)
+    local name = sotr_est_slot_building(slot)
+    local conv = name and SOTR_EST_CONVERT[name]
+    if conv then
+      local c = SOTR_EST_CHAINS[conv.c]
+      -- a free slot of the estate's kind; a farm estate may also use any free farmland
+      local target, weaker = nil, nil
+      for idx, kind in ipairs(layout) do
+        if kind == c.slot and not slots[idx] then target = idx break end
+      end
+      if not target then
+        for idx, kind in ipairs(layout) do
+          local s = slots[idx]
+          if kind == c.slot and s and (s.t or 0) < conv.t then weaker = idx break end
+        end
+        target = weaker
+      end
+      local demolish = sotr_est_find_demolish(slot)
+      if demolish then
+        local ok, err = pcall(demolish.fn, demolish.obj, slot)
+        local gone = sotr_est_slot_building(slot) ~= name
+        if ok and gone then
+          stats.demolished = stats.demolished + 1
+          if target then
+            slots[target] = {c = conv.c, t = conv.t, b = 0, n = 0, p = 0}
+            stats.moved = stats.moved + 1
+            changed = true
+          else
+            stats.lost = stats.lost + 1
+          end
+        else
+          stats.failed = stats.failed + 1
+          if stats.failed <= 3 then
+            sotr_est_log(string.format("could not demolish %s in %s (%s)", name, rname, ok and "still standing" or tostring(err)))
+          end
+        end
+      end
+    end
+  end
+  if changed then pcall(sotr_est_apply, rname) end
+end
+
+function sotr_est_convert_all()
+  if SOTR_EST_CONVERTED then return end
+  local okt, turn = pcall(function() return cm:model():turn_number() end)
+  SOTR_EST_CONVERTED = 1
+  if not okt or turn > 1 then
+    sotr_est_log("campaign already under way (turn " .. tostring(turn) .. "): settlement buildings stay where they are")
+    return
+  end
+  local stats = {moved = 0, demolished = 0, failed = 0, lost = 0, noslots = 0}
+  local factions = cm:model():world():faction_list()
+  for f = 0, factions:num_items() - 1 do
+    local faction = factions:item_at(f)
+    if faction:name() ~= "rebels" then
+      local regions = faction:region_list()
+      for i = 0, regions:num_items() - 1 do
+        local ok, err = pcall(sotr_est_convert_region, regions:item_at(i), faction, stats)
+        if not ok then sotr_est_log("hand-over failed in " .. tostring(regions:item_at(i):name()) .. ": " .. tostring(err)) end
+      end
+    end
+  end
+  sotr_est_log(string.format("new campaign: %d settlement buildings demolished, %d handed to their provinces as estates, %d with no free estate slot, %d could not be demolished, %d regions without slots",
+    stats.demolished, stats.moved, stats.lost, stats.failed, stats.noslots))
+end
+
 cm:register_saving_game_callback(
   function(context)
     local out = {}
@@ -3110,6 +3238,7 @@ cm:register_saving_game_callback(
     end
     cm:save_value("SOTR_ESTATES", sotr_gw_pack(out), context)
     cm:save_value("SOTR_ESTATES_ON", sotr_gw_pack(SOTR_EST_ON), context)
+    cm:save_value("SOTR_ESTATES_CONVERTED", SOTR_EST_CONVERTED and 1 or 0, context)
   end
 )
 
@@ -3127,6 +3256,7 @@ cm:register_loading_game_callback(
       SOTR_EST[r] = slots
     end
     sotr_gw_unpack(cm:load_value("SOTR_ESTATES_ON", "", context), SOTR_EST_ON, false)
+    if tonumber(cm:load_value("SOTR_ESTATES_CONVERTED", 0, context)) == 1 then SOTR_EST_CONVERTED = 1 end
   end
 )
 
@@ -3470,6 +3600,8 @@ function SotR_Estates_Timer(context)
     local ok, err = pcall(sotr_est_button)
     if not ok then sotr_est_log("button failed: " .. tostring(err)) end
   elseif context.string == "sotr_init" then
+    local okc, errc = pcall(sotr_est_convert_all)
+    if not okc then sotr_est_log("new-campaign hand-over failed: " .. tostring(errc)) end
     local ok, err = pcall(SotR_Estates_Load)
     if not ok then sotr_est_log("load failed: " .. tostring(err)) end
   end
@@ -7116,6 +7248,15 @@ EST_MOVED_CHAINS = tuple(f"mk_bch_{k}kingdoms_agriculture" for k in
     "att_bch_resources_marble", "att_bch_resources_marble_dummy", "att_bch_resources_olives", "att_bch_resources_orchards",
     "att_bch_resources_orchards_dummy", "att_bch_resources_salt", "att_bch_resources_silk", "att_bch_resources_wood",
     "mk_bch_resources_sugar", "sotr_bch_resources_silver", "mk_bch_easkingdoms_grazing_grounds")
+EST_CONVERT_BRANCHES = {"generic": "grain", "goats": "sheep", "camels": "horses"}
+EST_CONVERT_CHAINS = {
+    "att_bch_resources_dyes": "copper", "att_bch_resources_furs": "furs", "att_bch_resources_gems": "wax",
+    "att_bch_resources_gold": "gold", "att_bch_resources_gold_dummy": "gold", "att_bch_resources_iron": "iron",
+    "att_bch_resources_iron_dummy": "iron", "att_bch_resources_lead": "glass", "att_bch_resources_marble": "stone",
+    "att_bch_resources_marble_dummy": "stone", "att_bch_resources_olives": "olives", "att_bch_resources_orchards": "wine",
+    "att_bch_resources_orchards_dummy": "wine", "att_bch_resources_salt": "salt", "att_bch_resources_silk": "silk",
+    "att_bch_resources_wood": "timber", "mk_bch_resources_sugar": "sugar", "sotr_bch_resources_silver": "silver",
+    "mk_bch_easkingdoms_grazing_grounds": "cattle"}
 EST_SKIP_EFFECTS = ("mk_effect_population_dummy", "sotr_effect_town_wealth_growth", "sotr_effect_slaves_")
 EST_SCOPES = {"building_to_region_own": "region_to_region_own", "building_to_province_own": "region_to_province_own"}
 EST_WORDS = {
@@ -7282,6 +7423,25 @@ def _estates(t: _Tables):
             regions[key]["r"] = resources[key]
     moved = sorted(k for k, r in levels.items() if r[1] in EST_MOVED_CHAINS
                    or (("monast" in k or "monest" in k or "khanqah" in k) and "religion" in k and not k.startswith(("bel_", "cha_"))))
+    # 0.8.2: settlement buildings handed over to the province at a new
+    # campaign's start: level -> (estate, tier)
+    convert = {}
+    for k in moved:
+        r = levels[k]
+        tier = max(1, min(EST_TIERS, int(r[2]) + 1))
+        chain = r[1]
+        estate = None
+        m = re.search(r"_agriculture_([a-z]+)", k)
+        if "_agriculture" in chain and m:
+            estate = EST_CONVERT_BRANCHES.get(m.group(1), m.group(1))
+        elif chain in EST_CONVERT_CHAINS:
+            estate = EST_CONVERT_CHAINS[chain]
+        elif "khanqah" in k:
+            estate = "khanqah"
+        elif "monast" in k or "monest" in k:
+            estate = "monastery"
+        if estate in EST_CHAINS:
+            convert[k] = {"c": estate, "t": tier}
     lua = ("-- province estates, generated by State of the Realm\n"
            + f"SOTR_EST_TOTAL, SOTR_EST_TIERS = {EST_TOTAL}, {EST_TIERS}\n"
            + "SOTR_EST_FIXED = " + _est_lua(list(EST_FIXED_SLOTS)) + "\n"
@@ -7289,9 +7449,10 @@ def _estates(t: _Tables):
            + "SOTR_EST_CHAINS = {\n" + ",\n".join(f'  ["{k}"]={_est_lua(v)}' for k, v in chains_lua.items()) + "\n}\n"
            + "SOTR_EST_REGIONS = {\n" + ",\n".join(f'  ["{k}"]={_est_lua(v)}' for k, v in sorted(regions.items())) + "\n}\n"
            + "SOTR_EST_ICONS = {\n" + ",\n".join(f'  ["{k}"]={_est_lua(list(v))}' for k, v in sorted(EST_ICONS.items())) + "\n}\n"
+           + "SOTR_EST_CONVERT = {\n" + ",\n".join(f'  ["{k}"]={_est_lua(v)}' for k, v in sorted(convert.items())) + "\n}\n"
            + "SOTR_EST_MOVED = {\n" + ",\n".join(f'  ["{k}"]=true' for k in moved) + "\n}\n")
     GOODS_LUA_DATA = GOODS_LUA_DATA + lua.encode()
-    EST_SUMMARY.update(chains=len(chains_lua), bundles=len(bundles), effects=len(rows), regions=len(regions),
+    EST_SUMMARY.update(converted=len(convert), chains=len(chains_lua), bundles=len(bundles), effects=len(rows), regions=len(regions),
                        resources=len(resources), moved=len(moved))
 
 

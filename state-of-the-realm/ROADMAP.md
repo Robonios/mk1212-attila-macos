@@ -56,7 +56,8 @@ v0.1, v0.2 and the first v0.3 releases have shipped. Every release is in the [Gi
 
 | Version | Date | State | What it holds |
 | --- | --- | --- | --- |
-| 0.8.1 | 16 Dec 2026 | In testing | Province panel as picture cards with MK1212's building art, as in the mockup |
+| 0.8.2 | 16 Dec 2026 | In testing | New campaigns hand settlement farms, resource buildings and monasteries to the province as estates on turn 1 |
+| 0.8.1 | 16 Dec 2026 | Superseded | Province panel as picture cards with MK1212's building art, as in the mockup |
 | 0.8.0 | 16 Dec 2026 | Superseded | Province estates: the Province panel, ten estate slots per province in four tiers; farms, resources and monasteries moved out of settlements; guilds; AI builds estates |
 | 0.7.11 | 16 Dec 2026 | Superseded | Arrival message and immediate recount at trade nodes; node goods sold on; land tax shown in the top bar |
 | 0.7.10 | 16 Dec 2026 | Superseded | Acquire Business; Atlantic gold node; marker kinds on trial |
