@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.8.4 — 17 December 2026
+
+After the test of 16 December:
+
+- **Fix: free money.** Ordering an estate took no money (the game ignores a treasury charge made from a click during the turn) while cancelling refunded the full cost. Orders are now paid at the start of the player's next turn, and the goods log records the treasury before and after. Cancelling an order not yet paid costs and refunds nothing; cancelling one already paid refunds it. Orders in saves from 0.8.0 to 0.8.3 count as unpaid. The AI still pays at once, as it builds at the start of its own turn.
+- **Fix: clicks reaching the wrong choice** (picking Pig Farm built Roads and Tolls). The texts under the cards were wider than they look and lay over the choices on the right page; they no longer take clicks (the cards do), and every redraw gives the panel's pieces new names.
+- **Pictures:** the cards were white because the game would not draw MK1212's art from where MK1212 keeps it. The 126 pictures (card size and large) are now copied into our own skin folder at launch, the way the market's table styling is drawn.
+- **Look:** larger cards spread across the left page; each framed in the colour the settlement panel uses for that kind of building (green farmland, blue coast, purple religious, gold special resource, red guild, slate infrastructure), the selected card in gold; short names under the cards (the full name in the tooltip); the right page's title names the selected estate (it showed "dy_faction_name"), with its large picture beneath.
+- **The estates' effects no longer crowd the settlement's own effect list** at the bottom left of the map; they are hidden there and shown in the Province panel.
+- **New-campaign hand-over switched back on**, with the slot keys the game uses (region:slot number, read in 0.8.3): one building is tried first and checked a second later, then the rest are handed over and checked; any building still standing keeps its place and its estate is taken back. Campaigns already under way are untouched.
+
 ## 0.8.3 — 16 December 2026
 
 - Fix: a new campaign crashed after 0.8.2's hand-over began. The game's dismantle call takes a slot's key (a text), and 0.8.2 passed it the slot itself: the first building was removed, then the game's lists stopped answering (the goods log shows "attempt to perform arithmetic on a function value") and the game crashed. The hand-over is switched off; on turn 1 of a new campaign the goods log now records the capital's building slots and what each answers to, so the right slot key can be used in the next version.
