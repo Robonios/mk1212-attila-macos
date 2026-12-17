@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.8.9 — 17 December 2026
+
+After the test of 17 December afternoon (a crash on turn 10, during the player's turn):
+
+- **The crash, again.** The crash report shows the same place in the game's interface code as the crashes of turn 2 and of 0.8.2. The repository's README found the same place in September: reading the interface from the mod's Lua crashed the game there (`+0x214f348`; these crashes are at `+0x214f548`). The trace shows State of the Realm's own timers did nothing in the 24 seconds before this crash, but some interface work was not traced. This version takes out more of it and traces the rest:
+  - the search for the Province Effects icons is gone (0.8.4 to 0.8.8 never found them, and it ran on every settlement selected); the estates' icons stay in that list;
+  - the Province panel's tab label and the settlement panel's help button are found by name, with no walk through the panel;
+  - the trade-node markers are removed once, through the call that placed them (0.7.9 to 0.8.8 removed each twice, through both calls);
+  - the trace now records every point where the script touches the interface: panels opened and closed, characters and settlements selected, clicks, the top bar's icon tidy-up, markers placed and removed, and tooltips set.
+- **Town wealth in the Province panel.** The estates' town wealth was counted (the realm's towns grew +38, +55, +64 and +72 a turn as estates finished) but shown only as a realm total in the market panel. The Province panel now shows the town's own wealth and what it gains each turn, split between settlement buildings, estates and the land tax.
+
 ## 0.8.8 — 17 December 2026
 
 After the test of 17 December (the game crashed at the end of turn 2):

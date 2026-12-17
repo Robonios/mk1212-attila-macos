@@ -1,6 +1,6 @@
 --- a/campaigns/main_attila/common/mk1212_common.lua
 +++ b/campaigns/main_attila/common/mk1212_common.lua
-@@ -40,7 +40,11683 @@
+@@ -40,7 +40,11624 @@
  	end
  end
  
@@ -7693,9 +7693,15 @@
 +function sotr_node_markers_hide()
 +  if not SOTR_NODE_SHOWN then return end
 +  SOTR_NODE_SHOWN = false
++  pcall(SotR_Trace, "trade node markers removed (" .. tostring(SOTR_NODE_HOW) .. ")")
++  -- 0.8.9: each marker is removed once, through the call that placed it
++  -- (0.7.9 to 0.8.8 removed each twice, through both calls)
 +  for _, nd in ipairs(SOTR_NODES) do
-+    pcall(function() cm:remove_marker("sotr_node_" .. nd.key) end)
-+    pcall(function() scripting.game_interface:remove_marker("sotr_node_" .. nd.key) end)
++    if SOTR_NODE_HOW == "game_interface:add_marker" then
++      pcall(function() scripting.game_interface:remove_marker("sotr_node_" .. nd.key) end)
++    else
++      pcall(function() cm:remove_marker("sotr_node_" .. nd.key) end)
++    end
 +  end
 +end
 +
@@ -7749,6 +7755,8 @@
 +    end
 +    if ok_all then how = t[1]; break end
 +  end
++  SOTR_NODE_HOW = how
++  pcall(SotR_Trace, "trade node markers placed (" .. tostring(how) .. ")")
 +  if not SOTR_NODE_KINDS_LOGGED then
 +    SOTR_NODE_KINDS_LOGGED = true
 +    sotr_goods_log("trade node markers: " .. table.concat(used, ", "))
@@ -10072,6 +10080,7 @@
 +
 +function SotR_Market_Clicked(context)
 +  local s = context.string
++  if type(s) == "string" and string.sub(s, 1, 5) == "SotR_" then pcall(SotR_Trace, "click " .. s) end
 +  if s == "SotR_Market_Button" then
 +    if SOTR_MARKET_OPEN then sotr_market_close() else sotr_market_open() end
 +  elseif s == "Summary" or s == "tab_summary" then
@@ -10111,13 +10120,15 @@
 +  local events = {
 +    {"ComponentLClickUp", function(context) pcall(SotR_Market_Clicked, context) end},
 +    {"PanelOpenedCampaign", function(context)
++      pcall(SotR_Trace, "panel opened: " .. tostring(context.string))
 +      pcall(sotr_market_close)
 +      pcall(function() cm:add_time_trigger("sotr_hide_bundles", 0.1) end)
 +    end},
-+    {"SettlementSelected", function(context) pcall(sotr_node_markers_hide) end},
++    {"SettlementSelected", function(context) pcall(SotR_Trace, "settlement selected"); pcall(sotr_node_markers_hide) end},
 +    {"MapIconMoved", function(context) pcall(function() cm:add_time_trigger("sotr_node_check", 0.5) end) end},
 +    {"CharacterDeselected", function(context) pcall(function() cm:add_time_trigger("sotr_node_check", 0.3) end) end},
 +    {"PanelClosedCampaign", function(context)
++      pcall(SotR_Trace, "panel closed: " .. tostring(context.string))
 +      pcall(function() cm:add_time_trigger("sotr_hide_bundles", 0.1) end)
 +    end},
 +    {"FactionTurnStart", function(context)
@@ -10125,6 +10136,7 @@
 +      if ok and human then pcall(function() cm:add_time_trigger("sotr_hide_bundles", 1.0) end) end
 +    end},
 +    {"CharacterSelected", function(context)
++      pcall(SotR_Trace, "character selected")
 +      pcall(function() cm:add_time_trigger("sotr_node_check", 0.3) end)
 +      -- 0.7.9: trade nodes are marked while one of the player's merchants is selected
 +      pcall(function()
@@ -10156,6 +10168,7 @@
 +        local unit = string.gsub(context.string, "_recruitable", "")
 +        local cost = SOTR_SLAVE_UNITS and SOTR_SLAVE_UNITS[unit]
 +        if cost then
++          pcall(SotR_Trace, "tooltip of " .. tostring(context.string))
 +          pcall(function()
 +            local c = UIComponent(context.component)
 +            local old = string.gsub(c:GetTooltipText(), "\n\nRecruited from slaves:.*$", "")
@@ -10204,6 +10217,7 @@
 +end
 +
 +function SotR_Market_Timer(context)
++  if string.sub(tostring(context.string), 1, 5) == "sotr_" then pcall(SotR_Trace, "timer " .. tostring(context.string)) end
 +  if context.string == "sotr_init" then
 +    if SOTR_INIT_DONE then return end
 +    SOTR_INIT_DONE = true
@@ -10280,6 +10294,7 @@
 +    end
 +  end
 +  local w0, w1 = #slots, moved
++  pcall(SotR_Trace, string.format("top bar tidied: %d icons, %d hidden, %d moved", seen, hidden, moved))
 +  if SOTR_HIDE_LOGGED < 6 then
 +    SOTR_HIDE_LOGGED = SOTR_HIDE_LOGGED + 1
 +    sotr_market_log(string.format("top bar (%s): %d icons, %d surplus icons hidden, %d moved into the freed places", why, seen, hidden, moved))
@@ -11151,15 +11166,8 @@
 +  pcall(function() UIComponent(panel:Find("policies_panel")):SetVisible(false) end)
 +  pcall(function() UIComponent(panel:Find("hre_policies")):SetVisible(false) end)
 +  pcall(function() UIComponent(panel:Find("dy_heading_text")):SetStateText("Province") end)
-+  local function relabel(c, depth)
-+    for i = 0, c:ChildCount() - 1 do
-+      local child = UIComponent(c:Find(i))
-+      local okt, text = pcall(function() return child:GetStateText() end)
-+      if okt and text == "Details" then pcall(function() child:SetStateText("Estates") end) end
-+      if depth > 0 and tostring(child:Id()) ~= "parchment" then relabel(child, depth - 1) end
-+    end
-+  end
-+  pcall(relabel, panel, 4)
++  -- 0.8.9: the tab's label by name (no walk through the panel)
++  pcall(function() UIComponent(panel:Find("tx_information")):SetStateText("Estates") end)
 +  local info_child = UIComponent(UIComponent(panel:Find("hre_info")):Find("tab_child"))
 +  local qx0, qy0 = parchment:Position()
 +  local qw0, qh0 = parchment:Bounds()
@@ -11229,10 +11237,20 @@
 +  local sub = (inc and mine) and string.format("The realm's estates make %d wealth a turn; the land tax pays %d of it.", inc.wealth, inc.paid) or ""
 +  if SOTR_EST_RAIDED[rname] then sub = "Raided: the estates make half while raiders stay, and are damaged each turn. " .. sub end
 +  sotr_est_label(side, sotr_est_id("SotR_Est_sub"), sub, x0, y0 + 24, 860)
++  -- 0.8.9: this town's wealth, and what the estates add to it each turn
++  pcall(function()
++    local built, tax = sotr_town_growth(region, oname)
++    local from_estates = SotR_Estates_Town(rname)
++    local stock = math.floor((SOTR_TOWN_WEALTH or {})[rname] or 0)
++    sotr_est_label(side, sotr_est_id("SotR_Est_town"), string.format(
++      "Town wealth here: %d, %+d a turn (settlement buildings %+d, estates %+d, land tax %+d)",
++      stock, built + tax, built - from_estates, from_estates, tax), x0, y0 + 48, 860,
++      "Town wealth||Each town keeps a stock of wealth, taxed each turn at the land tax and paid to the treasury; the market panel shows the realm's total. Estates add to it as the same buildings do in the settlement.")
++  end)
 +  sotr_est_label(side, sotr_est_id("SotR_Est_back"), "< Back to the settlement", x0 + 5 * 172 + 24, sy + sh - 44, 260,
 +    "Close the province's estates and return to its settlement.")
 +  -- the ten estates
-+  local gy = y0 + 64
++  local gy = y0 + 76
 +  local pitch_x, pitch_y = 172, 156
 +  for idx, kind in ipairs(layout) do
 +    local col, row = (idx - 1) % 5, math.floor((idx - 1) / 5)
@@ -11383,59 +11401,13 @@
 +  end
 +end
 +
-+-- 0.8.8: the estates' effect bundles are shown in the Province panel, so they
-+-- are hidden from the "Province Effects" icons at the bottom left of the map.
-+-- As for the top bar (sotr_hide_bundles): only that one list is touched,
-+-- found by name; its icons are hidden by name and the others moved into the
-+-- freed places. 0.8.6 searched the whole interface, hidden parts included, and
-+-- re-laid out every list it found; it found nothing and is a suspect for the
-+-- crash at the end of turn 2 of 17 December, so it is gone.
-+SOTR_EST_HIDE_LOGGED = 0
++-- 0.8.9: no attempt to hide the estates' icons from the Province Effects list.
++-- Reading the interface from the script is not safe in this engine (see the
++-- repository's README: Lua walks of the interface crashed it in the engine's
++-- interface code, at the same place as the crashes of 17 December), and the
++-- 0.8.4 to 0.8.8 attempts never found the icons anyway.
 +SOTR_EST_UI_LIVE = true    -- false from the end of the player's turn until his next turn starts
 +
-+function sotr_est_hide_effects()
-+  if not SOTR_EST_UI_LIVE then return end
-+  local root = cm:ui_root()
-+  local holder = root:Find("campaign_espionage_panel")
-+  if not holder then return end
-+  holder = UIComponent(holder)
-+  local okv, vis = pcall(function() return holder:Visible() end)
-+  if not okv or not vis then return end
-+  local found = holder:Find("effect_list")
-+  if not found then
-+    if SOTR_EST_HIDE_LOGGED < 2 then SOTR_EST_HIDE_LOGGED = SOTR_EST_HIDE_LOGGED + 1; sotr_est_log("no province effect list found") end
-+    return
-+  end
-+  local list = UIComponent(found)
-+  local lx = list:Position()
-+  if type(lx) ~= "number" then return end
-+  local hidden, seen, slots, keep, names = 0, 0, {}, {}, {}
-+  for i = 0, list:ChildCount() - 1 do
-+    local child = UIComponent(list:Find(i))
-+    local id = tostring(child:Id())
-+    seen = seen + 1
-+    local cx, cy = child:Position()
-+    if type(cx) == "number" then table.insert(slots, {cx, cy}) end
-+    if #names < 12 then table.insert(names, id) end
-+    if string.find(id, "sotr_bundle_estate_", 1, true) then
-+      if child:Visible() then child:SetVisible(false) end
-+      hidden = hidden + 1
-+    elseif child:Visible() and type(cx) == "number" then
-+      table.insert(keep, {child, cx})
-+    end
-+  end
-+  table.sort(slots, function(p, q) return p[1] < q[1] end)
-+  table.sort(keep, function(p, q) return p[2] < q[2] end)
-+  for k, entry in ipairs(keep) do
-+    local slot = slots[k]
-+    local cx, cy = entry[1]:Position()
-+    if slot and (cx ~= slot[1] or cy ~= slot[2]) then pcall(function() sotr_move(entry[1], slot[1], slot[2]) end) end
-+  end
-+  if SOTR_EST_HIDE_LOGGED < 4 and seen > 0 then
-+    SOTR_EST_HIDE_LOGGED = SOTR_EST_HIDE_LOGGED + 1
-+    sotr_est_log(string.format("province effects: %d icons, %d estate icons hidden; icons: %s", seen, hidden, table.concat(names, " ")))
-+  end
-+end
 +
 +-- The button on the settlement panel.
 +SOTR_EST_TIP = "Province||The province's estates: farms, mines, guilds, roads and the coast."
@@ -11447,45 +11419,20 @@
 +-- which could still be moving: it landed on the slots or below them).
 +SOTR_EST_TREE_LOGGED = false
 +
-+SOTR_EST_HELP_ID = nil
++-- 0.8.9: the settlement panel's help button by its name (found in the goods
++-- log of 17 December: "button_info"); no walk through the panel.
++SOTR_EST_HELP_IDS = {"button_info", "button_help"}
 +function sotr_est_find_help(panel)
-+  if SOTR_EST_HELP_ID then
-+    local f = panel:Find(SOTR_EST_HELP_ID)
++  for _, id in ipairs(SOTR_EST_HELP_IDS) do
++    local f = panel:Find(id)
 +    if f then
 +      local c = UIComponent(f)
 +      local x, y = c:Position()
 +      local w, h = c:Bounds()
-+      if x and w and c:Visible() then return {c = c, x = x, y = y, w = w, h = h, id = SOTR_EST_HELP_ID} end
-+    end
-+    return nil
-+  end
-+  local best = nil
-+  local px, py = panel:Position()
-+  local pw = panel:Bounds()
-+  if not px or not pw then return nil end
-+  local seen = {}
-+  local function walk(c, depth)
-+    for i = 0, c:ChildCount() - 1 do
-+      local child = UIComponent(c:Find(i))
-+      local id = tostring(child:Id())
-+      local x, y = child:Position()
-+      local w, h = child:Bounds()
-+      if #seen < 60 and depth <= 3 then table.insert(seen, string.format("%s@%d,%d %dx%d", id, x, y, w, h)) end
-+      local lower = string.lower(id)
-+      if child:Visible() and w > 0 and w <= 80 and h <= 80
-+         and (string.find(lower, "help") or string.find(lower, "info") or string.find(lower, "question")) then
-+        if not best or x > best.x then best = {c = child, x = x, y = y, w = w, h = h, id = id} end
-+      end
-+      if depth < 6 and child:Visible() then walk(child, depth + 1) end
++      if type(x) == "number" and type(w) == "number" and c:Visible() then return {c = c, x = x, y = y, w = w, h = h, id = id} end
 +    end
 +  end
-+  pcall(walk, panel, 0)
-+  if best then SOTR_EST_HELP_ID = best.id end
-+  if not SOTR_EST_TREE_LOGGED then
-+    SOTR_EST_TREE_LOGGED = true
-+    sotr_est_log(string.format("settlement panel %d,%d %d wide; pieces: %s", px, py, pw, table.concat(seen, " ")))
-+  end
-+  return best
++  return nil
 +end
 +
 +function sotr_est_button()
@@ -11525,6 +11472,7 @@
 +  sotr_move(b, x, y)
 +  b:SetVisible(true)
 +  pcall(function() b:SetTooltipText(SOTR_EST_TIP) end)
++  pcall(SotR_Trace, "province button placed")
 +  if SOTR_EST_BUTTON_LOGGED ~= how then
 +    SOTR_EST_BUTTON_LOGGED = how
 +    sotr_est_log(string.format("province button at %d,%d, %s", x, y, how))
@@ -11532,6 +11480,7 @@
 +end
 +
 +function SotR_Estates_Clicked(context)
++  if type(context.string) == "string" and string.sub(context.string, 1, 5) == "SotR_" then pcall(SotR_Trace, "click " .. context.string) end
 +  local s = string.gsub(tostring(context.string or ""), "#%d+$", "")
 +  if s == "SotR_Est_Button" then
 +    if SOTR_EST_OPEN then sotr_est_close() else sotr_est_open(REGION_SELECTED) end
@@ -11592,7 +11541,6 @@
 +  if acted then
 +    SOTR_EST_PENDING = true
 +    pcall(function() cm:add_time_trigger("sotr_est_redraw", 0.05) end)
-+    pcall(function() cm:add_time_trigger("sotr_est_hide", 0.5) end)
 +  end
 +end
 +
@@ -11611,8 +11559,6 @@
 +  elseif context.string == "sotr_est_verify" then
 +    local ok, err = pcall(sotr_est_handover_verify)
 +    if not ok then sotr_est_log("hand-over check failed: " .. tostring(err)) end
-+  elseif context.string == "sotr_est_hide" then
-+    pcall(sotr_est_hide_effects)
 +  elseif context.string == "sotr_est_button" then
 +    if not SOTR_EST_UI_LIVE then return end
 +    local ok, err = pcall(sotr_est_button)
@@ -11634,8 +11580,6 @@
 +        pcall(function() cm:add_time_trigger("sotr_est_button", 0.1) end)
 +        pcall(function() cm:add_time_trigger("sotr_est_button", 0.6) end)
 +        pcall(function() cm:add_time_trigger("sotr_est_button", 1.5) end)
-+        pcall(function() cm:add_time_trigger("sotr_est_hide", 0.3) end)
-+        pcall(function() cm:add_time_trigger("sotr_est_hide", 1.0) end)
 +      elseif SOTR_EST_OPEN then pcall(sotr_est_close) end
 +    end},
 +    {"PanelClosedCampaign", function(context)
@@ -11647,9 +11591,6 @@
 +    {"SettlementSelected", function(context)
 +      pcall(function() cm:add_time_trigger("sotr_est_button", 0.1) end)
 +      pcall(function() cm:add_time_trigger("sotr_est_button", 0.6) end)
-+      pcall(function() cm:add_time_trigger("sotr_est_hide", 0.3) end)
-+      pcall(function() cm:add_time_trigger("sotr_est_hide", 1.0) end)
-+      pcall(function() cm:add_time_trigger("sotr_est_hide", 2.0) end)
 +      if SOTR_EST_OPEN then
 +        pcall(function()
 +          SOTR_EST_REGION = context:garrison_residence():region():name()
@@ -11685,7 +11626,7 @@
  	cm:add_listener(
  		"FactionTurnStart_Global",
  		"FactionTurnStart",
-@@ -142,7 +11818,7 @@
+@@ -142,7 +11759,7 @@
  end
  
  function FactionTurnStart_Global(context)
