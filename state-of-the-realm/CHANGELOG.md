@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.8.6 — 17 December 2026
+
+After the test of 17 December:
+
+- **Fix: estates now cost money.** The game ignores any treasury change of zero or less (MK1212's College of Cardinals script documents this), so no estate charge since 0.8.0 ever left the treasury. Charges now go through the same wrap-round method MK1212 uses for the College: a building, upgrade or repair is paid the moment you click it, and the goods log records the treasury after each one. The turn-start payment from 0.8.4 is gone; orders that a 0.8.4 or 0.8.5 save left unpaid are charged at your next turn. Cancelling refunds what was paid.
+- **Fix: the new-campaign hand-over removes buildings completely.** The game's dismantle takes a building down one tier per call, so 0.8.4 left Syracuse's Salt Deposit II standing as a Salt Deposit I. The hand-over now dismantles each slot again, up to five more times, until it is empty.
+- **Farms, resource buildings and monasteries are gone from the settlement build menus**, rather than shown greyed out. Their chains are taken out of every culture's build list and nothing upgrades into them; the Catholic church and military-order branches stay in the settlement. Buildings already standing in a campaign under way stay where they are, and can no longer be upgraded.
+- **The Province panel uses the whole window**: one parchment across both pages, the ten estates as large picture cards in two rows of five, each in a hollow frame of its kind's colour. An empty slot is a faint card with a "+", as on the settlement panel, in place of the solid coloured blocks.
+- **Build choices are picture cards**, like the game's own construction menu: each choice shows its building's art with its name, cost and turns beneath, and its full effects in the tooltip. Farms show their tier II picture, as MK1212's farms share one picture at tier I. A built estate shows its upgrade as a card; a damaged one shows its repair.
+- **Estate goods count in the game's own Trade and Finance screen.** Each estate's effect bundle now carries the same production effect the matching settlement building has, so the region produces the good in the game's own economy as well as in the State of the Realm ledger.
+- **Monasteries and khanqahs strengthen the realm's faith**: +2 religious conversion a turn per tier (+3 for a tier IV khanqah) and up to +2 public order. The panel lists the conversion as "conversion to the realm's faith a turn".
+- **The estates' bundles are hidden from the Province Effects icons** at the bottom left of the map. 0.8.4's search skipped hidden parts of the interface and found nothing; the game's effect lists are now searched directly and each entry is matched by its name or its tooltip. The goods log lists what it found the first few times.
+- **Raiding damages estates.** An army in raiding stance in a province, the owner's own included, halves what the province's estates make and damages up to two estates at the start of each of the owner's turns. A damaged estate makes and gives nothing until it is repaired, for a quarter of its tier's cost, paid at once. The AI repairs before it builds.
+- The new-campaign hand-over and the settlement menus also cover the farms of the settled migrant cultures and the game's own Attila farms.
+
 ## 0.8.5 — 17 December 2026
 
 - The Province button now has one place: in the settlement panel's header, just left of its "?" button, whatever the number of rows of slots. It was placed once from the slot area while the panel was still laying itself out, so it landed on the slots or below them; it is now placed again a moment after the panel opens. If the "?" button cannot be found, the button goes to the header's top right, and the goods log lists the panel's pieces so the place can be refined.

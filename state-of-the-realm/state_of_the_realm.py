@@ -17,7 +17,7 @@ import struct
 from dataclasses import dataclass
 
 SOTR_NAME = "State of the Realm"
-SOTR_VERSION = "0.8.5"
+SOTR_VERSION = "0.8.6"
 
 
 class PatchError(RuntimeError):
@@ -2863,10 +2863,76 @@ function sotr_est_allowed(key, region_name, faction, slot_type)
 end
 
 -- The active tiers of a region's estates: {chain, tier} pairs.
+-- 0.8.6: money out of a treasury. cm:treasury_mod ignores any amount of 0 or
+-- less (MK1212 found this in the game's code, for its College of Cardinals),
+-- so every charge since 0.8.0 was silently skipped. The treasury is a 32-bit
+-- whole number that wraps round, so positive amounts adding up to 2^32 minus
+-- the cost leave it exactly the cost lower; MK1212's own function does this
+-- and is used when it is there, else the same steps here.
+function sotr_treasury_add(faction_name, amount)
+  amount = math.floor(amount or 0)
+  if amount > 0 then return pcall(function() cm:treasury_mod(faction_name, amount) end) end
+  if amount == 0 then return true end
+  local cost = -amount
+  if cost >= 1073741824 then return false end
+  if type(Charge_Treasury_Pope_College) == "function" then
+    return pcall(Charge_Treasury_Pope_College, faction_name, cost)
+  end
+  return pcall(function()
+    local blocks = math.floor(cost / 65536)
+    local remainder = cost - (blocks * 65536)
+    cm:treasury_mod(faction_name, 1073741824)
+    cm:treasury_mod(faction_name, 1073741824)
+    cm:treasury_mod(faction_name, 1073741824)
+    cm:treasury_mod(faction_name, 65536 * (16383 - blocks))
+    cm:treasury_mod(faction_name, 65536 - remainder)
+  end)
+end
+
+-- 0.8.6: raiding. An army in raiding stance in a province (anyone's, the
+-- owner's own included) halves what its estates make while it stays, and each
+-- turn it is there it damages up to two of them; a damaged estate makes and
+-- gives nothing until it is repaired (a quarter of its tier's cost, at once).
+SOTR_EST_RAIDED = {}        -- region -> raiding faction, this round (not saved)
+SOTR_EST_RAID_ROUND = -1
+SOTR_EST_RAID_DAMAGE = 2
+SOTR_EST_RAID_OUTPUT = 0.5
+
+function sotr_est_scan_raids(force)
+  local okr, round = pcall(function() return cm:model():turn_number() end)
+  if okr and round == SOTR_EST_RAID_ROUND and not force then return end
+  SOTR_EST_RAID_ROUND = okr and round or -1
+  SOTR_EST_RAIDED = {}
+  local factions = cm:model():world():faction_list()
+  for i = 0, factions:num_items() - 1 do
+    local f = factions:item_at(i)
+    pcall(function()
+      local forces = f:military_force_list()
+      for k = 0, forces:num_items() - 1 do
+        local mf = forces:item_at(k)
+        local okst, stance = pcall(function() return mf:active_stance() end)
+        if okst and type(stance) == "string" and string.find(stance, "RAID") then
+          local okg, region = pcall(function() return mf:general_character():region() end)
+          if okg and region then
+            local okn, rn = pcall(function() return region:name() end)
+            if okn and rn then SOTR_EST_RAIDED[rn] = f:name() end
+          end
+        end
+      end
+    end)
+  end
+end
+
+function sotr_est_repair_cost(s)
+  local c = SOTR_EST_CHAINS[s.c]
+  if not c or (s.t or 0) == 0 then return 0 end
+  return math.floor((c.cost[s.t] or 0) / 40 + 0.5) * 10
+end
+
 function sotr_est_active(region_name)
   local out = {}
   for _, s in pairs(SOTR_EST[region_name] or {}) do
-    if (s.t or 0) > 0 and SOTR_EST_CHAINS[s.c] then table.insert(out, {s.c, s.t}) end
+    if (s.t or 0) > 0 and SOTR_EST_CHAINS[s.c] and (s.x or 0) == 0 then table.insert(out, {s.c, s.t}) end
   end
   return out
 end
@@ -2874,10 +2940,11 @@ end
 -- Goods a region's estates make in a turn.
 function sotr_est_goods(region_name)
   local out = nil
+  local factor = SOTR_EST_RAIDED[region_name] and SOTR_EST_RAID_OUTPUT or 1
   for _, a in ipairs(sotr_est_active(region_name)) do
     for good, n in pairs(SOTR_EST_CHAINS[a[1]].goods[a[2]] or {}) do
       out = out or {}
-      out[good] = (out[good] or 0) + n
+      out[good] = (out[good] or 0) + math.floor(n * factor)
     end
   end
   return out
@@ -2931,20 +2998,16 @@ function sotr_est_treasury(faction_name)
   return ok and tonumber(v) or 0
 end
 
--- Starts building tier `tier` of chain `key` in slot `idx`; pays for it.
--- 0.8.4: the player's orders are paid at the start of his next turn. Taking
--- the money during the turn (from a click) did not reach the treasury, while
--- the refund on cancelling did: an endless source of money. The AI pays at
--- once, as it builds at the start of its own turn.
-function sotr_est_start(region_name, idx, key, tier, faction_name, defer)
+-- Starts building tier `tier` of chain `key` in slot `idx`; pays for it at
+-- once (0.8.6: through the wrap-round charge; 0.8.0 to 0.8.5 never took the
+-- money, because the game ignores a negative treasury change).
+function sotr_est_start(region_name, idx, key, tier, faction_name)
   local c = SOTR_EST_CHAINS[key]
   if not c or not c.cost[tier] then return false end
   local cost = c.cost[tier]
-  if sotr_est_treasury(faction_name) - (defer and sotr_est_due(faction_name) or 0) < cost then return false end
-  if not defer then
-    local ok = pcall(function() cm:treasury_mod(faction_name, -cost) end)
-    if not ok then return false end
-  end
+  if sotr_est_treasury(faction_name) < cost then return false end
+  local ok = sotr_treasury_add(faction_name, -cost)
+  if not ok then return false end
   SOTR_EST[region_name] = SOTR_EST[region_name] or {}
   local s = SOTR_EST[region_name][idx]
   if not s or s.c ~= key then
@@ -2952,14 +3015,25 @@ function sotr_est_start(region_name, idx, key, tier, faction_name, defer)
     SOTR_EST[region_name][idx] = s
   end
   s.b, s.n = tier, c.turns[tier] or 1
-  if defer then s.p, s.d, s.f = 0, cost, faction_name else s.p, s.d, s.f = cost, 0, faction_name end
+  s.p, s.d, s.f = cost, 0, faction_name
+  return true
+end
+
+function sotr_est_repair(region_name, idx, faction_name)
+  local s = (SOTR_EST[region_name] or {})[idx]
+  if not s or (s.x or 0) == 0 then return false end
+  local cost = sotr_est_repair_cost(s)
+  if sotr_est_treasury(faction_name) < cost then return false end
+  if not sotr_treasury_add(faction_name, -cost) then return false end
+  s.x = 0
+  pcall(sotr_est_apply, region_name)
   return true
 end
 
 function sotr_est_cancel(region_name, idx, faction_name)
   local s = (SOTR_EST[region_name] or {})[idx]
   if not s or (s.b or 0) == 0 then return end
-  if (s.d or 0) == 0 and (s.p or 0) > 0 then pcall(function() cm:treasury_mod(faction_name, s.p) end) end
+  if (s.d or 0) == 0 and (s.p or 0) > 0 then sotr_treasury_add(faction_name, s.p) end
   s.b, s.n, s.p, s.d = 0, 0, 0, 0
   if (s.t or 0) == 0 then SOTR_EST[region_name][idx] = nil end
 end
@@ -2991,6 +3065,9 @@ end
 function sotr_est_ai_plan(region_name, faction)
   local layout = sotr_est_layout(region_name)
   local slots = SOTR_EST[region_name] or {}
+  for idx, s in pairs(slots) do
+    if (s.x or 0) > 0 then return {idx = idx, key = s.c, tier = s.t, repair = true} end
+  end
   local farms = 0
   for idx, kind in ipairs(layout) do if kind == "farm" and slots[idx] then farms = farms + 1 end end
   -- two farms first, then one of each other kind, then the rest of the farmland
@@ -3032,7 +3109,13 @@ function sotr_est_ai(faction)
     if budget <= 0 or acts >= limit then break end
     local region = regions:item_at(sotr_est_random(n) - 1)
     local plan = sotr_est_ai_plan(region:name(), faction)
-    if plan then
+    if plan and plan.repair then
+      local cost = sotr_est_repair_cost(SOTR_EST[region:name()][plan.idx])
+      if cost <= budget and sotr_est_repair(region:name(), plan.idx, fname) then
+        budget = budget - cost
+        acts = acts + 1
+      end
+    elseif plan then
       local cost = SOTR_EST_CHAINS[plan.key].cost[plan.tier]
       if cost <= budget and sotr_est_start(region:name(), plan.idx, plan.key, plan.tier, fname) then
         budget = budget - cost
@@ -3059,10 +3142,10 @@ end
 function SotR_Estates_Turn(faction)
   local fname = faction:name()
   if fname == "rebels" then return end
-  pcall(sotr_est_restrict, faction)
+  pcall(sotr_est_scan_raids)
   local okh, human = pcall(function() return faction:is_human() end)
   human = okh and human
-  -- orders placed during the player's last turn are paid now
+  -- orders a 0.8.4 or 0.8.5 save left waiting to be paid are paid now
   local due, before = 0, sotr_est_treasury(fname)
   for r, slots in pairs(SOTR_EST) do
     for _, s in pairs(slots) do
@@ -3070,13 +3153,27 @@ function SotR_Estates_Turn(faction)
     end
   end
   if due > 0 then
-    pcall(function() cm:treasury_mod(fname, -due) end)
+    sotr_treasury_add(fname, -due)
     if human then sotr_est_log(string.format("%s: estate orders paid: %d (treasury %d -> %d)", fname, due, before, sotr_est_treasury(fname))) end
   end
   local regions = faction:region_list()
-  local wealth, done = 0, {}
+  local wealth, done, damaged = 0, {}, {}
   for i = 0, regions:num_items() - 1 do
     local rname = regions:item_at(i):name()
+    if SOTR_EST_RAIDED[rname] then
+      local intact = {}
+      for idx, s in pairs(SOTR_EST[rname] or {}) do
+        if (s.t or 0) > 0 and (s.x or 0) == 0 then table.insert(intact, idx) end
+      end
+      for k = 1, math.min(SOTR_EST_RAID_DAMAGE, #intact) do
+        local pick = table.remove(intact, sotr_est_random(#intact))
+        local s = SOTR_EST[rname][pick]
+        s.x = 1
+        local c = SOTR_EST_CHAINS[s.c]
+        table.insert(damaged, (c and c.name or s.c) .. " in " .. sotr_region_title(rname))
+      end
+    end
+    local factor = SOTR_EST_RAIDED[rname] and SOTR_EST_RAID_OUTPUT or 1
     for idx, s in pairs(SOTR_EST[rname] or {}) do
       if (s.b or 0) > 0 then
         s.n = (s.n or 1) - 1
@@ -3087,17 +3184,18 @@ function SotR_Estates_Turn(faction)
         end
       end
       local c = SOTR_EST_CHAINS[s.c]
-      if c and (s.t or 0) > 0 then wealth = wealth + (c.wealth[s.t] or 0) end
+      if c and (s.t or 0) > 0 and (s.x or 0) == 0 then wealth = wealth + math.floor((c.wealth[s.t] or 0) * factor) end
     end
     pcall(sotr_est_apply, rname)
   end
   local share = sotr_land_share(fname)
   local paid = math.floor(wealth * share)
-  if paid > 0 then pcall(function() cm:treasury_mod(fname, paid) end) end
+  if paid > 0 then sotr_treasury_add(fname, paid) end
   SOTR_EST_INCOME[fname] = {wealth = wealth, paid = paid, share = share}
   if human then
-    sotr_est_log(string.format("%s: estates make %d wealth; the land tax takes %d%%, %d to the treasury%s", fname, wealth,
-      math.floor(share * 100 + 0.5), paid, #done > 0 and ("; finished: " .. table.concat(done, ", ")) or ""))
+    sotr_est_log(string.format("%s: estates make %d wealth; the land tax takes %d%%, %d to the treasury%s%s", fname, wealth,
+      math.floor(share * 100 + 0.5), paid, #done > 0 and ("; finished: " .. table.concat(done, ", ")) or "",
+      #damaged > 0 and ("; damaged by raiders: " .. table.concat(damaged, ", ")) or ""))
     if SOTR_EST_OPEN then SOTR_EST_PENDING = true; pcall(function() cm:add_time_trigger("sotr_est_redraw", 0.2) end) end
   else
     local ok, err = pcall(sotr_est_ai, faction)
@@ -3108,8 +3206,6 @@ end
 function SotR_Estates_Load()
   local okl, local_name = pcall(function() return cm:get_local_faction() end)
   if not okl then return end
-  local faction = cm:model():world():faction_by_key(local_name)
-  pcall(sotr_est_restrict, faction)
   local count = 0
   for _, slots in pairs(SOTR_EST) do for _ in pairs(slots) do count = count + 1 end end
   sotr_est_log(string.format("on load: %d estates in %d chains; %d settlement levels moved to the province",
@@ -3181,6 +3277,7 @@ function sotr_est_handover_one(item, stats)
     return
   end
   stats.demolished = stats.demolished + 1
+  item.last = item.building
   if target then
     item.target, item.prev = target, slots[target]
     slots[target] = {c = item.conv.c, t = item.conv.t, b = 0, n = 0, p = 0, d = 0}
@@ -3217,29 +3314,60 @@ function sotr_est_handover_all_factions(skip_key)
   pcall(function() cm:add_time_trigger("sotr_est_verify", 1.0) end)
 end
 
--- After the calls: a building still standing keeps its place, and its estate is taken back.
-function sotr_est_handover_verify()
-  local standing = {}
-  local regions_seen = {}
+-- After the calls. The game's dismantle takes a building down one tier at a
+-- time (0.8.4 left Syracuse's Salt Deposit II as a Salt Deposit I), so any
+-- slot that still holds a farm, resource building or monastery is dismantled
+-- again, up to five rounds, until it is empty. Only a building that does not
+-- move at all keeps its place, and its estate is taken back.
+SOTR_EST_HANDOVER_ROUND = 0
+
+function sotr_est_handover_standing()
+  local standing, seen = {}, {}
   for _, item in ipairs(SOTR_EST_PENDING_CHECK) do
-    if not regions_seen[item.region] then
-      regions_seen[item.region] = true
+    if not seen[item.region] then
+      seen[item.region] = true
       local region = cm:model():world():region_manager():region_by_key(item.region)
       for _, still in ipairs(sotr_est_handover_plan(region)) do standing[still.key] = still.building end
     end
   end
-  local undone = 0
+  return standing
+end
+
+function sotr_est_handover_verify()
+  local standing = sotr_est_handover_standing()
+  local again = {}
   for _, item in ipairs(SOTR_EST_PENDING_CHECK) do
-    if standing[item.key] == item.building then
-      undone = undone + 1
-      if item.target then SOTR_EST[item.region][item.target] = item.prev end
-      pcall(sotr_est_apply, item.region)
+    if standing[item.key] and standing[item.key] ~= item.last then
+      item.last = standing[item.key]
+      table.insert(again, item)
+    elseif standing[item.key] then
+      item.stuck = true
+    end
+  end
+  if #again > 0 and SOTR_EST_HANDOVER_ROUND < 5 then
+    SOTR_EST_HANDOVER_ROUND = SOTR_EST_HANDOVER_ROUND + 1
+    for _, item in ipairs(again) do pcall(function() cm:instantly_dismantle_building(item.key) end) end
+    sotr_est_log(string.format("hand-over round %d: %d settlement buildings still had a lower tier standing; dismantling again",
+      SOTR_EST_HANDOVER_ROUND, #again))
+    pcall(function() cm:add_time_trigger("sotr_est_verify", 0.6) end)
+    return 0, #again
+  end
+  local undone, left = 0, 0
+  for _, item in ipairs(SOTR_EST_PENDING_CHECK) do
+    if standing[item.key] then
+      left = left + 1
+      if item.stuck and standing[item.key] == item.building then
+        undone = undone + 1
+        if item.target then SOTR_EST[item.region][item.target] = item.prev end
+        pcall(sotr_est_apply, item.region)
+      end
     end
   end
   local total = #SOTR_EST_PENDING_CHECK
   SOTR_EST_PENDING_CHECK = {}
-  sotr_est_log(string.format("hand-over check: %d of %d buildings gone from their settlements; %d still standing kept their place", total - undone, total, undone))
-  return total - undone, undone
+  sotr_est_log(string.format("hand-over check: %d of %d settlement buildings fully gone; %d still standing (%d never moved, their estates taken back)",
+    total - left, total, left, undone))
+  return total - left, left
 end
 
 SOTR_EST_TRIAL = nil
@@ -3273,12 +3401,16 @@ function sotr_est_handover_trial_done()
   local trial = SOTR_EST_TRIAL
   SOTR_EST_TRIAL = nil
   if not trial then return end
-  local gone, standing = sotr_est_handover_verify()
-  if gone >= 1 then
-    sotr_est_handover_all_factions(trial.key)
-  else
-    sotr_est_log("new campaign: the trial building is still standing; the hand-over is called off")
+  local standing = sotr_est_handover_standing()
+  if standing[trial.key] == trial.building then
+    sotr_est_log("new campaign: the trial building did not move; the hand-over is called off")
+    local undone = SOTR_EST_PENDING_CHECK[1]
+    if undone and undone.target then SOTR_EST[undone.region][undone.target] = undone.prev; pcall(sotr_est_apply, undone.region) end
+    SOTR_EST_PENDING_CHECK = {}
+    return
   end
+  trial.last = trial.building
+  sotr_est_handover_all_factions(trial.key)
 end
 
 
@@ -3333,8 +3465,8 @@ cm:register_saving_game_callback(
     for r, slots in pairs(SOTR_EST) do
       local parts = {}
       for i, s in pairs(slots) do
-        if s.c then table.insert(parts, string.format("%d:%s:%d:%d:%d:%d:%d:%s", i, s.c, s.t or 0, s.b or 0, s.n or 0, s.p or 0,
-          s.d or 0, s.f or "-")) end
+        if s.c then table.insert(parts, string.format("%d:%s:%d:%d:%d:%d:%d:%s:%d", i, s.c, s.t or 0, s.b or 0, s.n or 0, s.p or 0,
+          s.d or 0, s.f or "-", s.x or 0)) end
       end
       if #parts > 0 then out[r] = table.concat(parts, ",") end
     end
@@ -3356,7 +3488,8 @@ cm:register_loading_game_callback(
         if #f >= 6 and SOTR_EST_CHAINS[f[2]] then
           -- saves before 0.8.4 never really paid for their orders: nothing to refund
           slots[tonumber(f[1])] = {c = f[2], t = tonumber(f[3]), b = tonumber(f[4]), n = tonumber(f[5]), p = f[8] and tonumber(f[6]) or 0,
-                                   d = tonumber(f[7] or 0) or 0, f = (f[8] and f[8] ~= "-") and f[8] or nil}
+                                   d = tonumber(f[7] or 0) or 0, f = (f[8] and f[8] ~= "-") and f[8] or nil,
+                                   x = tonumber(f[9] or 0) or 0}
         end
       end
       SOTR_EST[r] = slots
@@ -3370,41 +3503,6 @@ cm:register_loading_game_callback(
 -- The Province panel: a second copy of MK1212's HRE panel, opened from a
 -- button on the settlement panel. It lists the province's ten slots; picking
 -- one shows what is there and what can be built.
-function sotr_est_parts()
-  local panel = UIComponent(cm:ui_root():Find("SotR_Est_Panel"))
-  return panel, UIComponent(panel:Find("parchment"))
-end
-
-function sotr_est_create()
-  local root = cm:ui_root()
-  if root:Find("SotR_Est_Panel") then return end
-  root:CreateComponent("SotR_Est_Panel", "UI/new/hre_panel")
-  local panel, parchment = sotr_est_parts()
-  pcall(function() UIComponent(panel:Find("button_vote")):SetVisible(false) end)
-  pcall(function() UIComponent(panel:Find("button_back_candidate")):SetVisible(false) end)
-  for i = 0, parchment:ChildCount() - 1 do pcall(function() UIComponent(parchment:Find(i)):SetVisible(false) end) end
-  pcall(function() UIComponent(panel:Find("policies_panel")):SetVisible(false) end)
-  pcall(function() UIComponent(panel:Find("hre_policies")):SetVisible(false) end)
-  pcall(function() UIComponent(panel:Find("dy_heading_text")):SetStateText("Province") end)
-  local function relabel(c, depth)
-    for i = 0, c:ChildCount() - 1 do
-      local child = UIComponent(c:Find(i))
-      local okt, text = pcall(function() return child:GetStateText() end)
-      if okt and text == "Details" then pcall(function() child:SetStateText("Estates") end) end
-      if depth > 0 and tostring(child:Id()) ~= "parchment" then relabel(child, depth - 1) end
-    end
-  end
-  pcall(relabel, panel, 4)
-  local info_child = UIComponent(UIComponent(panel:Find("hre_info")):Find("tab_child"))
-  local qx0, qy0 = parchment:Position()
-  local px0 = panel:Position()
-  pcall(sotr_parchment, info_child, "SotR_Est_Left", px0 + 40, qy0, qx0 - px0 - 60, select(2, parchment:Bounds()))
-  info_child:CreateComponent("SotR_Est_Side", "UI/campaign ui/script_dummy")
-  parchment:CreateComponent("SotR_Est_View", "UI/campaign ui/script_dummy")
-  panel:SetVisible(false)
-  sotr_est_log("panel built")
-end
-
 function sotr_est_close()
   local p = cm:ui_root():Find("SotR_Est_Panel")
   if p then UIComponent(p):SetVisible(false) end
@@ -3443,13 +3541,10 @@ function sotr_est_tier_text(c, tier)
   return table.concat(lines, "\n")
 end
 
--- 0.8.1/0.8.4: the province's slots as picture cards on the left page, framed
--- in the colours of the settlement panel's own cards; the selected slot's
--- picture, details and choices on the right. The pictures are small interface
--- layouts of our own showing copies of MK1212's building art. Each redraw
--- gives its pieces new names (the game can keep a destroyed piece answering
--- clicks for a moment), and the card texts take no clicks, so a long name
--- cannot cover the choices on the right page.
+-- 0.8.1 to 0.8.6: the province's slots and choices are picture cards: small
+-- interface layouts of our own showing copies of MK1212's building art. Each
+-- redraw gives its pieces new names (the game can keep a destroyed piece
+-- answering clicks for a moment), and the card texts take no clicks.
 SOTR_EST_CARD_W, SOTR_EST_CARD_H = 120, 84
 SOTR_EST_COLS, SOTR_EST_PITCH_Y = 4, 140
 SOTR_EST_ART_OK = true
@@ -3505,6 +3600,64 @@ function sotr_est_due(faction_name)
   return due
 end
 
+-- 0.8.6: the Province panel uses the whole width of the window, as in the
+-- mockup: one parchment across both pages; the province's ten estates as
+-- picture cards in two rows of five on the left, each framed in its kind's
+-- colour (an empty slot is a faint card with a "+", as on the settlement
+-- panel); below them, the buildings that can go in the selected slot, as
+-- picture cards too; on the right, the selected estate: its large picture,
+-- what it makes and does, and its actions.
+SOTR_EST_GEN = SOTR_EST_GEN or 0
+SOTR_EST_MID_W, SOTR_EST_MID_H = 144, 101
+SOTR_EST_OPT_W, SOTR_EST_OPT_H = 120, 84
+
+function sotr_est_parts()
+  local panel = UIComponent(cm:ui_root():Find("SotR_Est_Panel"))
+  return panel, UIComponent(panel:Find("parchment"))
+end
+
+function sotr_est_create()
+  local root = cm:ui_root()
+  if root:Find("SotR_Est_Panel") then return end
+  root:CreateComponent("SotR_Est_Panel", "UI/new/hre_panel")
+  local panel, parchment = sotr_est_parts()
+  pcall(function() UIComponent(panel:Find("button_vote")):SetVisible(false) end)
+  pcall(function() UIComponent(panel:Find("button_back_candidate")):SetVisible(false) end)
+  for i = 0, parchment:ChildCount() - 1 do pcall(function() UIComponent(parchment:Find(i)):SetVisible(false) end) end
+  pcall(function() UIComponent(panel:Find("policies_panel")):SetVisible(false) end)
+  pcall(function() UIComponent(panel:Find("hre_policies")):SetVisible(false) end)
+  pcall(function() UIComponent(panel:Find("dy_heading_text")):SetStateText("Province") end)
+  local function relabel(c, depth)
+    for i = 0, c:ChildCount() - 1 do
+      local child = UIComponent(c:Find(i))
+      local okt, text = pcall(function() return child:GetStateText() end)
+      if okt and text == "Details" then pcall(function() child:SetStateText("Estates") end) end
+      if depth > 0 and tostring(child:Id()) ~= "parchment" then relabel(child, depth - 1) end
+    end
+  end
+  pcall(relabel, panel, 4)
+  local info_child = UIComponent(UIComponent(panel:Find("hre_info")):Find("tab_child"))
+  local qx0, qy0 = parchment:Position()
+  local qw0, qh0 = parchment:Bounds()
+  local px0 = panel:Position()
+  -- one sheet over both pages
+  local ok, err = pcall(sotr_parchment, info_child, "SotR_Est_Sheet", px0 + 40, qy0, qx0 + qw0 - px0 - 40, qh0)
+  if not ok then sotr_est_log("sheet failed: " .. tostring(err)) end
+  info_child:CreateComponent("SotR_Est_Side", "UI/campaign ui/script_dummy")
+  info_child:CreateComponent("SotR_Est_View", "UI/campaign ui/script_dummy")
+  panel:SetVisible(false)
+  sotr_est_log(string.format("panel built; sheet %d,%d %dx%d", px0 + 40, qy0, qx0 + qw0 - px0 - 40, qh0))
+end
+
+function sotr_est_status(s)
+  if not s then return "" end
+  if (s.x or 0) > 0 then return "Damaged" end
+  if (s.b or 0) > 0 then
+    return string.format("%s in %d turn%s", SOTR_EST_ROMAN[s.b], s.n or 1, (s.n or 1) == 1 and "" or "s")
+  end
+  return ""
+end
+
 function sotr_est_draw()
   SOTR_EST_GEN = SOTR_EST_GEN + 1
   local panel, parchment = sotr_est_parts()
@@ -3517,9 +3670,11 @@ function sotr_est_draw()
   local oname = owner:name()
   local me = cm:get_local_faction()
   local mine = oname == me
+  pcall(sotr_est_scan_raids, true)
   local qx, qy = parchment:Position()
   local qw, qh = parchment:Bounds()
   local px, py = panel:Position()
+  local sx, sy, sw, sh = px + 40, qy, qx + qw - px - 40, qh
   local title = sotr_region_title(rname)
   local inc = SOTR_EST_INCOME[oname]
   local layout = sotr_est_layout(rname)
@@ -3527,143 +3682,250 @@ function sotr_est_draw()
   local sel = SOTR_EST_SEL and layout[SOTR_EST_SEL] and SOTR_EST_SEL or nil
   local sel_slot = sel and slots[sel]
   local sel_chain = sel_slot and SOTR_EST_CHAINS[sel_slot.c]
+  local money = sotr_est_treasury(me)
   pcall(function() UIComponent(panel:Find("tx_emperor")):SetStateText(title) end)
   pcall(function() UIComponent(panel:Find("tx_pretender")):SetStateText(inc and mine and ("Estates: " .. inc.paid .. " a turn") or "Estates") end)
-  local top = qy + 30
-  pcall(function()
-    local t = UIComponent(parchment:Find("dy_faction_name"))
-    t:SetVisible(true)
-    t:SetStateText(sel and (sel_chain and sel_chain.name or SOTR_EST_SLOT_NAMES[layout[sel]]) or ("Estates of " .. title))
-    local bar = parchment:Find("hbar")
-    if bar then
-      bar = UIComponent(bar); bar:SetVisible(true)
-      local _, by = bar:Position()
-      local _, bh = bar:Bounds()
-      top = math.max(top, by + bh + 12)
-    end
-  end)
-  -- left page: the ten slots as cards
-  local lx = px + 64
-  local lw = qx - px - 96
   local info = SOTR_EST_REGIONS[rname] or {c = 0}
   local kind_text = (info.c or 0) >= 3 and "an island province" or ((info.c or 0) > 0 and "a coastal province" or "an inland province")
-  sotr_est_label(side, sotr_est_id("SotR_Est_head"), "Estates of " .. title .. ", " .. kind_text, lx, top - 6, lw)
-  local y0 = top + 30
-  local pitch_x = math.max(SOTR_EST_CARD_W + 10, math.floor(lw / SOTR_EST_COLS))
+  local x0, y0 = sx + 36, sy + 26
+  sotr_est_label(side, sotr_est_id("SotR_Est_head"), "Estates of " .. title .. ", " .. kind_text, x0, y0, 600)
+  local sub = (inc and mine) and string.format("The realm's estates make %d wealth a turn; the land tax pays %d of it.", inc.wealth, inc.paid) or ""
+  if SOTR_EST_RAIDED[rname] then sub = "Raided: the estates make half while raiders stay, and are damaged each turn. " .. sub end
+  sotr_est_label(side, sotr_est_id("SotR_Est_sub"), sub, x0, y0 + 24, 860)
+  sotr_est_label(side, sotr_est_id("SotR_Est_back"), "< Back to the settlement", x0 + 640, y0, 230,
+    "Close the province's estates and return to its settlement.")
+  -- the ten estates
+  local gy = y0 + 64
+  local pitch_x, pitch_y = 172, 156
   for idx, kind in ipairs(layout) do
-    local col, row = (idx - 1) % SOTR_EST_COLS, math.floor((idx - 1) / SOTR_EST_COLS)
-    local x, y = lx + col * pitch_x + 6, y0 + row * SOTR_EST_PITCH_Y + 6
+    local col, row = (idx - 1) % 5, math.floor((idx - 1) / 5)
+    local x, y = x0 + col * pitch_x + 6, gy + row * pitch_y + 20
     local s = slots[idx]
     local c = s and SOTR_EST_CHAINS[s.c]
     local tier = s and (s.t or 0) or 0
-    local line1, line2, tip
+    local name, tip
     if c and tier > 0 then
-      line1 = (c.short or c.name) .. " " .. SOTR_EST_ROMAN[tier]
-      line2 = (s.b or 0) > 0 and string.format("%s in %d turn%s", SOTR_EST_ROMAN[s.b], s.n, s.n == 1 and "" or "s")
-              or SOTR_EST_SLOT_NAMES[kind]
+      name = (c.short or c.name) .. " " .. SOTR_EST_ROMAN[tier]
       tip = c.name .. " " .. SOTR_EST_ROMAN[tier] .. ": " .. c.tiers[tier] .. "||" .. sotr_est_tier_text(c, tier)
     elseif c then
-      line1 = c.short or c.name
-      line2 = string.format("building, %d turn%s", s.n, s.n == 1 and "" or "s")
+      name = c.short or c.name
       tip = c.name .. " " .. SOTR_EST_ROMAN[s.b] .. ": " .. c.tiers[s.b] .. "||Being built."
     else
-      line1 = "+ " .. SOTR_EST_SLOT_NAMES[kind]
-      line2 = "empty"
-      tip = SOTR_EST_SLOT_NAMES[kind] .. "||An empty slot. Click to choose what to build."
+      name = "Empty"
+      tip = SOTR_EST_SLOT_NAMES[kind] .. "||An empty slot. Click to see what can be built here."
     end
-    if SOTR_EST_SEL == idx then sotr_est_art(side, sotr_est_id("SotR_Est_G" .. idx), "sotr_est_frame_sel", x - 6, y - 6) end
-    sotr_est_art(side, sotr_est_id("SotR_Est_F" .. idx), "sotr_est_frame_" .. kind, x - 3, y - 3)
-    local picture = c and sotr_est_icon(s.c, tier > 0 and tier or s.b) or "sotr_est_empty"
-    sotr_est_art(side, sotr_est_id("SotR_Est_P" .. idx), picture, x, y, tip)
-    sotr_est_label(side, sotr_est_id("SotR_Est_S" .. idx), line1, x - 2, y + SOTR_EST_CARD_H + 6, pitch_x - 8)
-    sotr_est_label(side, sotr_est_id("SotR_Est_K" .. idx), line2, x - 2, y + SOTR_EST_CARD_H + 26, pitch_x - 8)
+    sotr_est_label(side, sotr_est_id("SotR_Est_K" .. idx), SOTR_EST_SLOT_NAMES[kind], x - 2, y - 22, pitch_x - 10)
+    local frame = (SOTR_EST_SEL == idx) and "sotr_est_frame_sel" or (s and (s.x or 0) > 0 and "sotr_est_frame_damaged")
+                  or ("sotr_est_frame_" .. kind)
+    local fx, fy = (SOTR_EST_SEL == idx) and x - 5 or x - 3, (SOTR_EST_SEL == idx) and y - 5 or y - 3
+    sotr_est_art(side, sotr_est_id("SotR_Est_F" .. idx), frame, fx, fy)
+    if c then
+      local pic = "sotr_estmid_" .. ((SOTR_EST_ICONS[s.c] or {})[tier > 0 and tier or s.b] or "")
+      sotr_est_art(side, sotr_est_id("SotR_Est_P" .. idx), pic, x, y, tip)
+    else
+      sotr_est_art(side, sotr_est_id("SotR_Est_P" .. idx), "sotr_est_empty", x, y, tip)
+      sotr_est_art(side, sotr_est_id("SotR_Est_Z" .. idx), "sotr_est_plus", x + 50, y + 28)
+    end
+    sotr_est_label(side, sotr_est_id("SotR_Est_S" .. idx), name, x - 2, y + SOTR_EST_MID_H + 4, pitch_x - 10)
+    sotr_est_label(side, sotr_est_id("SotR_Est_T" .. idx), sotr_est_status(s), x - 2, y + SOTR_EST_MID_H + 20, pitch_x - 10)
   end
-  sotr_est_label(side, sotr_est_id("SotR_Est_back"), "< Back to the settlement", lx, y0 + 3 * SOTR_EST_PITCH_Y + 10, 260,
-    "Close the province's estates and return to its settlement.")
-  -- right page: the selected slot
-  local x1, w1 = qx + 40, qw - 80
-  local yy = top
+  -- what can be built in the selected slot, as pictures
+  local oy = gy + 2 * pitch_y + 4
+  local options = {}
+  if mine and sel then
+    local kind = layout[sel]
+    if not sel_slot then
+      -- MK1212's farms share one picture at tier I and branch at tier II, so
+      -- a choice whose tier I picture another choice also has shows its tier
+      -- II picture, as the game's own build menu shows each branch
+      local keys = sotr_est_options(rname, owner, kind)
+      local shared = {}
+      for _, key in ipairs(keys) do
+        local i1 = (SOTR_EST_ICONS[key] or {})[1]
+        if i1 then shared[i1] = (shared[i1] or 0) + 1 end
+      end
+      for _, key in ipairs(keys) do
+        local o = SOTR_EST_CHAINS[key]
+        local icons = SOTR_EST_ICONS[key] or {}
+        local icon = icons[1]
+        if icon and (shared[icon] or 0) > 1 and icons[2] then icon = icons[2] end
+        table.insert(options, {id = "SotR_Est_O_" .. key, icon = icon, name = o.short or o.name,
+          cost = o.cost[1], turns = o.turns[1],
+          tip = o.name .. " I: " .. o.tiers[1] .. "||" .. o.text .. "\n" .. sotr_est_tier_text(o, 1)
+                .. "\n\nAt tier IV (" .. o.tiers[4] .. "):\n" .. sotr_est_tier_text(o, 4)})
+      end
+      sotr_est_label(side, sotr_est_id("SotR_Est_opts"), "Build in this " .. string.lower(SOTR_EST_SLOT_NAMES[kind]) .. " slot:", x0, oy, 600)
+    elseif (sel_slot.x or 0) > 0 then
+      local cost = sotr_est_repair_cost(sel_slot)
+      table.insert(options, {id = "SotR_Est_R", icon = (SOTR_EST_ICONS[sel_slot.c] or {})[sel_slot.t], name = "Repair",
+        cost = cost, turns = 0, tip = "Repair||Raiders damaged this estate; it makes and gives nothing until it is repaired."})
+      sotr_est_label(side, sotr_est_id("SotR_Est_opts"), "Repair:", x0, oy, 600)
+    elseif (sel_slot.b or 0) == 0 and (sel_slot.t or 0) < SOTR_EST_TIERS and sotr_est_allowed(sel_slot.c, rname, owner, kind) then
+      local t = sel_slot.t + 1
+      table.insert(options, {id = "SotR_Est_U", icon = (SOTR_EST_ICONS[sel_slot.c] or {})[t],
+        name = "Upgrade to " .. SOTR_EST_ROMAN[t], cost = sel_chain.cost[t], turns = sel_chain.turns[t],
+        tip = sel_chain.name .. " " .. SOTR_EST_ROMAN[t] .. ": " .. sel_chain.tiers[t] .. "||" .. sotr_est_tier_text(sel_chain, t)})
+      sotr_est_label(side, sotr_est_id("SotR_Est_opts"), "Upgrade:", x0, oy, 600)
+    end
+  elseif not sel then
+    sotr_est_label(side, sotr_est_id("SotR_Est_opts"), "Pick an estate above to build, upgrade or repair it.", x0, oy, 600)
+  end
+  local ox_pitch, oy_pitch = 124, 124
+  for k, o in ipairs(options) do
+    if k > 14 then break end
+    local col, row = (k - 1) % 7, math.floor((k - 1) / 7)
+    local x, y = x0 + col * ox_pitch + 4, oy + 26 + row * oy_pitch
+    local afford = money >= o.cost
+    sotr_est_art(side, sotr_est_id("SotR_Est_Q" .. k), afford and "sotr_est_optframe" or "sotr_est_optframe_off", x - 3, y - 3)
+    local tip = o.tip .. (afford and "" or "\n\nNot enough money in the treasury.")
+    sotr_est_art(side, sotr_est_id(o.id), o.icon and ("sotr_est_" .. o.icon) or "sotr_est_empty", x, y, tip)
+    sotr_est_label(side, sotr_est_id("SotR_Est_N" .. k), o.name, x - 2, y + SOTR_EST_OPT_H + 2, ox_pitch - 6)
+    sotr_est_label(side, sotr_est_id("SotR_Est_M" .. k), o.turns > 0 and string.format("%d, %d turn%s", o.cost, o.turns, o.turns == 1 and "" or "s")
+      or tostring(o.cost), x - 2, y + SOTR_EST_OPT_H + 18, ox_pitch - 6)
+  end
+  -- right: the selected estate
+  local dx = x0 + 5 * pitch_x + 24
+  local dw = sx + sw - 30 - dx
+  local dy = y0
   local function line(id, text, tip)
-    sotr_est_label(view, sotr_est_id(id), text, x1, yy, w1, tip)
-    yy = yy + 26
+    sotr_est_label(view, sotr_est_id(id), text, dx, dy, dw, tip)
+    dy = dy + 24
   end
   if not sel then
-    line("SotR_Est_hint", "Pick an estate on the left to see it, build or upgrade it.")
-    if inc and mine then
-      line("SotR_Est_inc", string.format("The realm's estates make %d wealth a turn; the land tax pays %d of it.", inc.wealth, inc.paid))
-    end
-    if not mine then line("SotR_Est_owner", "Held by " .. sotr_faction_title(oname) .. ".") end
+    line("SotR_Est_dt", "The province's estates")
+    dy = dy + 6
+    line("SotR_Est_d1", "Farms, mines, crops, guilds, roads, the coast")
+    line("SotR_Est_d2", "and the province's monastery: ten estates,")
+    line("SotR_Est_d3", "four tiers each, beside the settlement's ten.")
+    if not mine then dy = dy + 10; line("SotR_Est_owner", "Held by " .. sotr_faction_title(oname) .. ".") end
     return
   end
   local kind = layout[sel]
   local s, c = sel_slot, sel_chain
   local tier = s and (s.t or 0) or 0
-  local money = sotr_est_treasury(me) - sotr_est_due(me)
+  line("SotR_Est_dt", c and (c.name .. (tier > 0 and (" " .. SOTR_EST_ROMAN[tier]) or "")) or (SOTR_EST_SLOT_NAMES[kind] .. " slot"))
+  dy = dy + 4
+  sotr_est_art(view, sotr_est_id("SotR_Est_bigf"), "sotr_est_bigframe", dx - 3, dy - 3)
   if c then
-    sotr_est_art(view, sotr_est_id("SotR_Est_bigf"), "sotr_est_bigframe", x1 - 3, yy - 3)
-    local big = sotr_est_art(view, sotr_est_id("SotR_Est_big"), sotr_est_icon(s.c, tier > 0 and tier or s.b, true), x1, yy)
-    if big then yy = yy + 166 end
+    sotr_est_art(view, sotr_est_id("SotR_Est_big"), "sotr_estbig_" .. ((SOTR_EST_ICONS[s.c] or {})[tier > 0 and tier or s.b] or ""), dx, dy)
+  else
+    sotr_est_art(view, sotr_est_id("SotR_Est_bigz"), "sotr_est_plus", dx + 86, dy + 54)
   end
-  line("SotR_Est_kind", SOTR_EST_SLOT_NAMES[kind] .. " slot")
-  if c and tier > 0 then
-    line("SotR_Est_now", c.name .. " " .. SOTR_EST_ROMAN[tier] .. ": " .. c.tiers[tier], c.text)
-    for part in string.gmatch(sotr_est_tier_text(c, tier), "[^\n]+") do line("SotR_Est_fx" .. yy, part) end
+  dy = dy + 164
+  if not c then
+    line("SotR_Est_d1", "An empty " .. string.lower(SOTR_EST_SLOT_NAMES[kind]) .. " slot.")
+    if mine then line("SotR_Est_d2", "Pick a building below.") else line("SotR_Est_owner", "Held by " .. sotr_faction_title(oname) .. ".") end
+    return
   end
-  yy = yy + 8
+  if tier > 0 then line("SotR_Est_tn", c.tiers[tier] .. " (" .. SOTR_EST_SLOT_NAMES[kind] .. ")", c.text) end
+  if (s.x or 0) > 0 then line("SotR_Est_dmg", "Damaged by raiders: makes nothing until repaired.") end
+  if (s.b or 0) > 0 then line("SotR_Est_bld", string.format("Building %s: %d turn%s left", c.tiers[s.b], s.n or 1, (s.n or 1) == 1 and "" or "s")) end
+  if tier > 0 then
+    local g = sotr_est_goods_text(c.goods[tier])
+    if g ~= "" then line("SotR_Est_g", "Goods a turn: " .. g) end
+    if (c.wealth[tier] or 0) > 0 then line("SotR_Est_w", "Wealth a turn: " .. c.wealth[tier]) end
+    local k = 0
+    for part in string.gmatch(c.fx[tier] or "", "[^;]+") do
+      k = k + 1
+      line("SotR_Est_fx" .. k, (string.gsub(part, "^%s+", "")))
+    end
+  end
+  dy = dy + 8
   if not mine then
     line("SotR_Est_owner", "Held by " .. sotr_faction_title(oname) .. ".")
-  elseif s and (s.b or 0) > 0 then
-    if (s.d or 0) > 0 then
-      line("SotR_Est_C", string.format("Cancel building %s (not paid yet: %d due next turn)", c.tiers[s.b], s.d), "Stop building. It has not been paid for yet.")
-    else
-      line("SotR_Est_C", string.format("Cancel building %s (refund %d)", c.tiers[s.b], s.p or 0), "Stop building and get the money back.")
-    end
-  elseif c and tier > 0 then
-    if tier < SOTR_EST_TIERS and sotr_est_allowed(s.c, rname, owner, kind) then
-      local t = tier + 1
-      line("SotR_Est_U", string.format("Upgrade to %s %s: %d, %d turn%s%s", c.name, SOTR_EST_ROMAN[t], c.cost[t],
-        c.turns[t], c.turns[t] == 1 and "" or "s", money < c.cost[t] and " (not enough money)" or ""),
-        c.name .. " " .. SOTR_EST_ROMAN[t] .. ": " .. c.tiers[t] .. "||" .. sotr_est_tier_text(c, t))
-    end
-    line("SotR_Est_X", "Demolish " .. c.name, "Clear the slot for another estate. Nothing is refunded.")
   else
-    line("SotR_Est_opts", "Build (paid at the start of your next turn):")
-    for _, key in ipairs(sotr_est_options(rname, owner, kind)) do
-      local o = SOTR_EST_CHAINS[key]
-      line("SotR_Est_O_" .. key, string.format("%s: %d, %d turn%s%s", o.name, o.cost[1], o.turns[1],
-        o.turns[1] == 1 and "" or "s", money < o.cost[1] and " (not enough money)" or ""),
-        o.name .. " I: " .. o.tiers[1] .. "||" .. o.text .. "\n" .. sotr_est_tier_text(o, 1)
-        .. "\n\nAt tier IV (" .. o.tiers[4] .. "): " .. sotr_est_tier_text(o, 4))
+    if (s.b or 0) > 0 then
+      line("SotR_Est_C", string.format("> Cancel building (refund %d)", s.p or 0), "Stop building and get the money back.")
     end
+    if tier > 0 then line("SotR_Est_X", "> Demolish", "Clear the slot for another estate. Nothing is refunded.") end
   end
 end
 
--- 0.8.4: the estates' effect bundles are shown in the Province panel; the
--- game would also list every one of them under the settlement, so they are
--- hidden there (the game names each entry after its bundle).
+-- 0.8.6: the estates' effect bundles are shown in the Province panel, so they
+-- are hidden from the settlement's "Province Effects" icons (bottom left of
+-- the map). 0.8.4 searched the whole interface for pieces named after the
+-- bundles and found none, because it skipped hidden branches; this goes to
+-- the game's effect lists directly and matches each entry by its name or by
+-- its tooltip, which starts with the bundle's title ("Grain Fields: ...").
 SOTR_EST_HIDE_LOGGED = 0
+SOTR_EST_TITLES = nil
+
+function sotr_est_titles()
+  if SOTR_EST_TITLES then return SOTR_EST_TITLES end
+  local out = {}
+  for _, c in pairs(SOTR_EST_CHAINS or {}) do
+    for t = 1, SOTR_EST_TIERS do
+      if c.tiers and c.tiers[t] then table.insert(out, c.name .. ": " .. c.tiers[t]) end
+    end
+  end
+  SOTR_EST_TITLES = out
+  return out
+end
+
+function sotr_est_entry_text(c)
+  local texts = {}
+  local okt, tip = pcall(function() return c:GetTooltipText() end)
+  if okt and type(tip) == "string" and tip ~= "" then table.insert(texts, tip) end
+  local oks, st = pcall(function() return c:GetStateText() end)
+  if oks and type(st) == "string" and st ~= "" then table.insert(texts, st) end
+  return texts
+end
+
+function sotr_est_is_estate_entry(c, depth)
+  local id = tostring(c:Id())
+  if string.find(id, "sotr_bundle_estate_", 1, true) then return true end
+  for _, text in ipairs(sotr_est_entry_text(c)) do
+    if string.find(text, "sotr_bundle_estate_", 1, true) then return true end
+    for _, title in ipairs(sotr_est_titles()) do
+      if string.sub(text, 1, #title) == title then return true end
+    end
+  end
+  if depth > 0 then
+    for i = 0, c:ChildCount() - 1 do
+      if sotr_est_is_estate_entry(UIComponent(c:Find(i)), depth - 1) then return true end
+    end
+  end
+  return false
+end
+
 function sotr_est_hide_effects()
   local root = cm:ui_root()
-  local hidden, visited = 0, 0
-  local samples = {}
+  local lists, visited = {}, 0
   local function walk(c, depth)
     for i = 0, c:ChildCount() - 1 do
       visited = visited + 1
-      if visited > 8000 then return end
+      if visited > 20000 then return end
       local child = UIComponent(c:Find(i))
       local id = tostring(child:Id())
-      if string.sub(id, 1, 19) == "sotr_bundle_estate_" then
-        if child:Visible() then child:SetVisible(false) end
-        hidden = hidden + 1
-      else
-        if depth < 14 and child:Visible() and id ~= "SotR_Est_Panel" and id ~= "SotR_Market_Panel" then walk(child, depth + 1) end
+      if id == "effect_list" or id == "effects_list" or id == "province_effects" then
+        table.insert(lists, child)
+      elseif depth < 18 and id ~= "SotR_Est_Panel" and id ~= "SotR_Market_Panel" then
+        walk(child, depth + 1)
       end
     end
   end
   pcall(walk, root, 0)
+  local hidden, entries, seen = 0, 0, {}
+  for _, list in ipairs(lists) do
+    for i = 0, list:ChildCount() - 1 do
+      local child = UIComponent(list:Find(i))
+      entries = entries + 1
+      local estate = sotr_est_is_estate_entry(child, 2)
+      if estate then
+        pcall(function() child:SetVisible(false) end)
+        hidden = hidden + 1
+      end
+      if #seen < 24 then
+        local texts = sotr_est_entry_text(child)
+        table.insert(seen, string.format("%s[%s]%s", tostring(child:Id()), string.sub(texts[1] or "", 1, 40), estate and "*" or ""))
+      end
+    end
+    pcall(function() list:Layout() end)
+  end
   if SOTR_EST_HIDE_LOGGED < 4 then
     SOTR_EST_HIDE_LOGGED = SOTR_EST_HIDE_LOGGED + 1
-    sotr_est_log(string.format("estate effects hidden from the game's lists: %d (%d interface pieces looked at)", hidden, visited))
+    sotr_est_log(string.format("estate effects hidden from the game's effect lists: %d of %d entries in %d lists (%d pieces looked at); entries: %s",
+      hidden, entries, #lists, visited, table.concat(seen, " ")))
   end
 end
 
@@ -3763,22 +4025,30 @@ function SotR_Estates_Clicked(context)
     local mine = owner and owner:name() == me
     local sel = SOTR_EST_SEL
     local pre = string.sub(s, 1, 10)
-    if pre == "SotR_Est_S" or pre == "SotR_Est_P" or pre == "SotR_Est_K" or pre == "SotR_Est_F" or pre == "SotR_Est_G" then
+    if pre == "SotR_Est_S" or pre == "SotR_Est_P" or pre == "SotR_Est_K" or pre == "SotR_Est_F" or pre == "SotR_Est_T"
+       or pre == "SotR_Est_Z" then
       SOTR_EST_SEL = tonumber(string.sub(s, 11)) or SOTR_EST_SEL
       acted = true
     elseif mine and sel and string.sub(s, 1, 11) == "SotR_Est_O_" then
       local key = string.sub(s, 12)
       local kind = sotr_est_layout(rname)[sel]
       if not (SOTR_EST[rname] or {})[sel] and sotr_est_allowed(key, rname, owner, kind) then
-        if sotr_est_start(rname, sel, key, 1, me, true) then sotr_est_log("ordered " .. key .. " I in " .. rname) end
+        if sotr_est_start(rname, sel, key, 1, me) then
+          sotr_est_log(string.format("built %s I in %s; treasury now %d", key, rname, sotr_est_treasury(me)))
+        end
       end
       acted = true
     elseif mine and sel and s == "SotR_Est_U" then
       local slot = (SOTR_EST[rname] or {})[sel]
       if slot and (slot.b or 0) == 0 and slot.t < SOTR_EST_TIERS
          and sotr_est_allowed(slot.c, rname, owner, sotr_est_layout(rname)[sel]) then
-        if sotr_est_start(rname, sel, slot.c, slot.t + 1, me, true) then sotr_est_log("ordered upgrade of " .. slot.c .. " in " .. rname) end
+        if sotr_est_start(rname, sel, slot.c, slot.t + 1, me) then
+          sotr_est_log(string.format("upgrading %s in %s; treasury now %d", slot.c, rname, sotr_est_treasury(me)))
+        end
       end
+      acted = true
+    elseif mine and sel and s == "SotR_Est_R" then
+      if sotr_est_repair(rname, sel, me) then sotr_est_log(string.format("repaired an estate in %s; treasury now %d", rname, sotr_est_treasury(me))) end
       acted = true
     elseif mine and sel and s == "SotR_Est_C" then
       sotr_est_cancel(rname, sel, me)
@@ -3833,6 +4103,7 @@ function SotR_Estates_Add_Listeners()
         pcall(function() cm:add_time_trigger("sotr_est_button", 0.6) end)
         pcall(function() cm:add_time_trigger("sotr_est_button", 1.5) end)
         pcall(function() cm:add_time_trigger("sotr_est_hide", 0.3) end)
+        pcall(function() cm:add_time_trigger("sotr_est_hide", 1.0) end)
       elseif SOTR_EST_OPEN then pcall(sotr_est_close) end
     end},
     {"PanelClosedCampaign", function(context)
@@ -3846,6 +4117,7 @@ function SotR_Estates_Add_Listeners()
       pcall(function() cm:add_time_trigger("sotr_est_button", 0.6) end)
       pcall(function() cm:add_time_trigger("sotr_est_hide", 0.3) end)
       pcall(function() cm:add_time_trigger("sotr_est_hide", 1.0) end)
+      pcall(function() cm:add_time_trigger("sotr_est_hide", 2.0) end)
       if SOTR_EST_OPEN then
         pcall(function()
           SOTR_EST_REGION = context:garrison_residence():region():name()
@@ -6984,7 +7256,7 @@ EFFECT_WORDS = {
     "att_effect_building_construction_cost_mod_religious": ("religious building cost", True),
     "att_effect_force_army_campaign_upkeep_cost_melee_infantry": ("melee infantry upkeep", True),
     "att_effect_economy_gdp_mod_industry": ("industry wealth", True),
-    "att_effect_religion_conversion_state": ("state religion conversion", False),
+    "att_effect_religion_conversion_state": ("conversion to the realm's faith a turn", False),
     "att_effect_force_army_campaign_recruitment_cost_cavalry": ("cavalry cost", True),
     "att_effect_force_navy_campaign_upkeep_naval": ("navy upkeep", True),
     "att_effect_economy_gdp_mod_agriculture_and_livestock": ("farming and herding wealth", True),
@@ -7337,11 +7609,15 @@ EST_CHAINS = {
                       src=("att_bld_religion_catholic_major_monestary_2", "att_bld_religion_catholic_major_monestary_2",
                            "att_bld_religion_catholic_major_monestary_3", "att_bld_religion_catholic_major_monestary_4"),
                       scale=(0.5, 1, 1, 1), muslim=False,
+                      extra=[("att_effect_religion_conversion_state", "region_to_region_own", (2, 2, 2, 2)),
+                             ("att_effect_public_order_base", "province_to_province_own", (0, 1, 1, 2))],
                       text="Monks and nuns at prayer and at work: fields, bees, books and the poor."),
     "khanqah": dict(name="Khanqah", slot="religious", tiers=("Zawiya", "Khanqah", "Great Khanqah", "Ribat"),
                     src=("mk_bld_religion_sunni_major_khanqah_2", "mk_bld_religion_sunni_major_khanqah_2",
                          "mk_bld_religion_sunni_major_khanqah_3", "mk_bld_religion_sunni_major_khanqah_4"),
                     scale=(0.5, 1, 1, 1), muslim=True,
+                    extra=[("att_effect_religion_conversion_state", "region_to_region_own", (2, 2, 2, 3)),
+                           ("att_effect_public_order_base", "province_to_province_own", (0, 1, 1, 2))],
                     text="A Sufi lodge in the countryside: teaching, alms and shelter for travellers."),
     # --- infrastructure ---------------------------------------------------------
     "roads": dict(name="Roads and Tolls", slot="infra", tiers=("Tracks", "Paved Roads", "Bridges and Ferries", "Toll Houses"),
@@ -7471,6 +7747,7 @@ EST_SHORT = {"grain": "Grain", "cattle": "Cattle", "sheep": "Sheep", "pigs": "Pi
              "guild_armourers": "Armourers", "guild_horsebreeders": "Horse Breeders", "guild_woodsmen": "Woodsmen",
              "guild_scholars": "Scholars", "guild_theologians": "Theologians", "guild_thieves": "Thieves",
              "guild_explorers": "Explorers", "guild_shipwrights": "Shipwrights"}
+EST_PRODUCTION_SCOPE = "region_to_region_own"
 EST_COPIES = {"farm": 5, "coastal": 3, "infra": 2}   # bundles for up to this many of one estate in a province
 EST_DEFAULT_COST, EST_DEFAULT_TURNS = (1000, 2000, 3500, 5000), (1, 2, 3, 4)
 # Settlement chains whose levels leave the build menu: farms, resource sites and
@@ -7481,8 +7758,11 @@ EST_MOVED_CHAINS = tuple(f"mk_bch_{k}kingdoms_agriculture" for k in
     "att_bch_resources_gold_dummy", "att_bch_resources_iron", "att_bch_resources_iron_dummy", "att_bch_resources_lead",
     "att_bch_resources_marble", "att_bch_resources_marble_dummy", "att_bch_resources_olives", "att_bch_resources_orchards",
     "att_bch_resources_orchards_dummy", "att_bch_resources_salt", "att_bch_resources_silk", "att_bch_resources_wood",
-    "mk_bch_resources_sugar", "sotr_bch_resources_silver", "mk_bch_easkingdoms_grazing_grounds")
-EST_CONVERT_BRANCHES = {"generic": "grain", "goats": "sheep", "camels": "horses"}
+    "mk_bch_resources_sugar", "sotr_bch_resources_silver", "mk_bch_easkingdoms_grazing_grounds",
+    # 0.8.6: the farms of the settled migrant cultures and the game's own
+    # Attila farms (still offered to a few of its older culture sets)
+    "mk_bch_cenmigs_agriculture", "mk_bch_moomigs_agriculture", "mk_bch_nommigs_agriculture", "att_bch_all_agriculture")
+EST_CONVERT_BRANCHES = {"generic": "grain", "goats": "sheep", "camels": "horses", "vegetables": "grain"}
 EST_CONVERT_CHAINS = {
     "att_bch_resources_dyes": "copper", "att_bch_resources_furs": "furs", "att_bch_resources_gems": "wax",
     "att_bch_resources_gold": "gold", "att_bch_resources_gold_dummy": "gold", "att_bch_resources_iron": "iron",
@@ -7559,6 +7839,12 @@ def _estates(t: _Tables):
     for r in t.get("building_effects_junction"):
         fx.setdefault(r[0], []).append(r)
     produces = {r[0]: r[2] for r in t.get("effect_bonus_value_resource_junction") if r[1] == "production"}
+    # 0.8.6: each good's own production effect, so an estate's goods count in
+    # the game's own Trade & Finance screen too (the region's production)
+    good_effect = {}
+    for effect, good in sorted(produces.items()):
+        if good not in good_effect or effect.startswith("att_effect_region_resource_"):
+            good_effect.setdefault(good, effect)
     effects = {r[0] for r in t.get("effects")}
     scopes = {r[2] for r in t.get("effect_bundles_to_effects_junctions")} | set(EST_SCOPES.values())
     scopes |= {r[2] for r in t.get("building_effects_junction")}
@@ -7612,6 +7898,11 @@ def _estates(t: _Tables):
                 w, pct = EST_WORDS.get(effect) or EFFECT_WORDS.get(effect) or (effect.replace("att_effect_", "").replace("_", " "), False)
                 number = f"{value:+g}"
                 parts.append(f"{number}{'%' if pct else ''} {w}")
+            for good, amount in sorted(made.items()):
+                if good_effect.get(good) and round(amount) > 0:
+                    for n in range(1, EST_COPIES.get(spec["slot"], 1) + 1):
+                        rows.append([bundle + (f"x{n}" if n > 1 else ""), good_effect[good], EST_PRODUCTION_SCOPE,
+                                     float(round(amount) * n), "start_turn_completed"])
             for n in range(1, EST_COPIES.get(spec["slot"], 1) + 1):
                 key_n = bundle + (f"x{n}" if n > 1 else "")
                 title = f"{spec['name']}: {spec['tiers'][i]}" + (f" (x{n})" if n > 1 else "")
@@ -7676,6 +7967,20 @@ def _estates(t: _Tables):
             estate = "monastery"
         if estate in EST_CHAINS:
             convert[k] = {"c": estate, "t": tier}
+    # 0.8.6: the settlement build menus no longer offer farms, resource
+    # buildings or monasteries at all: their chains are not offered for
+    # construction and no building upgrades into them. Buildings already
+    # standing stay valid (their levels are untouched).
+    moved_set = set(moved)
+    avail = t.get("building_chain_availability_sets")
+    before = len(avail)
+    avail[:] = [r for r in avail if r[0] not in EST_MOVED_CHAINS]
+    t.note("building_chain_availability_sets", f"[estates] {before - len(avail)} offers of farm and resource chains removed")
+    ups = t.get("building_upgrades_junction")
+    before = len(ups)
+    ups[:] = [r for r in ups if r[1] not in moved_set]
+    t.note("building_upgrades_junction", f"[estates] {before - len(ups)} upgrades into farms, resources and monasteries removed")
+    EST_SUMMARY.update(offers_removed=before - len(ups))
     lua = ("-- province estates, generated by State of the Realm\n"
            + f"SOTR_EST_TOTAL, SOTR_EST_TIERS = {EST_TOTAL}, {EST_TIERS}\n"
            + "SOTR_EST_FIXED = " + _est_lua(list(EST_FIXED_SLOTS)) + "\n"
@@ -7790,17 +8095,56 @@ STYLE_LAYOUTS = {   # layout: (image, width, height, rgba)
 }
 
 
-EST_CARD_SHAPES = {   # layout: (image, size, rgba); frames in the colours of the settlement panel's cards
-    "ui/new/sotr_est_frame_sel": ("sotr_est_frame_sel.png", (132, 96), (232, 196, 108, 255)),
-    "ui/new/sotr_est_frame_religious": ("sotr_est_frame_religious.png", (126, 90), (104, 74, 128, 255)),
-    "ui/new/sotr_est_frame_guild": ("sotr_est_frame_guild.png", (126, 90), (139, 52, 40, 255)),
-    "ui/new/sotr_est_frame_infra": ("sotr_est_frame_infra.png", (126, 90), (92, 110, 128, 255)),
-    "ui/new/sotr_est_frame_special": ("sotr_est_frame_special.png", (126, 90), (176, 138, 58, 255)),
-    "ui/new/sotr_est_frame_coastal": ("sotr_est_frame_coastal.png", (126, 90), (62, 104, 150, 255)),
-    "ui/new/sotr_est_frame_farm": ("sotr_est_frame_farm.png", (126, 90), (79, 122, 58, 255)),
-    "ui/new/sotr_est_empty": ("sotr_est_empty.png", (120, 84), (120, 98, 62, 70)),
-    "ui/new/sotr_est_bigframe": ("sotr_est_bigframe.png", (222, 158), (70, 52, 30, 255)),
+# 0.8.6: the Province panel's own shapes: hollow frames in the colours the
+# settlement panel gives each kind of building (the card's picture shows
+# through), a gold frame for the selected card, a faint parchment fill and a
+# "+" for an empty slot, as on the settlement panel. kind: frame (border
+# width), fill, plus.
+EST_MID = (144, 101)       # the province's ten cards
+EST_CARD_SHAPES = {   # layout: (image, size, rgba, kind, border)
+    "ui/new/sotr_est_frame_sel": ("sotr_est_frame_sel.png", (154, 111), (232, 196, 108, 255), "frame", 5),
+    "ui/new/sotr_est_frame_religious": ("sotr_est_frame_religious.png", (150, 107), (104, 74, 128, 255), "frame", 3),
+    "ui/new/sotr_est_frame_guild": ("sotr_est_frame_guild.png", (150, 107), (139, 52, 40, 255), "frame", 3),
+    "ui/new/sotr_est_frame_infra": ("sotr_est_frame_infra.png", (150, 107), (92, 110, 128, 255), "frame", 3),
+    "ui/new/sotr_est_frame_special": ("sotr_est_frame_special.png", (150, 107), (176, 138, 58, 255), "frame", 3),
+    "ui/new/sotr_est_frame_coastal": ("sotr_est_frame_coastal.png", (150, 107), (62, 104, 150, 255), "frame", 3),
+    "ui/new/sotr_est_frame_farm": ("sotr_est_frame_farm.png", (150, 107), (79, 122, 58, 255), "frame", 3),
+    "ui/new/sotr_est_frame_damaged": ("sotr_est_frame_damaged.png", (150, 107), (176, 40, 30, 255), "frame", 5),
+    "ui/new/sotr_est_empty": ("sotr_est_empty.png", (144, 101), (120, 98, 62, 46), "fill", 0),
+    "ui/new/sotr_est_plus": ("sotr_est_plus.png", (44, 44), (96, 76, 48, 210), "plus", 0),
+    "ui/new/sotr_est_optframe": ("sotr_est_optframe.png", (126, 90), (70, 52, 30, 255), "frame", 3),
+    "ui/new/sotr_est_optframe_off": ("sotr_est_optframe_off.png", (126, 90), (150, 140, 120, 255), "frame", 3),
+    "ui/new/sotr_est_bigframe": ("sotr_est_bigframe.png", (222, 158), (70, 52, 30, 255), "frame", 3),
 }
+
+
+def _png(width, height, pixel) -> bytes:
+    """A PNG of the given size; pixel(x, y) gives an (r, g, b, a) tuple."""
+    import zlib
+    def chunk(kind, body):
+        return struct.pack(">I", len(body)) + kind + body + struct.pack(">I", zlib.crc32(kind + body) & 0xFFFFFFFF)
+    raw = b"".join(b"\x00" + b"".join(bytes(pixel(x, y)) for x in range(width)) for y in range(height))
+    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 6, 0, 0, 0))
+            + chunk(b"IDAT", zlib.compress(raw)) + chunk(b"IEND", b""))
+
+
+def _shape_png(size, rgba, kind, border) -> bytes:
+    w, h = size
+    clear = (0, 0, 0, 0)
+    if kind == "frame":
+        return _png(w, h, lambda x, y: rgba if (x < border or y < border or x >= w - border or y >= h - border) else clear)
+    if kind == "plus":
+        import math
+        cx, cy, radius = (w - 1) / 2, (h - 1) / 2, w / 2 - 2
+        def px(x, y):
+            d = math.hypot(x - cx, y - cy)
+            ring = max(0.0, 1.0 - abs(d - radius) / 1.4)
+            bar = 1.0 if (abs(x - cx) <= 1.6 and abs(y - cy) <= radius * 0.55) or \
+                         (abs(y - cy) <= 1.6 and abs(x - cx) <= radius * 0.55) else 0.0
+            a = max(ring, bar)
+            return (rgba[0], rgba[1], rgba[2], int(rgba[3] * a))
+        return _png(w, h, px)
+    return _solid_png(rgba)
 
 
 def _solid_png(rgba, size=4) -> bytes:
@@ -7864,16 +8208,18 @@ def _style_files(relative_paths, read):
     # 0.8.1: the Province panel's cards: a frame, a selected frame, an empty
     # slot, and every estate picture at card and large size (MK1212's own art)
     index = len(STYLE_LAYOUTS)
-    for layout, (image, (width, height), rgba) in EST_CARD_SHAPES.items():
+    for layout, (image, (width, height), rgba, kind, border) in EST_CARD_SHAPES.items():
         files.append((layout, _style_layout(data, index, image, width, height), f"{SOTR_NAME} {SOTR_VERSION}: estate cards ({layout})"))
-        files.append((f"ui/skins/default/{image}", _solid_png(rgba), f"{SOTR_NAME} {SOTR_VERSION}: estate cards ({image})"))
+        files.append((f"ui/skins/default/{image}", _shape_png((width, height), rgba, kind, border),
+                      f"{SOTR_NAME} {SOTR_VERSION}: estate cards ({image})"))
         index += 1
     # 0.8.4: the pictures are copies of MK1212's art in our own skin folder
     # (added with the tables); pointing at the art where MK1212 keeps it drew
     # white cards in the game
     for icon in sorted({i for tiers in EST_ICONS.values() for i in tiers}):
-        for prefix, size in (("sotr_est_", EST_CARD), ("sotr_estbig_", EST_BIG)):
-            files.append((f"ui/new/{prefix}{icon}", _style_layout(data, index, f"{prefix}{icon}.png", *size),
+        for prefix, size, art in (("sotr_est_", EST_CARD, "sotr_est_"), ("sotr_estbig_", EST_BIG, "sotr_estbig_"),
+                                  ("sotr_estmid_", EST_MID, "sotr_estbig_")):
+            files.append((f"ui/new/{prefix}{icon}", _style_layout(data, index, f"{art}{icon}.png", *size),
                           f"{SOTR_NAME} {SOTR_VERSION}: estate picture {icon}"))
             index += 1
     return files
