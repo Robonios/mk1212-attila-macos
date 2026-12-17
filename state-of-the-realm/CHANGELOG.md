@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.8.8 — 17 December 2026
+
+After the test of 17 December (the game crashed at the end of turn 2):
+
+- **The crash.** The macOS crash report shows the game failing while redrawing its interface, at the same point as the 0.8.2 crash. Two things State of the Realm did to the interface are gone or guarded. 0.8.6's search for the Province Effects icons walked the whole interface, hidden parts included, and re-laid out every effect list it found; it now looks at that one list by name, as the top bar's icons are handled. The Province button's placement touched the settlement panel while the game was taking it down at the end of the turn (the goods log shows "attempt to perform arithmetic on local 'ox'" eleven seconds before the crash); it now leaves a panel that answers no position alone, and finds the help button once. Between the end of your turn and the start of the next, the Province panel does no interface work at all. A new file, `sotr_trace.txt`, records each step State of the Realm takes, so the last lines will show where any further crash happened.
+- **Plain Province panel.** One flat sheet across the panel in place of the parchment pages: no torn edges and no fold down the middle.
+- **Research.** Each estate tier needs the research its settlement building needs: Olive Groves III needs the technology that unlocks the settlement's tier III olive building. MK1212 lists one technology per tech tree, and any one of them unlocks the tier, as in the settlement. Estates with no settlement building of their own follow a similar one: roads the market, dikes the farms, watchtowers the garrison, the lighthouse the trading port, and each guild its trade's building. A locked choice shows "Needs research" and its tooltip names the technology; the AI follows the same rule.
+- **Fishery copies the Fishing Docks**: food from fishing, food from fishing in adjacent provinces, wealth from maritime commerce, town wealth, peasantry growth, squalor and public order, tier for tier (Fishing Huts at half the docks' level).
+- **Town wealth from estates.** Each estate adds the town wealth its settlement building adds ("Town wealth: +2 a turn" for a Fishery); roads and the lighthouse add a little.
+- **The game's own words.** Every effect in the panel and its tooltips uses the game's wording: "Food: +60 from fishing", "Wealth: +10% from maritime commerce" (the lighthouse's "sea trade wealth"), "Religious influence: +6 state religion", "Resource production: 40 olive oil".
+- **Trade income capped.** A realm's trade now brings in at most twice the engine's own trade income for it. On turn 2 Sicily sold 43% of the world's market exports, so the world factor alone still paid it about seven times the engine's trade income (+11,754 on a 14,568 treasury).
+- Cancelling and demolishing estates are logged.
+
 ## 0.8.7 — 17 December 2026
 
 A second check of 0.8.6, and the trade charges. Start a new campaign for this version: saves from earlier versions are no longer supported.
