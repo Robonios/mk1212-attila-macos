@@ -17,7 +17,7 @@ import struct
 from dataclasses import dataclass
 
 SOTR_NAME = "State of the Realm"
-SOTR_VERSION = "0.8.6"
+SOTR_VERSION = "0.8.7"
 
 
 class PatchError(RuntimeError):
@@ -1618,24 +1618,38 @@ SOTR_REGION_CALL = nil                      -- how bundles reach a region, found
 function sotr_trade_level(n) return SOTR_TRADE_TAX[n] or 3 end
 
 -- Our market's prices are on a smaller scale than the engine's trade income
--- (which also pays tariffs pegged to partners' wealth). Once per campaign, the
+-- (which also pays tariffs pegged to partners' wealth). Each round, the
 -- world's engine trade income is compared with the world's market sales, and
 -- one conversion factor (saved) puts market values on the engine's scale; the
 -- tax, volume, prices and buyers then decide each realm's share.
 SOTR_TRADE_SCALE = SOTR_TRADE_SCALE or nil
 
+-- 0.8.6: the factor follows the world every round. Calibrated once, on the
+-- first round, it was set when the world's market had hardly started (sales
+-- of 333 against 64,522 of engine trade gave a factor of 194), so as trade
+-- grew the crown was paid several times the engine's own trade income. The
+-- factor now moves most of the way to the world's ratio each round. The
+-- player's engine trade income is counted without the top-bar adjustment.
 function sotr_trade_calibrate(factions)
-  if SOTR_TRADE_SCALE then return end
   local engine, sales = 0, 0
-  for _, d in pairs(factions) do
+  local okl, local_name = pcall(function() return cm:get_local_faction() end)
+  for name, d in pairs(factions) do
     local okt, v = pcall(function() return d.obj:trade_value() end)
-    if okt and tonumber(v) then engine = engine + tonumber(v) end
+    v = okt and tonumber(v) or 0
+    if okl and name == local_name and (SOTR_TRADE_MOD_ON or 0) ~= 0 then v = v / (1 + SOTR_TRADE_MOD_ON / 100) end
+    engine = engine + v
     for good, n in pairs(d.exp or {}) do sales = sales + n * (SOTR_PRICE[good] or SOTR_GOODS_BASE[good] or 0) end
   end
   if engine <= 0 or sales <= 0 then return end
-  SOTR_TRADE_SCALE = math.max(0.5, math.min(200, engine / sales))
-  sotr_goods_log(string.format("trade: calibrated once: world engine trade income %d, world market sales %d, factor %.2f",
-    math.floor(engine), math.floor(sales), SOTR_TRADE_SCALE))
+  local target = math.max(0.05, math.min(200, engine / sales))
+  local old = SOTR_TRADE_SCALE
+  if old and old > 0 then
+    SOTR_TRADE_SCALE = math.exp(0.25 * math.log(old) + 0.75 * math.log(target))
+  else
+    SOTR_TRADE_SCALE = target
+  end
+  sotr_goods_log(string.format("trade: world engine trade income %d, world market sales %d; factor %.2f (was %s, world ratio %.2f)",
+    math.floor(engine), math.floor(sales), SOTR_TRADE_SCALE, old and string.format("%.2f", old) or "unset", target))
 end
 
 local function sotr_price_of(good) return SOTR_PRICE[good] or SOTR_GOODS_BASE[good] or 0 end
@@ -1824,18 +1838,24 @@ function sotr_trade_turn(faction_name, d, preview)
     t.delta = 0; t.wealth_note = SOTR_TRADE_SCALE and "not applied (trade tax off)" or "not applied (not calibrated yet)"
     return t
   end
-  local okm, errm = pcall(function() cm:treasury_mod(faction_name, t.delta) end)
-  if not okm and not SOTR_TRADE_PAY_FAILED then
-    SOTR_TRADE_PAY_FAILED = true
-    sotr_goods_log("trade: treasury change failed: " .. tostring(errm))
-  end
   local okw, note = pcall(sotr_trade_wealth, faction_name, d, rate, scale)
   t.wealth_note = okw and note or ("failed: " .. tostring(note))
   local share = sotr_land_share(faction_name)
   t.net = math.floor(d.merchant_net or 0)
   t.landtax = math.floor((d.merchant_net or 0) * share)
   t.share = share
-  pcall(function() cm:treasury_mod(faction_name, t.landtax) end)
+  -- 0.8.6: the engine's trade income taken back, the crown's share and
+  -- tariffs paid, and the land tax on the merchants' trade, as one change.
+  -- Before 0.8.6 a negative change was never applied (the game ignores a
+  -- negative treasury change); it now goes through sotr_treasury_charge,
+  -- which never takes more than half the treasury in one turn.
+  local okc, applied = pcall(sotr_treasury_charge, faction_name, t.delta + t.landtax)
+  if not okc and not SOTR_TRADE_PAY_FAILED then
+    SOTR_TRADE_PAY_FAILED = true
+    sotr_goods_log("trade: treasury change failed: " .. tostring(applied))
+  end
+  t.change = t.delta + t.landtax
+  t.applied = okc and applied or 0
   return t
 end
 
@@ -2330,6 +2350,10 @@ local function sotr_market_fill_goods(panel, parchment, faction_name, d)
     end
     line(string.format("Trade income to the treasury:  %d", t.crown + t.tariff),
       string.format("Replaces the engine's own trade income (%d this turn), which is taken back.", t.engine))
+    if t.applied then
+      line(string.format("Net change to the treasury from trade:  %+d", t.applied),
+        "The engine's trade income taken back, the crown's share and tariffs paid, and the land tax on the merchants' trade. A charge never takes more than half the treasury in one turn.")
+    end
   else
     line("Worked out at the start of your next turn.")
   end
@@ -2824,7 +2848,6 @@ ESTATES_LUA = r'''
 SOTR_EST = SOTR_EST or {}         -- region -> slot -> {c = chain, t = tier built, b = tier building, n = turns left, p = paid}
 SOTR_EST_ON = SOTR_EST_ON or {}   -- region -> "bundle,bundle" applied (saved)
 SOTR_EST_INCOME = {}              -- faction -> {wealth, paid, share} last turn (not saved)
-SOTR_EST_RESTRICTED = {}          -- faction -> true once its settlement farms are hidden this session
 SOTR_EST_OPEN = false
 SOTR_EST_REGION = nil             -- the province shown in the panel
 SOTR_EST_SEL = nil                -- the slot selected in the panel
@@ -2889,6 +2912,24 @@ function sotr_treasury_add(faction_name, amount)
   end)
 end
 
+-- 0.8.6: a change of the treasury by the realm's economy (trade, land tax).
+-- Gains are paid in full. A charge never takes more than half of what is in
+-- the treasury in one turn, and nothing from an empty one, so no realm is
+-- bankrupted by a single turn's trade. Returns the change made.
+SOTR_CHARGE_CAP = 0.5
+function sotr_treasury_charge(faction_name, amount)
+  amount = math.floor(amount or 0)
+  if amount >= 0 then
+    if amount > 0 then sotr_treasury_add(faction_name, amount) end
+    return amount
+  end
+  local have = sotr_est_treasury(faction_name)
+  local cost = math.min(-amount, math.floor(math.max(0, have) * SOTR_CHARGE_CAP))
+  if cost <= 0 then return 0 end
+  if sotr_treasury_add(faction_name, -cost) then return -cost end
+  return 0
+end
+
 -- 0.8.6: raiding. An army in raiding stance in a province (anyone's, the
 -- owner's own included) halves what its estates make while it stays, and each
 -- turn it is there it damages up to two of them; a damaged estate makes and
@@ -2898,28 +2939,51 @@ SOTR_EST_RAID_ROUND = -1
 SOTR_EST_RAID_DAMAGE = 2
 SOTR_EST_RAID_OUTPUT = 0.5
 
+SOTR_EST_RAID_FORCES = {}
+
+local function sotr_est_is_raid(stance)
+  if stance == 3 then return true end    -- the game's raiding stance (MK1212's population script reads it so)
+  return type(stance) == "string" and string.find(string.upper(stance), "RAID") ~= nil
+end
+
+-- Which regions are being raided now. MK1212 already keeps a list of every
+-- general in raiding stance and the region he raids (for its population
+-- losses), updated the moment a stance changes; that list is read every time.
+-- Each round the armies' own stances are read as well, in case.
 function sotr_est_scan_raids(force)
   local okr, round = pcall(function() return cm:model():turn_number() end)
-  if okr and round == SOTR_EST_RAID_ROUND and not force then return end
-  SOTR_EST_RAID_ROUND = okr and round or -1
-  SOTR_EST_RAIDED = {}
-  local factions = cm:model():world():faction_list()
-  for i = 0, factions:num_items() - 1 do
-    local f = factions:item_at(i)
-    pcall(function()
-      local forces = f:military_force_list()
-      for k = 0, forces:num_items() - 1 do
-        local mf = forces:item_at(k)
-        local okst, stance = pcall(function() return mf:active_stance() end)
-        if okst and type(stance) == "string" and string.find(stance, "RAID") then
-          local okg, region = pcall(function() return mf:general_character():region() end)
-          if okg and region then
-            local okn, rn = pcall(function() return region:name() end)
-            if okn and rn then SOTR_EST_RAIDED[rn] = f:name() end
+  if force or not (okr and round == SOTR_EST_RAID_ROUND) then
+    SOTR_EST_RAID_ROUND = okr and round or -1
+    SOTR_EST_RAID_FORCES = {}
+    local factions = cm:model():world():faction_list()
+    for i = 0, factions:num_items() - 1 do
+      local f = factions:item_at(i)
+      pcall(function()
+        local forces = f:military_force_list()
+        for k = 0, forces:num_items() - 1 do
+          local mf = forces:item_at(k)
+          local okst, stance = pcall(function() return mf:active_stance() end)
+          if okst and sotr_est_is_raid(stance) then
+            local okg, rn = pcall(function()
+              local ch = mf:general_character()
+              if ch:has_region() then return ch:region():name() end
+            end)
+            if okg and rn then SOTR_EST_RAID_FORCES[rn] = f:name() end
           end
         end
-      end
-    end)
+      end)
+    end
+  end
+  SOTR_EST_RAIDED = {}
+  for rn, fn in pairs(SOTR_EST_RAID_FORCES) do SOTR_EST_RAIDED[rn] = fn end
+  if type(POPULATION_REGIONS_CHARACTERS_RAIDING) == "table" then
+    for cqi, rn in pairs(POPULATION_REGIONS_CHARACTERS_RAIDING) do
+      local ok, fn = pcall(function()
+        local ch = cm:model():character_for_command_queue_index(tonumber(cqi))
+        if ch and not ch:is_null_interface() and ch:has_region() and ch:region():name() == rn then return ch:faction():name() end
+      end)
+      if ok and fn then SOTR_EST_RAIDED[rn] = fn end
+    end
   end
 end
 
@@ -3015,7 +3079,7 @@ function sotr_est_start(region_name, idx, key, tier, faction_name)
     SOTR_EST[region_name][idx] = s
   end
   s.b, s.n = tier, c.turns[tier] or 1
-  s.p, s.d, s.f = cost, 0, faction_name
+  s.p, s.f = cost, faction_name
   return true
 end
 
@@ -3033,8 +3097,8 @@ end
 function sotr_est_cancel(region_name, idx, faction_name)
   local s = (SOTR_EST[region_name] or {})[idx]
   if not s or (s.b or 0) == 0 then return end
-  if (s.d or 0) == 0 and (s.p or 0) > 0 then sotr_treasury_add(faction_name, s.p) end
-  s.b, s.n, s.p, s.d = 0, 0, 0, 0
+  if (s.p or 0) > 0 then sotr_treasury_add(faction_name, s.p) end
+  s.b, s.n, s.p = 0, 0, 0
   if (s.t or 0) == 0 then SOTR_EST[region_name][idx] = nil end
 end
 
@@ -3103,7 +3167,7 @@ function sotr_est_ai(faction)
   local regions = faction:region_list()
   local n = regions:num_items()
   if n == 0 then return end
-  local budget = sotr_est_treasury(fname) - (2000 + 400 * n)
+  local budget = math.floor((sotr_est_treasury(fname) - (2000 + 400 * n)) * 0.6)
   local acts, limit = 0, math.max(1, math.floor(n / 3))
   for attempt = 1, limit + 2 do
     if budget <= 0 or acts >= limit then break end
@@ -3125,42 +3189,20 @@ function sotr_est_ai(faction)
   end
 end
 
--- Farms, resource buildings and monasteries leave the settlement build menu.
-function sotr_est_restrict(faction)
-  local fname = faction:name()
-  if SOTR_EST_RESTRICTED[fname] then return end
-  SOTR_EST_RESTRICTED[fname] = true
-  local okh, human = pcall(function() return faction:is_human() end)
-  local changed, failed, first_error = sotr_block(fname, "estates", SOTR_EST_MOVED, okh and human)
-  if (okh and human) or failed > 0 then
-    sotr_est_log(string.format("%s: farms, resource buildings and monasteries moved to the province (%d calls, %d failed%s)",
-      fname, changed, failed, first_error and (": " .. tostring(first_error)) or ""))
-  end
-end
-
 -- Each faction's turn: building moves on, bundles are set, wealth is paid.
 function SotR_Estates_Turn(faction)
   local fname = faction:name()
   if fname == "rebels" then return end
-  pcall(sotr_est_scan_raids)
+  local okscan, scan_err = pcall(sotr_est_scan_raids)
+  if not okscan then sotr_est_log("raid check failed: " .. tostring(scan_err)) end
   local okh, human = pcall(function() return faction:is_human() end)
   human = okh and human
-  -- orders a 0.8.4 or 0.8.5 save left waiting to be paid are paid now
-  local due, before = 0, sotr_est_treasury(fname)
-  for r, slots in pairs(SOTR_EST) do
-    for _, s in pairs(slots) do
-      if (s.d or 0) > 0 and s.f == fname then due = due + s.d; s.p = s.d; s.d = 0 end
-    end
-  end
-  if due > 0 then
-    sotr_treasury_add(fname, -due)
-    if human then sotr_est_log(string.format("%s: estate orders paid: %d (treasury %d -> %d)", fname, due, before, sotr_est_treasury(fname))) end
-  end
   local regions = faction:region_list()
-  local wealth, done, damaged = 0, {}, {}
+  local wealth, done, damaged, raided = 0, {}, {}, {}
   for i = 0, regions:num_items() - 1 do
     local rname = regions:item_at(i):name()
     if SOTR_EST_RAIDED[rname] then
+      table.insert(raided, sotr_region_title(rname) .. " (by " .. tostring(SOTR_EST_RAIDED[rname]) .. ")")
       local intact = {}
       for idx, s in pairs(SOTR_EST[rname] or {}) do
         if (s.t or 0) > 0 and (s.x or 0) == 0 then table.insert(intact, idx) end
@@ -3196,6 +3238,7 @@ function SotR_Estates_Turn(faction)
     sotr_est_log(string.format("%s: estates make %d wealth; the land tax takes %d%%, %d to the treasury%s%s", fname, wealth,
       math.floor(share * 100 + 0.5), paid, #done > 0 and ("; finished: " .. table.concat(done, ", ")) or "",
       #damaged > 0 and ("; damaged by raiders: " .. table.concat(damaged, ", ")) or ""))
+    if #raided > 0 then sotr_est_log(fname .. ": provinces being raided (estates make half): " .. table.concat(raided, ", ")) end
     if SOTR_EST_OPEN then SOTR_EST_PENDING = true; pcall(function() cm:add_time_trigger("sotr_est_redraw", 0.2) end) end
   else
     local ok, err = pcall(sotr_est_ai, faction)
@@ -3592,14 +3635,6 @@ function sotr_est_icon(key, tier, big)
   return (big and "sotr_estbig_" or "sotr_est_") .. icon
 end
 
-function sotr_est_due(faction_name)
-  local due = 0
-  for _, slots in pairs(SOTR_EST) do
-    for _, s in pairs(slots) do if (s.d or 0) > 0 and s.f == faction_name then due = due + s.d end end
-  end
-  return due
-end
-
 -- 0.8.6: the Province panel uses the whole width of the window, as in the
 -- mockup: one parchment across both pages; the province's ten estates as
 -- picture cards in two rows of five on the left, each framed in its kind's
@@ -3640,9 +3675,15 @@ function sotr_est_create()
   local qx0, qy0 = parchment:Position()
   local qw0, qh0 = parchment:Bounds()
   local px0 = panel:Position()
-  -- one sheet over both pages
-  local ok, err = pcall(sotr_parchment, info_child, "SotR_Est_Sheet", px0 + 40, qy0, qx0 + qw0 - px0 - 40, qh0)
-  if not ok then sotr_est_log("sheet failed: " .. tostring(err)) end
+  -- parchment over both pages, as the market panel's prices tab: the game's
+  -- parchment is drawn for about 650 wide, so two sheets meet in the middle
+  -- rather than one being stretched across the window. They meet in the gap
+  -- between the fourth and fifth columns of cards (see sotr_est_draw).
+  local seam = px0 + 748
+  local ok, err = pcall(sotr_parchment, info_child, "SotR_Est_Sheet", px0 + 40, qy0, seam + 20 - (px0 + 40), qh0)
+  if not ok then sotr_est_log("left sheet failed: " .. tostring(err)) end
+  local ok2, err2 = pcall(sotr_parchment, info_child, "SotR_Est_Sheet2", seam, qy0, qx0 + qw0 - seam, qh0)
+  if not ok2 then sotr_est_log("right sheet failed: " .. tostring(err2)) end
   info_child:CreateComponent("SotR_Est_Side", "UI/campaign ui/script_dummy")
   info_child:CreateComponent("SotR_Est_View", "UI/campaign ui/script_dummy")
   panel:SetVisible(false)
@@ -3670,7 +3711,7 @@ function sotr_est_draw()
   local oname = owner:name()
   local me = cm:get_local_faction()
   local mine = oname == me
-  pcall(sotr_est_scan_raids, true)
+  pcall(sotr_est_scan_raids)
   local qx, qy = parchment:Position()
   local qw, qh = parchment:Bounds()
   local px, py = panel:Position()
@@ -3692,7 +3733,7 @@ function sotr_est_draw()
   local sub = (inc and mine) and string.format("The realm's estates make %d wealth a turn; the land tax pays %d of it.", inc.wealth, inc.paid) or ""
   if SOTR_EST_RAIDED[rname] then sub = "Raided: the estates make half while raiders stay, and are damaged each turn. " .. sub end
   sotr_est_label(side, sotr_est_id("SotR_Est_sub"), sub, x0, y0 + 24, 860)
-  sotr_est_label(side, sotr_est_id("SotR_Est_back"), "< Back to the settlement", x0 + 640, y0, 230,
+  sotr_est_label(side, sotr_est_id("SotR_Est_back"), "< Back to the settlement", x0 + 5 * 172 + 24, sy + sh - 44, 260,
     "Close the province's estates and return to its settlement.")
   -- the ten estates
   local gy = y0 + 64
@@ -3770,10 +3811,10 @@ function sotr_est_draw()
   elseif not sel then
     sotr_est_label(side, sotr_est_id("SotR_Est_opts"), "Pick an estate above to build, upgrade or repair it.", x0, oy, 600)
   end
-  local ox_pitch, oy_pitch = 124, 124
+  local ox_pitch, oy_pitch = 135, 124
   for k, o in ipairs(options) do
-    if k > 14 then break end
-    local col, row = (k - 1) % 7, math.floor((k - 1) / 7)
+    if k > 12 then break end
+    local col, row = (k - 1) % 6, math.floor((k - 1) / 6)
     local x, y = x0 + col * ox_pitch + 4, oy + 26 + row * oy_pitch
     local afford = money >= o.cost
     sotr_est_art(side, sotr_est_id("SotR_Est_Q" .. k), afford and "sotr_est_optframe" or "sotr_est_optframe_off", x - 3, y - 3)
@@ -4063,6 +4104,7 @@ function SotR_Estates_Clicked(context)
   if acted then
     SOTR_EST_PENDING = true
     pcall(function() cm:add_time_trigger("sotr_est_redraw", 0.05) end)
+    pcall(function() cm:add_time_trigger("sotr_est_hide", 0.5) end)
   end
 end
 
@@ -5935,7 +5977,7 @@ function sotr_town_wealth_turn(faction, d)
   end
   local share = sotr_land_share(fname)
   local paid = math.floor(stock_total * share)
-  if SOTR_TRADE_LIVE ~= false then pcall(function() cm:treasury_mod(fname, paid) end) end
+  if SOTR_TRADE_LIVE ~= false then pcall(sotr_treasury_charge, fname, paid) end
   if d then d.town_paid, d.town_share = paid, share end
   return math.floor(stock_total), growth_total
 end
@@ -5963,7 +6005,7 @@ function SotR_Goods_Turn(faction)
   d.pay = pay
   if not SOTR_GOODS_PAYOUT then pay = 0 end
   if pay ~= 0 then
-    local ok, err = pcall(function() cm:treasury_mod(faction_name, pay) end)
+    local ok, err = pcall(sotr_treasury_charge, faction_name, pay)
     if not ok and not SOTR_GOODS_PAY_FAILED then
       SOTR_GOODS_PAY_FAILED = true
       sotr_goods_log("treasury_mod failed: " .. tostring(err))
@@ -6022,9 +6064,10 @@ function SotR_Goods_Turn(faction)
     if #cut_lines > 0 then sotr_goods_log("supply lines cut: " .. table.concat(cut_lines, "; ")) end
     if d.trade then
       local t = d.trade
-      sotr_goods_log(string.format("trade: tax %s (%d%%); exports sold %d, crown %d, merchants %d; imports bought %d, tariffs %d; engine trade income removed %d; treasury change %d; trade wealth: %s",
+      sotr_goods_log(string.format("trade: tax %s (%d%%); exports sold %d, crown %d, merchants %d; imports bought %d, tariffs %d; engine trade income removed %d; land tax on trade %d; treasury change %d, applied %d (treasury now %d); trade wealth: %s",
         SOTR_TRADE_NAMES[t.level], math.floor(SOTR_TRADE_RATE[t.level] * 100 + 0.5), t.sales, t.crown, t.merchants,
-        t.bill, t.tariff, t.engine, t.delta or 0, tostring(t.wealth_note)))
+        t.bill, t.tariff, t.engine, t.landtax or 0, t.change or t.delta or 0, t.applied or 0,
+        (function() local ok, v = pcall(sotr_est_treasury, faction_name) return ok and v or -1 end)(), tostring(t.wealth_note)))
     end
     pcall(function() cm:add_time_trigger("sotr_hide_bundles", 0.3) end)
     sotr_goods_ledger(faction_name, d, pay, round, short)

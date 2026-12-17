@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.8.7 — 17 December 2026
+
+A second check of 0.8.6, and the trade charges. Start a new campaign for this version: saves from earlier versions are no longer supported.
+
+- **Fix: trade charges now apply.** The same rule that kept estates free (the game ignores a negative treasury change) meant the trade model never took back the engine's trade income when it was larger than the crown's share and tariffs, and never charged a negative land tax on trade. The engine's trade income taken back, the crown's share and tariffs, and the land tax on the merchants' trade now make one change to the treasury each turn, for every realm. A charge never takes more than half of what is in the treasury in one turn, and nothing from an empty treasury. The goods log shows the change, what was applied and the treasury after it; the market panel shows the net change.
+- **Fix: trade paid several times the engine's own trade income.** The conversion between the market's prices and the engine's trade income was set once, on the first round of a campaign, when the world's market had hardly started: sales of 333 against 64,522 of engine trade gave a factor of 194. As trade grew, Sicily's crown was paid about ten times the engine's trade income. The factor now follows the world's ratio every round.
+- **Fix: raids.** 0.8.6 read the armies' stance as text; the game gives it as a number. Raids are now read from MK1212's own list of generals in raiding stance (kept for its population losses, and updated the moment a stance changes), with the armies' stances as a second check. The goods log lists your provinces being raided each turn.
+- **Province panel:** the game's parchment is made for about 650 wide, so the panel uses two sheets that meet in the gap between the fourth and fifth columns of cards, rather than one stretched sheet. The build choices sit six to a row, and "Back to the settlement" is at the bottom of the right page.
+- The AI spends at most 60% of what it holds above its reserve on estates each turn, now that estates cost it real money.
+- Removed: the 0.8.4 turn-start payment for old orders, and the script restriction that greyed farms out of the settlement menus (the menus no longer offer them at all).
+
 ## 0.8.6 — 17 December 2026
 
 After the test of 17 December:
