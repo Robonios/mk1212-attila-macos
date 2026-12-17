@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.5 — 17 December 2026
+
+- The Province button now has one place: in the settlement panel's header, just left of its "?" button, whatever the number of rows of slots. It was placed once from the slot area while the panel was still laying itself out, so it landed on the slots or below them; it is now placed again a moment after the panel opens. If the "?" button cannot be found, the button goes to the header's top right, and the goods log lists the panel's pieces so the place can be refined.
+
 ## 0.8.4 — 17 December 2026
 
 After the test of 16 December:

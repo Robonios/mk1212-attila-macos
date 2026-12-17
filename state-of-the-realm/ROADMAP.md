@@ -56,7 +56,8 @@ v0.1, v0.2 and the first v0.3 releases have shipped. Every release is in the [Gi
 
 | Version | Date | State | What it holds |
 | --- | --- | --- | --- |
-| 0.8.4 | 17 Dec 2026 | In testing | Free-money fix (orders paid at turn start); click fix; card pictures and category frames; estate effects off the settlement list; new-campaign hand-over back on |
+| 0.8.5 | 17 Dec 2026 | In testing | Province button in a fixed place, beside the settlement panel's help button |
+| 0.8.4 | 17 Dec 2026 | Superseded | Free-money fix (orders paid at turn start); click fix; card pictures and category frames; estate effects off the settlement list; new-campaign hand-over back on |
 | 0.8.3 | 16 Dec 2026 | Superseded | Crash fix: new-campaign hand-over switched off until the slot keys are known; slots recorded in the log |
 | 0.8.2 | 16 Dec 2026 | Withdrawn | New campaigns hand settlement farms, resource buildings and monasteries to the province as estates on turn 1 |
 | 0.8.1 | 16 Dec 2026 | Superseded | Province panel as picture cards with MK1212's building art, as in the mockup |
