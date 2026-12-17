@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.8.10 — 17 December 2026
+
+After the test of 17 December evening (no crash; five points on the province estates):
+
+- **Goods on the turn they finish.** An estate finished at the start of a round now produces from that round, as a settlement building does. Province construction moves on once a round, before any faction's goods or trade are counted, so an estate that finishes counts in that round's market for every faction. An order placed this turn still takes its full time.
+- **Farms grow like the settlement's farms.** A tier I Farm (Farmstead) grows into Grain, Cattle, Sheep, Pigs or a Horse Stud at tier II, and a tier II Grain estate into Grain, Flax, Hemp, Cotton, Rice or Dates at tier III, as MK1212's agriculture buildings branch. The panel shows the choices as picture cards under "Grow into:", each with its cost and time or "Needs research". The Farm keeps producing while it grows. The AI takes the same branches.
+- **Île-de-France is coastal.** The Paris province reaches the Channel through Brittany and now has two coastal slots in place of two of its five farmland slots.
+- **Construction sounds (not yet).** The panel is ready to play the game's build and demolish sounds, but the sound names are inside the game program, which this script can't read. They will be added once the names are known.
+- Saves from 0.8.9 load; orders in progress carry on.
+
 ## 0.8.9 — 17 December 2026
 
 After the test of 17 December afternoon (a crash on turn 10, during the player's turn):

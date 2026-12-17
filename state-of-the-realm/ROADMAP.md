@@ -56,7 +56,8 @@ v0.1, v0.2 and the first v0.3 releases have shipped. Every release is in the [Gi
 
 | Version | Date | State | What it holds |
 | --- | --- | --- | --- |
-| 0.8.9 | 17 Dec 2026 | In testing | Less interface work (no effect-list search, no panel walks, markers removed once), full trace of interface work; town wealth shown per province |
+| 0.8.10 | 17 Dec 2026 | In testing | Estate goods count on the turn they finish; farm branches as in the settlement (Grain, Cattle, Sheep, Pigs, Horses; Flax, Hemp, Cotton, Rice, Dates); Île-de-France coastal |
+| 0.8.9 | 17 Dec 2026 | Superseded | Less interface work (no effect-list search, no panel walks, markers removed once), full trace of interface work; town wealth shown per province |
 | 0.8.8 | 17 Dec 2026 | Superseded | Crash guards and trace file; plain Province panel; research requirements on estates; Fishery copies the Fishing Docks; town wealth from estates; the game's own effect wording; trade capped at twice the engine's |
 | 0.8.7 | 17 Dec 2026 | Superseded | Trade charges applied (capped at half the treasury a turn); trade factor follows the world every round; raids read from MK1212's raid list; panel parchment and spacing |
 | 0.8.6 | 17 Dec 2026 | Superseded | Estates charged correctly; complete hand-over; moved buildings gone from settlement menus; full-width panel with picture build cards; estate goods in Trade and Finance; raids damage estates |

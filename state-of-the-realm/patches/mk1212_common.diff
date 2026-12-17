@@ -1,6 +1,6 @@
 --- a/campaigns/main_attila/common/mk1212_common.lua
 +++ b/campaigns/main_attila/common/mk1212_common.lua
-@@ -40,7 +40,11624 @@
+@@ -40,7 +40,11741 @@
  	end
  end
  
@@ -6144,18 +6144,18 @@
 +SOTR_EST_FIXED = {"religious","guild","infra","infra","special"}
 +SOTR_EST_ORDER = {"grain","cattle","sheep","pigs","horses","timber","royal","flax","hemp","cotton","rice","dates","iron","gold","silver","copper","glass","stone","salt","wax","furs","forest","wine","olives","silk","sugar","saffron","incense","monastery","khanqah","roads","water","watch","fishery","lighthouse","guild_merchants","guild_masons","guild_engineers","guild_armourers","guild_horsebreeders","guild_woodsmen","guild_scholars","guild_theologians","guild_thieves","guild_explorers","guild_shipwrights"}
 +SOTR_EST_CHAINS = {
-+  ["grain"]={["cost"]={1500,3000,4500,6000},["fx"]={"Resource production: 10 grain; Additional wealth: +10 from agriculture per local fertility level; Town wealth: +2 a turn; Food: +15 from agriculture; Additional food: +9 per local fertility level; Peasantry Growth: +0.1%","Resource production: 20 grain; Additional wealth: +15 from agriculture per local fertility level; Town wealth: +4 a turn; Food: +25 from agriculture; Additional food: +20 per local fertility level; Public order: -1; Squalor: +1; Peasantry Growth: +0.2%","Resource production: 30 grain; Additional wealth: +20 from agriculture per local fertility level; Town wealth: +6 a turn; Food: +40 from agriculture; Additional food: +29 per local fertility level; Public order: -3; Squalor: +2; Peasantry Growth: +0.35%","Resource production: 40 grain; Additional wealth: +25 from agriculture per local fertility level; Town wealth: +8 a turn; Food: +50 from agriculture; Additional food: +38 per local fertility level; Public order: -5; Squalor: +3; Peasantry Growth: +0.5%"},["goods"]={{["res_mk_grain"]=10},{["res_mk_grain"]=20},{["res_mk_grain"]=30},{["res_mk_grain"]=40}},["name"]="Grain Fields",["short"]="Grain",["slot"]="farm",["src"]={"mk_bld_weskingdoms_agriculture_generic_1","mk_bld_weskingdoms_agriculture_grain_2","mk_bld_weskingdoms_agriculture_grain_3","mk_bld_weskingdoms_agriculture_grain_4"},["tech"]={{},{},{"mk_barb_civil_windmill","mk_east_civil_windmill","mk_noma_civil_windmill","mk_orth_civil_windmill","mk_west_civil_windmill"},{"mk_barb_civil_monastic_estates","mk_east_civil_royal_plantations","mk_noma_civil_livestock_exports","mk_orth_civil_codified_constitutional_reform","mk_west_civil_commercial_plantations"}},["text"]="Wheat, barley and rye: the bread of the province.",["tiers"]={"Strip Fields","Wheat Fields","Great Fields","Granary Estate"},["town"]={2,4,6,8},["turns"]={1,2,3,4},["wealth"]={30,45,60,75}},
-+  ["cattle"]={["cost"]={1500,3000,4500,6000},["fx"]={"Resource production: 5 grain; Additional wealth: +10 from agriculture per local fertility level; Town wealth: +2 a turn; Food: +15 from agriculture; Additional food: +9 per local fertility level; Peasantry Growth: +0.1%","Wealth: 250 from animal husbandry; Town wealth: +2 a turn; Food: +70 from animal husbandry; Public order: -1; Squalor: +1; Peasantry Growth: +0.2%","Wealth: 350 from animal husbandry; Town wealth: +3 a turn; Food: +90 from animal husbandry; Public order: -3; Squalor: +2; Peasantry Growth: +0.35%","Wealth: 450 from animal husbandry; Town wealth: +4 a turn; Food: +110 from animal husbandry; Public order: -5; Squalor: +3; Peasantry Growth: +0.5%"},["goods"]={{["res_mk_grain"]=5},{},{},{}},["name"]="Cattle Pasture",["short"]="Cattle",["slot"]="farm",["src"]={"mk_bld_weskingdoms_agriculture_generic_1","mk_bld_weskingdoms_agriculture_cattle_2","mk_bld_weskingdoms_agriculture_cattle_3","mk_bld_weskingdoms_agriculture_cattle_4"},["tech"]={{},{"mk_noma_military_decimal_system"},{"mk_barb_civil_sokha","mk_east_civil_crankshaft_chainpump","mk_east_military_nomad_land_grants","mk_noma_civil_organized_tributary_system","mk_noma_military_slave_raiding","mk_orth_civil_windmill","mk_west_civil_wheelbarrow"},{"mk_barb_civil_monastic_estates","mk_east_civil_royal_plantations","mk_east_military_annual_hunting_expeditions","mk_noma_civil_livestock_exports","mk_noma_military_beklyaribek_office","mk_orth_civil_codified_constitutional_reform","mk_west_civil_commercial_plantations"}},["text"]="Oxen for the plough, cows for milk and meat.",["tiers"]={"Common Pasture","Cattle Farm","Cattle Ranch","Great Herds"},["town"]={2,2,3,4},["turns"]={1,2,3,4},["wealth"]={30,250,350,450}},
-+  ["sheep"]={["cost"]={1500,3000,4500,6000},["fx"]={"Resource production: 10 wool; Additional wealth: +10 from agriculture per local fertility level; Town wealth: +2 a turn; Food: +15 from agriculture; Additional food: +9 per local fertility level; Peasantry Growth: +0.1%","Resource production: 20 wool; Wealth: 200 from animal husbandry; Additional wealth: +20 from animal husbandry per local fertility level; Town wealth: +4 a turn; Food: +40 from animal husbandry; Additional food: +6 per local fertility level; Public order: -1; Squalor: +1; Peasantry Growth: +0.2%","Resource production: 30 wool; Wealth: 300 from animal husbandry; Additional wealth: +30 from animal husbandry per local fertility level; Town wealth: +6 a turn; Food: +45 from animal husbandry; Additional food: +8 per local fertility level; Public order: -3; Squalor: +2; Peasantry Growth: +0.35%","Resource production: 40 wool; Wealth: 400 from animal husbandry; Additional wealth: +40 from animal husbandry per local fertility level; Town wealth: +8 a turn; Food: +50 from animal husbandry; Additional food: +10 per local fertility level; Public order: -5; Squalor: +3; Peasantry Growth: +0.5%"},["goods"]={{["res_sotr_wool"]=10},{["res_sotr_wool"]=20},{["res_sotr_wool"]=30},{["res_sotr_wool"]=40}},["name"]="Sheepfold",["short"]="Sheep",["slot"]="farm",["src"]={"mk_bld_weskingdoms_agriculture_generic_1","mk_bld_weskingdoms_agriculture_sheep_2","mk_bld_weskingdoms_agriculture_sheep_3","mk_bld_weskingdoms_agriculture_sheep_4"},["tech"]={{},{},{"mk_barb_civil_sokha","mk_east_civil_crankshaft_chainpump","mk_east_civil_windmill","mk_noma_civil_organized_tributary_system","mk_orth_civil_windmill","mk_west_civil_wheelbarrow"},{"mk_barb_civil_monastic_estates","mk_east_civil_royal_plantations","mk_noma_civil_livestock_exports","mk_orth_civil_codified_constitutional_reform","mk_west_civil_commercial_plantations"}},["text"]="Wool for the weavers, mutton for the table.",["tiers"]={"Common Grazing","Sheep Farm","Sheep Run","Great Flocks"},["town"]={2,4,6,8},["turns"]={1,2,3,4},["wealth"]={30,260,390,520}},
-+  ["pigs"]={["cost"]={1500,3000,4500,6000},["fx"]={"Resource production: 5 grain; Additional wealth: +10 from agriculture per local fertility level; Town wealth: +2 a turn; Food: +15 from agriculture; Additional food: +9 per local fertility level; Peasantry Growth: +0.1%","Wealth: 100 from animal husbandry; Additional wealth: +10 from animal husbandry per local fertility level; Town wealth: +2 a turn; Food: +60 from animal husbandry; Additional food: +5 per local fertility level; Public order: -1; Religious influence: -2 state religion; Squalor: +1; Religious influence: -1 Ibadi Islam; Religious influence: -1 Shia Islam; Peasantry Growth: +0.2%","Wealth: 150 from animal husbandry; Additional wealth: +15 from animal husbandry per local fertility level; Town wealth: +3 a turn; Food: +75 from animal husbandry; Additional food: +8 per local fertility level; Public order: -3; Religious influence: -2 state religion; Squalor: +2; Religious influence: -1 Ibadi Islam; Religious influence: -1 Shia Islam; Peasantry Growth: +0.35%","Wealth: 200 from animal husbandry; Additional wealth: +20 from animal husbandry per local fertility level; Town wealth: +4 a turn; Food: +90 from animal husbandry; Additional food: +10 per local fertility level; Public order: -5; Religious influence: -2 state religion; Squalor: +3; Religious influence: -1 Ibadi Islam; Religious influence: -1 Shia Islam; Peasantry Growth: +0.5%"},["goods"]={{["res_mk_grain"]=5},{},{},{}},["muslim"]=false,["name"]="Pig Farm",["short"]="Pigs",["slot"]="farm",["src"]={"mk_bld_weskingdoms_agriculture_generic_1","mk_bld_weskingdoms_agriculture_pigs_2","mk_bld_weskingdoms_agriculture_pigs_3","mk_bld_weskingdoms_agriculture_pigs_4"},["tech"]={{},{},{"mk_barb_civil_sokha","mk_orth_civil_windmill","mk_west_civil_wheelbarrow"},{"mk_barb_civil_monastic_estates","mk_orth_civil_codified_constitutional_reform","mk_west_civil_commercial_plantations"}},["text"]="Pigs fattened on acorns in the woods.",["tiers"]={"Pannage","Pig Farm","Piggery","Great Piggery"},["town"]={2,2,3,4},["turns"]={1,2,3,4},["wealth"]={30,130,195,260}},
-+  ["horses"]={["cost"]={1500,3000,4500,6000},["fx"]={"Resource production: 10 horses; Additional wealth: +10 from agriculture per local fertility level; Town wealth: +2 a turn; Food: +15 from agriculture; Additional food: +9 per local fertility level; Peasantry Growth: +0.1%","Resource production: 20 horses; Additional wealth: +15 from agriculture per local fertility level; Town wealth: +4 a turn; Food: +20 from animal husbandry; Additional food: +3 per local fertility level; Public order: -1; Squalor: +1; Horse breeding I: +5% battle speed for cavalry unit recruits; Peasantry Growth: +0.2%","Resource production: 30 horses; Additional wealth: +20 from agriculture per local fertility level; Town wealth: +6 a turn; Food: +22.5 from animal husbandry; Additional food: +4 per local fertility level; Public order: -3; Squalor: +2; Horse breeding II: +10% battle speed for cavalry unit recruits; Peasantry Growth: +0.35%","Resource production: 40 horses; Additional wealth: +25 from agriculture per local fertility level; Town wealth: +8 a turn; Food: +25 from animal husbandry; Additional food: +5 per local fertility level; Public order: -5; Squalor: +3; Horse breeding III: +15% battle speed for cavalry unit recruits; Peasantry Growth: +0.5%"},["goods"]={{["res_sotr_horses"]=10},{["res_sotr_horses"]=20},{["res_sotr_horses"]=30},{["res_sotr_horses"]=40}},["name"]="Stud Farm",["short"]="Stud",["slot"]="farm",["src"]={"mk_bld_weskingdoms_agriculture_generic_1","sotr_bld_weskingdoms_agriculture_horses_2","sotr_bld_weskingdoms_agriculture_horses_3","sotr_bld_weskingdoms_agriculture_horses_4"},["tech"]={{},{},{"mk_barb_civil_sokha","mk_east_civil_crankshaft_chainpump","mk_east_civil_windmill","mk_noma_civil_organized_tributary_system","mk_orth_civil_windmill","mk_west_civil_wheelbarrow"},{"mk_barb_civil_monastic_estates","mk_east_civil_royal_plantations","mk_noma_civil_livestock_exports","mk_orth_civil_codified_constitutional_reform","mk_west_civil_commercial_plantations"}},["text"]="Horses bred for war and for the road.",["tiers"]={"Paddock","Stud Farm","Great Stud","Royal Stud"},["town"]={2,4,6,8},["turns"]={1,2,3,4},["wealth"]={30,45,60,75}},
++  ["grain"]={["cost"]={1500,3000,4500,6000},["fx"]={"Resource production: 10 grain; Additional wealth: +10 from agriculture per local fertility level; Town wealth: +2 a turn; Food: +15 from agriculture; Additional food: +9 per local fertility level; Peasantry Growth: +0.1%","Resource production: 20 grain; Additional wealth: +15 from agriculture per local fertility level; Town wealth: +4 a turn; Food: +25 from agriculture; Additional food: +20 per local fertility level; Public order: -1; Squalor: +1; Peasantry Growth: +0.2%","Resource production: 30 grain; Additional wealth: +20 from agriculture per local fertility level; Town wealth: +6 a turn; Food: +40 from agriculture; Additional food: +29 per local fertility level; Public order: -3; Squalor: +2; Peasantry Growth: +0.35%","Resource production: 40 grain; Additional wealth: +25 from agriculture per local fertility level; Town wealth: +8 a turn; Food: +50 from agriculture; Additional food: +38 per local fertility level; Public order: -5; Squalor: +3; Peasantry Growth: +0.5%"},["goods"]={{["res_mk_grain"]=10},{["res_mk_grain"]=20},{["res_mk_grain"]=30},{["res_mk_grain"]=40}},["name"]="Grain Fields",["short"]="Grain",["slot"]="farm",["sname"]={"Farm","","",""},["src"]={"mk_bld_weskingdoms_agriculture_generic_1","mk_bld_weskingdoms_agriculture_grain_2","mk_bld_weskingdoms_agriculture_grain_3","mk_bld_weskingdoms_agriculture_grain_4"},["tech"]={{},{},{"mk_barb_civil_windmill","mk_east_civil_windmill","mk_noma_civil_windmill","mk_orth_civil_windmill","mk_west_civil_windmill"},{"mk_barb_civil_monastic_estates","mk_east_civil_royal_plantations","mk_noma_civil_livestock_exports","mk_orth_civil_codified_constitutional_reform","mk_west_civil_commercial_plantations"}},["text"]="Wheat, barley and rye: the bread of the province.",["tiers"]={"Farmstead","Wheat Fields","Great Fields","Granary Estate"},["town"]={2,4,6,8},["turns"]={1,2,3,4},["wealth"]={30,45,60,75}},
++  ["cattle"]={["bo"]=true,["cost"]={1500,3000,4500,6000},["fx"]={"Resource production: 5 grain; Additional wealth: +10 from agriculture per local fertility level; Town wealth: +2 a turn; Food: +15 from agriculture; Additional food: +9 per local fertility level; Peasantry Growth: +0.1%","Wealth: 250 from animal husbandry; Town wealth: +2 a turn; Food: +70 from animal husbandry; Public order: -1; Squalor: +1; Peasantry Growth: +0.2%","Wealth: 350 from animal husbandry; Town wealth: +3 a turn; Food: +90 from animal husbandry; Public order: -3; Squalor: +2; Peasantry Growth: +0.35%","Wealth: 450 from animal husbandry; Town wealth: +4 a turn; Food: +110 from animal husbandry; Public order: -5; Squalor: +3; Peasantry Growth: +0.5%"},["goods"]={{["res_mk_grain"]=5},{},{},{}},["name"]="Cattle Pasture",["short"]="Cattle",["slot"]="farm",["src"]={"mk_bld_weskingdoms_agriculture_generic_1","mk_bld_weskingdoms_agriculture_cattle_2","mk_bld_weskingdoms_agriculture_cattle_3","mk_bld_weskingdoms_agriculture_cattle_4"},["tech"]={{},{"mk_noma_military_decimal_system"},{"mk_barb_civil_sokha","mk_east_civil_crankshaft_chainpump","mk_east_military_nomad_land_grants","mk_noma_civil_organized_tributary_system","mk_noma_military_slave_raiding","mk_orth_civil_windmill","mk_west_civil_wheelbarrow"},{"mk_barb_civil_monastic_estates","mk_east_civil_royal_plantations","mk_east_military_annual_hunting_expeditions","mk_noma_civil_livestock_exports","mk_noma_military_beklyaribek_office","mk_orth_civil_codified_constitutional_reform","mk_west_civil_commercial_plantations"}},["text"]="Oxen for the plough, cows for milk and meat.",["tiers"]={"Common Pasture","Cattle Farm","Cattle Ranch","Great Herds"},["town"]={2,2,3,4},["turns"]={1,2,3,4},["wealth"]={30,250,350,450}},
++  ["sheep"]={["bo"]=true,["cost"]={1500,3000,4500,6000},["fx"]={"Resource production: 10 wool; Additional wealth: +10 from agriculture per local fertility level; Town wealth: +2 a turn; Food: +15 from agriculture; Additional food: +9 per local fertility level; Peasantry Growth: +0.1%","Resource production: 20 wool; Wealth: 200 from animal husbandry; Additional wealth: +20 from animal husbandry per local fertility level; Town wealth: +4 a turn; Food: +40 from animal husbandry; Additional food: +6 per local fertility level; Public order: -1; Squalor: +1; Peasantry Growth: +0.2%","Resource production: 30 wool; Wealth: 300 from animal husbandry; Additional wealth: +30 from animal husbandry per local fertility level; Town wealth: +6 a turn; Food: +45 from animal husbandry; Additional food: +8 per local fertility level; Public order: -3; Squalor: +2; Peasantry Growth: +0.35%","Resource production: 40 wool; Wealth: 400 from animal husbandry; Additional wealth: +40 from animal husbandry per local fertility level; Town wealth: +8 a turn; Food: +50 from animal husbandry; Additional food: +10 per local fertility level; Public order: -5; Squalor: +3; Peasantry Growth: +0.5%"},["goods"]={{["res_sotr_wool"]=10},{["res_sotr_wool"]=20},{["res_sotr_wool"]=30},{["res_sotr_wool"]=40}},["name"]="Sheepfold",["short"]="Sheep",["slot"]="farm",["src"]={"mk_bld_weskingdoms_agriculture_generic_1","mk_bld_weskingdoms_agriculture_sheep_2","mk_bld_weskingdoms_agriculture_sheep_3","mk_bld_weskingdoms_agriculture_sheep_4"},["tech"]={{},{},{"mk_barb_civil_sokha","mk_east_civil_crankshaft_chainpump","mk_east_civil_windmill","mk_noma_civil_organized_tributary_system","mk_orth_civil_windmill","mk_west_civil_wheelbarrow"},{"mk_barb_civil_monastic_estates","mk_east_civil_royal_plantations","mk_noma_civil_livestock_exports","mk_orth_civil_codified_constitutional_reform","mk_west_civil_commercial_plantations"}},["text"]="Wool for the weavers, mutton for the table.",["tiers"]={"Common Grazing","Sheep Farm","Sheep Run","Great Flocks"},["town"]={2,4,6,8},["turns"]={1,2,3,4},["wealth"]={30,260,390,520}},
++  ["pigs"]={["bo"]=true,["cost"]={1500,3000,4500,6000},["fx"]={"Resource production: 5 grain; Additional wealth: +10 from agriculture per local fertility level; Town wealth: +2 a turn; Food: +15 from agriculture; Additional food: +9 per local fertility level; Peasantry Growth: +0.1%","Wealth: 100 from animal husbandry; Additional wealth: +10 from animal husbandry per local fertility level; Town wealth: +2 a turn; Food: +60 from animal husbandry; Additional food: +5 per local fertility level; Public order: -1; Religious influence: -2 state religion; Squalor: +1; Religious influence: -1 Ibadi Islam; Religious influence: -1 Shia Islam; Peasantry Growth: +0.2%","Wealth: 150 from animal husbandry; Additional wealth: +15 from animal husbandry per local fertility level; Town wealth: +3 a turn; Food: +75 from animal husbandry; Additional food: +8 per local fertility level; Public order: -3; Religious influence: -2 state religion; Squalor: +2; Religious influence: -1 Ibadi Islam; Religious influence: -1 Shia Islam; Peasantry Growth: +0.35%","Wealth: 200 from animal husbandry; Additional wealth: +20 from animal husbandry per local fertility level; Town wealth: +4 a turn; Food: +90 from animal husbandry; Additional food: +10 per local fertility level; Public order: -5; Religious influence: -2 state religion; Squalor: +3; Religious influence: -1 Ibadi Islam; Religious influence: -1 Shia Islam; Peasantry Growth: +0.5%"},["goods"]={{["res_mk_grain"]=5},{},{},{}},["muslim"]=false,["name"]="Pig Farm",["short"]="Pigs",["slot"]="farm",["src"]={"mk_bld_weskingdoms_agriculture_generic_1","mk_bld_weskingdoms_agriculture_pigs_2","mk_bld_weskingdoms_agriculture_pigs_3","mk_bld_weskingdoms_agriculture_pigs_4"},["tech"]={{},{},{"mk_barb_civil_sokha","mk_orth_civil_windmill","mk_west_civil_wheelbarrow"},{"mk_barb_civil_monastic_estates","mk_orth_civil_codified_constitutional_reform","mk_west_civil_commercial_plantations"}},["text"]="Pigs fattened on acorns in the woods.",["tiers"]={"Pannage","Pig Farm","Piggery","Great Piggery"},["town"]={2,2,3,4},["turns"]={1,2,3,4},["wealth"]={30,130,195,260}},
++  ["horses"]={["bo"]=true,["cost"]={1500,3000,4500,6000},["fx"]={"Resource production: 10 horses; Additional wealth: +10 from agriculture per local fertility level; Town wealth: +2 a turn; Food: +15 from agriculture; Additional food: +9 per local fertility level; Peasantry Growth: +0.1%","Resource production: 20 horses; Additional wealth: +15 from agriculture per local fertility level; Town wealth: +4 a turn; Food: +20 from animal husbandry; Additional food: +3 per local fertility level; Public order: -1; Squalor: +1; Horse breeding I: +5% battle speed for cavalry unit recruits; Peasantry Growth: +0.2%","Resource production: 30 horses; Additional wealth: +20 from agriculture per local fertility level; Town wealth: +6 a turn; Food: +22.5 from animal husbandry; Additional food: +4 per local fertility level; Public order: -3; Squalor: +2; Horse breeding II: +10% battle speed for cavalry unit recruits; Peasantry Growth: +0.35%","Resource production: 40 horses; Additional wealth: +25 from agriculture per local fertility level; Town wealth: +8 a turn; Food: +25 from animal husbandry; Additional food: +5 per local fertility level; Public order: -5; Squalor: +3; Horse breeding III: +15% battle speed for cavalry unit recruits; Peasantry Growth: +0.5%"},["goods"]={{["res_sotr_horses"]=10},{["res_sotr_horses"]=20},{["res_sotr_horses"]=30},{["res_sotr_horses"]=40}},["name"]="Stud Farm",["short"]="Stud",["slot"]="farm",["src"]={"mk_bld_weskingdoms_agriculture_generic_1","sotr_bld_weskingdoms_agriculture_horses_2","sotr_bld_weskingdoms_agriculture_horses_3","sotr_bld_weskingdoms_agriculture_horses_4"},["tech"]={{},{},{"mk_barb_civil_sokha","mk_east_civil_crankshaft_chainpump","mk_east_civil_windmill","mk_noma_civil_organized_tributary_system","mk_orth_civil_windmill","mk_west_civil_wheelbarrow"},{"mk_barb_civil_monastic_estates","mk_east_civil_royal_plantations","mk_noma_civil_livestock_exports","mk_orth_civil_codified_constitutional_reform","mk_west_civil_commercial_plantations"}},["text"]="Horses bred for war and for the road.",["tiers"]={"Paddock","Stud Farm","Great Stud","Royal Stud"},["town"]={2,4,6,8},["turns"]={1,2,3,4},["wealth"]={30,45,60,75}},
 +  ["timber"]={["cost"]={2500,5000,7500,10000},["fx"]={"Resource production: 20 timber; Wealth: 150 from industry; Town wealth: +2 a turn; Recruitment cost: -20% for naval units; Peasantry Growth: +0.1%","Resource production: 40 timber; Wealth: 300 from industry; Town wealth: +4 a turn; Recruitment cost: -30% for naval units; Public order: -2; Squalor: +2; Peasantry Growth: +0.2%","Resource production: 60 timber; Wealth: 450 from industry; Town wealth: +6 a turn; Recruitment cost: -40% for naval units; Public order: -4; Squalor: +4; Peasantry Growth: +0.35%","Resource production: 80 timber; Wealth: 600 from industry; Town wealth: +8 a turn; Recruitment cost: -50% for naval units; Public order: -6; Squalor: +6; Peasantry Growth: +0.5%"},["goods"]={{["res_rom_timber"]=20},{["res_rom_timber"]=40},{["res_rom_timber"]=60},{["res_rom_timber"]=80}},["name"]="Woodland",["short"]="Woodland",["slot"]="farm",["src"]={"att_bld_all_resources_wood_1","att_bld_all_resources_wood_2","att_bld_all_resources_wood_3","att_bld_all_resources_wood_4"},["tech"]={{},{},{"mk_barb_civil_sokha","mk_east_civil_bloom_and_wheel","mk_noma_civil_conscription_engineers_craftsmen","mk_orth_civil_renewed_glass_industry","mk_west_civil_wheelbarrow"},{"mk_barb_civil_baltic_timber_trade","mk_east_civil_indian_roller_gin","mk_noma_civil_central_bureaucracy","mk_orth_civil_saxon_mining_regulations","mk_west_civil_blast_furnace"}},["text"]="Timber for building, ships and fuel.",["tiers"]={"Coppice","Logging Camp","Timber Yards","Managed Forest"},["town"]={2,4,6,8},["turns"]={2,3,4,5},["wealth"]={150,300,450,600},["zones"]={["I"]=1,["L"]=1,["M"]=1,["N"]=1,["P"]=1,["S"]=1,["W"]=1}},
 +  ["royal"]={["cost"]={1250,2500,3750,5000},["fx"]={"Resource production: 10 furs; Wealth: 25 from industry; Town wealth: +2 a turn; Food: +7.5 from animal husbandry; Public order: +1; Peasantry and Tribesmen Growth: +0.1%","Resource production: 20 furs; Wealth: 50 from industry; Town wealth: +4 a turn; Food: +15 from animal husbandry; Public order: +1; Squalor: +1; Peasantry and Tribesmen Growth: +0.2%","Resource production: 30 furs; Wealth: 75 from industry; Town wealth: +6 a turn; Food: +22.5 from animal husbandry; Public order: +2; Squalor: +2; Peasantry and Tribesmen Growth: +0.3%","Resource production: 40 furs; Wealth: 100 from industry; Town wealth: +8 a turn; Food: +30 from animal husbandry; Public order: +3; Squalor: +3; Peasantry and Tribesmen Growth: +0.4%"},["goods"]={{["res_rom_leather"]=10},{["res_rom_leather"]=20},{["res_rom_leather"]=30},{["res_rom_leather"]=40}},["name"]="Royal Reserve",["short"]="Royal Reserve",["slot"]="farm",["src"]={"att_bld_all_resources_furs_1","att_bld_all_resources_furs_2","att_bld_all_resources_furs_3","att_bld_all_resources_furs_4"},["tech"]={{},{},{"mk_barb_civil_sokha","mk_east_civil_windmill","mk_noma_civil_paper_money","mk_orth_civil_craftsmen_guilds","mk_west_civil_wheelbarrow"},{"mk_barb_civil_organized_fur_supply_system","mk_east_civil_royal_plantations","mk_noma_civil_livestock_exports","mk_orth_civil_municipal_officials","mk_west_civil_commercial_plantations"}},["text"]="Woods kept for the hunt of the crown and its nobles; game, furs and loyalty.",["tiers"]={"Hunting Grounds","Chase","Royal Forest","Royal Reserve"},["town"]={2,4,6,8},["turns"]={2,3,4,5},["wealth"]={25,50,75,100},["zones"]={["I"]=1,["M"]=1,["N"]=1,["P"]=1,["S"]=1,["W"]=1}},
-+  ["flax"]={["cost"]={1500,3000,4500,6000},["fx"]={"Resource production: 10 flax; Additional wealth: +10 from agriculture per local fertility level; Town wealth: +2 a turn; Food: +15 from agriculture; Additional food: +9 per local fertility level; Peasantry Growth: +0.1%","Resource production: 20 flax; Additional wealth: +15 from agriculture per local fertility level; Town wealth: +4 a turn; Food: +25 from agriculture; Additional food: +20 per local fertility level; Public order: -1; Squalor: +1; Peasantry Growth: +0.2%","Resource production: 30 flax; Additional wealth: +30 from agriculture per local fertility level; Town wealth: +6 a turn; Food: +12 from agriculture; Additional food: +9 per local fertility level; Public order: -3; Squalor: +2; Peasantry Growth: +0.35%","Resource production: 40 flax; Additional wealth: +38 from agriculture per local fertility level; Town wealth: +8 a turn; Food: +15 from agriculture; Additional food: +11 per local fertility level; Public order: -5; Squalor: +3; Peasantry Growth: +0.5%"},["goods"]={{["res_sotr_flax"]=10},{["res_sotr_flax"]=20},{["res_sotr_flax"]=30},{["res_sotr_flax"]=40}},["name"]="Flax Fields",["short"]="Flax",["slot"]="farm",["src"]={"mk_bld_weskingdoms_agriculture_generic_1","mk_bld_weskingdoms_agriculture_grain_2","sotr_bld_weskingdoms_agriculture_flax_3","sotr_bld_weskingdoms_agriculture_flax_4"},["tech"]={{},{},{"mk_barb_civil_windmill","mk_east_civil_windmill","mk_noma_civil_windmill","mk_west_civil_windmill"},{"mk_barb_civil_monastic_estates","mk_east_civil_royal_plantations","mk_noma_civil_livestock_exports","mk_west_civil_commercial_plantations"}},["text"]="Flax, retted and spun into linen.",["tiers"]={"Flax Plots","Flax Fields","Flax Farm","Great Flax Farm"},["town"]={2,4,6,8},["turns"]={1,2,3,4},["wealth"]={30,45,90,114},["zones"]={["I"]=1,["L"]=1,["M"]=1,["N"]=1,["W"]=1}},
-+  ["hemp"]={["cost"]={1500,3000,4500,6000},["fx"]={"Resource production: 10 hemp; Additional wealth: +10 from agriculture per local fertility level; Town wealth: +2 a turn; Food: +15 from agriculture; Additional food: +9 per local fertility level; Peasantry Growth: +0.1%","Resource production: 20 hemp; Additional wealth: +15 from agriculture per local fertility level; Town wealth: +4 a turn; Food: +25 from agriculture; Additional food: +20 per local fertility level; Public order: -1; Squalor: +1; Peasantry Growth: +0.2%","Resource production: 30 hemp; Additional wealth: +30 from agriculture per local fertility level; Town wealth: +6 a turn; Food: +12 from agriculture; Additional food: +9 per local fertility level; Public order: -3; Squalor: +2; Peasantry Growth: +0.35%","Resource production: 40 hemp; Additional wealth: +38 from agriculture per local fertility level; Town wealth: +8 a turn; Food: +15 from agriculture; Additional food: +11 per local fertility level; Public order: -5; Squalor: +3; Peasantry Growth: +0.5%"},["goods"]={{["res_sotr_hemp"]=10},{["res_sotr_hemp"]=20},{["res_sotr_hemp"]=30},{["res_sotr_hemp"]=40}},["name"]="Hemp Fields",["short"]="Hemp",["slot"]="farm",["src"]={"mk_bld_weskingdoms_agriculture_generic_1","mk_bld_weskingdoms_agriculture_grain_2","sotr_bld_weskingdoms_agriculture_hemp_3","sotr_bld_weskingdoms_agriculture_hemp_4"},["tech"]={{},{},{"mk_barb_civil_windmill","mk_west_civil_windmill"},{"mk_barb_civil_monastic_estates","mk_west_civil_commercial_plantations"}},["text"]="Hemp for rope, sailcloth and sacking.",["tiers"]={"Hemp Plots","Hemp Fields","Hemp Farm","Great Hemp Farm"},["town"]={2,4,6,8},["turns"]={1,2,3,4},["wealth"]={30,45,90,114},["zones"]={["M"]=1,["N"]=1,["W"]=1}},
-+  ["cotton"]={["cost"]={1500,3000,4500,6000},["fx"]={"Resource production: 10 cotton; Additional wealth: +10 from agriculture per local fertility level; Town wealth: +2 a turn; Food: +15 from agriculture; Additional food: +9 per local fertility level; Peasantry Growth: +0.1%","Resource production: 20 cotton; Additional wealth: +15 from agriculture per local fertility level; Town wealth: +4 a turn; Food: +25 from agriculture; Additional food: +20 per local fertility level; Public order: -1; Squalor: +1; Peasantry Growth: +0.2%","Resource production: 30 cotton; Additional wealth: +30 from agriculture per local fertility level; Town wealth: +6 a turn; Food: +6 from agriculture; Additional food: +4 per local fertility level; Public order: -3; Squalor: +2; Peasantry Growth: +0.35%","Resource production: 40 cotton; Additional wealth: +38 from agriculture per local fertility level; Town wealth: +8 a turn; Food: +8 from agriculture; Additional food: +6 per local fertility level; Public order: -5; Squalor: +3; Peasantry Growth: +0.5%"},["goods"]={{["res_sotr_cotton"]=10},{["res_sotr_cotton"]=20},{["res_sotr_cotton"]=30},{["res_sotr_cotton"]=40}},["name"]="Cotton Fields",["short"]="Cotton",["slot"]="farm",["src"]={"mk_bld_weskingdoms_agriculture_generic_1","mk_bld_weskingdoms_agriculture_grain_2","sotr_bld_arakingdoms_agriculture_cotton_3","sotr_bld_arakingdoms_agriculture_cotton_4"},["tech"]={{},{},{"mk_east_civil_windmill","mk_noma_civil_windmill","mk_orth_civil_windmill","mk_west_civil_windmill"},{"mk_east_civil_royal_plantations","mk_noma_civil_livestock_exports","mk_orth_civil_codified_constitutional_reform","mk_west_civil_commercial_plantations"}},["text"]="Cotton, picked and ginned for the weavers.",["tiers"]={"Cotton Plots","Cotton Fields","Cotton Farm","Cotton Plantation"},["town"]={2,4,6,8},["turns"]={1,2,3,4},["wealth"]={30,45,90,114},["zones"]={["A"]=1,["I"]=1,["L"]=1,["P"]=1}},
-+  ["rice"]={["cost"]={1500,3000,4500,6000},["fx"]={"Resource production: 5 rice; Additional wealth: +10 from agriculture per local fertility level; Town wealth: +2 a turn; Food: +15 from agriculture; Additional food: +9 per local fertility level; Peasantry Growth: +0.1%","Resource production: 10 rice; Additional wealth: +15 from agriculture per local fertility level; Town wealth: +4 a turn; Food: +25 from agriculture; Additional food: +20 per local fertility level; Public order: -1; Squalor: +1; Peasantry Growth: +0.2%","Resource production: 15 rice; Additional wealth: +22 from agriculture per local fertility level; Town wealth: +6 a turn; Food: +30 from agriculture; Additional food: +22 per local fertility level; Public order: -3; Squalor: +2; Peasantry Growth: +0.35%","Resource production: 20 rice; Additional wealth: +28 from agriculture per local fertility level; Town wealth: +8 a turn; Food: +38 from agriculture; Additional food: +28 per local fertility level; Public order: -5; Squalor: +3; Peasantry Growth: +0.5%"},["goods"]={{["res_sotr_rice"]=5},{["res_sotr_rice"]=10},{["res_sotr_rice"]=15},{["res_sotr_rice"]=20}},["name"]="Rice Paddies",["short"]="Rice",["slot"]="farm",["src"]={"mk_bld_weskingdoms_agriculture_generic_1","mk_bld_weskingdoms_agriculture_grain_2","sotr_bld_arakingdoms_agriculture_rice_3","sotr_bld_arakingdoms_agriculture_rice_4"},["tech"]={{},{},{"mk_east_civil_windmill","mk_noma_civil_windmill","mk_west_civil_windmill"},{"mk_east_civil_royal_plantations","mk_noma_civil_livestock_exports","mk_west_civil_commercial_plantations"}},["text"]="Rice, grown in flooded, irrigated fields.",["tiers"]={"Rice Plots","Rice Paddies","Irrigated Paddies","Great Rice Fields"},["town"]={2,4,6,8},["turns"]={1,2,3,4},["wealth"]={30,45,66,84},["zones"]={["I"]=1,["L"]=1,["P"]=1}},
-+  ["dates"]={["cost"]={1500,3000,4500,6000},["fx"]={"Resource production: 5 dates; Additional wealth: +10 from agriculture per local fertility level; Town wealth: +2 a turn; Food: +15 from agriculture; Additional food: +9 per local fertility level; Peasantry Growth: +0.1%","Resource production: 10 dates; Additional wealth: +15 from agriculture per local fertility level; Town wealth: +4 a turn; Food: +25 from agriculture; Additional food: +20 per local fertility level; Public order: -1; Squalor: +1; Peasantry Growth: +0.2%","Resource production: 15 dates; Wealth: 250 from agriculture; Town wealth: +6 a turn; Food: +60 from agriculture; Public order: -3; Squalor: +2; Peasantry Growth: +0.35%","Resource production: 20 dates; Wealth: 350 from agriculture; Town wealth: +8 a turn; Food: +80 from agriculture; Public order: -5; Squalor: +3; Peasantry Growth: +0.5%"},["goods"]={{["res_sotr_dates"]=5},{["res_sotr_dates"]=10},{["res_sotr_dates"]=15},{["res_sotr_dates"]=20}},["name"]="Date Groves",["short"]="Dates",["slot"]="farm",["src"]={"mk_bld_weskingdoms_agriculture_generic_1","mk_bld_weskingdoms_agriculture_grain_2","sotr_bld_arakingdoms_agriculture_dates_3","sotr_bld_arakingdoms_agriculture_dates_4"},["tech"]={{},{},{"mk_east_civil_windmill","mk_noma_civil_windmill"},{"mk_east_civil_royal_plantations","mk_noma_civil_livestock_exports"}},["text"]="Dates, food of the oasis and the caravan.",["tiers"]={"Oasis Gardens","Date Grove","Palm Groves","Great Date Groves"},["town"]={2,4,6,8},["turns"]={1,2,3,4},["wealth"]={30,45,250,350},["zones"]={["A"]=1,["D"]=1,["L"]=1}},
++  ["flax"]={["bo"]=true,["cost"]={1500,3000,4500,6000},["fx"]={"Resource production: 10 flax; Additional wealth: +10 from agriculture per local fertility level; Town wealth: +2 a turn; Food: +15 from agriculture; Additional food: +9 per local fertility level; Peasantry Growth: +0.1%","Resource production: 20 flax; Additional wealth: +15 from agriculture per local fertility level; Town wealth: +4 a turn; Food: +25 from agriculture; Additional food: +20 per local fertility level; Public order: -1; Squalor: +1; Peasantry Growth: +0.2%","Resource production: 30 flax; Additional wealth: +30 from agriculture per local fertility level; Town wealth: +6 a turn; Food: +12 from agriculture; Additional food: +9 per local fertility level; Public order: -3; Squalor: +2; Peasantry Growth: +0.35%","Resource production: 40 flax; Additional wealth: +38 from agriculture per local fertility level; Town wealth: +8 a turn; Food: +15 from agriculture; Additional food: +11 per local fertility level; Public order: -5; Squalor: +3; Peasantry Growth: +0.5%"},["goods"]={{["res_sotr_flax"]=10},{["res_sotr_flax"]=20},{["res_sotr_flax"]=30},{["res_sotr_flax"]=40}},["name"]="Flax Fields",["short"]="Flax",["slot"]="farm",["src"]={"mk_bld_weskingdoms_agriculture_generic_1","mk_bld_weskingdoms_agriculture_grain_2","sotr_bld_weskingdoms_agriculture_flax_3","sotr_bld_weskingdoms_agriculture_flax_4"},["tech"]={{},{},{"mk_barb_civil_windmill","mk_east_civil_windmill","mk_noma_civil_windmill","mk_west_civil_windmill"},{"mk_barb_civil_monastic_estates","mk_east_civil_royal_plantations","mk_noma_civil_livestock_exports","mk_west_civil_commercial_plantations"}},["text"]="Flax, retted and spun into linen.",["tiers"]={"Flax Plots","Flax Fields","Flax Farm","Great Flax Farm"},["town"]={2,4,6,8},["turns"]={1,2,3,4},["wealth"]={30,45,90,114},["zones"]={["I"]=1,["L"]=1,["M"]=1,["N"]=1,["W"]=1}},
++  ["hemp"]={["bo"]=true,["cost"]={1500,3000,4500,6000},["fx"]={"Resource production: 10 hemp; Additional wealth: +10 from agriculture per local fertility level; Town wealth: +2 a turn; Food: +15 from agriculture; Additional food: +9 per local fertility level; Peasantry Growth: +0.1%","Resource production: 20 hemp; Additional wealth: +15 from agriculture per local fertility level; Town wealth: +4 a turn; Food: +25 from agriculture; Additional food: +20 per local fertility level; Public order: -1; Squalor: +1; Peasantry Growth: +0.2%","Resource production: 30 hemp; Additional wealth: +30 from agriculture per local fertility level; Town wealth: +6 a turn; Food: +12 from agriculture; Additional food: +9 per local fertility level; Public order: -3; Squalor: +2; Peasantry Growth: +0.35%","Resource production: 40 hemp; Additional wealth: +38 from agriculture per local fertility level; Town wealth: +8 a turn; Food: +15 from agriculture; Additional food: +11 per local fertility level; Public order: -5; Squalor: +3; Peasantry Growth: +0.5%"},["goods"]={{["res_sotr_hemp"]=10},{["res_sotr_hemp"]=20},{["res_sotr_hemp"]=30},{["res_sotr_hemp"]=40}},["name"]="Hemp Fields",["short"]="Hemp",["slot"]="farm",["src"]={"mk_bld_weskingdoms_agriculture_generic_1","mk_bld_weskingdoms_agriculture_grain_2","sotr_bld_weskingdoms_agriculture_hemp_3","sotr_bld_weskingdoms_agriculture_hemp_4"},["tech"]={{},{},{"mk_barb_civil_windmill","mk_west_civil_windmill"},{"mk_barb_civil_monastic_estates","mk_west_civil_commercial_plantations"}},["text"]="Hemp for rope, sailcloth and sacking.",["tiers"]={"Hemp Plots","Hemp Fields","Hemp Farm","Great Hemp Farm"},["town"]={2,4,6,8},["turns"]={1,2,3,4},["wealth"]={30,45,90,114},["zones"]={["M"]=1,["N"]=1,["W"]=1}},
++  ["cotton"]={["bo"]=true,["cost"]={1500,3000,4500,6000},["fx"]={"Resource production: 10 cotton; Additional wealth: +10 from agriculture per local fertility level; Town wealth: +2 a turn; Food: +15 from agriculture; Additional food: +9 per local fertility level; Peasantry Growth: +0.1%","Resource production: 20 cotton; Additional wealth: +15 from agriculture per local fertility level; Town wealth: +4 a turn; Food: +25 from agriculture; Additional food: +20 per local fertility level; Public order: -1; Squalor: +1; Peasantry Growth: +0.2%","Resource production: 30 cotton; Additional wealth: +30 from agriculture per local fertility level; Town wealth: +6 a turn; Food: +6 from agriculture; Additional food: +4 per local fertility level; Public order: -3; Squalor: +2; Peasantry Growth: +0.35%","Resource production: 40 cotton; Additional wealth: +38 from agriculture per local fertility level; Town wealth: +8 a turn; Food: +8 from agriculture; Additional food: +6 per local fertility level; Public order: -5; Squalor: +3; Peasantry Growth: +0.5%"},["goods"]={{["res_sotr_cotton"]=10},{["res_sotr_cotton"]=20},{["res_sotr_cotton"]=30},{["res_sotr_cotton"]=40}},["name"]="Cotton Fields",["short"]="Cotton",["slot"]="farm",["src"]={"mk_bld_weskingdoms_agriculture_generic_1","mk_bld_weskingdoms_agriculture_grain_2","sotr_bld_arakingdoms_agriculture_cotton_3","sotr_bld_arakingdoms_agriculture_cotton_4"},["tech"]={{},{},{"mk_east_civil_windmill","mk_noma_civil_windmill","mk_orth_civil_windmill","mk_west_civil_windmill"},{"mk_east_civil_royal_plantations","mk_noma_civil_livestock_exports","mk_orth_civil_codified_constitutional_reform","mk_west_civil_commercial_plantations"}},["text"]="Cotton, picked and ginned for the weavers.",["tiers"]={"Cotton Plots","Cotton Fields","Cotton Farm","Cotton Plantation"},["town"]={2,4,6,8},["turns"]={1,2,3,4},["wealth"]={30,45,90,114},["zones"]={["A"]=1,["I"]=1,["L"]=1,["P"]=1}},
++  ["rice"]={["bo"]=true,["cost"]={1500,3000,4500,6000},["fx"]={"Resource production: 5 rice; Additional wealth: +10 from agriculture per local fertility level; Town wealth: +2 a turn; Food: +15 from agriculture; Additional food: +9 per local fertility level; Peasantry Growth: +0.1%","Resource production: 10 rice; Additional wealth: +15 from agriculture per local fertility level; Town wealth: +4 a turn; Food: +25 from agriculture; Additional food: +20 per local fertility level; Public order: -1; Squalor: +1; Peasantry Growth: +0.2%","Resource production: 15 rice; Additional wealth: +22 from agriculture per local fertility level; Town wealth: +6 a turn; Food: +30 from agriculture; Additional food: +22 per local fertility level; Public order: -3; Squalor: +2; Peasantry Growth: +0.35%","Resource production: 20 rice; Additional wealth: +28 from agriculture per local fertility level; Town wealth: +8 a turn; Food: +38 from agriculture; Additional food: +28 per local fertility level; Public order: -5; Squalor: +3; Peasantry Growth: +0.5%"},["goods"]={{["res_sotr_rice"]=5},{["res_sotr_rice"]=10},{["res_sotr_rice"]=15},{["res_sotr_rice"]=20}},["name"]="Rice Paddies",["short"]="Rice",["slot"]="farm",["src"]={"mk_bld_weskingdoms_agriculture_generic_1","mk_bld_weskingdoms_agriculture_grain_2","sotr_bld_arakingdoms_agriculture_rice_3","sotr_bld_arakingdoms_agriculture_rice_4"},["tech"]={{},{},{"mk_east_civil_windmill","mk_noma_civil_windmill","mk_west_civil_windmill"},{"mk_east_civil_royal_plantations","mk_noma_civil_livestock_exports","mk_west_civil_commercial_plantations"}},["text"]="Rice, grown in flooded, irrigated fields.",["tiers"]={"Rice Plots","Rice Paddies","Irrigated Paddies","Great Rice Fields"},["town"]={2,4,6,8},["turns"]={1,2,3,4},["wealth"]={30,45,66,84},["zones"]={["I"]=1,["L"]=1,["P"]=1}},
++  ["dates"]={["bo"]=true,["cost"]={1500,3000,4500,6000},["fx"]={"Resource production: 5 dates; Additional wealth: +10 from agriculture per local fertility level; Town wealth: +2 a turn; Food: +15 from agriculture; Additional food: +9 per local fertility level; Peasantry Growth: +0.1%","Resource production: 10 dates; Additional wealth: +15 from agriculture per local fertility level; Town wealth: +4 a turn; Food: +25 from agriculture; Additional food: +20 per local fertility level; Public order: -1; Squalor: +1; Peasantry Growth: +0.2%","Resource production: 15 dates; Wealth: 250 from agriculture; Town wealth: +6 a turn; Food: +60 from agriculture; Public order: -3; Squalor: +2; Peasantry Growth: +0.35%","Resource production: 20 dates; Wealth: 350 from agriculture; Town wealth: +8 a turn; Food: +80 from agriculture; Public order: -5; Squalor: +3; Peasantry Growth: +0.5%"},["goods"]={{["res_sotr_dates"]=5},{["res_sotr_dates"]=10},{["res_sotr_dates"]=15},{["res_sotr_dates"]=20}},["name"]="Date Groves",["short"]="Dates",["slot"]="farm",["src"]={"mk_bld_weskingdoms_agriculture_generic_1","mk_bld_weskingdoms_agriculture_grain_2","sotr_bld_arakingdoms_agriculture_dates_3","sotr_bld_arakingdoms_agriculture_dates_4"},["tech"]={{},{},{"mk_east_civil_windmill","mk_noma_civil_windmill"},{"mk_east_civil_royal_plantations","mk_noma_civil_livestock_exports"}},["text"]="Dates, food of the oasis and the caravan.",["tiers"]={"Oasis Gardens","Date Grove","Palm Groves","Great Date Groves"},["town"]={2,4,6,8},["turns"]={1,2,3,4},["wealth"]={30,45,250,350},["zones"]={["A"]=1,["D"]=1,["L"]=1}},
 +  ["iron"]={["cost"]={2500,5000,7500,10000},["fx"]={"Resource production: 20 iron; Wealth: 100 from industry; Town wealth: +2 a turn; Recruitment cost: -10% for heavy units; Maintenance cost: -25% for military buildings; Burgher and Peasantry Growth: +0.1%","Resource production: 40 iron; Wealth: 200 from industry; Town wealth: +4 a turn; Recruitment cost: -15% for heavy units; Public order: -2; Squalor: +2; Maintenance cost: -50% for military buildings; Burgher and Peasantry Growth: +0.2%","Resource production: 60 iron; Wealth: 300 from industry; Town wealth: +6 a turn; Recruitment cost: -20% for heavy units; Public order: -4; Squalor: +4; Maintenance cost: -75% for military buildings; Burgher and Peasantry Growth: +0.3%","Resource production: 80 iron; Wealth: 400 from industry; Town wealth: +8 a turn; Recruitment cost: -25% for heavy units; Public order: -6; Squalor: +6; Maintenance cost: -100% for military buildings; Burgher and Peasantry Growth: +0.4%"},["goods"]={{["res_rom_iron"]=20},{["res_rom_iron"]=40},{["res_rom_iron"]=60},{["res_rom_iron"]=80}},["name"]="Iron Mine",["res"]={["att_major_iron"]=1},["short"]="Iron",["slot"]="special",["src"]={"att_bld_all_resources_iron_1","att_bld_all_resources_iron_blacksmith_2","att_bld_all_resources_iron_blacksmith_3","att_bld_all_resources_iron_blacksmith_4"},["tech"]={{},{},{"mk_barb_civil_regional_centralization","mk_east_civil_mechanical_bellows","mk_noma_civil_paper_money","mk_orth_civil_mechanical_bellows","mk_west_civil_mechanical_bellows"},{"mk_barb_civil_organized_fur_supply_system","mk_east_civil_indian_roller_gin","mk_noma_civil_dynastic_rule","mk_orth_civil_saxon_mining_regulations","mk_west_civil_blast_furnace"}},["text"]="Iron ore, smelted for arms, tools and nails.",["tiers"]={"Bog Iron Pits","Iron Mine","Deep Iron Mine","Iron Mines and Forges"},["town"]={2,4,6,8},["turns"]={2,3,4,5},["wealth"]={100,200,300,400}},
 +  ["gold"]={["cost"]={2500,5000,7500,10000},["fx"]={"Resource production: 20 gold; Wealth: 400 from industry; Town wealth: +2 a turn; Burgher and Peasantry Growth: +0.1%","Resource production: 40 gold; Wealth: 800 from industry; Town wealth: +4 a turn; Public order: -2; Squalor: +2; Burgher and Peasantry Growth: +0.2%","Resource production: 60 gold; Wealth: 1200 from industry; Town wealth: +6 a turn; Public order: -4; Squalor: +4; Burgher and Peasantry Growth: +0.3%","Resource production: 80 gold; Wealth: 1600 from industry; Town wealth: +8 a turn; Public order: -6; Squalor: +6; Burgher and Peasantry Growth: +0.4%"},["goods"]={{["res_sotr_gold"]=20},{["res_sotr_gold"]=40},{["res_sotr_gold"]=60},{["res_sotr_gold"]=80}},["name"]="Gold Mine",["res"]={["att_major_gold"]=1},["short"]="Gold",["slot"]="special",["src"]={"att_bld_all_resources_gold_1","att_bld_all_resources_gold_mine_2","att_bld_all_resources_gold_mine_3","att_bld_all_resources_gold_mine_4"},["tech"]={{},{},{"mk_barb_civil_regional_centralization","mk_east_civil_mechanical_bellows","mk_noma_civil_paper_money","mk_orth_civil_mechanical_bellows","mk_west_civil_mechanical_bellows"},{"mk_barb_civil_organized_fur_supply_system","mk_east_civil_indian_roller_gin","mk_noma_civil_dynastic_rule","mk_orth_civil_saxon_mining_regulations","mk_west_civil_blast_furnace"}},["text"]="Gold, for coin, ornament and the treasury.",["tiers"]={"Gold Panning","Gold Mine","Deep Gold Mine","Great Gold Mines"},["town"]={2,4,6,8},["turns"]={2,3,4,5},["wealth"]={400,800,1200,1600}},
 +  ["silver"]={["cost"]={2500,5000,7500,10000},["fx"]={"Resource production: 20 silver; Wealth: 200 from industry; Town wealth: +2 a turn; Burgher and Peasantry Growth: +0.1%","Resource production: 40 silver; Wealth: 400 from industry; Town wealth: +4 a turn; Public order: -2; Squalor: +2; Burgher and Peasantry Growth: +0.2%","Resource production: 60 silver; Wealth: 600 from industry; Town wealth: +6 a turn; Public order: -4; Squalor: +4; Burgher and Peasantry Growth: +0.3%","Resource production: 80 silver; Wealth: 800 from industry; Town wealth: +8 a turn; Public order: -6; Squalor: +6; Burgher and Peasantry Growth: +0.4%"},["goods"]={{["res_mk_silver"]=20},{["res_mk_silver"]=40},{["res_mk_silver"]=60},{["res_mk_silver"]=80}},["name"]="Silver Mine",["res"]={["att_major_dyes"]=1,["att_major_gold"]=1,["att_major_iron"]=1,["att_major_marble"]=1},["short"]="Silver",["slot"]="special",["src"]={"sotr_bld_all_resources_silver_1","sotr_bld_all_resources_silver_mine_2","sotr_bld_all_resources_silver_mine_3","sotr_bld_all_resources_silver_mine_4"},["tech"]={{},{},{"mk_barb_civil_regional_centralization","mk_east_civil_mechanical_bellows","mk_noma_civil_paper_money","mk_orth_civil_mechanical_bellows","mk_west_civil_mechanical_bellows"},{"mk_barb_civil_organized_fur_supply_system","mk_east_civil_indian_roller_gin","mk_noma_civil_dynastic_rule","mk_orth_civil_saxon_mining_regulations","mk_west_civil_blast_furnace"}},["text"]="Silver, the metal of Europe's coinage.",["tiers"]={"Silver Diggings","Silver Mine","Deep Silver Mine","Great Silver Mines"},["town"]={2,4,6,8},["turns"]={2,3,4,5},["wealth"]={200,400,600,800}},
@@ -6293,7 +6293,7 @@
 +  ["att_reg_liguria_segusio"]={["c"]=0,["z"]="W"},
 +  ["att_reg_lugdunensis_lugdunum"]={["c"]=0,["z"]="W"},
 +  ["att_reg_lugdunensis_rotomagus"]={["c"]=2,["r"]="att_major_marble",["z"]="W"},
-+  ["att_reg_lugdunensis_turonum"]={["c"]=0,["z"]="W"},
++  ["att_reg_lugdunensis_turonum"]={["c"]=2,["z"]="W"},
 +  ["att_reg_lusitania_emerita_augusta"]={["c"]=0,["z"]="I"},
 +  ["att_reg_lusitania_olisipo"]={["c"]=2,["r"]="att_major_marble",["z"]="I"},
 +  ["att_reg_lusitania_pax_augusta"]={["c"]=2,["r"]="att_major_dyes",["z"]="I"},
@@ -7390,6 +7390,7 @@
 +  ["sotr_bld_weskingdoms_agriculture_horses_4"]=true
 +}
 +SOTR_EST_TECH_NAMES = {["mk_barb_civil_baltic_timber_trade"]="Baltic Timber Trade",["mk_barb_civil_church_alliance"]="Church Alliance",["mk_barb_civil_codified_law_reforms"]="Codified Law Reforms",["mk_barb_civil_monastic_estates"]="Monastic Estates",["mk_barb_civil_municipal_bureaucracy"]="Municipal Bureaucracy",["mk_barb_civil_organized_fur_supply_system"]="Organized Fur Supply System",["mk_barb_civil_professional_judicial_officials"]="Professional Judicial Officials",["mk_barb_civil_regional_centralization"]="Regional Centralization",["mk_barb_civil_regional_chronicling"]="Regional Chronicling Traditions",["mk_barb_civil_sokha"]="Sokha Plough",["mk_barb_civil_suzdalian_architecture"]="Suzdalian Architecture",["mk_barb_civil_trade_treaties"]="Trade Treaties",["mk_barb_civil_treadmill_cranes"]="Treadmill-Powered Cranes",["mk_barb_civil_urban_monasteries"]="Urban Monasteries",["mk_barb_civil_windmill"]="Windmill",["mk_barb_military_adaptive_warfare"]="Adaptive Warfare",["mk_barb_military_advanced_tactical_formations"]="Advanced Tactical Formations",["mk_barb_military_dry_compass"]="Dry Compass",["mk_barb_military_militarized_gunpowder"]="Militarized Gunpowder",["mk_barb_military_mongol_siege_engines"]="Mongol Siege Engines",["mk_barb_military_naval_gunnery"]="Naval Gunnery",["mk_barb_military_nomad_cavalry"]="Nomad Cavalry & Tactics",["mk_barb_military_plate_mail_armour"]="Plated Mail Armour",["mk_barb_military_professional_military_elite"]="Professional Military Elite",["mk_barb_military_slave_raiding"]="Slave Raiding",["mk_east_civil_bloom_and_wheel"]="Pedal-Operated Bloom & Spinning Wheel",["mk_east_civil_compiled_pharmacopeia"]="Compiled Pharmacopeia",["mk_east_civil_craftsmen_guilds"]="Craftsmen Guilds",["mk_east_civil_crankshaft_chainpump"]="Crankshaft & Chainpump",["mk_east_civil_diwan_offices"]="Diwan Offices",["mk_east_civil_european_trade_rights"]="European Trade Right Grants",["mk_east_civil_girih_tiles"]="Girih Tiles",["mk_east_civil_indian_roller_gin"]="Indian Roller Gin",["mk_east_civil_kulliye_complexes"]="Külliye Complexes",["mk_east_civil_market_price_control"]="Market Price Control",["mk_east_civil_mechanical_bellows"]="Mechanical Bellows",["mk_east_civil_patronage_astronomy"]="Patronage of Astronomy",["mk_east_civil_royal_plantations"]="Royal Plantations",["mk_east_civil_taxation_in_cash"]="Taxation in Cash",["mk_east_civil_treadmill_cranes"]="Treadmill-Powered Cranes",["mk_east_civil_turko_islamic_imperial_admin"]="Turko-Islamic Imperial Administration",["mk_east_civil_windmill"]="Windmill",["mk_east_military_advanced_castle_architecture"]="Advanced Castle Architecture",["mk_east_military_annual_hunting_expeditions"]="Annual Hunting Expeditions",["mk_east_military_centralized_army_structure"]="Centralized Army Structure",["mk_east_military_dry_compass"]="Dry Compass",["mk_east_military_furusiyya_manuals"]="Furusiyya Manuals",["mk_east_military_ghazi_warfare"]="Ghazi Warfare",["mk_east_military_ghulam_training"]="Ghulam Training Doctrine",["mk_east_military_militarized_gunpowder"]="Militarized Gunpowder",["mk_east_military_modular_shipbuilding"]="Modular Shipbuilding Assembly Line",["mk_east_military_nomad_land_grants"]="Nomad Land Grants",["mk_east_military_plated_mail_armour"]="Plated Mail Armour",["mk_noma_civil_central_bureaucracy"]="Central Bureaucracy",["mk_noma_civil_conscription_engineers_craftsmen"]="Conscripted Engineers and Craftsmen",["mk_noma_civil_dynastic_rule"]="Dynastic Rule",["mk_noma_civil_livestock_exports"]="Livestock Exports",["mk_noma_civil_organized_tributary_system"]="Organized Tribute Systrem",["mk_noma_civil_pagan_syncretism"]="Pagan Syncretism",["mk_noma_civil_paper_money"]="Paper Money",["mk_noma_civil_state_religion"]="State Religion",["mk_noma_civil_trade_route_infrastructure"]="Trade Route Infrastructure",["mk_noma_civil_trading_colony_treaties"]="Trading Colony Treaties",["mk_noma_civil_treadmill_cranes"]="Treadmill-Powered Cranes",["mk_noma_civil_urban_settlement"]="Urban Settlement",["mk_noma_civil_windmill"]="Windmill",["mk_noma_civil_yam_and_paiza"]="Yam and Paiza",["mk_noma_military_beklyaribek_office"]="Beklyaribek Office",["mk_noma_military_decimal_system"]="Decimal System",["mk_noma_military_dry_compass"]="Dry Compass",["mk_noma_military_foreign_naval_expertise"]="Foreign Naval Expertise",["mk_noma_military_integrate_military_culture"]="Local Military Traditions",["mk_noma_military_militarized_gunpowder"]="Militarized Gunpowder",["mk_noma_military_naval_gunnery"]="Naval Gunnery",["mk_noma_military_plated_mail_armour"]="Plated Mail Armour",["mk_noma_military_sinomongol_siege_tactics"]="Sino-Mongol Siege Tactics",["mk_noma_military_slave_raiding"]="Slave Raiding",["mk_noma_military_subject_armies"]="Subject Armies",["mk_noma_military_timurid_military_structure"]="Timurid Military Structure",["mk_orth_civil_advanced_medical_codices"]="Advanced Medical Codices",["mk_orth_civil_bureaucratic_education"]="Bureaucratic Education",["mk_orth_civil_codified_constitutional_reform"]="Codified Constitutional Reform",["mk_orth_civil_craftsmen_guilds"]="Craftsmen Guilds",["mk_orth_civil_foreign_minister_and_embassies"]="Foreign Minister & Embassies",["mk_orth_civil_hesychastic_practices"]="Hesychastic Practices",["mk_orth_civil_literary_revival"]="Literary Revival",["mk_orth_civil_mechanical_bellows"]="Mechanical Bellows",["mk_orth_civil_municipal_officials"]="Municipal Officials",["mk_orth_civil_regional_church_designs"]="Regional Church Designs",["mk_orth_civil_renewed_glass_industry"]="Renewed Glass Mozaic Industry",["mk_orth_civil_saxon_mining_regulations"]="Saxon Mining Regulations",["mk_orth_civil_trade_right_grants"]="Trade Right Grants",["mk_orth_civil_treadmill_cranes"]="Treadmill-Powered Cranes",["mk_orth_civil_windmill"]="Windmill",["mk_orth_military_case_hardened_plates"]="Case-Hardened Plates",["mk_orth_military_dry_compass"]="Dry Compass",["mk_orth_military_imperial_traditions"]="Imperial Traditions",["mk_orth_military_imported_arms"]="Imported Arms & Armour",["mk_orth_military_militarized_gunpowder"]="Militarized Gunpowder",["mk_orth_military_military_aristocracy"]="Military Aristocracy",["mk_orth_military_modular_shipbuilding"]="Modular Shipbuilding Assembly Line",["mk_orth_military_provincial_military_administration"]="Provincial Military Administration",["mk_west_civil_banking_houses"]="Banking Houses",["mk_west_civil_blast_furnace"]="Blast Furnace",["mk_west_civil_city_charters"]="City Charters",["mk_west_civil_commercial_plantations"]="Commercial Plantations",["mk_west_civil_craftsmen_guilds"]="Craftsmen Guilds",["mk_west_civil_legal_profession"]="Legal Profession",["mk_west_civil_marine_insurance"]="Marine Insurance",["mk_west_civil_mechanical_bellows"]="Mechanical Bellows",["mk_west_civil_mendicant_orders"]="Mendicant Orders",["mk_west_civil_revived_roman_law"]="Revived Roman Legal Traditions",["mk_west_civil_scholasticism"]="Scholasticism",["mk_west_civil_treadmill_cranes"]="Treadmill-Powered Cranes",["mk_west_civil_urban_planning"]="Urban Planning",["mk_west_civil_wheelbarrow"]="Wheelbarrow",["mk_west_civil_windmill"]="Windmill",["mk_west_military_case_hardened_plates"]="Case-Hardened Plates",["mk_west_military_composite_laths"]="Composite Laths",["mk_west_military_dry_compass"]="Dry Compass",["mk_west_military_lance_units"]="Lance Units",["mk_west_military_militarized_gunpowder"]="Militarized Gunpowder",["mk_west_military_modular_shipbuilding"]="Modular Shipbuilding Assembly Line",["mk_west_military_plate_armour"]="Plate Armour",["mk_west_military_professional_armies"]="Professional Armies",["mk_west_military_stone_castles"]="Stone Castles"}
++SOTR_EST_TREE = {["grain:1"]={"grain","cattle","sheep","pigs","horses"},["grain:2"]={"grain","flax","hemp","cotton","rice","dates"}}
 +
 +SOTR_PRICE = SOTR_PRICE or {}
 +SOTR_GOODS_SCALE = SOTR_GOODS_SCALE or {}   -- good -> basket scale (saved); unused while calibration is off
@@ -8858,6 +8859,7 @@
 +
 +function SotR_Goods_Turn(faction)
 +  pcall(SotR_Trace, "goods turn: " .. tostring(faction:name()))
++  if type(SotR_Estates_Round) == "function" then pcall(SotR_Estates_Round) end
 +  local okr, round = pcall(function() return cm:model():turn_number() end)
 +  if okr and round ~= SOTR_GOODS_ROUND then
 +    SOTR_GOODS_ROUND = round
@@ -10538,13 +10540,80 @@
 +  if not ok then return false end
 +  SOTR_EST[region_name] = SOTR_EST[region_name] or {}
 +  local s = SOTR_EST[region_name][idx]
-+  if not s or s.c ~= key then
++  if not s then
 +    s = {c = key, t = 0}
 +    SOTR_EST[region_name][idx] = s
++  elseif s.c ~= key then
++    -- 0.8.10: a branch (a Farm becoming Cattle Pasture II): the Farm stands
++    -- and works until the branch is finished
++    if (s.t or 0) > 0 then s.nc = key else s.c = key end
 +  end
 +  s.b, s.n = tier, c.turns[tier] or 1
 +  s.p, s.f = cost, faction_name
++  local okr, round = pcall(function() return cm:model():turn_number() end)
++  s.r = okr and round or 0
 +  return true
++end
++
++-- 0.8.10: the choices for the next tier of a built estate: its own next tier,
++-- or, where the chain branches (a Farm, Wheat Fields), each branch's.
++function sotr_est_next(key, tier)
++  local branches = SOTR_EST_TREE and SOTR_EST_TREE[key .. ":" .. tier]
++  if branches then return branches end
++  return {key}
++end
++
++-- 0.8.10: the settlement panel's construction and demolition sounds are the
++-- engine's own and their names are not in the mod's files; once known they go
++-- here (cm:play_sound plays a sound by name, as MK1212's cutscenes do).
++SOTR_EST_SOUNDS = {}   -- build = "<sound name>", demolish = "<sound name>"
++function sotr_est_sound(kind)
++  local name = SOTR_EST_SOUNDS[kind]
++  if name then pcall(function() cm:play_sound(name) end) end
++end
++
++-- The estate's name at a tier (a Farm is "Farm" until it branches).
++function sotr_est_cname(c, tier, short)
++  local stage = c and c.sname and c.sname[tier]
++  if stage and stage ~= "" then return stage end
++  return short and (c.short or c.name) or c.name
++end
++
++-- 0.8.10: building moves on once a round, at its start, for every realm, so a
++-- finished estate's goods and effects count from the turn it is finished
++-- (0.8.0 to 0.8.9 finished it at its owner's turn, after the round's goods
++-- had been worked out, so its goods came a turn late). An order counts from
++-- the round after it is placed.
++SOTR_EST_ROUND_DONE = SOTR_EST_ROUND_DONE or -1
++SOTR_EST_DONE = {}   -- faction -> estates finished this round (for the log)
++
++function SotR_Estates_Round()
++  local okr, round = pcall(function() return cm:model():turn_number() end)
++  if not okr or round == SOTR_EST_ROUND_DONE then return end
++  SOTR_EST_ROUND_DONE = round
++  SOTR_EST_DONE = {}
++  local rm = cm:model():world():region_manager()
++  for rname, slots in pairs(SOTR_EST) do
++    local changed = false
++    for idx, s in pairs(slots) do
++      if (s.b or 0) > 0 and (s.r or -1) < round then
++        s.n = (s.n or 1) - 1
++        if s.n <= 0 then
++          if s.nc then s.c, s.nc = s.nc, nil end
++          s.t, s.b, s.n, s.p = s.b, 0, 0, 0
++          changed = true
++          local c = SOTR_EST_CHAINS[s.c]
++          pcall(function()
++            local owner = rm:region_by_key(rname):owning_faction():name()
++            SOTR_EST_DONE[owner] = SOTR_EST_DONE[owner] or {}
++            table.insert(SOTR_EST_DONE[owner], sotr_est_cname(c, s.t) .. " " .. SOTR_EST_ROMAN[s.t] .. " (" .. (c.tiers[s.t] or "") .. ") in " .. sotr_region_title(rname))
++          end)
++        end
++      end
++    end
++    if changed then pcall(sotr_est_apply, rname) end
++  end
++  pcall(SotR_Trace, "estates: building moved on for round " .. tostring(round))
 +end
 +
 +function sotr_est_repair(region_name, idx, faction_name)
@@ -10562,7 +10631,7 @@
 +  local s = (SOTR_EST[region_name] or {})[idx]
 +  if not s or (s.b or 0) == 0 then return end
 +  if (s.p or 0) > 0 then sotr_treasury_add(faction_name, s.p) end
-+  s.b, s.n, s.p = 0, 0, 0
++  s.b, s.n, s.p, s.nc = 0, 0, 0, nil
 +  if (s.t or 0) == 0 then SOTR_EST[region_name][idx] = nil end
 +end
 +
@@ -10578,7 +10647,8 @@
 +function sotr_est_options(region_name, faction, slot_type)
 +  local out = {}
 +  for _, key in ipairs(SOTR_EST_ORDER) do
-+    if sotr_est_allowed(key, region_name, faction, slot_type) then table.insert(out, key) end
++    -- 0.8.10: a branch (Cattle Pasture, Flax Fields...) grows out of a Farm; it is not built from nothing
++    if not SOTR_EST_CHAINS[key].bo and sotr_est_allowed(key, region_name, faction, slot_type) then table.insert(out, key) end
 +  end
 +  return out
 +end
@@ -10621,9 +10691,14 @@
 +  end
 +  local best = nil
 +  for idx, s in pairs(slots) do
-+    if (s.b or 0) == 0 and (s.t or 0) > 0 and s.t < SOTR_EST_TIERS
-+       and sotr_est_allowed(s.c, region_name, faction, layout[idx]) and sotr_est_tech_ok(faction, s.c, s.t + 1) then
-+      if not best or s.t < best.tier - 1 then best = {idx = idx, key = s.c, tier = s.t + 1} end
++    if (s.b or 0) == 0 and (s.t or 0) > 0 and s.t < SOTR_EST_TIERS then
++      local choices = {}
++      for _, k in ipairs(sotr_est_next(s.c, s.t)) do
++        if sotr_est_allowed(k, region_name, faction, layout[idx]) and sotr_est_tech_ok(faction, k, s.t + 1) then table.insert(choices, k) end
++      end
++      if #choices > 0 and (not best or s.t < best.tier - 1) then
++        best = {idx = idx, key = choices[sotr_est_random(#choices)], tier = s.t + 1}
++      end
 +    end
 +  end
 +  return best
@@ -10660,6 +10735,8 @@
 +function SotR_Estates_Turn(faction)
 +  local fname = faction:name()
 +  pcall(SotR_Trace, "estates turn: " .. fname)
++  local okround, round_err = pcall(SotR_Estates_Round)
++  if not okround then sotr_est_log("building could not move on: " .. tostring(round_err)) end
 +  if fname == "rebels" then return end
 +  local okh, human = pcall(function() return faction:is_human() end)
 +  human = okh and human
@@ -10667,7 +10744,7 @@
 +  local okscan, scan_err = pcall(sotr_est_scan_raids)
 +  if not okscan then sotr_est_log("raid check failed: " .. tostring(scan_err)) end
 +  local regions = faction:region_list()
-+  local wealth, done, damaged, raided = 0, {}, {}, {}
++  local wealth, done, damaged, raided = 0, SOTR_EST_DONE[fname] or {}, {}, {}
 +  for i = 0, regions:num_items() - 1 do
 +    local rname = regions:item_at(i):name()
 +    if SOTR_EST_RAIDED[rname] then
@@ -10686,14 +10763,6 @@
 +    end
 +    local factor = SOTR_EST_RAIDED[rname] and SOTR_EST_RAID_OUTPUT or 1
 +    for idx, s in pairs(SOTR_EST[rname] or {}) do
-+      if (s.b or 0) > 0 then
-+        s.n = (s.n or 1) - 1
-+        if s.n <= 0 then
-+          s.t, s.b, s.n, s.p = s.b, 0, 0, 0
-+          local c = SOTR_EST_CHAINS[s.c]
-+          if c then table.insert(done, c.name .. " " .. (c.tiers[s.t] or "") .. " in " .. sotr_region_title(rname)) end
-+        end
-+      end
 +      local c = SOTR_EST_CHAINS[s.c]
 +      if c and (s.t or 0) > 0 and (s.x or 0) == 0 then wealth = wealth + math.floor((c.wealth[s.t] or 0) * factor) end
 +    end
@@ -10977,14 +11046,15 @@
 +    for r, slots in pairs(SOTR_EST) do
 +      local parts = {}
 +      for i, s in pairs(slots) do
-+        if s.c then table.insert(parts, string.format("%d:%s:%d:%d:%d:%d:%d:%s:%d", i, s.c, s.t or 0, s.b or 0, s.n or 0, s.p or 0,
-+          s.d or 0, s.f or "-", s.x or 0)) end
++        if s.c then table.insert(parts, string.format("%d:%s:%d:%d:%d:%d:%d:%s:%d:%d:%s", i, s.c, s.t or 0, s.b or 0, s.n or 0, s.p or 0,
++          s.d or 0, s.f or "-", s.x or 0, s.r or 0, s.nc or "-")) end
 +      end
 +      if #parts > 0 then out[r] = table.concat(parts, ",") end
 +    end
 +    cm:save_value("SOTR_ESTATES", sotr_gw_pack(out), context)
 +    cm:save_value("SOTR_ESTATES_ON", sotr_gw_pack(SOTR_EST_ON), context)
 +    cm:save_value("SOTR_ESTATES_CONVERTED", SOTR_EST_CONVERTED and 1 or 0, context)
++    cm:save_value("SOTR_ESTATES_ROUND", SOTR_EST_ROUND_DONE or -1, context)
 +  end
 +)
 +
@@ -11001,13 +11071,15 @@
 +          -- saves before 0.8.4 never really paid for their orders: nothing to refund
 +          slots[tonumber(f[1])] = {c = f[2], t = tonumber(f[3]), b = tonumber(f[4]), n = tonumber(f[5]), p = f[8] and tonumber(f[6]) or 0,
 +                                   d = tonumber(f[7] or 0) or 0, f = (f[8] and f[8] ~= "-") and f[8] or nil,
-+                                   x = tonumber(f[9] or 0) or 0}
++                                   x = tonumber(f[9] or 0) or 0, r = tonumber(f[10] or 0) or 0,
++                                   nc = (f[11] and f[11] ~= "-" and SOTR_EST_CHAINS[f[11]]) and f[11] or nil}
 +        end
 +      end
 +      SOTR_EST[r] = slots
 +    end
 +    sotr_gw_unpack(cm:load_value("SOTR_ESTATES_ON", "", context), SOTR_EST_ON, false)
 +    if tonumber(cm:load_value("SOTR_ESTATES_CONVERTED", 0, context)) == 1 then SOTR_EST_CONVERTED = 1 end
++    SOTR_EST_ROUND_DONE = tonumber(cm:load_value("SOTR_ESTATES_ROUND", -1, context)) or -1
 +  end
 +)
 +
@@ -11259,12 +11331,13 @@
 +    local c = s and SOTR_EST_CHAINS[s.c]
 +    local tier = s and (s.t or 0) or 0
 +    local name, tip
++    local bc = s and SOTR_EST_CHAINS[s.nc or s.c]
 +    if c and tier > 0 then
-+      name = (c.short or c.name) .. " " .. SOTR_EST_ROMAN[tier]
-+      tip = c.name .. " " .. SOTR_EST_ROMAN[tier] .. ": " .. c.tiers[tier] .. "||" .. sotr_est_tier_text(c, tier)
++      name = sotr_est_cname(c, tier, true) .. " " .. SOTR_EST_ROMAN[tier]
++      tip = sotr_est_cname(c, tier) .. " " .. SOTR_EST_ROMAN[tier] .. ": " .. c.tiers[tier] .. "||" .. sotr_est_tier_text(c, tier)
 +    elseif c then
-+      name = c.short or c.name
-+      tip = c.name .. " " .. SOTR_EST_ROMAN[s.b] .. ": " .. c.tiers[s.b] .. "||Being built."
++      name = sotr_est_cname(c, s.b, true)
++      tip = sotr_est_cname(c, s.b) .. " " .. SOTR_EST_ROMAN[s.b] .. ": " .. c.tiers[s.b] .. "||Being built."
 +    else
 +      name = "Empty"
 +      tip = SOTR_EST_SLOT_NAMES[kind] .. "||An empty slot. Click to see what can be built here."
@@ -11282,7 +11355,11 @@
 +      sotr_est_art(side, sotr_est_id("SotR_Est_Z" .. idx), "sotr_est_plus", x + 50, y + 28)
 +    end
 +    sotr_est_label(side, sotr_est_id("SotR_Est_S" .. idx), name, x - 2, y + SOTR_EST_MID_H + 4, pitch_x - 10)
-+    sotr_est_label(side, sotr_est_id("SotR_Est_T" .. idx), sotr_est_status(s), x - 2, y + SOTR_EST_MID_H + 20, pitch_x - 10)
++    local status = sotr_est_status(s)
++    if s and s.nc and (s.b or 0) > 0 and bc then
++      status = string.format("> %s %s, %d turn%s", sotr_est_cname(bc, s.b, true), SOTR_EST_ROMAN[s.b], s.n or 1, (s.n or 1) == 1 and "" or "s")
++    end
++    sotr_est_label(side, sotr_est_id("SotR_Est_T" .. idx), status, x - 2, y + SOTR_EST_MID_H + 20, pitch_x - 10)
 +  end
 +  -- what can be built in the selected slot, as pictures
 +  local oy = gy + 2 * pitch_y + 12
@@ -11305,10 +11382,20 @@
 +        local icon = icons[1]
 +        if icon and (shared[icon] or 0) > 1 and icons[2] then icon = icons[2] end
 +        local locked = not sotr_est_tech_ok(owner, key, 1)
-+        table.insert(options, {id = "SotR_Est_O_" .. key, icon = icon, name = o.short or o.name, locked = locked,
++        local later = ""
++        local branches = SOTR_EST_TREE and SOTR_EST_TREE[key .. ":1"]
++        if branches then
++          local names = {}
++          for _, b in ipairs(branches) do
++            if sotr_est_allowed(b, rname, owner, kind) then table.insert(names, sotr_est_cname(SOTR_EST_CHAINS[b], 2)) end
++          end
++          later = "\n\nAt tier II it becomes one of: " .. table.concat(names, ", ") .. "."
++        else
++          later = "\n\nAt tier IV (" .. o.tiers[4] .. "):\n" .. sotr_est_tier_text(o, 4)
++        end
++        table.insert(options, {id = "SotR_Est_O_" .. key, icon = icon, name = sotr_est_cname(o, 1, true), locked = locked,
 +          cost = o.cost[1], turns = o.turns[1],
-+          tip = o.name .. " I: " .. o.tiers[1] .. "||" .. o.text .. "\n" .. sotr_est_tier_text(o, 1)
-+                .. "\n\nAt tier IV (" .. o.tiers[4] .. "):\n" .. sotr_est_tier_text(o, 4)})
++          tip = sotr_est_cname(o, 1) .. " I: " .. o.tiers[1] .. "||" .. o.text .. "\n" .. sotr_est_tier_text(o, 1) .. later})
 +      end
 +      sotr_est_label(side, sotr_est_id("SotR_Est_opts"), "Build in this " .. string.lower(SOTR_EST_SLOT_NAMES[kind]) .. " slot:", x0, oy, 600)
 +    elseif (sel_slot.x or 0) > 0 then
@@ -11316,13 +11403,24 @@
 +      table.insert(options, {id = "SotR_Est_R", icon = (SOTR_EST_ICONS[sel_slot.c] or {})[sel_slot.t], name = "Repair",
 +        cost = cost, turns = 0, tip = "Repair||Raiders damaged this estate; it makes and gives nothing until it is repaired."})
 +      sotr_est_label(side, sotr_est_id("SotR_Est_opts"), "Repair:", x0, oy, 600)
-+    elseif (sel_slot.b or 0) == 0 and (sel_slot.t or 0) < SOTR_EST_TIERS and sotr_est_allowed(sel_slot.c, rname, owner, kind) then
++    elseif (sel_slot.b or 0) == 0 and (sel_slot.t or 0) < SOTR_EST_TIERS then
++      -- 0.8.10: the next tier, or each branch the estate can grow into
 +      local t = sel_slot.t + 1
-+      table.insert(options, {id = "SotR_Est_U", icon = (SOTR_EST_ICONS[sel_slot.c] or {})[t],
-+        locked = not sotr_est_tech_ok(owner, sel_slot.c, t), key = sel_slot.c, tier = t,
-+        name = "Upgrade to " .. SOTR_EST_ROMAN[t], cost = sel_chain.cost[t], turns = sel_chain.turns[t],
-+        tip = sel_chain.name .. " " .. SOTR_EST_ROMAN[t] .. ": " .. sel_chain.tiers[t] .. "||" .. sotr_est_tier_text(sel_chain, t)})
-+      sotr_est_label(side, sotr_est_id("SotR_Est_opts"), "Upgrade:", x0, oy, 600)
++      local nexts = sotr_est_next(sel_slot.c, sel_slot.t)
++      for _, key in ipairs(nexts) do
++        local nc = SOTR_EST_CHAINS[key]
++        if nc and sotr_est_allowed(key, rname, owner, kind) then
++          local same = key == sel_slot.c and #nexts == 1
++          table.insert(options, {id = same and "SotR_Est_U" or ("SotR_Est_B_" .. key), icon = (SOTR_EST_ICONS[key] or {})[t],
++            locked = not sotr_est_tech_ok(owner, key, t), key = key, tier = t,
++            name = same and ("Upgrade to " .. SOTR_EST_ROMAN[t]) or (sotr_est_cname(nc, t, true) .. " " .. SOTR_EST_ROMAN[t]),
++            cost = nc.cost[t], turns = nc.turns[t],
++            tip = sotr_est_cname(nc, t) .. " " .. SOTR_EST_ROMAN[t] .. ": " .. nc.tiers[t] .. "||" .. nc.text .. "\n" .. sotr_est_tier_text(nc, t)})
++        end
++      end
++      if #options > 0 then
++        sotr_est_label(side, sotr_est_id("SotR_Est_opts"), #nexts > 1 and "Grow into:" or "Upgrade:", x0, oy, 600)
++      end
 +    end
 +  elseif not sel then
 +    sotr_est_label(side, sotr_est_id("SotR_Est_opts"), "Pick an estate above to build, upgrade or repair it.", x0, oy, 600)
@@ -11366,7 +11464,7 @@
 +  local kind = layout[sel]
 +  local s, c = sel_slot, sel_chain
 +  local tier = s and (s.t or 0) or 0
-+  line("SotR_Est_dt", c and (c.name .. (tier > 0 and (" " .. SOTR_EST_ROMAN[tier]) or "")) or (SOTR_EST_SLOT_NAMES[kind] .. " slot"))
++  line("SotR_Est_dt", c and (sotr_est_cname(c, tier > 0 and tier or s.b) .. (tier > 0 and (" " .. SOTR_EST_ROMAN[tier]) or "")) or (SOTR_EST_SLOT_NAMES[kind] .. " slot"))
 +  dy = dy + 4
 +  sotr_est_art(view, sotr_est_id("SotR_Est_bigf"), "sotr_est_bigframe", dx - 3, dy - 3)
 +  if c then
@@ -11382,7 +11480,11 @@
 +  end
 +  if tier > 0 then line("SotR_Est_tn", c.tiers[tier] .. " (" .. SOTR_EST_SLOT_NAMES[kind] .. ")", c.text) end
 +  if (s.x or 0) > 0 then line("SotR_Est_dmg", "Damaged by raiders: makes nothing until repaired.") end
-+  if (s.b or 0) > 0 then line("SotR_Est_bld", string.format("Building %s: %d turn%s left", c.tiers[s.b], s.n or 1, (s.n or 1) == 1 and "" or "s")) end
++  if (s.b or 0) > 0 then
++    local bc = SOTR_EST_CHAINS[s.nc or s.c] or c
++    line("SotR_Est_bld", string.format("Building %s %s (%s): %d turn%s left", sotr_est_cname(bc, s.b), SOTR_EST_ROMAN[s.b], bc.tiers[s.b],
++      s.n or 1, (s.n or 1) == 1 and "" or "s"))
++  end
 +  if tier > 0 then
 +    local k = 0
 +    for part in string.gmatch(c.fx[tier] or "", "[^;]+") do
@@ -11523,6 +11625,21 @@
 +        end
 +      end
 +      acted = true
++    elseif mine and sel and string.sub(s, 1, 11) == "SotR_Est_B_" then
++      -- 0.8.10: grow a built estate into one of its branches
++      local key = string.sub(s, 12)
++      local slot = (SOTR_EST[rname] or {})[sel]
++      local ok_branch = false
++      if slot and (slot.b or 0) == 0 and (slot.t or 0) > 0 and slot.t < SOTR_EST_TIERS then
++        for _, k in ipairs(sotr_est_next(slot.c, slot.t)) do if k == key then ok_branch = true end end
++      end
++      if ok_branch and sotr_est_allowed(key, rname, owner, sotr_est_layout(rname)[sel]) and sotr_est_tech_ok(owner, key, slot.t + 1) then
++        if sotr_est_start(rname, sel, key, slot.t + 1, me) then
++          sotr_est_log(string.format("growing %s into %s in %s; treasury now %d", slot.c, key, rname, sotr_est_treasury(me)))
++          pcall(sotr_est_sound, "build")
++        end
++      end
++      acted = true
 +    elseif mine and sel and s == "SotR_Est_R" then
 +      if sotr_est_repair(rname, sel, me) then sotr_est_log(string.format("repaired an estate in %s; treasury now %d", rname, sotr_est_treasury(me))) end
 +      acted = true
@@ -11626,7 +11743,7 @@
  	cm:add_listener(
  		"FactionTurnStart_Global",
  		"FactionTurnStart",
-@@ -142,7 +11759,7 @@
+@@ -142,7 +11876,7 @@
  end
  
  function FactionTurnStart_Global(context)

@@ -17,7 +17,7 @@ import struct
 from dataclasses import dataclass
 
 SOTR_NAME = "State of the Realm"
-SOTR_VERSION = "0.8.9"
+SOTR_VERSION = "0.8.10"
 
 
 class PatchError(RuntimeError):
@@ -3093,13 +3093,80 @@ function sotr_est_start(region_name, idx, key, tier, faction_name)
   if not ok then return false end
   SOTR_EST[region_name] = SOTR_EST[region_name] or {}
   local s = SOTR_EST[region_name][idx]
-  if not s or s.c ~= key then
+  if not s then
     s = {c = key, t = 0}
     SOTR_EST[region_name][idx] = s
+  elseif s.c ~= key then
+    -- 0.8.10: a branch (a Farm becoming Cattle Pasture II): the Farm stands
+    -- and works until the branch is finished
+    if (s.t or 0) > 0 then s.nc = key else s.c = key end
   end
   s.b, s.n = tier, c.turns[tier] or 1
   s.p, s.f = cost, faction_name
+  local okr, round = pcall(function() return cm:model():turn_number() end)
+  s.r = okr and round or 0
   return true
+end
+
+-- 0.8.10: the choices for the next tier of a built estate: its own next tier,
+-- or, where the chain branches (a Farm, Wheat Fields), each branch's.
+function sotr_est_next(key, tier)
+  local branches = SOTR_EST_TREE and SOTR_EST_TREE[key .. ":" .. tier]
+  if branches then return branches end
+  return {key}
+end
+
+-- 0.8.10: the settlement panel's construction and demolition sounds are the
+-- engine's own and their names are not in the mod's files; once known they go
+-- here (cm:play_sound plays a sound by name, as MK1212's cutscenes do).
+SOTR_EST_SOUNDS = {}   -- build = "<sound name>", demolish = "<sound name>"
+function sotr_est_sound(kind)
+  local name = SOTR_EST_SOUNDS[kind]
+  if name then pcall(function() cm:play_sound(name) end) end
+end
+
+-- The estate's name at a tier (a Farm is "Farm" until it branches).
+function sotr_est_cname(c, tier, short)
+  local stage = c and c.sname and c.sname[tier]
+  if stage and stage ~= "" then return stage end
+  return short and (c.short or c.name) or c.name
+end
+
+-- 0.8.10: building moves on once a round, at its start, for every realm, so a
+-- finished estate's goods and effects count from the turn it is finished
+-- (0.8.0 to 0.8.9 finished it at its owner's turn, after the round's goods
+-- had been worked out, so its goods came a turn late). An order counts from
+-- the round after it is placed.
+SOTR_EST_ROUND_DONE = SOTR_EST_ROUND_DONE or -1
+SOTR_EST_DONE = {}   -- faction -> estates finished this round (for the log)
+
+function SotR_Estates_Round()
+  local okr, round = pcall(function() return cm:model():turn_number() end)
+  if not okr or round == SOTR_EST_ROUND_DONE then return end
+  SOTR_EST_ROUND_DONE = round
+  SOTR_EST_DONE = {}
+  local rm = cm:model():world():region_manager()
+  for rname, slots in pairs(SOTR_EST) do
+    local changed = false
+    for idx, s in pairs(slots) do
+      if (s.b or 0) > 0 and (s.r or -1) < round then
+        s.n = (s.n or 1) - 1
+        if s.n <= 0 then
+          if s.nc then s.c, s.nc = s.nc, nil end
+          s.t, s.b, s.n, s.p = s.b, 0, 0, 0
+          changed = true
+          local c = SOTR_EST_CHAINS[s.c]
+          pcall(function()
+            local owner = rm:region_by_key(rname):owning_faction():name()
+            SOTR_EST_DONE[owner] = SOTR_EST_DONE[owner] or {}
+            table.insert(SOTR_EST_DONE[owner], sotr_est_cname(c, s.t) .. " " .. SOTR_EST_ROMAN[s.t] .. " (" .. (c.tiers[s.t] or "") .. ") in " .. sotr_region_title(rname))
+          end)
+        end
+      end
+    end
+    if changed then pcall(sotr_est_apply, rname) end
+  end
+  pcall(SotR_Trace, "estates: building moved on for round " .. tostring(round))
 end
 
 function sotr_est_repair(region_name, idx, faction_name)
@@ -3117,7 +3184,7 @@ function sotr_est_cancel(region_name, idx, faction_name)
   local s = (SOTR_EST[region_name] or {})[idx]
   if not s or (s.b or 0) == 0 then return end
   if (s.p or 0) > 0 then sotr_treasury_add(faction_name, s.p) end
-  s.b, s.n, s.p = 0, 0, 0
+  s.b, s.n, s.p, s.nc = 0, 0, 0, nil
   if (s.t or 0) == 0 then SOTR_EST[region_name][idx] = nil end
 end
 
@@ -3133,7 +3200,8 @@ SOTR_EST_AI_ORDER = {"farm", "religious", "infra", "special", "coastal", "guild"
 function sotr_est_options(region_name, faction, slot_type)
   local out = {}
   for _, key in ipairs(SOTR_EST_ORDER) do
-    if sotr_est_allowed(key, region_name, faction, slot_type) then table.insert(out, key) end
+    -- 0.8.10: a branch (Cattle Pasture, Flax Fields...) grows out of a Farm; it is not built from nothing
+    if not SOTR_EST_CHAINS[key].bo and sotr_est_allowed(key, region_name, faction, slot_type) then table.insert(out, key) end
   end
   return out
 end
@@ -3176,9 +3244,14 @@ function sotr_est_ai_plan(region_name, faction)
   end
   local best = nil
   for idx, s in pairs(slots) do
-    if (s.b or 0) == 0 and (s.t or 0) > 0 and s.t < SOTR_EST_TIERS
-       and sotr_est_allowed(s.c, region_name, faction, layout[idx]) and sotr_est_tech_ok(faction, s.c, s.t + 1) then
-      if not best or s.t < best.tier - 1 then best = {idx = idx, key = s.c, tier = s.t + 1} end
+    if (s.b or 0) == 0 and (s.t or 0) > 0 and s.t < SOTR_EST_TIERS then
+      local choices = {}
+      for _, k in ipairs(sotr_est_next(s.c, s.t)) do
+        if sotr_est_allowed(k, region_name, faction, layout[idx]) and sotr_est_tech_ok(faction, k, s.t + 1) then table.insert(choices, k) end
+      end
+      if #choices > 0 and (not best or s.t < best.tier - 1) then
+        best = {idx = idx, key = choices[sotr_est_random(#choices)], tier = s.t + 1}
+      end
     end
   end
   return best
@@ -3215,6 +3288,8 @@ end
 function SotR_Estates_Turn(faction)
   local fname = faction:name()
   pcall(SotR_Trace, "estates turn: " .. fname)
+  local okround, round_err = pcall(SotR_Estates_Round)
+  if not okround then sotr_est_log("building could not move on: " .. tostring(round_err)) end
   if fname == "rebels" then return end
   local okh, human = pcall(function() return faction:is_human() end)
   human = okh and human
@@ -3222,7 +3297,7 @@ function SotR_Estates_Turn(faction)
   local okscan, scan_err = pcall(sotr_est_scan_raids)
   if not okscan then sotr_est_log("raid check failed: " .. tostring(scan_err)) end
   local regions = faction:region_list()
-  local wealth, done, damaged, raided = 0, {}, {}, {}
+  local wealth, done, damaged, raided = 0, SOTR_EST_DONE[fname] or {}, {}, {}
   for i = 0, regions:num_items() - 1 do
     local rname = regions:item_at(i):name()
     if SOTR_EST_RAIDED[rname] then
@@ -3241,14 +3316,6 @@ function SotR_Estates_Turn(faction)
     end
     local factor = SOTR_EST_RAIDED[rname] and SOTR_EST_RAID_OUTPUT or 1
     for idx, s in pairs(SOTR_EST[rname] or {}) do
-      if (s.b or 0) > 0 then
-        s.n = (s.n or 1) - 1
-        if s.n <= 0 then
-          s.t, s.b, s.n, s.p = s.b, 0, 0, 0
-          local c = SOTR_EST_CHAINS[s.c]
-          if c then table.insert(done, c.name .. " " .. (c.tiers[s.t] or "") .. " in " .. sotr_region_title(rname)) end
-        end
-      end
       local c = SOTR_EST_CHAINS[s.c]
       if c and (s.t or 0) > 0 and (s.x or 0) == 0 then wealth = wealth + math.floor((c.wealth[s.t] or 0) * factor) end
     end
@@ -3532,14 +3599,15 @@ cm:register_saving_game_callback(
     for r, slots in pairs(SOTR_EST) do
       local parts = {}
       for i, s in pairs(slots) do
-        if s.c then table.insert(parts, string.format("%d:%s:%d:%d:%d:%d:%d:%s:%d", i, s.c, s.t or 0, s.b or 0, s.n or 0, s.p or 0,
-          s.d or 0, s.f or "-", s.x or 0)) end
+        if s.c then table.insert(parts, string.format("%d:%s:%d:%d:%d:%d:%d:%s:%d:%d:%s", i, s.c, s.t or 0, s.b or 0, s.n or 0, s.p or 0,
+          s.d or 0, s.f or "-", s.x or 0, s.r or 0, s.nc or "-")) end
       end
       if #parts > 0 then out[r] = table.concat(parts, ",") end
     end
     cm:save_value("SOTR_ESTATES", sotr_gw_pack(out), context)
     cm:save_value("SOTR_ESTATES_ON", sotr_gw_pack(SOTR_EST_ON), context)
     cm:save_value("SOTR_ESTATES_CONVERTED", SOTR_EST_CONVERTED and 1 or 0, context)
+    cm:save_value("SOTR_ESTATES_ROUND", SOTR_EST_ROUND_DONE or -1, context)
   end
 )
 
@@ -3556,13 +3624,15 @@ cm:register_loading_game_callback(
           -- saves before 0.8.4 never really paid for their orders: nothing to refund
           slots[tonumber(f[1])] = {c = f[2], t = tonumber(f[3]), b = tonumber(f[4]), n = tonumber(f[5]), p = f[8] and tonumber(f[6]) or 0,
                                    d = tonumber(f[7] or 0) or 0, f = (f[8] and f[8] ~= "-") and f[8] or nil,
-                                   x = tonumber(f[9] or 0) or 0}
+                                   x = tonumber(f[9] or 0) or 0, r = tonumber(f[10] or 0) or 0,
+                                   nc = (f[11] and f[11] ~= "-" and SOTR_EST_CHAINS[f[11]]) and f[11] or nil}
         end
       end
       SOTR_EST[r] = slots
     end
     sotr_gw_unpack(cm:load_value("SOTR_ESTATES_ON", "", context), SOTR_EST_ON, false)
     if tonumber(cm:load_value("SOTR_ESTATES_CONVERTED", 0, context)) == 1 then SOTR_EST_CONVERTED = 1 end
+    SOTR_EST_ROUND_DONE = tonumber(cm:load_value("SOTR_ESTATES_ROUND", -1, context)) or -1
   end
 )
 
@@ -3814,12 +3884,13 @@ function sotr_est_draw()
     local c = s and SOTR_EST_CHAINS[s.c]
     local tier = s and (s.t or 0) or 0
     local name, tip
+    local bc = s and SOTR_EST_CHAINS[s.nc or s.c]
     if c and tier > 0 then
-      name = (c.short or c.name) .. " " .. SOTR_EST_ROMAN[tier]
-      tip = c.name .. " " .. SOTR_EST_ROMAN[tier] .. ": " .. c.tiers[tier] .. "||" .. sotr_est_tier_text(c, tier)
+      name = sotr_est_cname(c, tier, true) .. " " .. SOTR_EST_ROMAN[tier]
+      tip = sotr_est_cname(c, tier) .. " " .. SOTR_EST_ROMAN[tier] .. ": " .. c.tiers[tier] .. "||" .. sotr_est_tier_text(c, tier)
     elseif c then
-      name = c.short or c.name
-      tip = c.name .. " " .. SOTR_EST_ROMAN[s.b] .. ": " .. c.tiers[s.b] .. "||Being built."
+      name = sotr_est_cname(c, s.b, true)
+      tip = sotr_est_cname(c, s.b) .. " " .. SOTR_EST_ROMAN[s.b] .. ": " .. c.tiers[s.b] .. "||Being built."
     else
       name = "Empty"
       tip = SOTR_EST_SLOT_NAMES[kind] .. "||An empty slot. Click to see what can be built here."
@@ -3837,7 +3908,11 @@ function sotr_est_draw()
       sotr_est_art(side, sotr_est_id("SotR_Est_Z" .. idx), "sotr_est_plus", x + 50, y + 28)
     end
     sotr_est_label(side, sotr_est_id("SotR_Est_S" .. idx), name, x - 2, y + SOTR_EST_MID_H + 4, pitch_x - 10)
-    sotr_est_label(side, sotr_est_id("SotR_Est_T" .. idx), sotr_est_status(s), x - 2, y + SOTR_EST_MID_H + 20, pitch_x - 10)
+    local status = sotr_est_status(s)
+    if s and s.nc and (s.b or 0) > 0 and bc then
+      status = string.format("> %s %s, %d turn%s", sotr_est_cname(bc, s.b, true), SOTR_EST_ROMAN[s.b], s.n or 1, (s.n or 1) == 1 and "" or "s")
+    end
+    sotr_est_label(side, sotr_est_id("SotR_Est_T" .. idx), status, x - 2, y + SOTR_EST_MID_H + 20, pitch_x - 10)
   end
   -- what can be built in the selected slot, as pictures
   local oy = gy + 2 * pitch_y + 12
@@ -3860,10 +3935,20 @@ function sotr_est_draw()
         local icon = icons[1]
         if icon and (shared[icon] or 0) > 1 and icons[2] then icon = icons[2] end
         local locked = not sotr_est_tech_ok(owner, key, 1)
-        table.insert(options, {id = "SotR_Est_O_" .. key, icon = icon, name = o.short or o.name, locked = locked,
+        local later = ""
+        local branches = SOTR_EST_TREE and SOTR_EST_TREE[key .. ":1"]
+        if branches then
+          local names = {}
+          for _, b in ipairs(branches) do
+            if sotr_est_allowed(b, rname, owner, kind) then table.insert(names, sotr_est_cname(SOTR_EST_CHAINS[b], 2)) end
+          end
+          later = "\n\nAt tier II it becomes one of: " .. table.concat(names, ", ") .. "."
+        else
+          later = "\n\nAt tier IV (" .. o.tiers[4] .. "):\n" .. sotr_est_tier_text(o, 4)
+        end
+        table.insert(options, {id = "SotR_Est_O_" .. key, icon = icon, name = sotr_est_cname(o, 1, true), locked = locked,
           cost = o.cost[1], turns = o.turns[1],
-          tip = o.name .. " I: " .. o.tiers[1] .. "||" .. o.text .. "\n" .. sotr_est_tier_text(o, 1)
-                .. "\n\nAt tier IV (" .. o.tiers[4] .. "):\n" .. sotr_est_tier_text(o, 4)})
+          tip = sotr_est_cname(o, 1) .. " I: " .. o.tiers[1] .. "||" .. o.text .. "\n" .. sotr_est_tier_text(o, 1) .. later})
       end
       sotr_est_label(side, sotr_est_id("SotR_Est_opts"), "Build in this " .. string.lower(SOTR_EST_SLOT_NAMES[kind]) .. " slot:", x0, oy, 600)
     elseif (sel_slot.x or 0) > 0 then
@@ -3871,13 +3956,24 @@ function sotr_est_draw()
       table.insert(options, {id = "SotR_Est_R", icon = (SOTR_EST_ICONS[sel_slot.c] or {})[sel_slot.t], name = "Repair",
         cost = cost, turns = 0, tip = "Repair||Raiders damaged this estate; it makes and gives nothing until it is repaired."})
       sotr_est_label(side, sotr_est_id("SotR_Est_opts"), "Repair:", x0, oy, 600)
-    elseif (sel_slot.b or 0) == 0 and (sel_slot.t or 0) < SOTR_EST_TIERS and sotr_est_allowed(sel_slot.c, rname, owner, kind) then
+    elseif (sel_slot.b or 0) == 0 and (sel_slot.t or 0) < SOTR_EST_TIERS then
+      -- 0.8.10: the next tier, or each branch the estate can grow into
       local t = sel_slot.t + 1
-      table.insert(options, {id = "SotR_Est_U", icon = (SOTR_EST_ICONS[sel_slot.c] or {})[t],
-        locked = not sotr_est_tech_ok(owner, sel_slot.c, t), key = sel_slot.c, tier = t,
-        name = "Upgrade to " .. SOTR_EST_ROMAN[t], cost = sel_chain.cost[t], turns = sel_chain.turns[t],
-        tip = sel_chain.name .. " " .. SOTR_EST_ROMAN[t] .. ": " .. sel_chain.tiers[t] .. "||" .. sotr_est_tier_text(sel_chain, t)})
-      sotr_est_label(side, sotr_est_id("SotR_Est_opts"), "Upgrade:", x0, oy, 600)
+      local nexts = sotr_est_next(sel_slot.c, sel_slot.t)
+      for _, key in ipairs(nexts) do
+        local nc = SOTR_EST_CHAINS[key]
+        if nc and sotr_est_allowed(key, rname, owner, kind) then
+          local same = key == sel_slot.c and #nexts == 1
+          table.insert(options, {id = same and "SotR_Est_U" or ("SotR_Est_B_" .. key), icon = (SOTR_EST_ICONS[key] or {})[t],
+            locked = not sotr_est_tech_ok(owner, key, t), key = key, tier = t,
+            name = same and ("Upgrade to " .. SOTR_EST_ROMAN[t]) or (sotr_est_cname(nc, t, true) .. " " .. SOTR_EST_ROMAN[t]),
+            cost = nc.cost[t], turns = nc.turns[t],
+            tip = sotr_est_cname(nc, t) .. " " .. SOTR_EST_ROMAN[t] .. ": " .. nc.tiers[t] .. "||" .. nc.text .. "\n" .. sotr_est_tier_text(nc, t)})
+        end
+      end
+      if #options > 0 then
+        sotr_est_label(side, sotr_est_id("SotR_Est_opts"), #nexts > 1 and "Grow into:" or "Upgrade:", x0, oy, 600)
+      end
     end
   elseif not sel then
     sotr_est_label(side, sotr_est_id("SotR_Est_opts"), "Pick an estate above to build, upgrade or repair it.", x0, oy, 600)
@@ -3921,7 +4017,7 @@ function sotr_est_draw()
   local kind = layout[sel]
   local s, c = sel_slot, sel_chain
   local tier = s and (s.t or 0) or 0
-  line("SotR_Est_dt", c and (c.name .. (tier > 0 and (" " .. SOTR_EST_ROMAN[tier]) or "")) or (SOTR_EST_SLOT_NAMES[kind] .. " slot"))
+  line("SotR_Est_dt", c and (sotr_est_cname(c, tier > 0 and tier or s.b) .. (tier > 0 and (" " .. SOTR_EST_ROMAN[tier]) or "")) or (SOTR_EST_SLOT_NAMES[kind] .. " slot"))
   dy = dy + 4
   sotr_est_art(view, sotr_est_id("SotR_Est_bigf"), "sotr_est_bigframe", dx - 3, dy - 3)
   if c then
@@ -3937,7 +4033,11 @@ function sotr_est_draw()
   end
   if tier > 0 then line("SotR_Est_tn", c.tiers[tier] .. " (" .. SOTR_EST_SLOT_NAMES[kind] .. ")", c.text) end
   if (s.x or 0) > 0 then line("SotR_Est_dmg", "Damaged by raiders: makes nothing until repaired.") end
-  if (s.b or 0) > 0 then line("SotR_Est_bld", string.format("Building %s: %d turn%s left", c.tiers[s.b], s.n or 1, (s.n or 1) == 1 and "" or "s")) end
+  if (s.b or 0) > 0 then
+    local bc = SOTR_EST_CHAINS[s.nc or s.c] or c
+    line("SotR_Est_bld", string.format("Building %s %s (%s): %d turn%s left", sotr_est_cname(bc, s.b), SOTR_EST_ROMAN[s.b], bc.tiers[s.b],
+      s.n or 1, (s.n or 1) == 1 and "" or "s"))
+  end
   if tier > 0 then
     local k = 0
     for part in string.gmatch(c.fx[tier] or "", "[^;]+") do
@@ -4075,6 +4175,21 @@ function SotR_Estates_Clicked(context)
          and sotr_est_allowed(slot.c, rname, owner, sotr_est_layout(rname)[sel]) and sotr_est_tech_ok(owner, slot.c, slot.t + 1) then
         if sotr_est_start(rname, sel, slot.c, slot.t + 1, me) then
           sotr_est_log(string.format("upgrading %s in %s; treasury now %d", slot.c, rname, sotr_est_treasury(me)))
+        end
+      end
+      acted = true
+    elseif mine and sel and string.sub(s, 1, 11) == "SotR_Est_B_" then
+      -- 0.8.10: grow a built estate into one of its branches
+      local key = string.sub(s, 12)
+      local slot = (SOTR_EST[rname] or {})[sel]
+      local ok_branch = false
+      if slot and (slot.b or 0) == 0 and (slot.t or 0) > 0 and slot.t < SOTR_EST_TIERS then
+        for _, k in ipairs(sotr_est_next(slot.c, slot.t)) do if k == key then ok_branch = true end end
+      end
+      if ok_branch and sotr_est_allowed(key, rname, owner, sotr_est_layout(rname)[sel]) and sotr_est_tech_ok(owner, key, slot.t + 1) then
+        if sotr_est_start(rname, sel, key, slot.t + 1, me) then
+          sotr_est_log(string.format("growing %s into %s in %s; treasury now %d", slot.c, key, rname, sotr_est_treasury(me)))
+          pcall(sotr_est_sound, "build")
         end
       end
       acted = true
@@ -6003,6 +6118,7 @@ end
 
 function SotR_Goods_Turn(faction)
   pcall(SotR_Trace, "goods turn: " .. tostring(faction:name()))
+  if type(SotR_Estates_Round) == "function" then pcall(SotR_Estates_Round) end
   local okr, round = pcall(function() return cm:model():turn_number() end)
   if okr and round ~= SOTR_GOODS_ROUND then
     SOTR_GOODS_ROUND = round
@@ -7520,7 +7636,7 @@ EST_REGIONS = {
     "khwarasan_abarshahr": ("P", 2), "khwarasan_harey": ("P", 0), "khwarasan_merv": ("P", 0),
     "libya_augila": ("D", 0), "libya_paraetonium": ("D", 2), "libya_ptolemais": ("I", 2),
     "liguria_genua": ("M", 2), "liguria_mediolanum": ("M", 0), "liguria_segusio": ("W", 0),
-    "lugdunensis_lugdunum": ("W", 0), "lugdunensis_rotomagus": ("W", 2), "lugdunensis_turonum": ("W", 0),
+    "lugdunensis_lugdunum": ("W", 0), "lugdunensis_rotomagus": ("W", 2), "lugdunensis_turonum": ("W", 2),
     "lusitania_emerita_augusta": ("I", 0), "lusitania_olisipo": ("I", 2), "lusitania_pax_augusta": ("I", 2),
     "macedonia_corinthus": ("M", 2), "macedonia_dyrrhachium": ("M", 2), "macedonia_thessalonica": ("M", 2),
     "magna_graecia_rhegium": ("M", 2), "magna_graecia_syracusae": ("M", 3), "magna_graecia_tarentum": ("M", 2),
@@ -7579,7 +7695,7 @@ EST_FARM1 = _est_wes("generic", 1)
 #   coastal    True: only coastal provinces
 EST_CHAINS = {
     # --- farmland -------------------------------------------------------------
-    "grain": dict(name="Grain Fields", slot="farm", tiers=("Strip Fields", "Wheat Fields", "Great Fields", "Granary Estate"),
+    "grain": dict(name="Grain Fields", slot="farm", tiers=("Farmstead", "Wheat Fields", "Great Fields", "Granary Estate"), stage=("Farm", "", "", ""),
                   src=(EST_FARM1, _est_wes("grain", 2), _est_wes("grain", 3), _est_wes("grain", 4)),
                   text="Wheat, barley and rye: the bread of the province."),
     "cattle": dict(name="Cattle Pasture", slot="farm", tiers=("Common Pasture", "Cattle Farm", "Cattle Ranch", "Great Herds"),
@@ -7851,6 +7967,15 @@ EST_TECH_REFS = {
     "guild_shipwrights": (None, r"_resources_port_military_2$", r"_resources_port_military_3$", r"_resources_port_military_4$"),
 }
 EST_TECH_TREES = ("mk_west_", "mk_east_", "mk_orth_", "mk_barb_", "mk_noma_")
+# 0.8.10: farmland grows as MK1212's agriculture chain does. A Farm (tier I)
+# branches at tier II into grain, cattle, sheep, pigs or horses, and the
+# Wheat Fields branch again at tier III into the cash crops. The branches are
+# not built from an empty slot.
+EST_TREE = {
+    ("grain", 1): ("grain", "cattle", "sheep", "pigs", "horses"),
+    ("grain", 2): ("grain", "flax", "hemp", "cotton", "rice", "dates"),
+}
+EST_BRANCH_ONLY = {"cattle", "sheep", "pigs", "horses", "flax", "hemp", "cotton", "rice", "dates"}
 EST_CONVERT_BRANCHES = {"generic": "grain", "goats": "sheep", "camels": "horses", "vegetables": "grain"}
 EST_CONVERT_CHAINS = {
     "att_bch_resources_dyes": "copper", "att_bch_resources_furs": "furs", "att_bch_resources_gems": "wax",
@@ -8054,6 +8179,10 @@ def _estates(t: _Tables):
             entry["muslim"] = spec["muslim"]
         if spec.get("coastal"):
             entry["coastal"] = True
+        if "stage" in spec:
+            entry["sname"] = list(spec["stage"])
+        if key in EST_BRANCH_ONLY:
+            entry["bo"] = True
         chains_lua[key] = entry
         order.append(key)
     t.append("effect_bundles", bundles, (0,), "province estates")
@@ -8153,7 +8282,8 @@ def _estates(t: _Tables):
            + "SOTR_EST_ICONS = {\n" + ",\n".join(f'  ["{k}"]={_est_lua(list(v))}' for k, v in sorted(EST_ICONS.items())) + "\n}\n"
            + "SOTR_EST_CONVERT = {\n" + ",\n".join(f'  ["{k}"]={_est_lua(v)}' for k, v in sorted(convert.items())) + "\n}\n"
            + "SOTR_EST_MOVED = {\n" + ",\n".join(f'  ["{k}"]=true' for k in moved) + "\n}\n"
-           + "SOTR_EST_TECH_NAMES = " + _est_lua(tech_names) + "\n")
+           + "SOTR_EST_TECH_NAMES = " + _est_lua(tech_names) + "\n"
+           + "SOTR_EST_TREE = " + _est_lua({f"{k}:{t}": list(v) for (k, t), v in EST_TREE.items()}) + "\n")
     GOODS_LUA_DATA = GOODS_LUA_DATA + lua.encode()
     EST_SUMMARY.update(converted=len(convert), chains=len(chains_lua), bundles=len(bundles), effects=len(rows), regions=len(regions),
                        resources=len(resources), moved=len(moved))
