@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.8.11 — 17 December 2026
+
+After the evening's feedback on the look of the province system (not yet tested in the game):
+
+- **The Province panel is now a strip above the settlement panel**, of the settlement panel's own size and skin: the game's stone bar and parchment, the province's name on a plate, and the ten estates as cards of the settlement's size in two rows of five, each with the tier numerals the settlement's cards carry. It opens with the settlement panel and follows the settlement selected; the Province button hides and shows it. Clicking a card opens the choices above it, as the settlement's build menu does: picture cards with the cost, the effects and any missing research in their tooltips; clicking a choice builds it. The left part shows the province (coastal or inland, what its estates pay, the town's wealth) and the chosen estate with its cancel and demolish actions. The strip is drawn under the settlement panel's own menus, so the settlement's build menu opens over it. The full-screen panel, its "Back to the settlement" link and its effect lists are gone; the effects are in the cards' tooltips, as the settlement's are.
+- **Town wealth on the settlement panel.** The town's wealth and its growth a turn are written on the settlement panel itself, under its building slots, with the breakdown (settlement buildings, estates, land tax) in the tooltip.
+- The pieces of the game's own skin (the bar, the parchment, the plate, the numerals) are used where the game keeps them, so a Byzantine or Islamic faction's skin applies to the strip as to the game's panels.
+- Sounds: the names of the game's construction sounds are in `event_data.dat` in the game's sound pack, not in the program; still to come.
+
 ## 0.8.10 — 17 December 2026
 
 After the test of 17 December evening (no crash; five points on the province estates):
