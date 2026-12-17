@@ -17,7 +17,7 @@ import struct
 from dataclasses import dataclass
 
 SOTR_NAME = "State of the Realm"
-SOTR_VERSION = "0.8.4"
+SOTR_VERSION = "0.8.5"
 
 
 class PatchError(RuntimeError):
@@ -3670,30 +3670,75 @@ end
 -- The button on the settlement panel.
 SOTR_EST_TIP = "Province||The province's estates: farms, mines, guilds, roads and the coast."
 
+-- 0.8.5: the button sits beside the settlement panel's "?" button, in the
+-- panel's header, so it is in the same place whatever the number of rows of
+-- slots. The panel lays itself out over a moment after opening, so the button
+-- is placed again shortly after (0.8.4 placed it once, from the slot area,
+-- which could still be moving: it landed on the slots or below them).
+SOTR_EST_TREE_LOGGED = false
+
+function sotr_est_find_help(panel)
+  local best = nil
+  local px, py = panel:Position()
+  local pw = panel:Bounds()
+  local seen = {}
+  local function walk(c, depth)
+    for i = 0, c:ChildCount() - 1 do
+      local child = UIComponent(c:Find(i))
+      local id = tostring(child:Id())
+      local x, y = child:Position()
+      local w, h = child:Bounds()
+      if #seen < 60 and depth <= 3 then table.insert(seen, string.format("%s@%d,%d %dx%d", id, x, y, w, h)) end
+      local lower = string.lower(id)
+      if child:Visible() and w > 0 and w <= 80 and h <= 80
+         and (string.find(lower, "help") or string.find(lower, "info") or string.find(lower, "question")) then
+        if not best or x > best.x then best = {c = child, x = x, y = y, w = w, h = h, id = id} end
+      end
+      if depth < 6 then walk(child, depth + 1) end
+    end
+  end
+  pcall(walk, panel, 0)
+  if not SOTR_EST_TREE_LOGGED then
+    SOTR_EST_TREE_LOGGED = true
+    sotr_est_log(string.format("settlement panel %d,%d %d wide; pieces: %s", px, py, pw, table.concat(seen, " ")))
+  end
+  return best
+end
+
 function sotr_est_button()
   local root = cm:ui_root()
-  local sp = root:Find("main_settlement_panel")
+  local outer = root:Find("settlement_panel")
+  local inner = root:Find("main_settlement_panel")
   local b = root:Find("SotR_Est_Button")
-  if not sp or not UIComponent(sp):Visible() then
+  if not outer or not UIComponent(outer):Visible() or not inner or not UIComponent(inner):Visible() then
     if b then UIComponent(b):SetVisible(false) end
     return
   end
-  sp = UIComponent(sp)
+  outer = UIComponent(outer)
   if not b then
     root:CreateComponent("SotR_Est_Button", "UI/new/button_small_decision_map")
     b = root:Find("SotR_Est_Button")
     if not b then return end
   end
   b = UIComponent(b)
-  local x, y = sp:Position()
-  local w, h = sp:Bounds()
   local bw, bh = b:Bounds()
-  sotr_move(b, x + w - bw - 12, y - bh - 4)
+  local help = sotr_est_find_help(outer)
+  local x, y, how
+  if help then
+    x, y = help.x - bw - 10, help.y + math.floor((help.h - bh) / 2)
+    how = "beside " .. help.id
+  else
+    local ox, oy = outer:Position()
+    local ow = outer:Bounds()
+    x, y = ox + ow - bw - 70, oy + 12
+    how = "at the panel's top right"
+  end
+  sotr_move(b, x, y)
   b:SetVisible(true)
   pcall(function() b:SetTooltipText(SOTR_EST_TIP) end)
-  if not SOTR_EST_BUTTON_LOGGED then
-    SOTR_EST_BUTTON_LOGGED = true
-    sotr_est_log(string.format("province button at %d,%d (settlement panel %d,%d %dx%d)", x + w - bw - 12, y - bh - 4, x, y, w, h))
+  if SOTR_EST_BUTTON_LOGGED ~= how then
+    SOTR_EST_BUTTON_LOGGED = how
+    sotr_est_log(string.format("province button at %d,%d, %s", x, y, how))
   end
 end
 
@@ -3785,6 +3830,8 @@ function SotR_Estates_Add_Listeners()
     {"PanelOpenedCampaign", function(context)
       if context.string == "settlement_panel" then
         pcall(function() cm:add_time_trigger("sotr_est_button", 0.1) end)
+        pcall(function() cm:add_time_trigger("sotr_est_button", 0.6) end)
+        pcall(function() cm:add_time_trigger("sotr_est_button", 1.5) end)
         pcall(function() cm:add_time_trigger("sotr_est_hide", 0.3) end)
       elseif SOTR_EST_OPEN then pcall(sotr_est_close) end
     end},
@@ -3796,6 +3843,7 @@ function SotR_Estates_Add_Listeners()
     end},
     {"SettlementSelected", function(context)
       pcall(function() cm:add_time_trigger("sotr_est_button", 0.1) end)
+      pcall(function() cm:add_time_trigger("sotr_est_button", 0.6) end)
       pcall(function() cm:add_time_trigger("sotr_est_hide", 0.3) end)
       pcall(function() cm:add_time_trigger("sotr_est_hide", 1.0) end)
       if SOTR_EST_OPEN then
