@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.8.14 — 18 December 2026
+
+After the test of 18 December afternoon (the Duchy of Lesser Poland, a new campaign):
+
+- **The Province strip drawn whole.** Its parchment, name plate, selection frame, card frames and the building box's picture frame were 0.8.12 layouts that the game tiles at the image's own size: the parchment broke with a torn edge in the middle of the slots, the name plate repeated and was cut square, the selection frame lost its bottom edge, and the box's frame became four panes. They are now built as the settlement panel builds the same images: the parchment keeps its torn ends with the corner piece over its right end, the plate keeps its ends, and the frames keep their corners.
+- **Empty slots in their kind's colour** again: a thin coloured outline over the parchment with the game's "+", as 0.8.11 drew them. The pale squares are gone.
+- **Damage as the game shows it.** A damaged estate keeps its kind's frame; the game's cracked overlay lies over the picture and its red bar stands at the right, as on the settlement's damaged buildings. The building box shows the same.
+- **The town wealth tab** is in the light capitals of the settlement's own gold tab, centred. The dark text sat low and ran into the tab's lower edge.
+- **The last two slots open with the town.** The ninth (farmland or coast) opens at level II of the province's settlement, the tenth at level III. A shut slot is greyed, with a lock and the level it needs, and nothing can be built there, by the player or the AI, until then. An estate already standing in one stays.
+- **The build menu** shows each choice's cost and time only. A choice the treasury cannot pay is shaded, as the game's own build menu shades it ("too costly" is gone). The menu is at least as wide as its title ("Royal Reserve I" was cut short over a single card).
+- **The Pope's missions to build a religious building count a religious estate.** A religious estate finished, or raised a tier, while such a mission stands marks it done. A mission for a major building needs a tier III estate, a legendary one tier IV.
+- **Province Effects.** 0.8.13's tidy never found the row in game: it looked only under the province panel's name. It now looks three ways (the row's holder, the province panel, and one of our own icons on the selected province) and the first passes of each session write what each way found to the goods log.
+- **Rankings.** The button opened nothing in game and wrote nothing to the log. An error opening the screen is now written to the log; the first opens of a session say what was drawn and where; a second click straight after opening no longer closes it; and the screen is placed on the interface's own size when the root's size is not plausible.
+- **Market:** the State column's icon no longer covers the start of "Surplus".
+- The mock that checks each release now draws a 0.8.12 layout as the game does (the image repeated at its own size), and reproduces the faults of the 18 December screenshots before checking the fixes.
+
 ## 0.8.13 — 18 December 2026
 
 After the test of 18 December midday (eleven points on the look of the new screens, the trade nodes and the furs):
