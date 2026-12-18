@@ -56,7 +56,8 @@ v0.1, v0.2 and the first v0.3 releases have shipped. Every release is in the [Gi
 
 | Version | Date | State | What it holds |
 | --- | --- | --- | --- |
-| 0.8.11 | 17 Dec 2026 | In testing | Province panel as a strip of the settlement panel's size and skin above it, opening with it; build menu over the cards; town wealth written on the settlement panel |
+| 0.8.12 | 18 Dec 2026 | In testing | Crash fix (stale faction handle in the goods ledger); strip rebuilt from the settlement panel's parts, in colour from the start; building box at the bottom left; estate conversion; one-turn, one-tier demolition; estates finish at turn end; town wealth as a percentage wealth bonus; Pig Farm religion; sounds; market restyle; faction rankings |
+| 0.8.11 | 17 Dec 2026 | Superseded | Province panel as a strip of the settlement panel's size and skin above it, opening with it; build menu over the cards; town wealth written on the settlement panel |
 | 0.8.10 | 17 Dec 2026 | Superseded | Estate goods count on the turn they finish; farm branches as in the settlement (Grain, Cattle, Sheep, Pigs, Horses; Flax, Hemp, Cotton, Rice, Dates); Île-de-France coastal |
 | 0.8.9 | 17 Dec 2026 | Superseded | Less interface work (no effect-list search, no panel walks, markers removed once), full trace of interface work; town wealth shown per province |
 | 0.8.8 | 17 Dec 2026 | Superseded | Crash guards and trace file; plain Province panel; research requirements on estates; Fishery copies the Fishing Docks; town wealth from estates; the game's own effect wording; trade capped at twice the engine's |
@@ -114,7 +115,7 @@ v0.1, v0.2 and the first v0.3 releases have shipped. Every release is in the [Gi
 | 0.2.0 to 0.2.4 | 4 to 5 Dec 2026 | Shipped | Gold, wool, horses, silver mining, the mint; beeswax, wool and horse requirements |
 | 0.1.0 | 4 Dec 2026 | Shipped | Eight fixes to MK1212's campaign scripts |
 
-Next, in order: tune the off-map frontiers and province estates after testing, then the rest of v0.8: raiding damage, guild balance, the export slider, commandments and rankings. The merchant, trade missions and caravan contracts since 0.7.0; the merged Spy tree and the merchant's actions since 0.7.1. Off-map trade at five frontiers since 0.7.2. Still to test in play: internal supply lines (0.4.24). Every release is checked against the current MK1212 Workshop packs; the last check was the update of 16 December 2026.
+Next, in order: tune the province estates, town wealth and rankings after testing, then the rest of v0.8: raiding damage, guild balance and commandments. The export slider is paused (18 December 2026). The merchant, trade missions and caravan contracts since 0.7.0; the merged Spy tree and the merchant's actions since 0.7.1. Off-map trade at five frontiers since 0.7.2. Still to test in play: internal supply lines (0.4.24). Every release is checked against the current MK1212 Workshop packs; the last check was the update of 16 December 2026.
 
 ## v0.1 — Upstream fixes
 
@@ -560,6 +561,8 @@ A Medieval 2 favourite. One guild per province, part of its character rather tha
 
 ### Export slider
 
+**Paused (18 December 2026).** It may be more control than the economy needs; it will be revisited after town wealth and the estates settle.
+
 A five-grade slider per good (like the tax slider) setting how much is exported versus retained. Retained goods drive global effects (v0.4); exported goods drive income. No setting is right in general: early income matters more, later effects, and war changes it again.
 
 ### More commandments
@@ -567,6 +570,8 @@ A five-grade slider per good (like the tax slider) setting how much is exported 
 Attila's province commandments need a governor, and in practice only two get used: growth and recruitment capacity. A wider set gives real choices, and the AI uses commandments natively. Candidates: religious tolerance or persecution, trade privileges, conversion edicts that cost money and public order, levies, market charters. Confirmed open, and the cheapest item on the roadmap. The engine calls them edicts; each new one is four data rows plus text, with no script. MK1212 has already added 10 to vanilla's 34, including its own religious tolerance and levy edicts.
 
 ### Faction rankings
+
+**Built in 0.8.12.** A Rankings button next to the College of Cardinals opens a screen like the campaign selection screen: the leader's portrait on the left, a graph of the chosen realms over time on the right, across territory, population, armies, treasury, trade and towns. Fallen realms are greyed out and flatline.
 
 The Rome, Medieval 2 and Empire rankings panel: how every faction compares on territory, population, wealth and military size, and how that has changed over time, so the rise and fall of powers is visible. A good first use of the panel framework, since it only reads state. Feasible: script can read regions, treasury and forces per faction, and MK1212 tracks population for every region; a saved history table every few turns gives the trend.
 

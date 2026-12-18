@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.8.12 — 18 December 2026
+
+After the test of 18 December morning (a crash, and eleven points on the province strip, town wealth and the market):
+
+- **The crash.** The crash report shows the game failing inside `faction:trade_value()`, called by State of the Realm's goods ledger during another faction's turn (Toulouse's). The script kept each faction's game object from the start of the round and asked it for its trade value later; by then the game had dropped the faction behind it. Every call now asks the game for the faction afresh, and the stored objects are cleared once the round's world pass is done.
+- **The strip opens in colour.** 0.8.11 lowered the strip's drawing priority so the settlement's build menu could open over it; the redrawn cards kept the game's default priority, which greyed the strip until the Province button redrew it. The priority change is gone. The strip now steps aside when a settlement slot or the building browser is clicked, and comes back when the menu closes.
+- **The settlement's look, piece by piece.** The strip is rebuilt from the parts of MK1212's settlement panel, read from the game's layouts: the same tooltip frame, stone bars and parchment, the title plate ("Estates of" the province), and a gold tab for the town's wealth. The cards are the settlement's cards: the same frame, tinted by kind of estate, the same picture size and the same silver numerals, at the settlement's size. Text is measured before it is placed, so it no longer runs over the cards.
+- **The building box at the bottom left.** Selecting an estate opens a box in the place and style of the settlement's building overview: its name, the province, a large picture with its tier, its description, its state, and its effects, each with the game's own effect icon.
+- **Converting estates.** An estate can be converted into another of the same tier, as a settlement building can, from the convert icon on its card: a Pig Farm II into Grain, Cattle, Sheep, a Horse Stud, Timber or a Royal estate, for example.
+- **Demolition takes a turn, one tier at a time.** Demolishing an estate takes one turn and takes it down one tier; a tier I estate goes down to an empty slot. A demolition can be called off before the turn ends.
+- **Goods on the turn after the order, as in the settlement.** Estates now finish at the end of their owner's turn, so they are in place when the next turn starts, and the game's own Trade and Finance screen counts their goods from that turn.
+- **Town wealth counts in the game's income.** A town's stored wealth now raises its region's wealth: "Wealth: +X% from the town's wealth" in the province's effects, one percentage point for every 20 the town holds, up to 300%. The game counts it in the settlement's income and taxes it at your tax rate. The script no longer pays town wealth into the treasury itself. The line under the settlement panel's slots is gone; the town's wealth and its bonus are on the strip's gold tab.
+- **The Pig Farm's religion.** A Pig Farm took 2 from the state religion. It now takes 1 from Judaism and 1 from each Islamic religion (Sunni, Shia, Ibadi). Any negative religious effect now names its religion rather than being counted against the state religion.
+- **Sounds.** The game's own construction sounds play: build, upgrade, convert, cancel, demolish, repair, and the panel opening and closing. The names come from the campaign sound bank in the sound pack.
+- **The market panel, restyled.** Headings in the game's heading style with its rules, each good with its resource icon, icons for the state of each good (traded, surplus, shortage), and the game's gold tab behind the chosen tax level.
+- **Faction rankings (new).** A Rankings button beside the College of Cardinals and HRE buttons opens a screen laid out like the campaign selection screen: the faction leader's portrait and places on the left, and on the right a graph of the realms over time. Six measures: territory, population, armies, treasury, trade and towns. Choose the realms to compare by their flags (up to eight); fallen realms are greyed out and their lines flatline. A table of the leading realms sits under the graph. The history is sampled every turn and saved with the game; past 60 samples the oldest half is thinned.
+- **The Fur road** (the northernmost off-map node) moves south-west out of the Urals, to where an army can reach it.
+- Saves from 0.8.11 load; orders in progress carry on. The rankings start from the turn the save is loaded.
+
 ## 0.8.11 — 17 December 2026
 
 After the evening's feedback on the look of the province system (not yet tested in the game):
