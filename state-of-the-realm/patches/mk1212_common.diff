@@ -1,6 +1,6 @@
 --- a/campaigns/main_attila/common/mk1212_common.lua
 +++ b/campaigns/main_attila/common/mk1212_common.lua
-@@ -40,7 +40,12909 @@
+@@ -40,7 +40,13028 @@
  	end
  end
  
@@ -12027,6 +12027,105 @@
 +  return 8, sh - 300, sw, sh
 +end
 +
++-- 0.8.13: the game's "Province Effects" row at the bottom left draws one icon
++-- for every effect bundle on the region, and State of the Realm puts several
++-- on a province (one for each kind and tier of estate, goods from trade nodes,
++-- trade and town wealth, growth), each of which its own panels already show.
++-- Those icons are hidden from the row, and the game's and MK1212's own icons
++-- are set in one row, in their order, centred where the game centres it. The
++-- game names each icon after its bundle, as in the top bar's effect list. The
++-- row is found by name under the province panel: no walk through the
++-- interface and no re-layout. Should the kept icons still not fit, even drawn
++-- closer together, the row is hidden rather than left to run off the screen.
++SOTR_FX_LOGGED = 0
++SOTR_FX_HID_ROW = false
++
++function sotr_fx_rect(c)
++  local ok, x, y = pcall(function() return c:Position() end)
++  local okb, w, h = pcall(function() return c:Bounds() end)
++  if ok and okb and type(x) == "number" and type(y) == "number" and type(w) == "number" and type(h) == "number" then
++    return x, y, w, h
++  end
++end
++
++function sotr_est_tidy_effects(why)
++  local root = cm:ui_root()
++  local p = root:Find("province_info")
++  if not p then return end
++  p = UIComponent(p)
++  if not p:Visible() then return end
++  local l = p:Find("subpanel_effect_bundles")
++  if not l then
++    if SOTR_FX_LOGGED < 3 then
++      SOTR_FX_LOGGED = SOTR_FX_LOGGED + 1
++      sotr_est_log("province effects: no icon row in the province panel (" .. tostring(why) .. ")")
++    end
++    return
++  end
++  l = UIComponent(l)
++  local ours, kept, ids, iw = 0, {}, {}, nil
++  for i = 0, l:ChildCount() - 1 do
++    local c = UIComponent(l:Find(i))
++    local id = tostring(c:Id())
++    if #ids < 20 then ids[#ids + 1] = id end
++    if string.sub(id, 1, 5) == "sotr_" then
++      if c:Visible() then c:SetVisible(false) end
++      ours = ours + 1
++    elseif id ~= "template_effect" and c:Visible() then
++      local cx, cy, cw = sotr_fx_rect(c)
++      if cx then
++        kept[#kept + 1] = {c = c, x = cx, y = cy}
++        iw = iw or cw
++      end
++    end
++  end
++  -- how wide the row may run: the province panel's width less its frame, or
++  -- the "Province Effects" box if narrower (the row's own boxes may have grown
++  -- with the icons, so they do not count); centred where the game centred it,
++  -- the middle of the row's own box, if that lies on the panel
++  local px, _, pw = sotr_fx_rect(p)
++  if not px then return end
++  pw = math.max(160, math.min(pw, 320))
++  local cx0, avail = px + pw / 2, pw - 28
++  local h = p:Find("effects")
++  if h then
++    local hx, _, hw = sotr_fx_rect(UIComponent(h))
++    if hx and hw >= 120 and hw - 16 < avail then avail = hw - 16 end
++  end
++  local lx, _, lw = sotr_fx_rect(l)
++  if lx and lw and lw > 0 and lx + lw / 2 > px + 20 and lx + lw / 2 < px + pw - 20 then cx0 = lx + lw / 2 end
++  iw = (iw and iw > 4 and iw < 80) and iw or 24
++  local k, pitch = #kept, iw + 2
++  local hide_row = false
++  if k > 1 and (k - 1) * pitch + iw > avail then
++    pitch = math.floor((avail - iw) / (k - 1))
++    hide_row = pitch < math.floor(iw * 0.75)
++  end
++  local moved = 0
++  if hide_row then
++    if l:Visible() then l:SetVisible(false) end
++    SOTR_FX_HID_ROW = true
++  else
++    if SOTR_FX_HID_ROW then l:SetVisible(true); SOTR_FX_HID_ROW = false end
++    table.sort(kept, function(a, b) return a.x < b.x end)
++    local x0 = math.floor(cx0 - ((k - 1) * pitch + iw) / 2 + 0.5)
++    for j, e in ipairs(kept) do
++      local tx = x0 + (j - 1) * pitch
++      if tx ~= e.x then
++        pcall(function() sotr_move(e.c, tx, e.y) end)
++        moved = moved + 1
++      end
++    end
++  end
++  pcall(SotR_Trace, string.format("province effects tidied: %d ours hidden, %d kept, %d moved", ours, k, moved))
++  if SOTR_FX_LOGGED < 8 then
++    SOTR_FX_LOGGED = SOTR_FX_LOGGED + 1
++    sotr_est_log(string.format("province effects (%s): %d of State of the Realm's icons hidden, %d kept%s, pitch %d around x %d (room %d); icons: %s",
++      tostring(why), ours, k, hide_row and " but too many to fit, so the row is hidden" or string.format(" (%d moved)", moved),
++      pitch, math.floor(cx0), math.floor(avail), table.concat(ids, " ")))
++  end
++end
++
 +SOTR_EST_BOX_HEIGHTS = {380, 420, 460, 500, 540, 580, 620, 660, 700, 740, 780, 820}
 +
 +-- The building box (0.8.12, laid out again in 0.8.13): the chosen estate as
@@ -12283,6 +12382,12 @@
 +      local ok, err = pcall(sotr_est_draw)
 +      if not ok then sotr_est_log("draw failed: " .. tostring(err)) end
 +    end
++    -- an estate built, cancelled or pulled down changes the province's bundles
++    pcall(function() cm:add_time_trigger("sotr_est_fx", 0.4) end)
++  elseif context.string == "sotr_est_fx" then
++    if not SOTR_EST_UI_LIVE then return end
++    local ok, err = pcall(sotr_est_tidy_effects, "timer")
++    if not ok then sotr_est_log("province effects could not be tidied: " .. tostring(err)) end
 +  elseif context.string == "sotr_est_trial" then
 +    local ok, err = pcall(sotr_est_handover_trial_done)
 +    if not ok then sotr_est_log("hand-over trial check failed: " .. tostring(err)) end
@@ -12293,6 +12398,8 @@
 +    if not SOTR_EST_UI_LIVE then return end
 +    local ok, err = pcall(sotr_est_button)
 +    if not ok then sotr_est_log("button failed: " .. tostring(err)) end
++    local okf, errf = pcall(sotr_est_tidy_effects, "panel")
++    if not okf then sotr_est_log("province effects could not be tidied: " .. tostring(errf)) end
 +  elseif context.string == "sotr_init" then
 +    local okc, errc = pcall(sotr_est_convert_all)
 +    if not okc then sotr_est_log("new-campaign hand-over failed: " .. tostring(errc)) end
@@ -12332,6 +12439,9 @@
 +    {"SettlementSelected", function(context)
 +      pcall(function() cm:add_time_trigger("sotr_est_button", 0.1) end)
 +      pcall(function() cm:add_time_trigger("sotr_est_button", 0.6) end)
++      -- the game fills the province panel's effect icons over a moment
++      pcall(function() cm:add_time_trigger("sotr_est_fx", 0.3) end)
++      pcall(function() cm:add_time_trigger("sotr_est_fx", 1.2) end)
 +      if SOTR_EST_OPEN then
 +        pcall(function()
 +          SOTR_EST_REGION = context:garrison_residence():region():name()
@@ -12343,6 +12453,15 @@
 +    end},
 +    {"ComponentMouseOn", function(context)
 +      if context.string == "SotR_Est_Button" then pcall(function() UIComponent(context.component):SetTooltipText(SOTR_EST_TIP) end) end
++    end},
++    {"FactionTurnStart", function(context)
++      -- the player's bundles are set again as his turn starts; a province
++      -- still selected redraws its effect icons
++      local ok, human = pcall(function() return context:faction():is_human() end)
++      if ok and human then
++        pcall(function() cm:add_time_trigger("sotr_est_fx", 1.0) end)
++        pcall(function() cm:add_time_trigger("sotr_est_fx", 2.5) end)
++      end
 +    end},
 +    {"FactionTurnEnd", function(context)
 +      -- 0.8.12: every realm's building moves on at the end of its turn
@@ -12911,7 +13030,7 @@
  	cm:add_listener(
  		"FactionTurnStart_Global",
  		"FactionTurnStart",
-@@ -142,7 +13044,7 @@
+@@ -142,7 +13163,7 @@
  end
  
  function FactionTurnStart_Global(context)
