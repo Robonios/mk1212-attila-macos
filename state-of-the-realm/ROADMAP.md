@@ -117,7 +117,7 @@ v0.1, v0.2 and the first v0.3 releases have shipped. Every release is in the [Gi
 | 0.2.0 to 0.2.4 | 4 to 5 Dec 2026 | Shipped | Gold, wool, horses, silver mining, the mint; beeswax, wool and horse requirements |
 | 0.1.0 | 4 Dec 2026 | Shipped | Eight fixes to MK1212's campaign scripts |
 
-Next, in order: tune the province estates, town wealth and rankings after testing, then the rest of v0.8: raiding damage, guild balance and commandments. The export slider is paused (18 December 2026). The merchant, trade missions and caravan contracts since 0.7.0; the merged Spy tree and the merchant's actions since 0.7.1. Off-map trade at five frontiers since 0.7.2. Still to test in play: internal supply lines (0.4.24). Every release is checked against the current MK1212 Workshop packs; the last check was the update of 18 December 2026.
+Next, in order: the trade and prosperity redesign agreed on 18 December 2026 (see its section below), then tune the province estates and rankings after testing, then the rest of v0.8: raiding damage, guild balance and commandments. The export slider is paused (18 December 2026). The merchant, trade missions and caravan contracts since 0.7.0; the merged Spy tree and the merchant's actions since 0.7.1. Off-map trade at five frontiers since 0.7.2. Still to test in play: internal supply lines (0.4.24). Every release is checked against the current MK1212 Workshop packs; the last check was the update of 18 December 2026.
 
 ## v0.1 — Upstream fixes
 
@@ -259,6 +259,8 @@ An extra top option at the end of a chain, limited to one per faction, expensive
 Built in 0.3.2 and 0.3.3: eight great works (Great Cathedral, Church, Mosque or Synagogue; Great University or Madrasah; Royal Arsenal; Royal Exchequer; Fondaco or Grand Bazaar; Royal Palace; Great Hospital or Bimaristan; Royal Theatre), each a tier V on a finished tier IV needing a good nothing below it needs. Each faction builds one great work in all, through `a script run at each faction's turn star`t, which hides every great work once the faction has started or holds its own; captured great works keep working for their new owner. Royal Stud and Great Armoury are held for later. The limit is enforced since 0.3.8: the script reads which great work the player ordered from the construction-panel click, hides every other one with the engine's per-faction building restriction, and lifts the limit again when it sees the refund of a cancelled great work. AI build preferences for every new building follow in 0.3.9.
 
 ## v0.4 — The goods model
+
+*Its trade, deficits and coinage are superseded by the trade and prosperity redesign of 18 December 2026; the goods themselves stay.*
 
 The script-side layer that gives goods consumption and consequence. It is the foundation for slavery, merchants and the export slider, so it comes before them. Feasible, but simulated: script can see which regions have a resource (`resource_exists`) and who trades with whom (`is_trading_with`), never quantities.
 
@@ -459,6 +461,8 @@ Buildings and research that affect growth then affect it through population.
 
 ### Town wealth
 
+*Becomes prosperity in the trade and prosperity redesign of 18 December 2026.*
+
 Empire and Shogun 2 kept a stock of wealth in each settlement that grew over time; the engine still carries its text, but it is switched off in Attila, so it would be scripted. Each region holds a stock that grows slowly from buildings, technology and part of the merchants' share of trade, grows more slowly under high taxes, and pays out each turn as wealth (the flat wealth effect above). Looting or sacking a settlement wipes part of it (the game reports both to scripts), so rich trading towns become prizes in war. To be tuned once trade income is settled.
 
 **Built in 0.6.1, reworked in 0.6.2 (agreed 16 December 2026):** the whole stock counts as the region's wealth each turn, taxed like any other, with no cap. It grows each turn by what the region's buildings add: the settlement +1 to +4 by tier; a building producing a trade good +2/+4/+6/+8; farms and herds producing none +1 to +4; the civic line +1 to +4; markets, bazaars and trade ports +4/+8/+12 (tiers II to IV); fishing ports +1 to +4; military ports +1. The land tax (the tax slider, since 0.6.3) adds or takes per town, lowest to highest: +1, -2, -4, -8, -16. No growth while under siege, raided or blockaded. Occupy -10%, sack -50%, raze all. Buildings show "Town wealth: +N a turn". Jewish communities +2/+4/+6/+8 and great works their tier-V amounts (+5 civic) since 0.6.5.
@@ -574,6 +578,101 @@ Attila's province commandments need a governor, and in practice only two get use
 **Built in 0.8.12.** A Rankings button next to the College of Cardinals opens a screen like the campaign selection screen: the leader's portrait on the left, a graph of the chosen realms over time on the right, across territory, population, armies, treasury, trade and towns. Fallen realms are greyed out and flatline.
 
 The Rome, Medieval 2 and Empire rankings panel: how every faction compares on territory, population, wealth and military size, and how that has changed over time, so the rise and fall of powers is visible. A good first use of the panel framework, since it only reads state. Feasible: script can read regions, treasury and forces per faction, and MK1212 tracks population for every region; a saved history table every few turns gives the trend.
+
+## Trade and prosperity, redesigned (agreed 18 December 2026)
+
+The next work, before v0.9. It replaces the v0.4 goods and trade model (its trade tax, merchants' share, land tax on trade, tariffs, deficits and coinage) and the v0.6 town wealth.
+
+**The rule over everything.** State of the Realm never moves money itself. Every gain or loss is an effect the game applies (a wealth bonus, public order, growth), so the game's own forecast, Trade & Finance and province panel always agree with what happens. The treasury gap of the 18 December test came from breaking this rule: the script removed the game's trade income and paid its own after the forecast, and paid estates outside the game's accounts.
+
+### Prosperity
+
+Each province has a stored prosperity, a plain number, which places it in one of six levels.
+
+| Level | Stored | Effects | Demand multiplier |
+|---|---|---|---|
+| Destitute | 0 to 49 | -10% wealth, less growth | 0.5 |
+| Poor | 50 to 199 | none | 1.0 |
+| Modest | 200 to 599 | +5% wealth | 1.25 |
+| Prosperous | 600 to 1,199 | +10% wealth, more growth | 1.5 |
+| Rich | 1,200 to 2,399 | +20% wealth, more growth | 1.75 |
+| Opulent | 2,400 and up | +30% wealth, most growth | 2.0 |
+
+- **Destitute** is the only level with penalties. No province starts there.
+- **Gains each turn:** each building and estate adds its own amount, as town wealth does now, and the merchants' share of trade adds to the provinces it reaches (about 1 point for every 10 florins, to tune).
+- **Losses each turn, by the land tax:** Minimal 1%, Low 2%, Normal 3%, High 5%, Very high 7% of the stored prosperity. A share rather than a fixed amount, so a province settles where its gains equal its losses: a province gaining 30 a turn settles near 3,000 (Opulent) on Minimal, 1,500 (Rich) on Low, 1,000 (Prosperous) on Normal, 600 (Prosperous, just) on High and 430 (Modest) on Very high. Specialised provinces settle at different levels: trade towns high, military towns lower.
+- **Sacking** takes 80% of the stored prosperity: a Rich province of 1,500 drops to 300 (Modest), a second sack to 60 (Poor), a third to Destitute. Raids take a smaller share (to tune).
+- **Shown** as one icon beside public order on the province panel: the level and the number, with a tooltip listing its effects and this turn's gains and losses.
+- **Starting levels.** Everywhere starts Poor (100) except:
+  - **Rich (1,500):** Baghdad, Cairo, Alexandria, Damascus.
+  - **Prosperous (800):** Venice, Genoa, Rome, Palermo, Seville, Samarkand.
+  - **Modest (300):** Paris, London, Cologne, Bruges, Ghent, Milan, Florence, Pisa, Constantinople (sacked in 1204), Marrakesh, Córdoba, Tunis, Gurganj.
+
+  Each is matched to MK1212's regions when built; a city not on the map is left out.
+
+### Demand
+
+Every province has peasants, burghers and nobles from the first turn, so every kind of good is wanted from the start. Slaves count as peasants, tribesmen as burghers.
+
+| Peasants (and slaves) | Burghers (and tribesmen) | Nobility |
+|---|---|---|
+| Grain or rice, salt, wool, timber | Cloth, wine, honey, olive oil, leather, dates, sugar, paper, glass, manufactured goods | Fine cloth (silk), fine clothing, spices, saffron, incense, furs, gold, silver, gems, ivory, horses |
+
+Iron, lead, marble, dye, flax, hemp and cotton are wanted by buildings, not people. More goods come later.
+
+- **A province's demand for a good** = the people of each class that wants it × the good's rate × the prosperity multiplier × the price factor.
+- **Crossovers:** each class reaches one step up when prosperous, never two. Peasants in a Prosperous or richer province want a little of the burghers' goods; burghers in a Rich or Opulent province want a little of the nobles'. Peasants never want silk.
+- **The rates** are set at launch from the campaign's own start (world production of each good against the world's population of the classes that want it): staples about level, everyday goods a little short, luxuries two to three times short.
+- **The price factor:** the base price divided by the world price. Silk at 25% above base is wanted at 0.8 of the amount; at double, half. Rich and Opulent provinces feel half the effect (0.9 and 0.75). Staples ignore price. When late-game demand outruns supply, prices rise and only the richest provinces keep buying; as the others drop out, demand falls and stops prices rising for ever.
+- **Buildings** add their own need for their inputs (a smithy, iron; a tailor, cloth).
+- Later details: rice in place of grain where rice is grown, a substitute for wine in Muslim realms, and less need for timber in hot climates.
+
+### Supply, imports and exports
+
+- **For each good, each turn:** balance = what the realm makes - what it needs. Above zero is a surplus, offered for export; below zero is a shortfall, filled from trading partners that have the good on offer. A realm never imports and exports the same good.
+- **States:** No access (none made or imported), Partial (part of the demand met), Fulfilled (all of it met; any surplus is exported). There is no "Enough".
+- **Fulfilled** is the only state with a bonus (each good's own, as the surplus bonuses now). Once Fulfilled, a good stays so until supply falls below 95% of demand, so the bonus does not flicker.
+- **Shortages cost something only for staples,** which anyone can make: grain (or rice), wool and timber. A small penalty at Partial and a full one at No access: public order and growth in the provinces that go without.
+- **Buildings that need a good** follow the game's own rule (it must be made or imported); the script no longer hides buildings for deficits.
+
+### Prices
+
+One world price per good, from world supply against world demand. It sets what a good is worth (and so what trade earns) and moves demand through the price factor. An isolated realm's unmet wants do not raise it: nobody will sell to it, whatever it would pay.
+
+### Customs, the crown and the merchants
+
+- **One rate, both directions.** Each realm taxes goods as they cross its border, out and in, at its trade tax setting. A trade therefore pays the exporter's customs and then the importer's; at most 40% each, so the merchants always keep at least 20% and trade never stops.
+
+  | Trade tax | Customs | Public order |
+  |---|---|---|
+  | Low | 10% | +1 |
+  | Normal | 20% | none |
+  | High | 30% | -1 |
+  | Very high | 40% | -2 |
+
+  The prosperity effect needs no line of its own: the lower the customs, the larger the merchants' share and the faster prosperity grows.
+- **The merchants' share** (the value less both realms' customs) is split half to each realm: the exporter's half to the provinces that made the goods (not the port they left through), the importer's half to the provinces whose demand they filled. Both ends of a trade grow richer.
+- **Example:** 300 florins of goods, both realms on Normal: the exporting crown takes 60, the importing crown 60, and the merchants' 180 goes 90 to each realm's provinces.
+- **Port and technology trade bonuses are new money,** an efficiency, paid to the crown on top of its customs. They do not come from the merchants, do not count toward the 40% cap and do not touch public order or prosperity. With +15% from ports and technologies on Low, a realm takes 25% of its trade and keeps Low's public order and fast prosperity growth.
+- **The AI** chooses its trade tax by character and circumstance: merchant realms low, realms at war high.
+
+### How the money is paid
+
+- The crown's customs, and its port and technology bonuses, are paid each turn as a game effect, so the forecast shows them.
+- The game's own trade income is switched off with the game's own trade effect (`att_effect_economy_trade_tariff_mod`), so nothing is paid twice.
+- Estates add wealth to their region as game effects; the game taxes it at the realm's rate and shows it in the province panel's Wealth Breakdown and the forecast. The script's land tax payment on estates ends.
+
+### What stays and what goes
+
+- **Stays:** the estates; the merchants and trade nodes (a node's good is added to the realm's production at the capital); the Market panel, which becomes a ledger: each good made, needed, imported or exported, its state and its price.
+- **Goes:** coinage, inflation and deflation; the old trade tax tabs' crown and merchant shares, land tax on trade and tariffs; "Enough"; hiding buildings for deficits; every payment made by script.
+
+### To check before building
+
+1. The game's trade effect can switch its own trade income off entirely, port and technology bonuses included.
+2. An effect that pays a set amount each turn shows in the forecast.
+3. MK1212's population by class can be read for every province, and every realm's land tax setting.
+4. The prosperity icon can sit beside public order on the province panel.
 
 ## v0.9 — Class taxation and revolts
 
