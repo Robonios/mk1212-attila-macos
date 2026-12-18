@@ -30,13 +30,26 @@ index 0000000..fc39dbf
 +/usr/bin/codesign --verify --strict "$output"
 +print "$output"
 diff --git a/src/mk1212_mac_tool.py b/src/mk1212_mac_tool.py
-index fd384d8..2e952a6 100755
+index fd384d8..b03f787 100755
 --- a/src/mk1212_mac_tool.py
 +++ b/src/mk1212_mac_tool.py
-@@ -33,6 +33,26 @@ from typing import BinaryIO, Iterable
+@@ -29,10 +29,54 @@ from datetime import datetime, timezone
+ from pathlib import Path, PurePosixPath
+ from typing import BinaryIO, Iterable
+ 
++sys.path.insert(0, str(Path(__file__).resolve().parent))
++import state_of_the_realm  # noqa: E402  State of the Realm submod patches
++
+ 
  APP_ID = "325610"
  TOOL_VERSION = "0.6.1-safe-launcher"
- PROFILE_COMPATIBILITY_REVISION = "mac-slot-safe-noop-v1"
+-PROFILE_COMPATIBILITY_REVISION = "mac-slot-safe-noop-v1"
++# The cache is rebuilt whenever State of the Realm's code changes, not only when
++# its version number does: the revision carries a fingerprint of its source.
++PROFILE_COMPATIBILITY_REVISION = (
++    "mac-slot-safe-noop-v7+sotr-" + state_of_the_realm.SOTR_VERSION + "-"
++    + hashlib.sha256(Path(state_of_the_realm.__file__).read_bytes()).hexdigest()[:12]
++)
 +SUPPORTED_RUNTIME_EXECUTABLE_SHA256 = (
 +    "13f5d523019f291f489353fa5d3661bc9a668bb2b0375d6c3201e01d74525c5e"
 +)
@@ -57,19 +70,521 @@ index fd384d8..2e952a6 100755
 +INJECT_ONLY_RUNTIME_PATCH_SHA256 = (
 +    "e677f43b681902cc5ef51936e9a73f5dd59879ef49e3b68fa1b37c8e6af9a0dd"
 +)
++# SHA-256 of the signed heap-only library, built from src/mk1212_heap_slot_patch.cpp
++# (upstream 0.8.0's source, byte for byte) into the same injected path.  It
++# interposes operator new to catch the settlement callback as it is allocated,
++# then changes the +0x74 slot count on the heap.  It never writes an executable
++# page, and it exits the game if anything else does.
++HEAP_SLOT_PATCH_SHA256 = (
++    "e718c564cc4894fa233db8d5864f02fd4659d6e17b52e3a926fb32497a53de38"
++)
++# A clean session's status, keyed by the library the launcher injects.  Any
++# other library must report the retired code-page patch's status.
++RUNTIME_PATCH_EXPECTED_STATUS = {
++    HEAP_SLOT_PATCH_SHA256: "observer-ready",
++    INJECT_ONLY_RUNTIME_PATCH_SHA256: "inject-only",
++}
++# The heap library reports this when it detects a modified code page, then exits.
++HEAP_SLOT_PATCH_FAILURES = ("fatal-code-page-change",)
  DEFAULT_STATE = Path.home() / "Library/Application Support/MK1212 Mac Launcher"
  FERAL_STATE = Path.home() / "Library/Application Support/Feral Interactive/Total War ATTILA"
  GENERATED_PREFIX = "zzz_mk1212shim_"
-@@ -844,7 +864,7 @@ def plan_compatibility(game_root: Path, packs: list[Path]) -> tuple[list[dict],
-                     repaired_info = parse_dds(transformed)
-                     repairs.append({"entry": entry, "data": transformed, "reason": reason,
-                                     "source": vars(source_info), "target": vars(repaired_info)})
+@@ -287,7 +331,15 @@ def patch_dds_header(header: bytes, width: int, height: int, mips: int, linear:
+     struct.pack_into("<I", out, 8, flags)
+     struct.pack_into("<I", out, 12, height)
+     struct.pack_into("<I", out, 16, width)
+-    struct.pack_into("<I", out, 20, linear)
++    # The field at offset 20 is the row pitch when DDSD_PITCH (0x8) is set, as
++    # for uncompressed textures, and the top level's size when DDSD_LINEARSIZE
++    # (0x80000) is set, as for block-compressed ones.
++    pf_flags = struct.unpack_from("<I", out, 80)[0]
++    bits = struct.unpack_from("<I", out, 88)[0]
++    if flags & 0x8 and not pf_flags & 0x4 and bits:
++        struct.pack_into("<I", out, 20, width * bits // 8)
++    else:
++        struct.pack_into("<I", out, 20, linear)
+     struct.pack_into("<I", out, 28, mips)
+     struct.pack_into("<I", out, 108, caps)
+     return bytes(out)
+@@ -362,6 +414,146 @@ def upscale_dxt(raw: bytes, width: int, height: int, fourcc: str) -> tuple[bytes
+     return bytes(out), width * 2, height * 2
+ 
+ 
++# --- Block-compressed mip synthesis -----------------------------------------
++# Some MK1212 textures ship without their smaller mip levels. The Mac renderer
++# needs the full chain, so each missing level is made from the one above:
++# decode the 2x2 parent blocks, average each 2x2 group of texels, and encode
++# the result as one block (bounding-box endpoints, nearest palette entry).
++
++def _rgb565(value: int) -> tuple[int, int, int]:
++    r, g, b = (value >> 11) & 31, (value >> 5) & 63, value & 31
++    return (r << 3) | (r >> 2), (g << 2) | (g >> 4), (b << 3) | (b >> 2)
++
++
++def _to565(r: int, g: int, b: int) -> int:
++    return ((r * 31 + 127) // 255) << 11 | ((g * 63 + 127) // 255) << 5 | ((b * 31 + 127) // 255)
++
++
++def _decode_color(block: bytes, offset: int, one_bit_alpha: bool) -> list[tuple[int, int, int, int]]:
++    c0, c1 = int.from_bytes(block[offset:offset + 2], "little"), int.from_bytes(block[offset + 2:offset + 4], "little")
++    p0, p1 = _rgb565(c0), _rgb565(c1)
++    if c0 > c1 or not one_bit_alpha:
++        p2 = tuple((2 * a + b) // 3 for a, b in zip(p0, p1))
++        p3 = tuple((a + 2 * b) // 3 for a, b in zip(p0, p1))
++        palette = [p0 + (255,), p1 + (255,), p2 + (255,), p3 + (255,)]
++    else:
++        p2 = tuple((a + b) // 2 for a, b in zip(p0, p1))
++        palette = [p0 + (255,), p1 + (255,), p2 + (255,), (0, 0, 0, 0)]
++    bits = int.from_bytes(block[offset + 4:offset + 8], "little")
++    return [palette[(bits >> (2 * i)) & 3] for i in range(16)]
++
++
++def _decode_dxt5_alpha(block: bytes) -> list[int]:
++    a0, a1 = block[0], block[1]
++    if a0 > a1:
++        palette = [a0, a1] + [((7 - i) * a0 + i * a1) // 7 for i in range(1, 7)]
++    else:
++        palette = [a0, a1] + [((5 - i) * a0 + i * a1) // 5 for i in range(1, 5)] + [0, 255]
++    bits = int.from_bytes(block[2:8], "little")
++    return [palette[(bits >> (3 * i)) & 7] for i in range(16)]
++
++
++def _decode_block(block: bytes, fourcc: str) -> list[tuple[int, int, int, int]]:
++    if fourcc == "DXT1":
++        return _decode_color(block, 0, True)
++    colors = _decode_color(block, 8, False)
++    if fourcc == "DXT3":
++        bits = int.from_bytes(block[:8], "little")
++        alphas = [((bits >> (4 * i)) & 15) * 17 for i in range(16)]
++    else:
++        alphas = _decode_dxt5_alpha(block)
++    return [c[:3] + (a,) for c, a in zip(colors, alphas)]
++
++
++def _encode_color(texels: list[tuple[int, int, int, int]], allow_transparent: bool) -> bytes:
++    transparent = allow_transparent and any(t[3] < 128 for t in texels)
++    solid = [t for t in texels if not transparent or t[3] >= 128] or texels
++    lo = (min(t[0] for t in solid), min(t[1] for t in solid), min(t[2] for t in solid))
++    hi = (max(t[0] for t in solid), max(t[1] for t in solid), max(t[2] for t in solid))
++    c_hi, c_lo = _to565(*hi), _to565(*lo)
++    if transparent:
++        c0, c1 = min(c_hi, c_lo), max(c_hi, c_lo)        # c0 <= c1: three colours and transparent
++        p0, p1 = _rgb565(c0), _rgb565(c1)
++        palette = [p0, p1, tuple((a + b) // 2 for a, b in zip(p0, p1))]
++    else:
++        if c_hi == c_lo:
++            return c_hi.to_bytes(2, "little") + c_lo.to_bytes(2, "little") + bytes(4)
++        c0, c1 = max(c_hi, c_lo), min(c_hi, c_lo)        # c0 > c1: four colours
++        p0, p1 = _rgb565(c0), _rgb565(c1)
++        palette = [p0, p1, tuple((2 * a + b) // 3 for a, b in zip(p0, p1)),
++                   tuple((a + 2 * b) // 3 for a, b in zip(p0, p1))]
++    bits = 0
++    for i, t in enumerate(texels):
++        if transparent and t[3] < 128:
++            index = 3
++        else:
++            best, index = None, 0
++            for j, p in enumerate(palette):
++                d = (t[0] - p[0]) ** 2 + (t[1] - p[1]) ** 2 + (t[2] - p[2]) ** 2
++                if best is None or d < best:
++                    best, index = d, j
++        bits |= index << (2 * i)
++    return c0.to_bytes(2, "little") + c1.to_bytes(2, "little") + bits.to_bytes(4, "little")
++
++
++def _encode_dxt5_alpha(alphas: list[int]) -> bytes:
++    a0, a1 = max(alphas), min(alphas)
++    if a0 == a1:
++        return bytes((a0, a1)) + bytes(6)
++    palette = [a0, a1] + [((7 - i) * a0 + i * a1) // 7 for i in range(1, 7)]
++    bits = 0
++    for i, a in enumerate(alphas):
++        index = min(range(8), key=lambda j: abs(palette[j] - a))
++        bits |= index << (3 * i)
++    return bytes((a0, a1)) + bits.to_bytes(6, "little")
++
++
++def _encode_block(texels: list[tuple[int, int, int, int]], fourcc: str) -> bytes:
++    if fourcc == "DXT1":
++        return _encode_color(texels, True)
++    color = _encode_color(texels, False)
++    if fourcc == "DXT3":
++        bits = 0
++        for i, t in enumerate(texels):
++            bits |= (t[3] >> 4) << (4 * i)
++        return bits.to_bytes(8, "little") + color
++    return _encode_dxt5_alpha([t[3] for t in texels]) + color
++
++
++def downsample_dxt(raw: bytes, width: int, height: int, fourcc: str) -> bytes:
++    """The next mip level of a DXT1/3/5 level of the given size."""
++    block_size = 8 if fourcc == "DXT1" else 16
++    src_bw, src_bh = max(1, (width + 3) // 4), max(1, (height + 3) // 4)
++    if len(raw) < src_bw * src_bh * block_size:
++        raise ToolError(f"truncated {fourcc} level")
++    next_w, next_h = max(1, width // 2), max(1, height // 2)
++    out_bw, out_bh = max(1, (next_w + 3) // 4), max(1, (next_h + 3) // 4)
++    cache: dict[tuple[int, int], list] = {}
++
++    def parent(bx: int, by: int) -> list:
++        key = (min(bx, src_bw - 1), min(by, src_bh - 1))
++        if key not in cache:
++            pos = (key[1] * src_bw + key[0]) * block_size
++            cache[key] = _decode_block(raw[pos:pos + block_size], fourcc)
++        return cache[key]
++
++    out = bytearray()
++    for oby in range(out_bh):
++        cache.clear()
++        for obx in range(out_bw):
++            texels = []
++            for y in range(4):
++                for x in range(4):
++                    px, py = obx * 8 + x * 2, oby * 8 + y * 2   # parent texel of this child texel
++                    block = parent(px // 4, py // 4)
++                    lx, ly = px % 4, py % 4
++                    group = (block[ly * 4 + lx], block[ly * 4 + lx + 1], block[(ly + 1) * 4 + lx], block[(ly + 1) * 4 + lx + 1])
++                    texels.append(tuple(sum(c[k] for c in group) // 4 for k in range(4)))
++            out += _encode_block(texels, fourcc)
++    return bytes(out)
++
++
++
+ def transform_dds(data: bytes, target: DDSInfo) -> tuple[bytes, str]:
+     info = parse_dds(data)
+     levels = split_dds_levels(data, info)
+@@ -395,6 +587,8 @@ def transform_dds(data: bytes, target: DDSInfo) -> tuple[bytes, str]:
+             # smallest available block is structurally valid and affects only
+             # the last, sub-pixel mip used for distant filtering.
+             new = combined[-1][:8 if info.fourcc == "DXT1" else 16]
++        elif info.fourcc in ("DXT1", "DXT3", "DXT5"):
++            new = downsample_dxt(combined[-1], last_w, last_h, info.fourcc)
+         else:
+             raise ToolError(f"cannot synthesize missing {info.format_name} mip levels")
+         combined.append(new)
+@@ -782,6 +976,54 @@ def disabled_internal_name(path: str, occupied: set[str]) -> str:
+     raise ToolError(f"cannot find unused disabled name for {path}")
+ 
+ 
++def disabled_database_name(path: str, occupied: set[str]) -> str:
++    """Move a database file out of the game's db/ and text/ trees.
++
++    The game loads every file inside a table folder, whatever its name, so a
++    renamed file inside db/<table>_tables/ is still read and its rows merge
++    with the replacement. Changing the first letter of the path keeps the byte
++    length and leaves a loose file the game never loads.
++    """
++    for char in ("~", "!", "#", "$", "%"):
++        candidate = char + path[1:]
++        if candidate.casefold().replace("\\", "/") not in occupied:
++            return candidate
++    raise ToolError(f"cannot find unused disabled name for {path}")
++
++
++class StockFiles:
++    """Read-only access to files in the game's own packs, by relative path.
++
++    State of the Realm copies a few of the game's interface icons into its own
++    skin folder (layouts draw images only from a skin folder). The index is
++    read on first use; later packs in name order win, as the game loads them."""
++
++    def __init__(self, data_root: Path):
++        self.data_root = data_root
++        self.index: dict[str, tuple[Path, PackEntry]] | None = None
++
++    def _load(self) -> None:
++        self.index = {}
++        for pack in sorted(self.data_root.glob("*.pack"), key=lambda p: p.name.casefold()):
++            if pack.name not in STOCK_PACK_NAMES:
++                continue
++            try:
++                _, entries = read_pack(pack)
++            except ToolError:
++                continue
++            for entry in entries:
++                self.index[entry.relative_path.replace("\\", "/").casefold()] = (pack, entry)
++
++    def read(self, relative_path: str) -> bytes | None:
++        if self.index is None:
++            self._load()
++        hit = self.index.get(relative_path.replace("\\", "/").casefold())
++        if hit is None:
++            return None
++        with hit[0].open("rb") as stream:
++            return read_entry(stream, hit[1])
++
++
+ def stock_dds_contracts(data_root: Path, wanted: set[str]) -> dict[str, DDSInfo]:
+     result: dict[str, DDSInfo] = {}
+     for pack in sorted(data_root.glob("*.pack"), key=lambda p: p.name.casefold()):
+@@ -807,6 +1049,80 @@ def stock_dds_contracts(data_root: Path, wanted: set[str]) -> dict[str, DDSInfo]
+     return result
+ 
+ 
++# --- Texture paths spelled with different capitals ---------------------------
++# MK1212's models name their textures by path, and the same folder is spelled
++# with different capitals in different packs (VariantMeshes/_VariantModels and
++# variantmeshes/_variantmodels). Windows finds a file whatever its capitals; the
++# Mac game does not, and draws its blue-and-white missing-texture pattern
++# instead. Where a model's texture path matches a real texture only when
++# capitals are ignored, the launcher corrects those letters in its copy of the
++# pack: same bytes, same length, nothing else changes.
++TEXTURE_REFERENCE = re.compile(rb"[A-Za-z0-9_/\\ .()-]{6,250}\.dds", re.I)
++
++
++def texture_spellings(packs: list[Path], data_root: Path) -> dict[str, str]:
++    """casefolded texture path (forward slashes) -> its exact spelling in a pack."""
++    spellings: dict[str, str] = {}
++    stock = [p for p in sorted(data_root.glob("*.pack"), key=lambda p: p.name.casefold()) if p.name in STOCK_PACK_NAMES]
++    for pack in list(packs) + stock:
++        try:
++            _, entries = read_pack(pack)
++        except ToolError:
++            continue
++        for e in entries:
++            if e.relative_path.casefold().endswith(".dds"):
++                exact = e.relative_path.replace("\\", "/")
++                spellings.setdefault(exact.casefold(), exact)
++    return spellings
++
++
++def texture_case_patches(data: bytes, spellings: dict[str, str], exact: set[str]) -> list[tuple[int, bytes]]:
++    """(offset, corrected bytes) for each texture path in a model that is spelled wrongly."""
++    patches = []
++    for match in TEXTURE_REFERENCE.finditer(data):
++        raw = match.group(0)
++        try:
++            text = raw.decode("ascii")
++        except UnicodeDecodeError:
++            continue
++        ref = text.replace("\\", "/")
++        lead = len(ref) - len(ref.lstrip("/"))
++        ref = ref[lead:]
++        if ref in exact:
++            continue
++        actual = spellings.get(ref.casefold())
++        if actual is None or len(actual) != len(ref):
++            continue
++        fixed = text[:lead] + "".join(c if c in "/\\" else a for c, a in zip(text[lead:], actual))
++        if fixed != text:
++            patches.append((match.start(), fixed.encode("ascii")))
++    return patches
++
++
++def _dds_job(job):
++    data, stock = job
++    try:
++        transformed, reason = transform_dds(data, stock)
++        return transformed, reason, None
++    except ToolError as exc:
++        return None, None, str(exc)
++
++
++def run_dds_transforms(jobs: list) -> list:
++    """Transform DDS textures on every core; the work is pure Python and slow."""
++    if len(jobs) < 4:
++        return [_dds_job(job) for job in jobs]
++    try:
++        import concurrent.futures
++        import multiprocessing
++        workers = max(1, (os.cpu_count() or 2) - 1)
++        with concurrent.futures.ProcessPoolExecutor(max_workers=workers,
++                                                    mp_context=multiprocessing.get_context("fork")) as pool:
++            return list(pool.map(_dds_job, jobs, chunksize=1))
++    except (OSError, ValueError, RuntimeError, ImportError):
++        return [_dds_job(job) for job in jobs]
++
++
+ def plan_compatibility(game_root: Path, packs: list[Path]) -> tuple[list[dict], dict[str, tuple[Path, PackEntry]]]:
+     parsed = []
+     wanted: set[str] = set()
+@@ -818,6 +1134,9 @@ def plan_compatibility(game_root: Path, packs: list[Path]) -> tuple[list[dict],
+         wanted.update(e.relative_path.casefold() for e in dds_entries)
+         parsed.append((pack, metadata, entries, dds_entries))
+     stock_contracts = stock_dds_contracts(game_root / "TotalWarAttilaData/data", wanted)
++    stock_files = StockFiles(game_root / "TotalWarAttilaData/data")
++    spellings = texture_spellings([p[0] for p in parsed], game_root / "TotalWarAttilaData/data")
++    exact_spellings = set(spellings.values())
+     # The confirmed ARM64 failures violate same-path stock asset contracts.
+     # Check each override independently against that immutable contract.  Do
+     # not coerce intentional mod-to-mod replacements: those may differ in DDS
+@@ -825,30 +1144,63 @@ def plan_compatibility(game_root: Path, packs: list[Path]) -> tuple[list[dict],
+     plan: list[dict] = []
+     for order, (pack, metadata, entries, dds_entries) in enumerate(parsed, 1):
+         repairs = []
++        case_patches = []
+         with pack.open("rb") as stream:
++            for entry in entries:
++                if entry.relative_path.casefold().endswith(".rigid_model_v2"):
++                    found = texture_case_patches(read_entry(stream, entry), spellings, exact_spellings)
++                    if found:
++                        case_patches.append((entry, found))
++            jobs = []
+             for entry in dds_entries:
+                 key = entry.relative_path.casefold()
+                 stock = stock_contracts.get(key)
++                if stock is None:
++                    continue
+                 try:
+                     source_data = read_entry(stream, entry)
+                     source_info = parse_dds(source_data)
+                 except ToolError as exc:
+-                    if stock is not None:
+-                        raise ToolError(f"unsafe DDS override cannot be validated: {entry.relative_path} in {pack.name}: {exc}")
++                    raise ToolError(f"unsafe DDS override cannot be validated: {entry.relative_path} in {pack.name}: {exc}")
++                if source_info.width < stock.width or source_info.height < stock.height or source_info.effective_mips < stock.effective_mips:
++                    jobs.append((entry, source_data, source_info, stock))
++            for (entry, _, source_info, stock), (transformed, reason, error) in zip(jobs, run_dds_transforms(
++                    [(job[1], job[3]) for job in jobs])):
++                if error is not None:
++                    # No safe in-place promotion (for example 2048x2020 over a
++                    # 2048x2048 stock texture). Disable the mod's override so
++                    # the game uses the stock texture, which meets the contract.
++                    repairs.append({"entry": entry, "data": None, "drop": True,
++                                    "reason": f"override disabled, stock texture used ({error})",
++                                    "source": vars(source_info), "target": vars(stock)})
+                     continue
+-                if stock is not None and (source_info.width < stock.width or source_info.height < stock.height or source_info.effective_mips < stock.effective_mips):
+-                    try:
+-                        transformed, reason = transform_dds(source_data, stock)
+-                    except ToolError as exc:
+-                        raise ToolError(f"unsafe DDS override needs unsupported transformation: {entry.relative_path} in {pack.name}: {exc}") from exc
+-                    repaired_info = parse_dds(transformed)
+-                    repairs.append({"entry": entry, "data": transformed, "reason": reason,
+-                                    "source": vars(source_info), "target": vars(repaired_info)})
 -        safe = re.sub(r"[^A-Za-z0-9._-]+", "_", pack.stem)[:64]
++                repaired_info = parse_dds(transformed)
++                repairs.append({"entry": entry, "data": transformed, "reason": reason,
++                                "source": vars(source_info), "target": vars(repaired_info)})
++            # State of the Realm database changes: edits replace a file through
++            # the same disable-and-overlay route as DDS repairs; additions are
++            # new files carried only in the overlay.
++            entry_by_path = {e.relative_path: e for e in entries}
++            try:
++                sotr_edits, sotr_additions = state_of_the_realm.pack_changes(
++                    set(entry_by_path), lambda rel: read_entry(stream, entry_by_path[rel]),
++                    lambda name: (Path(__file__).resolve().parent / "state_of_the_realm_files" / name).read_bytes(),
++                    stock_read=stock_files.read)
++            except state_of_the_realm.PatchError as error:
++                raise ToolError(str(error)) from error
++            for rel, data, reason in sotr_edits:
++                repairs.append({"entry": entry_by_path[rel], "data": data, "reason": reason,
++                                "category": "database"})
++            for rel, data, reason in sotr_additions:
++                new_entry = PackEntry(rel.replace("/", "\\"), rel, len(data), 0, 0)
++                repairs.append({"entry": new_entry, "data": data, "reason": reason,
++                                "category": "database", "addition": True})
 +        safe = re.sub(r"[^A-Za-z0-9._-]+", "_", pack.stem).lower()[:64]
          content_name = f"{GENERATED_PREFIX}{order:03d}_content_{safe}_movie.pack"
          overlay_name = f"{GENERATED_PREFIX}{order:03d}_repair_{safe}_movie.pack" if repairs else None
          plan.append({"order": order, "source": pack, "metadata": metadata, "entries": entries,
-@@ -911,7 +931,7 @@ def load_state(state_dir: Path) -> dict:
+-                     "repairs": repairs, "content_name": content_name, "overlay_name": overlay_name})
++                     "repairs": repairs, "content_name": content_name, "overlay_name": overlay_name,
++                     "case_patches": case_patches})
+     lua_winners: dict[str, tuple[Path, PackEntry]] = {}
+     for pack, _, entries, _ in parsed:
+         for entry in entries:
+@@ -873,15 +1225,77 @@ def write_overlay(path: Path, repairs: list[dict], timestamp: int) -> None:
+     os.chmod(path, 0o644)
+ 
+ 
+-def write_content_clone(source: Path, destination: Path, metadata: dict, entries: list[PackEntry], repairs: list[dict]) -> None:
++def _index_key(path: str) -> str:
++    """The order of a pack's index: case-insensitive, either slash."""
++    return path.casefold().replace("\\", "/")
++
++
++def disabled_ordered_name(path: str, database: bool, before: str | None, after: str | None, occupied: set[str]) -> str:
++    """A same-length name the game will not load that keeps the pack index in order.
++
++    The game looks files up in a pack's index, which is sorted (case-insensitive);
++    a renamed entry that falls out of order hides its neighbours, and the game
++    then draws its blue-and-white missing-texture pattern in their place. So the
++    name changes only near its end: a texture's extension (.dds -> .ddr), a
++    localisation file's extension (.loc -> .lob), or a database table's folder
++    (db/<table>_tables/ -> db/<table>_tabler/), each checked against the entries
++    on either side.
++    """
++    norm = path.replace("\\", "/")
++    if (norm.casefold().endswith((".dds", ".loc", ".png", ".lua", ".txt", ".xml")) or not database
++            or not norm.casefold().startswith("db/")):
++        spot = len(path) - 1                         # last character of the extension
++    else:
++        parts = norm.split("/")
++        if len(parts) < 3 or not parts[1].casefold().endswith("_tables"):
++            raise ToolError(f"cannot disable unexpected database path: {path}")
++        spot = len(parts[0]) + 1 + len(parts[1]) - 1   # last character of the table folder
++    original = path[spot]
++    own = _index_key(path)
++    # A neighbour with the same name (a pack can list a file twice) says nothing
++    # about where the new name belongs, so it is not a bound.
++    low = _index_key(before) if before is not None and _index_key(before) != own else None
++    high = _index_key(after) if after is not None and _index_key(after) != own else None
++    fallback = None
++    for char in "rqpontuvwxyz":
++        if char == original.casefold():
++            continue
++        candidate = path[:spot] + char + path[spot + 1:]
++        key = _index_key(candidate)
++        if key in occupied:
++            continue
++        if fallback is None:
++            fallback = candidate
++        if low is not None and low > key:
++            continue
++        if high is not None and key > high:
++            continue
++        return candidate
++    if fallback is not None:
++        # The neighbours are themselves out of order here; the nearest free name
++        # changes only the last character, so the rest of the index is unaffected.
++        return fallback
++    raise ToolError(f"cannot find a disabled name for {path}")
++
++
++def write_content_clone(source: Path, destination: Path, metadata: dict, entries: list[PackEntry], repairs: list[dict],
++                        case_patches: list | None = None) -> None:
+     clonefile(source, destination)
+-    occupied = {e.relative_path.casefold() for e in entries}
++    names = [e.internal_path for e in entries]
++    position = {id(e): i for i, e in enumerate(entries)}
++    occupied = {_index_key(n) for n in names}
+     with destination.open("r+b") as stream:
+         stream.seek(4)
+         stream.write(struct.pack("<I", 4))
+         for item in repairs:
++            if item.get("addition"):
++                item["disabled_path"] = None
++                continue
+             entry = item["entry"]
+-            replacement = disabled_internal_name(entry.internal_path, occupied)
++            i = position[id(entry)]
++            replacement = disabled_ordered_name(entry.internal_path, item.get("category") == "database",
++                                                names[i - 1] if i > 0 else None,
++                                                names[i + 1] if i + 1 < len(names) else None, occupied)
+             old, new = entry.internal_path.encode(), replacement.encode()
+             if len(old) != len(new):
+                 raise ToolError("disabled pack path changed byte length")
+@@ -890,7 +1304,18 @@ def write_content_clone(source: Path, destination: Path, metadata: dict, entries
+                 raise ToolError(f"pack index changed while patching {entry.internal_path}")
+             stream.seek(entry.path_offset)
+             stream.write(new)
++            occupied.discard(_index_key(entry.internal_path))
++            occupied.add(_index_key(replacement))
++            names[i] = replacement
+             item["disabled_path"] = replacement
++        for entry, patches in case_patches or []:
++            for offset, new in patches:
++                stream.seek(entry.offset + offset)
++                old = stream.read(len(new))
++                if old.lower() != new.lower():
++                    raise ToolError(f"model changed while correcting texture paths: {entry.internal_path}")
++                stream.seek(entry.offset + offset)
++                stream.write(new)
+         stream.flush()
+         os.fsync(stream.fileno())
+     os.chmod(destination, 0o644)
+@@ -911,7 +1336,7 @@ def load_state(state_dir: Path) -> dict:
  
  
  def game_running() -> bool:
@@ -78,7 +593,7 @@ index fd384d8..2e952a6 100755
                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
      return result.returncode == 0
  
-@@ -954,6 +974,8 @@ def prepare_isolated_home(state_dir: Path) -> Path:
+@@ -954,6 +1379,8 @@ def prepare_isolated_home(state_dir: Path) -> Path:
          link, target = isolated_vfs / name, real_vfs / name
          if link.is_symlink() and link.resolve() == target.resolve():
              continue
@@ -87,17 +602,26 @@ index fd384d8..2e952a6 100755
          if link.exists() or link.is_symlink():
              raise ToolError(f"unexpected isolated VFS path: {link}")
          link.symlink_to(target, target_is_directory=True)
-@@ -1055,6 +1077,103 @@ def profile_key(records: list[dict], compatibility_revision: str = PROFILE_COMPA
+@@ -1055,55 +1482,462 @@ def profile_key(records: list[dict], compatibility_revision: str = PROFILE_COMPA
      return sha256_bytes(json.dumps(value, separators=(",", ":"), ensure_ascii=False).encode())[:20]
  
  
+-def apply_lua_compatibility(relative_path: str, data: bytes) -> tuple[bytes, list[str]]:
+-    """Apply narrowly-scoped, reversible Feral UI compatibility edits.
 +def lua_short_string_line_break(text: str) -> int | None:
 +    """Return the line of the first unescaped line break inside a quoted string.
-+
+ 
+-    Feral's scaled frontend turns the implicit ``resize children=true`` on the
+-    MK1212 faction-details parent into a severe horizontal compression.  Keep
+-    the requested parent bounds while preserving the authored child bounds.
 +    Lua 5.1 rejects a raw line break inside '...' or "..." ("unfinished
 +    string"); luaparser accepts it, so this rule is checked separately.
 +    Comments and long brackets ([[...]], [==[...]==]) may span lines.
-+    """
+     """
+-    relative_folded = relative_path.casefold()
+-    if relative_folded == "campaigns/main_attila/mk1212_slots.lua":
+-        function_old = b'''function ModifyHardcodedLimits()
+-\tDISCLAIMER_ACCEPTED = true;
 +    index, length = 0, len(text)
 +    while index < length:
 +        char = text[index]
@@ -133,14 +657,28 @@ index fd384d8..2e952a6 100755
 +            continue
 +        index += 1
 +    return None
-+
-+
+ 
+-\t--if not util.fileExists("MK1212_10slots.exe") then
+-\t\trequire("lua_scripts/slots_binaries");
+ 
+-\t\tlocal slotsFile = io.open("MK1212_10slots.exe", "wb");
+-\t\tlocal binary = "";
+-\t\t\t
+-\t\tfor i = 1, #slots_binaries do
+-\t\t\tlocal number = tonumber("0x"..slots_binaries[i]);
+-\t\t\tlocal char = string.char(number);
 +_LUA51_COMPILE = None
-+
-+
+ 
+-\t\t\tbinary = binary..char;
+-\t\tend
+ 
+-\t\tslotsFile:write(binary);
+-\t\tslotsFile:close();
+-\t--end
 +def lua51_compile_error(data: bytes, chunk_name: str) -> str | None:
 +    """Compile (never run) a chunk with a real Lua 5.1, the game's own version.
-+
+ 
+-\tlocal command = "MK1212_10slots.exe";
 +    Returns None if it compiles, otherwise Lua's error message.
 +    """
 +    global _LUA51_COMPILE
@@ -160,8 +698,18 @@ index fd384d8..2e952a6 100755
 +        )
 +    result = _LUA51_COMPILE(data, "=" + chunk_name)
 +    return None if result is True else str(result)
-+
-+
+ 
+-\tos.execute(command);
+ 
+-\tsvr:SaveBool("SBOOL_Prompt_Already_Shown", true);
+-\tsvr:SaveBool("SBOOL_Hardcoded_Limits_Modified", true);
+-end
+-'''
+-        function_new = b'''function ModifyHardcodedLimits()
+-\t-- The bundled helper is Windows-only. Never extract or execute it on macOS.
+-\tDISCLAIMER_ACCEPTED = true;
+-\tsvr:SaveBool("SBOOL_Prompt_Already_Shown", true);
+-\tsvr:SaveBool("SBOOL_Hardcoded_Limits_Modified", true);
 +def validate_lua_syntax(relative_path: str, data: bytes) -> None:
 +    """Refuse a repaired Lua file that the game's Lua 5.1 loader would reject."""
 +    compile_error = lua51_compile_error(data, relative_path)
@@ -188,34 +736,15 @@ index fd384d8..2e952a6 100755
 +        raise ToolError(f"repaired Lua {relative_path} does not parse: {message}; refusing to install it") from error
 +
 +
- def apply_lua_compatibility(relative_path: str, data: bytes) -> tuple[bytes, list[str]]:
-     """Apply narrowly-scoped, reversible Feral UI compatibility edits.
- 
-@@ -1064,46 +1183,448 @@ def apply_lua_compatibility(relative_path: str, data: bytes) -> tuple[bytes, lis
-     """
-     relative_folded = relative_path.casefold()
-     if relative_folded == "campaigns/main_attila/mk1212_slots.lua":
--        function_old = b'''function ModifyHardcodedLimits()
--\tDISCLAIMER_ACCEPTED = true;
--
--\t--if not util.fileExists("MK1212_10slots.exe") then
--\t\trequire("lua_scripts/slots_binaries");
--
--\t\tlocal slotsFile = io.open("MK1212_10slots.exe", "wb");
--\t\tlocal binary = "";
--\t\t\t
--\t\tfor i = 1, #slots_binaries do
--\t\t\tlocal number = tonumber("0x"..slots_binaries[i]);
--\t\t\tlocal char = string.char(number);
--
--\t\t\tbinary = binary..char;
--\t\tend
--
--\t\tslotsFile:write(binary);
--\t\tslotsFile:close();
--\t--end
--
--\tlocal command = "MK1212_10slots.exe";
++def apply_lua_compatibility(relative_path: str, data: bytes) -> tuple[bytes, list[str]]:
++    """Apply narrowly-scoped, reversible Feral UI compatibility edits.
++
++    Feral's scaled frontend turns the implicit ``resize children=true`` on the
++    MK1212 faction-details parent into a severe horizontal compression.  Keep
++    the requested parent bounds while preserving the authored child bounds.
++    """
++    relative_folded = relative_path.casefold()
++    if relative_folded == "campaigns/main_attila/mk1212_slots.lua":
 +        if sha256_bytes(data) != "6baa1d7dc93d0ad4fdf38308d91fb6cdd7fa9851ac44344809368ab9ec64cda5":
 +            raise ToolError("unexpected MK1212 campaign slot script; refusing an unsafe replacement")
 +        # The original file implements only the Windows executable prompt.
@@ -244,7 +773,9 @@ index fd384d8..2e952a6 100755
 +                end
 +            end
 +        end, true);
-+end
+ end
+-'''
+-        if data.count(function_old) != 1:
 +''', ["removed the Windows-only slot dialog and click handler; hide its layout button on settlement events"]
 +
 +    if relative_folded == "campaigns/main_attila/mechanics/mechanics_buffer_states.lua":
@@ -524,112 +1055,7 @@ index fd384d8..2e952a6 100755
 +        return data, [
 +            "added BUFFER DebugLog tracing to the buffer-state selection, confirm and timer handlers"
 +        ]
- 
--\tos.execute(command);
-+    if relative_folded == "campaigns/main_attila/common/mk1212_common.lua":
-+        # Temporary diagnostic: trace region handovers (CRLF source) to the mod's DebugLog.
-+        transfer_old = (
-+            b'function Transfer_Region_To_Faction(region_name, faction_name)\r\n'
-+            b'\t-- If a region has a governor then they will die when a region is transferred, so we need to temporarily give them immortality.\r\n'
-+            b'\tlocal region = cm:model():world():region_manager():region_by_key(region_name);\r\n'
-+            b'\tlocal owning_faction = region:owning_faction();\r\n'
-+            b'\r\n'
-+            b"\t-- Transfering regions can crash if it happens on an AI faction's turn for some reason.\r\n"
-+            b'\tif owning_faction:is_human() or owning_faction:name() ~= FACTION_TURN then\r\n'
-+            b'\t\tif region:has_governor() then\r\n'
-+            b'\t\t\tlocal governor = region:governor():command_queue_index();\r\n'
-+            b'\r\n'
-+            b'\t\t\tcm:set_character_immortality("character_cqi:"..governor, true);\r\n'
-+            b'\t\t\tcm:transfer_region_to_faction(region_name, faction_name);\r\n'
-+            b'\t\t\tcm:set_character_immortality("character_cqi:"..governor, false);\r\n'
-+            b'\t\telse\r\n'
-+            b'\t\t\tcm:transfer_region_to_faction(region_name, faction_name);\r\n'
-+            b'\t\tend\r\n'
-+            b'\telse\r\n'
-+            b'\t\tREGION_TO_TRANSFER = {faction_name, region_name};\r\n'
-+            b'\tend\r\n'
-+            b'end'
-+        )
-+        transfer_new = (
-+            b'function Transfer_Region_To_Faction(region_name, faction_name)\r\n'
-+            b'\tDebugLog("TRANSFER: entry region="..tostring(region_name).." faction="..tostring(faction_name));\r\n'
-+            b'\r\n'
-+            b'\t-- If a region has a governor then they will die when a region is transferred, so we need to temporarily give them immortality.\r\n'
-+            b'\tlocal region = cm:model():world():region_manager():region_by_key(region_name);\r\n'
-+            b'\r\n'
-+            b'\tif region == nil then\r\n'
-+            b'\t\tDebugLog("TRANSFER: region_by_key returned nil for "..tostring(region_name));\r\n'
-+            b'\tend\r\n'
-+            b'\r\n'
-+            b'\tlocal owning_faction = region:owning_faction();\r\n'
-+            b'\r\n'
-+            b'\tif owning_faction == nil then\r\n'
-+            b'\t\tDebugLog("TRANSFER: owning_faction is nil for "..tostring(region_name));\r\n'
-+            b'\tend\r\n'
-+            b'\r\n'
-+            b'\tDebugLog("TRANSFER: owner="..tostring(owning_faction:name()).." is_human="..tostring(owning_faction:is_human()).." FACTION_TURN="..tostring(FACTION_TURN));\r\n'
-+            b'\r\n'
-+            b"\t-- Transfering regions can crash if it happens on an AI faction's turn for some reason.\r\n"
-+            b'\tif owning_faction:is_human() or owning_faction:name() ~= FACTION_TURN then\r\n'
-+            b'\t\tDebugLog("TRANSFER: immediate branch; has_governor="..tostring(region:has_governor()));\r\n'
-+            b'\r\n'
-+            b'\t\tif region:has_governor() then\r\n'
-+            b'\t\t\tlocal governor = region:governor():command_queue_index();\r\n'
-+            b'\r\n'
-+            b'\t\t\tDebugLog("TRANSFER: governor cqi="..tostring(governor).."; before set_character_immortality true");\r\n'
-+            b'\r\n'
-+            b'\t\t\tcm:set_character_immortality("character_cqi:"..governor, true);\r\n'
-+            b'\r\n'
-+            b'\t\t\tDebugLog("TRANSFER: after set_character_immortality true; before cm:transfer_region_to_faction");\r\n'
-+            b'\r\n'
-+            b'\t\t\tcm:transfer_region_to_faction(region_name, faction_name);\r\n'
-+            b'\r\n'
-+            b'\t\t\tDebugLog("TRANSFER: after cm:transfer_region_to_faction; before set_character_immortality false");\r\n'
-+            b'\r\n'
-+            b'\t\t\tcm:set_character_immortality("character_cqi:"..governor, false);\r\n'
-+            b'\r\n'
-+            b'\t\t\tDebugLog("TRANSFER: after set_character_immortality false");\r\n'
-+            b'\t\telse\r\n'
-+            b'\t\t\tDebugLog("TRANSFER: no governor; before cm:transfer_region_to_faction");\r\n'
-+            b'\r\n'
-+            b'\t\t\tcm:transfer_region_to_faction(region_name, faction_name);\r\n'
-+            b'\r\n'
-+            b'\t\t\tDebugLog("TRANSFER: after cm:transfer_region_to_faction");\r\n'
-+            b'\t\tend\r\n'
-+            b'\telse\r\n'
-+            b'\t\tDebugLog("TRANSFER: deferred branch; REGION_TO_TRANSFER set to "..tostring(region_name).." -> "..tostring(faction_name).."; no transfer this tick");\r\n'
-+            b'\r\n'
-+            b'\t\tREGION_TO_TRANSFER = {faction_name, region_name};\r\n'
-+            b'\tend\r\n'
-+            b'\r\n'
-+            b'\tif region ~= nil then\r\n'
-+            b'\t\tDebugLog("TRANSFER: exit region="..tostring(region_name).." owner now "..tostring(region:owning_faction():name()));\r\n'
-+            b'\telse\r\n'
-+            b'\t\tDebugLog("TRANSFER: exit region="..tostring(region_name).."; region was nil");\r\n'
-+            b'\tend\r\n'
-+            b'end'
-+        )
-+        if data.count(transfer_old) != 1:
-+            raise ToolError(
-+                "unexpected MK1212 region-transfer script shape; refusing a partial Lua compatibility edit"
-+            )
-+        data = data.replace(transfer_old, transfer_new)
-+        return data, [
-+            "added TRANSFER DebugLog tracing to Transfer_Region_To_Faction"
-+        ]
- 
--\tsvr:SaveBool("SBOOL_Prompt_Already_Shown", true);
--\tsvr:SaveBool("SBOOL_Hardcoded_Limits_Modified", true);
--end
--'''
--        function_new = b'''function ModifyHardcodedLimits()
--\t-- The bundled helper is Windows-only. Never extract or execute it on macOS.
--\tDISCLAIMER_ACCEPTED = true;
--\tsvr:SaveBool("SBOOL_Prompt_Already_Shown", true);
--\tsvr:SaveBool("SBOOL_Hardcoded_Limits_Modified", true);
--end
--'''
--        if data.count(function_old) != 1:
++
 +    if relative_folded == "lua_scripts/frontend_disclaimer.lua":
 +        # The frontend copy of the dropper runs unprompted once the disclaimer is accepted.
 +        dropper_old = (
@@ -676,25 +1102,88 @@ index fd384d8..2e952a6 100755
          return data, [
              "replaced the Windows-only ten-slot executable call with a safe macOS no-op"
          ]
-@@ -1251,6 +1772,9 @@ def build_profile_cache(state_dir: Path, game_root: Path, records: list[dict],
+@@ -1227,20 +2061,32 @@ def build_profile_cache(state_dir: Path, game_root: Path, records: list[dict],
+         for item in plan:
+             source = item["source"]
+             content = pack_dir / item["content_name"]
+-            write_content_clone(source, content, item["metadata"], item["entries"], item["repairs"])
++            write_content_clone(source, content, item["metadata"], item["entries"], item["repairs"],
++                                item.get("case_patches"))
++            profile.setdefault("texture_case_fixes", []).append({
++                "pack": content.name, "models": len(item.get("case_patches") or []),
++                "paths": sum(len(p) for _, p in item.get("case_patches") or [])})
+             os.chmod(content, 0o444)
+             profile["files"].append({"kind": "content_pack", "cache_relative_path": f"packs/{content.name}",
+                                      "relative_path": content.name, "size": content.stat().st_size,
+                                      "quick_fingerprint": quick_fingerprint(content), "source": str(source),
+                                      "pack_order": item["order"]})
+-            if item["repairs"]:
++            overlay_items = [r for r in item["repairs"] if r.get("data") is not None]
++            if overlay_items:
+                 overlay = pack_dir / item["overlay_name"]
+-                write_overlay(overlay, item["repairs"], item["metadata"]["index_timestamp"])
++                write_overlay(overlay, overlay_items, item["metadata"]["index_timestamp"])
+                 os.chmod(overlay, 0o444)
+                 profile["files"].append({"kind": "repair_pack", "cache_relative_path": f"packs/{overlay.name}",
+                                          "relative_path": overlay.name, "size": overlay.stat().st_size,
+                                          "sha256": sha256_path(overlay), "pack_order": item["order"]})
++            if item["repairs"]:
+                 for repair in item["repairs"]:
++                    if repair.get("category") == "database":
++                        profile.setdefault("db_repairs", []).append({"source_pack": str(source),
++                                                                     "path": repair["entry"].relative_path,
++                                                                     "reason": repair["reason"],
++                                                                     "disabled_path": repair["disabled_path"]})
++                        continue
+                     profile["dds_repairs"].append({"source_pack": str(source),
+                                                    "path": repair["entry"].relative_path,
+                                                    "reason": repair["reason"],
+@@ -1251,6 +2097,14 @@ def build_profile_cache(state_dir: Path, game_root: Path, records: list[dict],
              with source.open("rb") as stream:
                  data = read_entry(stream, entry)
              data, lua_repairs = apply_lua_compatibility(entry.relative_path, data)
++            try:
++                data, sotr_repairs = state_of_the_realm.apply(entry.relative_path, data)
++            except state_of_the_realm.PatchError as error:
++                raise ToolError(str(error)) from error
++            lua_repairs = lua_repairs + sotr_repairs
 +            if lua_repairs:
 +                # Every file we modified must still load in the game.
 +                validate_lua_syntax(entry.relative_path, data)
              for reason in lua_repairs:
                  profile["lua_repairs"].append({"source_pack": str(source),
                                                 "path": entry.relative_path,
-@@ -1815,6 +2339,36 @@ def native_patch_command(args: argparse.Namespace) -> None:
+@@ -1815,6 +2669,58 @@ def native_patch_command(args: argparse.Namespace) -> None:
      print("The original Steam/Feral app remains unchanged and is still used for vanilla launches.")
  
  
 +def check_ten_slot_patch_report(patch_result: str, expected_status: str, patch_log: Path) -> None:
-+    # The load-time library reports from its constructor.  Any failure status
-+    # is fatal, and so is "armed": only the retired deferred library logs it.
-+    # Only the inject-only diagnostic build may report inject-only; every other
-+    # library must report patched-6-to-10.
++    # The heap library reports observer-ready from its constructor and then
++    # patches from a monitor thread, so a clean session shows observer-ready
++    # and no fatal-code-page-change.  Its success line carries no kern_return.
++    if expected_status == "observer-ready":
++        reported_failures = [status for status in HEAP_SLOT_PATCH_FAILURES
++                             if f"status={status}" in patch_result]
++        if reported_failures:
++            raise ToolError(
++                "ATTILA exited, but the heap-only ten-slot patch reported "
++                + ", ".join(reported_failures)
++                + f"; inspect {patch_log}"
++            )
++        if "status=observer-ready " not in patch_result:
++            raise ToolError(
++                "ATTILA exited, but the heap-only ten-slot patch did not report "
++                f"observer-ready; inspect {patch_log}"
++            )
++        if "executable_page_writes=false" not in patch_result:
++            raise ToolError(
++                "ATTILA exited, but the heap-only ten-slot patch did not confirm "
++                f"executable_page_writes=false; inspect {patch_log}"
++            )
++        return
++    # The retired code-page libraries report from their constructor.  Any failure
++    # status is fatal, and so is "armed": only the retired deferred library logs
++    # it.  Only the inject-only diagnostic build may report inject-only.
 +    reported_failures = [status for status in TEN_SLOT_PATCH_FAILURES
 +                         if f"status={status} " in patch_result]
 +    if reported_failures:
@@ -723,7 +1212,7 @@ index fd384d8..2e952a6 100755
  def launch_command(args: argparse.Namespace) -> None:
      if game_running():
          raise ToolError("ATTILA is already running; launch is refused")
-@@ -1851,17 +2405,47 @@ def launch_command(args: argparse.Namespace) -> None:
+@@ -1851,17 +2757,49 @@ def launch_command(args: argparse.Namespace) -> None:
      executable = original_executable
      if not executable.is_file():
          raise ToolError(f"selected ATTILA executable is missing: {executable}")
@@ -749,8 +1238,9 @@ index fd384d8..2e952a6 100755
 +    if signature.returncode != 0:
 +        raise ToolError("ten-slot runtime patch library signature is invalid: " + signature.stderr.strip())
 +    runtime_library_sha256 = sha256_path(runtime_library)
-+    expected_patch_status = ("inject-only" if runtime_library_sha256 == INJECT_ONLY_RUNTIME_PATCH_SHA256
-+                             else "patched-6-to-10")
++    expected_patch_status = RUNTIME_PATCH_EXPECTED_STATUS.get(
++        runtime_library_sha256, "patched-6-to-10"
++    )
      home = prepare_isolated_home(state_dir)
      activation = activate_profile(state_dir, state, profile)
      log_dir = state_dir / "logs"
@@ -769,11 +1259,12 @@ index fd384d8..2e952a6 100755
 +               "ten_slot_runtime_patch_library": str(runtime_library),
 +               "ten_slot_runtime_patch_library_sha256": runtime_library_sha256,
 +               "ten_slot_runtime_patch_expected_status": expected_patch_status,
++               "executable_page_writes": expected_patch_status == "patched-6-to-10",
 +               "ten_slot_runtime_patch_log": str(patch_log),
                 "profile_key": profile["key"], "pack_names": profile["pack_names"],
                 "optional_packs": picked, "dds_repairs": profile["dds_repairs"],
                 "lua_repairs": profile.get("lua_repairs", []),
-@@ -1870,6 +2454,8 @@ def launch_command(args: argparse.Namespace) -> None:
+@@ -1870,6 +2808,8 @@ def launch_command(args: argparse.Namespace) -> None:
      environment = os.environ.copy()
      environment["CFFIXED_USER_HOME"] = str(home)
      environment["MK1212_MAC_SLOT_LOG"] = str(log_dir / "slot-diagnostic.log")
@@ -782,7 +1273,7 @@ index fd384d8..2e952a6 100755
      environment.setdefault("SteamAppId", APP_ID)
      environment.setdefault("SteamGameId", APP_ID)
      child = None
-@@ -1889,7 +2475,13 @@ def launch_command(args: argparse.Namespace) -> None:
+@@ -1889,7 +2829,66 @@ def launch_command(args: argparse.Namespace) -> None:
              child.wait()
          deactivate_profile(state_dir, state, activation)
      if return_code != 0:
@@ -794,9 +1285,72 @@ index fd384d8..2e952a6 100755
 +        )
 +    patch_result = patch_log.read_text(errors="replace").strip() if patch_log.is_file() else ""
 +    check_ten_slot_patch_report(patch_result, expected_patch_status, patch_log)
++
++
++def prune_profiles_command(args: argparse.Namespace) -> None:
++    """Remove cached profiles other than the one the next launch would use
++    (and the newest, if that differs). Dry run unless --yes is given. Old
++    profiles are never reused once the packs or the compatibility revision
++    change, and the launcher rebuilds any profile it needs."""
++    if game_running():
++        raise ToolError("ATTILA is running; quit it before pruning profiles")
++    state_dir = Path(args.state_dir).expanduser().resolve()
++    state = load_state(state_dir)
++    if (state_dir / "activation.json").exists():
++        raise ToolError("a profile is still activated (activation.json exists); launch and quit the game once, then retry")
++    profiles = state.get("profiles", {})
++    keep = set()
++    try:
++        names = selected_names(state, state.get("selected_optional_packs", optional_pack_names(state)))
++        keep.add(profile_key(records_for_names(state, names)))
++    except (ToolError, KeyError):
++        pass
++    if profiles:
++        keep.add(max(profiles, key=lambda k: profiles[k].get("created_at", "")))
++    cache_root = (Path(state["game_root"]) / "TotalWarAttilaData/.mk1212-cache/profiles").resolve()
++    drop = sorted((k for k in profiles if k not in keep), key=lambda k: profiles[k].get("created_at", ""))
++    print(f"{len(profiles)} cached profiles; keeping {len(keep & set(profiles))}: " + ", ".join(sorted(keep & set(profiles))))
++    for key in drop:
++        print(f"  remove {key}  built {profiles[key].get('created_at', '?')[:16]}")
++    if not drop:
++        print("Nothing to remove.")
++        return
++    if not args.yes:
++        print("Dry run: nothing removed. Run again with --yes to remove these profiles.")
++        return
++    def free() -> int:
++        st = os.statvfs(str(cache_root))
++        return st.f_bavail * st.f_frsize
++    before = free()
++    for key in drop:
++        directory = Path(profiles[key]["cache_dir"]).resolve()
++        if directory.parent != cache_root or directory.name != key:
++            raise ToolError(f"refusing to remove {directory}: not a profile folder under {cache_root}")
++        if directory.exists():
++            for root, dirs, files in os.walk(directory):
++                for name in dirs + files:
++                    try:
++                        os.chmod(os.path.join(root, name), 0o755 if name in dirs else 0o644)
++                    except OSError:
++                        pass
++            shutil.rmtree(directory)
++        del profiles[key]
++        save_json(state_dir / "state.json", state)
++    print(f"Removed {len(drop)} profiles; free space up by {(free() - before) / 1e9:.1f} GB "
++          "(APFS may release some of it a little later).")
  
  
  def make_parser() -> argparse.ArgumentParser:
+@@ -1904,6 +2903,9 @@ def make_parser() -> argparse.ArgumentParser:
+     configure = sub.add_parser("configure"); configure.set_defaults(func=configure_command)
+     native_patch = sub.add_parser("native-patch", help="build a locally signed ten-slot ATTILA clone")
+     native_patch.set_defaults(func=native_patch_command)
++    prune = sub.add_parser("prune-profiles", help="remove cached profiles the next launch will not use")
++    prune.add_argument("--yes", action="store_true", help="remove them (default: list only)")
++    prune.set_defaults(func=prune_profiles_command)
+     launch = sub.add_parser("launch")
+     launch.add_argument("--no-picker", action="store_true", help="reuse the last optional-submod selection")
+     launch.add_argument("--core-only", action="store_true", help="disable every optional submod for this launch")
 diff --git a/src/mk1212_slot_runtime_patch.c b/src/mk1212_slot_runtime_patch.c
 new file mode 100644
 index 0000000..0897f30

@@ -17,7 +17,7 @@ import struct
 from dataclasses import dataclass
 
 SOTR_NAME = "State of the Realm"
-SOTR_VERSION = "0.8.12"
+SOTR_VERSION = "0.8.13"
 
 
 class PatchError(RuntimeError):
@@ -1185,9 +1185,10 @@ LOCALISATION["message_event_text_text_sotr_node_title"] = "Trade node reached"
 for _k, (_name, _goods) in NODE_MESSAGES.items():
     LOCALISATION[f"message_event_text_text_sotr_node_{_k}"] = _name
     LOCALISATION[f"message_event_text_text_sotr_node_{_k}_secondary"] = (
-        f"Your merchant has reached {_name}. While he stays, the realm buys {_goods} a turn here at half the world "
-        "price, shared with any other merchant at the node; what the realm does not need is sold on to its trading "
-        "partners. The market panel shows the goods and the trade income from now on.")
+        f"Your merchant has reached {_name}. While he stays, the realm buys what it lacks of the node's goods and what "
+        f"its trading partners will buy from it, up to {_goods} a turn (shared with any other merchant at the node), at "
+        "half the world price. The goods land at your capital, so they count in the game's own trade and for your "
+        "buildings. If no one needs them he buys none, and the market panel says so.")
 
 
 def _ivory(t: _Tables):
@@ -1585,6 +1586,75 @@ def _great_works(t: _Tables):
     t.note("building_levels", f"[timber-ports] tier III and IV trade and military ports need timber ({len(PORT_TIMBER)} levels)")
 
 
+
+# --- 0.8.13: pieces at the sizes they are drawn ----------------------------------
+# The game draws one of our images at the size its layout declares; Resize does
+# nothing to it (0.8.12's menus, rankings and rules all came out at the size the
+# layout gave them). So each stretched piece is a layout of its own at every size
+# it is drawn, set up as the game's own layouts set that image up: the image's
+# own size, tiled or stretched, and the margins that keep its corners and ends
+# whole (read from the game's layouts, 18 December 2026).
+PIECES = {  # piece: (image, the image's own size, tiled, margins (top, left, bottom, right), colour)
+    "frame": ("tooltip_frame.png", (64, 64), 1, (27, 27, 27, 27), None),
+    "dframe": ("tooltip_double_frame.png", (662, 390), 1, (69, 33, 23, 33), None),
+    "plate": ("tooltip_frame_title.png", (219, 50), 1, (0, 52, 0, 52), None),
+    "tab": ("tab_small_selected.png", (219, 39), 1, (0, 50, 0, 50), None),
+    "tab2": ("tab_small_active.png", (219, 39), 1, (0, 50, 0, 50), None),
+    "hbar": ("panel_h_bar_unmerged_2.png", (282, 19), 1, (0, 0, 0, 0), None),
+    "ptile": ("panel_tile_parchment_basic_tile.png", (260, 260), 1, (0, 0, 0, 0), None),
+    "radar": ("radar_frame.png", (193, 202), 0, (17, 17, 17, 17), None),
+    "rule": ("panel_tile_parchment_hbar.png", (98, 19), 1, (0, 20, 0, 20), None),
+    "sframe": ("settlement_frame.png", (88, 87), 1, (15, 15, 15, 15), None),
+    "sel": ("unit_card_frame_selected.png", (128, 128), 1, (14, 14, 14, 14), None),
+}
+SHAPE_PIECES = {  # our own plain colours (a small image of our own, stretched): piece: rgba
+    "veil": (24, 18, 14, 165), "veil2": (24, 18, 14, 110), "carddark": (38, 31, 25, 255),
+    "emptybig": (232, 222, 196, 110), "band": (135, 111, 69, 60), "axis": (73, 31, 24, 220), "grid": (73, 31, 24, 70),
+}
+GRAPH_COLOURS = ((214, 52, 40, 255), (40, 96, 200, 255), (232, 176, 32, 255), (40, 150, 70, 255),
+                 (140, 60, 170, 255), (30, 160, 170, 255), (210, 110, 30, 255), (90, 90, 90, 255))
+for _k, _rgba in enumerate(GRAPH_COLOURS):
+    SHAPE_PIECES[f"seg{_k + 1}"] = _rgba
+GRAPH_RUNS = (512, 256, 128, 64, 32, 16, 8, 4, 2, 1)
+MENU_SIZES = [(24 + c * 124, 52 + r * 132 + 12) for c in range(1, 7) for r in range(1, 4)]
+BOX_HEIGHTS = (380, 420, 460, 500, 540, 580, 620, 660, 700, 740, 780, 820)
+TAX_TAB_WIDTHS = tuple(range(80, 181, 10))
+SIZES = {
+    "frame": [(864, 296)] + MENU_SIZES,
+    "ptile": [(w - 16, h - 52) for w, h in MENU_SIZES] + [(288, h - 12) for h in BOX_HEIGHTS] + [(300, 560), (852, 560)],
+    "hbar": [(w - 16, 19) for w, h in MENU_SIZES] + [(1174, 19)],
+    "tab": [(340, 39), (136, 34), (160, 34)] + [(w, 34) for w in TAX_TAB_WIDTHS],
+    "tab2": [(136, 34)],
+    "radar": [(300, h) for h in BOX_HEIGHTS],
+    "rule": [(264, 19), (240, 19), (600, 19), (300, 19), (360, 19)],
+    "sframe": [(200, 318)],
+    "sel": [(38, 38)],
+    "dframe": [(1240, 840)],
+    "plate": [(420, 50)],
+    "veil": [(92, 60), (30, 30), (186, 297)],
+    "veil2": [(92, 60), (220, 140)],
+    "carddark": [(92, 60), (186, 297)],
+    "emptybig": [(220, 140)],
+    "band": [(252, 21), (400, 21)],
+    "axis": [(520, 2), (2, 260)],
+    "grid": [(520, 1)],
+}
+for _k in range(1, len(GRAPH_COLOURS) + 1):
+    SIZES[f"seg{_k}"] = [(n, 3) for n in GRAPH_RUNS] + [(3, n) for n in GRAPH_RUNS]
+
+
+def _z_keys():
+    keys = []
+    for piece, sizes in SIZES.items():
+        for w, h in dict.fromkeys(sizes):
+            keys.append(f"{piece}_{w}x{h}")
+    return keys
+
+
+_Z_LUA = ("\n-- 0.8.13: the pieces made at launch, at the sizes they are drawn\nSOTR_Z = {"
+          + ",".join(f'["{k}"]=true' for k in _z_keys()) + "}\n")
+
+
 MARKET_LUA = r'''-- State of the Realm: the market panel. It is a second copy of MK1212's HRE
 -- panel layout under its own name; MK1212's HRE panel is untouched. Opening
 -- one closes the other, and MK1212's HRE script only reacts while its own
@@ -1595,8 +1665,10 @@ SOTR_DEMAND_HIST = SOTR_DEMAND_HIST or {} -- good -> last world demands (saved)
 SOTR_MARKET_GOOD = nil                    -- the good shown on the Prices tab
 SOTR_HIST_LEN = 20
 SOTR_MARKET_OPEN = false
-SOTR_MARKET_COLS = {{"good", 0, 160}, {"made", 160, 46}, {"used", 206, 46}, {"exported", 252, 72}, {"imported", 324, 72},
-                    {"price", 396, 50}, {"vsbase", 446, 58}, {"bonus", 504, 62}}
+SOTR_GOODS_SHORT = {res_att_industry = "Manufactures", res_sotr_fine_clothing = "Fine cloth"}
+-- 0.8.13: the State column wide enough for "Surplus" and "Enough" beside their icons
+SOTR_MARKET_COLS = {{"good", 0, 150}, {"made", 150, 44}, {"used", 194, 44}, {"exported", 238, 70}, {"imported", 308, 70},
+                    {"price", 378, 48}, {"vsbase", 426, 56}, {"bonus", 482, 88}}
 SOTR_MARKET_PENDING = nil                 -- a redraw asked for by a click, run just after it
 
 function sotr_market_log(text) pcall(sotr_goods_log, "market panel: " .. text) end
@@ -2092,6 +2164,7 @@ end
 -- The button sits on the interface root, beside MK1212's Decisions button,
 -- not inside the game's own button bar, which the engine lays out itself.
 SOTR_MARKET_TIP = "Market||Goods, prices and trade of the realm."
+SOTR_RANK_TIP = "Rankings||How the realms compare: territory, population, armies, treasury, trade and town wealth, over the campaign."
 
 function sotr_market_button()
   local root = cm:ui_root()
@@ -2103,9 +2176,14 @@ function sotr_market_button()
     -- copy started in Decisions' place. Move it into a free slot: a hidden
     -- button's place (HRE or Pope) that no visible button uses, else after the
     -- last visible button.
+    -- 0.8.13: the Rankings button is a second copy in the bar, also starting
+    -- in Decisions' place: the Market takes the first free place, the
+    -- Rankings the next, each at the bar's own spacing.
     local okg, group = pcall(function() return UIComponent(own:Parent()) end)
     if okg and group then
       local seen, visible, hidden = {}, {}, {}
+      local ours = {SotR_Market_Button = true, SotR_Rank_Button = true}
+      local rank = nil
       local ox, oy = own:Position()
       local ow = own:Bounds()
       for i = 0, group:ChildCount() - 1 do
@@ -2113,33 +2191,46 @@ function sotr_market_button()
         local id = tostring(c:Id())
         local x, y = c:Position()
         table.insert(seen, string.format("%s%s@%d,%d", id, c:Visible() and "" or "(hidden)", x, y))
-        if id ~= "SotR_Market_Button" then
+        if id == "SotR_Rank_Button" then rank = c end
+        if not ours[id] then
           if c:Visible() then table.insert(visible, x) else table.insert(hidden, x) end
         end
       end
+      local used = {}
+      for _, v in ipairs(visible) do table.insert(used, v) end
       local function taken(x)
-        for _, v in ipairs(visible) do if math.abs(v - x) < ow / 2 then return true end end
+        for _, v in ipairs(used) do if math.abs(v - x) < ow / 2 then return true end end
         return false
       end
-      local target, first = nil, nil
+      local first, step = nil, nil
+      table.sort(visible)
       for _, v in ipairs(visible) do if not first or v < first then first = v end end
+      for k = 2, #visible do
+        local gap = visible[k] - visible[k - 1]
+        if gap > 0 and (not step or gap < step) then step = gap end
+      end
+      step = step or ow
       table.sort(hidden)
-      for _, x in ipairs(hidden) do
-        if not taken(x) and first and x > first then target = x; break end
-      end
-      if not target then
-        local right, step = nil, nil
-        table.sort(visible)
-        for k = 2, #visible do
-          local gap = visible[k] - visible[k - 1]
-          if gap > 0 and (not step or gap < step) then step = gap end
+      local function next_free()
+        for _, x in ipairs(hidden) do
+          if not taken(x) and first and x > first then return x end
         end
-        right = visible[#visible] or ox
-        target = right + (step or ow)
+        local right = nil
+        for _, v in ipairs(used) do if not right or v > right then right = v end end
+        return (right or ox) + step
       end
+      local target = next_free()
+      table.insert(used, target)
       sotr_move(own, target, oy)
-      pcall(sotr_rank_button)   -- 0.8.12: the rankings button beside it
-      sotr_market_log("button bar: " .. table.concat(seen, " ") .. "; market button moved to " .. target .. "," .. oy)
+      local rank_note = "no rankings button in the bar"
+      if rank then
+        local rx = next_free()
+        table.insert(used, rx)
+        sotr_move(rank, rx, oy)
+        pcall(function() rank:SetTooltipText(SOTR_RANK_TIP) end)
+        rank_note = "rankings button at " .. rx
+      end
+      sotr_market_log("button bar: " .. table.concat(seen, " ") .. "; market button moved to " .. target .. "," .. oy .. "; " .. rank_note)
     end
     return
   end
@@ -2229,7 +2320,8 @@ local function sotr_market_fill_goods(panel, parchment, faction_name, d)
                      exported = "Sold abroad to other realms this turn.",
                      imported = "Bought from other realms this turn."}
   for _, col in ipairs(SOTR_MARKET_COLS) do
-    sotr_plain(view, "SotR_Mkt_head_" .. col[1], heads[col[1]], x0 + col[2], y, col[3], head_tips[col[1]])
+    sotr_ui_text(view, "SotR_Mkt_head_" .. col[1], "small", heads[col[1]], x0 + col[2] + (col[1] == "good" and 18 or 0), y + 3,
+      col[3] - 4 - (col[1] == "good" and 18 or 0), nil, head_tips[col[1]])
   end
   if SOTR_STYLE_OK then
     sotr_shape(view, "SotR_Mkt_head_rule", "sotr_table_rule", x0 - 2, y + 23)
@@ -2291,10 +2383,12 @@ local function sotr_market_fill_goods(panel, parchment, faction_name, d)
       local price, base = SOTR_PRICE[good] or SOTR_GOODS_BASE[good], SOTR_GOODS_BASE[good]
       local hist = sotr_market_history(good)
       local previous = hist[#hist - 1]
+      local used = (d.use[good] or 0) + (d.staples[good] or 0)
       local cells = {
         good = SOTR_GOODS_NAMES[good] or good,
         made = tostring(d.prod[good] or 0),
-        used = tostring(math.floor((d.use[good] or 0) + (d.staples[good] or 0))),
+        -- 0.8.13: a town's small use shows (0.4 rather than 0)
+        used = (used > 0 and used < 10 and math.floor(used) ~= used) and string.format("%.1f", used) or tostring(math.floor(used)),
         exported = tostring(math.floor((d.exp or {})[good] or 0)),
         imported = tostring(math.floor((d.imp or {})[good] or 0)),
         price = string.format("%.1f", price),
@@ -2307,7 +2401,10 @@ local function sotr_market_fill_goods(panel, parchment, faction_name, d)
         elseif col[1] == "bonus" then
           tip = sotr_market_state_tip(good, level)
         end
-        sotr_plain(view, "SotR_Mkt_" .. col[1] .. "_" .. good, cells[col[1]], x0 + (col[1] == "good" and 16 or 0) + (col[1] == "bonus" and 20 or 0) + col[2], y, col[3], tip)
+        local inset = (col[1] == "good" and 18 or 0) + (col[1] == "bonus" and 20 or 0)
+        local text = cells[col[1]]
+        if col[1] == "good" and sotr_ui_width(nil, text) > col[3] - inset - 4 and SOTR_GOODS_SHORT[good] then text = SOTR_GOODS_SHORT[good] end
+        sotr_ui_text(view, "SotR_Mkt_" .. col[1] .. "_" .. good, nil, text, x0 + inset + col[2], y, col[3] - inset - 4, nil, tip)
         -- 0.8.12: the good's own icon, and the state's (green surplus, red shortage)
         if col[1] == "good" then pcall(sotr_shape, view, "SotR_Mkt_icon_" .. good, "sotr_res_" .. good, x0 + col[2] - 6, y) end
         if col[1] == "bonus" then
@@ -2323,123 +2420,144 @@ local function sotr_market_fill_goods(panel, parchment, faction_name, d)
       SOTR_MKT_PAGE < pages and "the next goods" or "the first goods"), x0, y + 6, 420, "Shows the realm's other goods.")
   end
 
-  -- the summary on the left parchment: its own title, then sections
+  -- the summary on the left parchment: its own title, then sections, each a
+  -- heading in the game's parchment capitals over a red rule (0.8.13: laid out
+  -- to the page: every line fits its width, and a section that would run past
+  -- the bottom is cut short with a note, never drawn over the frame)
   pcall(function()
     local t = UIComponent(UIComponent(panel:Find("SotR_Market_Left")):Find("tx_title"))
     t:SetVisible(true); t:SetStateText("Trade of the Realm")
   end)
   local sx, sy, sw, n = px + 110, qy + 70, qx - px - 180, 0
+  local bottom = qy + qh - 34
   local half = math.floor(sw / 2)
-  -- 0.8.12: headings as the College of Cardinals draws them: the game's
-  -- parchment capitals, centred over its red rule
+  local LH = 21
+  local function room(lines) return sy + lines * LH <= bottom end
   local function head(text)
-    if n > 0 then sy = sy + 10 end
+    if n > 0 then sy = sy + 8 end
     n = n + 1
-    if not sotr_est_text(side, "SotR_Mkt_side_" .. n, "head", text, sx, sy, sw, nil, "center") then
-      sotr_plain(side, "SotR_Mkt_side_" .. n, string.upper(text), sx, sy, sw)
-    end
-    n = n + 1; sotr_est_art(side, "SotR_Mkt_side_" .. n, "sotr_k_pbar", sx, sy + 20, nil, sw, 19)
-    sy = sy + 44
+    sotr_ui_text(side, "SotR_Mkt_side_" .. n, "head", text, sx, sy, sw, "center")
+    n = n + 1
+    sotr_ui_piece(side, "SotR_Mkt_side_" .. n, "rule", sx + math.floor((sw - 300) / 2), sy + 19, 300, 19)
+    sy = sy + 40
   end
-  local function line(text, tip) n = n + 1; sotr_plain(side, "SotR_Mkt_side_" .. n, text, sx + 12, sy, sw - 12, tip); sy = sy + 23 end
+  local function line(text, tip)
+    n = n + 1
+    sotr_ui_text(side, "SotR_Mkt_side_" .. n, nil, text, sx + 12, sy, sw - 12, nil, tip)
+    sy = sy + LH
+  end
+  -- a section: its heading and as many of its lines as fit (at least one)
+  local function section(title, lines, more_tip)
+    if not room(3) then return false end
+    head(title)
+    for i, l in ipairs(lines) do
+      local left = #lines - i + 1
+      if not room(left > 1 and 2 or 1) and left > 1 then
+        line(string.format("and %d more", left), more_tip)
+        break
+      end
+      line(l[1], l[2])
+    end
+    return true
+  end
   local function item(text, tip, col, good)
     n = n + 1
     local x = sx + 12 + (col or 0) * half
     if good then
-      local ok = pcall(function() sotr_shape(side, "SotR_Mkt_side_" .. n, "sotr_res_" .. good, x, sy) end)
+      pcall(function() sotr_shape(side, "SotR_Mkt_side_" .. n, "sotr_res_" .. good, x, sy) end)
       n = n + 1
-      sotr_plain(side, "SotR_Mkt_side_" .. n, text, x + 24, sy, half - 40, tip)
+      sotr_ui_text(side, "SotR_Mkt_side_" .. n, nil, text, x + 26, sy, half - 40, nil, tip)
     else
-      sotr_bullet(side, "SotR_Mkt_side_" .. n, text, x, sy, half - 16, tip)
+      sotr_ui_text(side, "SotR_Mkt_side_" .. n, nil, text, x, sy, half - 16, nil, tip)
     end
   end
   local level = sotr_trade_level(faction_name)
   head("Trade tax")
   local tax_tip = "The crown's share of each sale, and the tariff on what the realm imports. Lower taxes sell more and come first with buyers; higher taxes take more of less. Takes effect at the start of your next turn."
-  local step = math.floor(sw / 5)
+  -- five equal places; the chosen one sits on the game's gold tab, wide
+  -- enough for its name and no wider than its place
+  local cell = math.floor(sw / 5)
   for i = 1, 5 do
     n = n + 1
-    -- 0.8.12: the chosen level on the game's gold tab
-    if i == level then sotr_est_art(side, "SotR_Tax_tab", "sotr_k_tab", sx + 6 + (i - 1) * step, sy - 7, nil, step - 2, 34) end
-    sotr_plain(side, "SotR_Tax_" .. i, SOTR_TRADE_NAMES[i], sx + 12 + (i - 1) * step + (i == level and 8 or 0), sy, step - 4,
-      string.format("%s: the crown takes %d%%; %d%% of normal trade volume. %s", SOTR_TRADE_NAMES[i],
-        math.floor(SOTR_TRADE_RATE[i] * 100 + 0.5), math.floor(SOTR_TRADE_VOLUME[i] * 100 + 0.5), tax_tip))
+    local cx = sx + (i - 1) * cell
+    local tip = string.format("%s: the crown takes %d%%; %d%% of normal trade volume. %s", SOTR_TRADE_NAMES[i],
+      math.floor(SOTR_TRADE_RATE[i] * 100 + 0.5), math.floor(SOTR_TRADE_VOLUME[i] * 100 + 0.5), tax_tip)
+    if i == level then
+      local need = sotr_ui_width(nil, SOTR_TRADE_NAMES[i]) + 50
+      local tabw = 80
+      for _, w in ipairs({80, 90, 100, 110, 120, 130, 140, 150, 160, 170, 180}) do
+        if w <= cell then tabw = w end
+        if w >= need and w <= cell then tabw = w; break end
+      end
+      sotr_ui_piece(side, "SotR_Tax_tab", "tab", cx + math.floor((cell - tabw) / 2), sy - 7, tabw, 34, tip)
+    end
+    sotr_ui_text(side, "SotR_Tax_" .. i, nil, SOTR_TRADE_NAMES[i], cx + 2, sy, cell - 4, "center", tip)
   end
-  sy = sy + 23
+  sy = sy + 30
   line(string.format("%d%% of each sale to the crown, %d%% of normal volume",
     math.floor(SOTR_TRADE_RATE[level] * 100 + 0.5), math.floor(SOTR_TRADE_VOLUME[level] * 100 + 0.5)), tax_tip)
   local last = d.trade or SOTR_TRADE_LAST
   if last and SOTR_TRADE_VOLUME[last.level] then
-    -- what last turn's trade would have given at the chosen level
     local expect, sales = sotr_trade_expect(last, level)
-    local crown = math.floor(expect + 0.5)
-    line(string.format("Next turn, about %d to the crown (%d last turn); merchants about %d",
-      crown, last.crown + last.tariff, math.floor(sales * (1 - SOTR_TRADE_RATE[level]) + 0.5)),
-      "An estimate from last turn's trade at the chosen level, before buyers react: a lower tax also puts your goods first with buyers, so it can sell more than this.")
+    line(string.format("Next turn about %d to the crown (%d last turn)", math.floor(expect + 0.5), last.crown + last.tariff),
+      string.format("An estimate from last turn's trade at the chosen level, before buyers react; merchants about %d. A lower tax also puts your goods first with buyers, so it can sell more than this.",
+        math.floor(sales * (1 - SOTR_TRADE_RATE[level]) + 0.5)))
   end
-  sy = sy + 10
-  head("Trade this turn")
   local t = d.trade or SOTR_TRADE_LAST
+  local trade_lines = {}
   if t then
-    line(string.format("Exports sold:  %d", t.sales), "The goods the realm's partners bought from it, at market prices.")
-    line(string.format("Crown's share:  %d     Merchants' share:  %d", t.crown, t.merchants),
-      "The crown's share goes to the treasury. The merchants' share stays in the economy as wealth from trade goods in the regions that made the goods; the land tax collects part of it.")
-    line(string.format("Imports bought:  %d     Tariffs:  %d", t.bill, t.tariff),
-      "The regions pay for what the realm imports, out of their wealth; the crown collects the tariff.")
+    table.insert(trade_lines, {string.format("Exports sold %d:  crown %d,  merchants %d", t.sales, t.crown, t.merchants),
+      "The goods the realm's partners bought from it, at market prices. The crown's share goes to the treasury; the merchants' share stays in the economy as wealth in the regions that made the goods, and the land tax collects part of it."})
+    table.insert(trade_lines, {string.format("Imports bought %d:  tariffs %d", t.bill, t.tariff),
+      "The regions pay for what the realm imports, out of their wealth; the crown collects the tariff."})
     if t.landtax then
-      line(string.format("Merchants' trade, net of imports:  %d;  land tax %d%%:  %+d", t.net or 0,
+      table.insert(trade_lines, {string.format("Merchants' trade after imports %d;  land tax %d%%: %+d", t.net or 0,
         math.floor((t.share or 0) * 100 + 0.5), t.landtax),
-        "The merchants' share of exports, less what the realm's regions pay for imports, taxed at the land tax: the game does not count wealth set on a region by the script, so the tax is paid to the treasury directly.")
+        "The merchants' share of exports, less what the realm's regions pay for imports, taxed at the land tax and paid to the treasury directly (the game does not count wealth a script sets on a region)."})
     end
-    line(string.format("Trade income to the treasury:  %d", t.crown + t.tariff),
-      string.format("Replaces the engine's own trade income (%d this turn), which is taken back.", t.engine))
-    if t.applied then
-      line(string.format("Net change to the treasury from trade:  %+d", t.applied),
-        "The engine's trade income taken back, the crown's share and tariffs paid, and the land tax on the merchants' trade. A charge never takes more than half the treasury in one turn.")
-    end
+    table.insert(trade_lines, {string.format("Trade income to the treasury %d%s", t.crown + t.tariff,
+      t.applied and string.format(";  net change %+d", t.applied) or ""),
+      string.format("Replaces the engine's own trade income (%d this turn), which is taken back. The net change counts that, the crown's share and tariffs, and the land tax on the merchants' trade; a charge never takes more than half the treasury in one turn.", t.engine)})
   else
-    line("Worked out at the start of your next turn.")
+    table.insert(trade_lines, {"Worked out at the start of your next turn."})
   end
-  sy = sy + 10
+  section("Trade this turn", trade_lines)
   local c = d.coin
   local coin_tip = "Coin is struck from the gold, silver and copper the realm has (more with mints), comes in from what it sells abroad and goes out on what it buys; a tenth wears away each turn. Against the value of the realm's goods that gives a price level, compared with the world's middle realm. Every realm starts at its ordinary circulation. Twice the middle or more: high inflation, +10% building and unit costs. Half or less: high deflation, -10% commerce wealth."
   if c then
     local names = {inflation = "High inflation", balanced = "Balanced", deflation = "High deflation"}
-    head("Coinage: " .. (names[c.state] or "Balanced"))
-    line(string.format("Price level %.2f times the world's middle realm", c.ratio or 1), coin_tip)
-    line(string.format("Coin struck %d, trade %s%d; %s ordinary circulation %d", math.floor(c.struck + 0.5), c.net >= 0 and "+" or "",
-      math.floor(c.net + 0.5), c.stock >= 0 and "above" or "below", math.floor(math.abs(c.stock) + 0.5)), coin_tip)
-    sy = sy + 10
+    section("Coinage: " .. (names[c.state] or "Balanced"), {
+      {string.format("Price level %.2f times the world's middle realm", c.ratio or 1), coin_tip},
+      {string.format("Coin struck %d, trade %s%d; %s ordinary circulation by %d", math.floor(c.struck + 0.5), c.net >= 0 and "+" or "",
+        math.floor(c.net + 0.5), c.stock >= 0 and "above" or "below", math.floor(math.abs(c.stock) + 0.5)), coin_tip}})
   end
   if d.town then
-    head(string.format("Town wealth: %d", d.town.stock))
-    line(string.format("%+d this turn; one point of the region's wealth for every %d stored", d.town.growth, SOTR_TOWN_PCT_PER or 20),
-      "Each town's stored wealth raises its region's wealth (\"Wealth: +N% from the town's wealth\" in the province's effects), which the game counts in the settlement's income and taxes at your tax rate.")
-    line("It grows with the towns' buildings; high land tax shrinks it",
-      "Each town keeps a stock of wealth, which raises its region's wealth by one point for every 20 stored. It grows by what the town's buildings add (shown on each building as \"Town wealth: +N a turn\") and with the land tax (the finance screen's tax level): lowest +1, low -2, normal -4, high -8, highest -16 a town. Towns under siege, raided or blockaded do not grow. Occupying a town takes 10%, sacking half, razing all. Towns buy goods with it: a town with 250 town wealth buys its full share of staples (a quarter even with none), 500 its everyday goods, 1000 its fine goods, 2000 its luxuries; less wealth, proportionally less.")
-    sy = sy + 10
+    section(string.format("Town wealth: %d", d.town.stock), {
+      {string.format("%+d this turn;  +1%% of region wealth per %d stored", d.town.growth, SOTR_TOWN_PCT_PER or 20),
+       "Each town's stored wealth raises its region's wealth (\"Wealth: +N% from the town's wealth\" in the province's effects), which the game counts in the settlement's income and taxes at your tax rate. It grows with the towns' buildings and estates and with the land tax (lowest +1, low -2, normal -4, high -8, highest -16 a town). Towns buy goods with it: 200 buys a town's full share of staples, 400 its everyday goods, 800 its fine goods, 1500 its luxuries; less, proportionally less."}})
   end
   local sl = SOTR_SLAVES_LAST and SOTR_SLAVES_LAST[faction_name]
   if sl and (sl.total > 0 or sl.markets > 0) then
     local slave_tip = "Slaves are a sixth class beside MK1212's five. They do not grow on their own: slave markets bring them in (100 a turn per tier), spread evenly over the realm's regions; buying the slaves good brings 10 per unit, selling takes 10 away; they decline by 0.05% a turn, less on sugar plantations. Where they are 5%, 10%, 20% or 35% of a region's people, farm and herding wealth rises by 5% to 20%; at 35% public order falls by 2."
-    head(string.format("Slaves: %d", sl.total))
-    line(string.format("%d slave markets bring %d a turn; trade %s%d", sl.markets, sl.inflow, sl.traded >= 0 and "+" or "",
-      math.floor(sl.traded)), slave_tip)
-    sy = sy + 10
+    section(string.format("Slaves: %d", sl.total), {{string.format("%d slave markets bring %d a turn; trade %s%d", sl.markets, sl.inflow,
+      sl.traded >= 0 and "+" or "", math.floor(sl.traded)), slave_tip}})
   end
   if d.merchants and #d.merchants > 0 then
-    local merchant_tip = "Merchants are your champions, recruited at markets, bazaars and trade ports. A merchant set to Trade Mission in a trading partner's capital holds a trade mission: your realm buys that partner's spare goods before anyone else. A merchant in the capital of a realm you do not trade with opens a caravan contract through a partner you both trade with. At war, or with no partner in common, he does nothing. Trade nodes, marked on the map at its edges, each trade one good from the lands beyond: a merchant who reaches one (within 20) buys its goods each turn, shared with any other merchants there, at half the world price. Gold of the Sudan, Saharan salt, the Fezzan slave road, Nubian gold, Ivory of Abyssinia, Zanj coast ivory, Zanj slaves, Socotra incense, Malabar pepper, Gujarat cotton, the Silk Road, Steppe horses, the Fur road, Volga wax and honey. A merchant elsewhere shows how far he is from the nearest node."
-    local shown, elsewhere = 0, 0
-    head(string.format("Merchants (%d)", #d.merchants))
+    local merchant_tip = "Merchants are your champions, recruited at markets, bazaars and trade ports. A merchant set to Trade Mission in a trading partner's capital holds a trade mission: your realm buys that partner's spare goods before anyone else. A merchant in the capital of a realm you do not trade with opens a caravan contract through a partner you both trade with. At war, or with no partner in common, he does nothing. Trade nodes, marked on the map at its edges, each trade one good from the lands beyond: a merchant who reaches one buys what the realm lacks and what its trading partners will buy from it, up to the node's goods a turn, at half the world price; the goods land at the capital and count in the game's own trade. A merchant elsewhere shows how far he is from the nearest node."
+    local lines = {}
     for _, m in ipairs(d.merchants) do
       local where = m.target and (sotr_region_title(m.region) .. " (" .. sotr_faction_title(m.target) .. ")") or nil
-      local text = nil
+      local text
       if m.kind == "node" then
         local nd = SOTR_NODE_BY_KEY[m.node]
-        local gl = {}
-        for good, _ in pairs(nd and nd.goods or {}) do table.insert(gl, SOTR_GOODS_NAMES[good] or good) end
-        table.sort(gl)
-        text = (nd and nd.name or m.node) .. ": buying " .. table.concat(gl, ", ")
+        local parts = {}
+        for good, _ in pairs(nd and nd.goods or {}) do
+          local got = math.floor(((d.node_imp or {})[good] or 0) + 0.5)
+          table.insert(parts, got > 0 and string.format("%s %d", SOTR_GOODS_NAMES[good] or good, got)
+            or ((SOTR_GOODS_NAMES[good] or good) .. ": no buyers"))
+        end
+        table.sort(parts)
+        text = (nd and nd.name or m.node) .. ": " .. table.concat(parts, ", ")
       elseif m.kind == "mission" then text = where .. ": trade mission"
       elseif m.kind == "contract" then text = where .. ": caravan contract through " .. sotr_faction_title(m.via)
       elseif m.kind == "no_route" then text = where .. ": no partner in common"
@@ -2450,43 +2568,46 @@ local function sotr_market_fill_goods(panel, parchment, faction_name, d)
         local here = m.region and sotr_region_title(m.region) or "At sea or in the wilds"
         text = here .. (nd and string.format(": %d from %s", math.floor((m.dist or 0) - (nd.reach or SOTR_NODE_REACH) + 0.5), nd.name) or "")
       end
-      if sy > qy + qh - 120 then line(string.format("and %d more", #d.merchants - shown), merchant_tip); break end
-      line(text, merchant_tip); shown = shown + 1
+      table.insert(lines, {text, merchant_tip})
     end
-    sy = sy + 10
+    section(string.format("Merchants (%d)", #d.merchants), lines, merchant_tip)
   end
   local cut_list = {}
   for r, info in pairs(d.cut or {}) do table.insert(cut_list, {sotr_region_title(r), info}) end
   table.sort(cut_list, function(a, b) return a[1] < b[1] end)
   local supply_tip = "A province's goods reach the realm only while its link holds. The link is cut while its settlement is under siege, an enemy army raids the region, or its port is blockaded; its production is lost to the realm until the link is restored."
   if #cut_list > 0 then
-    head(string.format("Supply lines: %d cut", #cut_list))
-    for i, c in ipairs(cut_list) do
-      if i > 3 then line(string.format("and %d more", #cut_list - 3), supply_tip); break end
+    local lines = {}
+    for _, cl in ipairs(cut_list) do
       local lost = {}
-      for good, n in pairs(c[2].goods) do table.insert(lost, string.format("%s %d", SOTR_GOODS_NAMES[good] or good, n)) end
+      for good, k in pairs(cl[2].goods) do table.insert(lost, string.format("%s %d", SOTR_GOODS_NAMES[good] or good, k)) end
       table.sort(lost)
-      line(string.format("%s, %s: %s lost", c[1], c[2].why, #lost > 0 and table.concat(lost, ", ") or "nothing"), supply_tip)
+      table.insert(lines, {string.format("%s, %s: %s lost", cl[1], cl[2].why, #lost > 0 and table.concat(lost, ", ") or "nothing"), supply_tip})
     end
-    sy = sy + 10
+    section(string.format("Supply lines: %d cut", #cut_list), lines, supply_tip)
   end
+  -- surpluses and shortages: their icons, two to a line (the State column has each)
   table.sort(active, function(a, b) return (SOTR_GOODS_NAMES[a[1]] or a[1]) < (SOTR_GOODS_NAMES[b[1]] or b[1]) end)
-  head(string.format("Surplus bonuses (%d)", #active))
-  for i, a in ipairs(active) do
-    if sy > qy + qh - 30 then line(string.format("and %d more: see the State column", #active - i + 1)); break end
-    item((SOTR_GOODS_NAMES[a[1]] or a[1]) .. (a[2] == 2 and " (great)" or ""), SOTR_GOODS_BONUS_TEXT[a[1]], (i - 1) % 2, a[1])
-    if i % 2 == 0 or i == #active then sy = sy + 23 end
-  end
-  sy = sy + 14
   table.sort(shortages, function(a, b) return (SOTR_GOODS_NAMES[a] or a) < (SOTR_GOODS_NAMES[b] or b) end)
-  if sy < qy + qh - 90 then
-    head(string.format("Shortages (%d)", #shortages))
-    for i, good in ipairs(shortages) do
-      if sy > qy + qh - 50 then line("and more: hover a good's State"); break end
-      item(SOTR_GOODS_NAMES[good] or good, sotr_market_state_tip(good, -1), (i - 1) % 2, good)
-      if i % 2 == 0 or i == #shortages then sy = sy + 23 end
+  local function goods_section(title, list, name_of, tip_of)
+    if #list == 0 or not room(3) then return end
+    head(title)
+    for i, entry in ipairs(list) do
+      if (i - 1) % 2 == 0 and not room(1) then break end
+      if (i - 1) % 2 == 0 and not room(2) and i + 1 < #list then
+        line(string.format("and %d more: see the State column", #list - i + 1))
+        break
+      end
+      item(name_of(entry), tip_of(entry), (i - 1) % 2, type(entry) == "table" and entry[1] or entry)
+      if i % 2 == 0 or i == #list then sy = sy + LH end
     end
   end
+  goods_section(string.format("Surplus bonuses (%d)", #active), active,
+    function(a) return (SOTR_GOODS_NAMES[a[1]] or a[1]) .. (a[2] == 2 and " (great)" or "") end,
+    function(a) return SOTR_GOODS_BONUS_TEXT[a[1]] end)
+  goods_section(string.format("Shortages (%d)", #shortages), shortages,
+    function(g) return SOTR_GOODS_NAMES[g] or g end,
+    function(g) return sotr_market_state_tip(g, -1) end)
 end
 
 -- What a good's state means for the realm, for the State column's tooltip.
@@ -3782,12 +3903,12 @@ SOTR_EST_GEN = 0
 function sotr_est_id(base) return base .. "#" .. SOTR_EST_GEN end
 
 function sotr_est_art(parent, id, layout, x, y, tip, w, h)
-  if not SOTR_EST_ART_OK or not layout then return nil end
+  if not layout then return nil end
+  if sotr_ui_art then return sotr_ui_art(parent, id, layout, x, y, tip) end
   local ok, c = pcall(function()
     parent:CreateComponent(id, "UI/new/" .. layout)
     local c = UIComponent(parent:Find(id))
     sotr_move(c, x, y)
-    if w and h then pcall(function() c:Resize(w, h) end) end
     pcall(function() c:SetStateText("") end)
     if tip then
       pcall(function() c:SetInteractive(true) end)
@@ -3893,12 +4014,147 @@ function sotr_est_create()
   sotr_est_log("strip built")
 end
 
--- Text in one of the game's text styles (0.8.12): head (dark capitals on
--- parchment), sect (light capitals on a plate), para (light capitals), ital
--- (italic on parchment), light (light text on a dark ground), small; or the
--- plain parchment text. align: "left", "center" or "right" of the box x..x+w.
+-- The interface kit (0.8.13). The game draws one of our images at the size
+-- its layout declares: Resize does nothing to it. So every frame, parchment,
+-- tab, rule and bar is a layout of its own at the size it is drawn
+-- ("sotr_z_<piece>_<w>x<h>", made at launch; SOTR_Z lists them). Text never
+-- wraps by itself either: sotr_ui_wrap breaks it into lines measured in the
+-- game's own type, and sotr_ui_fit shortens a line that would overrun.
+SOTR_UI_MISSING = {}
+SOTR_UI_CACHE, SOTR_UI_CACHE_N = {}, 0
+SOTR_UI_MEASURE = {}
+SOTR_UI_PER = {head = 10.2, sect = 11.6, para = 10.2, ital = 6.6, light = 6.6, small = 5.6, plain = 6.6}
+function sotr_ui_log(text) pcall(sotr_goods_log, "interface: " .. text) end
+
+function sotr_z(piece, w, h)
+  local key = piece .. "_" .. math.floor(w + 0.5) .. "x" .. math.floor(h + 0.5)
+  if SOTR_Z and SOTR_Z[key] then return "sotr_z_" .. key end
+  if not SOTR_UI_MISSING[key] then
+    SOTR_UI_MISSING[key] = true
+    sotr_ui_log("no piece " .. key)
+  end
+  return nil
+end
+
+-- An image layout, drawn at its own size. tip makes it a click target.
+function sotr_ui_art(parent, id, layout, x, y, tip, opacity)
+  if not layout then return nil end
+  local ok, c = pcall(function()
+    parent:CreateComponent(id, "UI/new/" .. layout)
+    local c = UIComponent(parent:Find(id))
+    sotr_move(c, x, y)
+    pcall(function() c:SetStateText("") end)
+    if tip then
+      pcall(function() c:SetInteractive(true) end)
+      pcall(function() c:SetTooltipText(tip) end)
+    else
+      pcall(function() c:SetInteractive(false) end)
+    end
+    if opacity then pcall(function() c:SetOpacity(opacity) end) end
+    return c
+  end)
+  if not ok then
+    if not SOTR_UI_MISSING[layout] then
+      SOTR_UI_MISSING[layout] = true
+      sotr_ui_log("layout " .. layout .. " failed: " .. tostring(c))
+    end
+    return nil
+  end
+  return c
+end
+
+function sotr_ui_piece(parent, id, piece, x, y, w, h, tip, opacity)
+  return sotr_ui_art(parent, id, sotr_z(piece, w, h), x, y, tip, opacity)
+end
+
+-- The width a text takes in one of the text styles (nil: plain parchment text).
+function sotr_ui_width(style, text)
+  text = tostring(text or "")
+  if text == "" then return 0 end
+  local key = (style or "plain") .. "\0" .. text
+  local hit = SOTR_UI_CACHE[key]
+  if hit then return hit end
+  local w = nil
+  if MOCK_MEASURE then
+    w = MOCK_MEASURE(style or "plain", text)
+  else
+    local m = SOTR_UI_MEASURE[style or "plain"]
+    if m == nil then
+      local okm, mc = pcall(function()
+        local root = cm:ui_root()
+        local mid = "SotR_UI_Measure_" .. (style or "plain")
+        local found = root:Find(mid)
+        if not found then
+          root:CreateComponent(mid, (style and SOTR_EST_TX_OK) and ("UI/new/sotr_tx_" .. style) or "UI/new/tx_votes")
+          found = root:Find(mid)
+        end
+        local c = UIComponent(found)
+        pcall(function() c:SetInteractive(false) end)
+        sotr_move(c, -4000, -4000)
+        return c
+      end)
+      m = okm and mc or false
+      SOTR_UI_MEASURE[style or "plain"] = m
+    end
+    if m then
+      local ok, tw = pcall(function() m:SetStateText(text); return m:TextDimensions() end)
+      if ok and type(tw) == "number" and tw > 0 then w = tw end
+    end
+  end
+  if not w then w = string.len(text) * (SOTR_UI_PER[style or "plain"] or 6.6) end
+  if SOTR_UI_CACHE_N > 4000 then SOTR_UI_CACHE, SOTR_UI_CACHE_N = {}, 0 end
+  SOTR_UI_CACHE[key] = w
+  SOTR_UI_CACHE_N = SOTR_UI_CACHE_N + 1
+  return w
+end
+
+-- Drops the last character of a UTF-8 string.
+local function sotr_ui_chop(s)
+  local n = string.len(s)
+  while n > 1 do
+    local b = string.byte(s, n)
+    n = n - 1
+    if b < 128 or b >= 192 then break end
+  end
+  return string.sub(s, 1, n)
+end
+
+-- One line that fits the width, shortened with an ellipsis if need be.
+function sotr_ui_fit(style, text, w)
+  text = tostring(text or "")
+  if sotr_ui_width(style, text) <= w then return text end
+  local s = text
+  while string.len(s) > 1 and sotr_ui_width(style, s .. "...") > w do s = sotr_ui_chop(s) end
+  return (string.gsub(s, "%s+$", "")) .. "..."
+end
+
+-- A text broken into lines that fit the width (newlines start new lines).
+function sotr_ui_wrap(style, text, w)
+  local lines = {}
+  for para in string.gmatch(tostring(text or "") .. "\n", "([^\n]*)\n") do
+    local line = ""
+    for word in string.gmatch(para, "%S+") do
+      local try = (line == "") and word or (line .. " " .. word)
+      if line ~= "" and sotr_ui_width(style, try) > w then
+        table.insert(lines, line)
+        line = word
+      else
+        line = try
+      end
+    end
+    table.insert(lines, line)
+  end
+  return lines
+end
+
+-- One line of text in a style: head (dark capitals on parchment), sect
+-- (light capitals on a plate), para (light capitals), ital (italic on
+-- parchment), light (light text on a dark ground), small; or nil for the
+-- plain parchment text. align: "left", "center" or "right" within x..x+w.
+-- The text is shortened if it would run past w.
 SOTR_EST_TX_OK = true
-function sotr_est_text(parent, id, style, text, x, y, w, tip, align, h)
+function sotr_ui_text(parent, id, style, text, x, y, w, align, tip)
+  text = sotr_ui_fit(style, text, w)
   local layout = (style and SOTR_EST_TX_OK) and ("UI/new/sotr_tx_" .. style) or "UI/new/tx_votes"
   local ok, c = pcall(function()
     parent:CreateComponent(id, layout)
@@ -3907,36 +4163,49 @@ function sotr_est_text(parent, id, style, text, x, y, w, tip, align, h)
   if not ok or not c then
     if layout ~= "UI/new/tx_votes" then
       SOTR_EST_TX_OK = false
-      sotr_est_log("text styles off: " .. tostring(c))
-      return sotr_est_text(parent, id, nil, text, x, y, w, tip, align, h)
+      sotr_ui_log("text styles off: " .. tostring(c))
+      return sotr_ui_text(parent, id, nil, text, x, y, w, align, tip)
     end
     return nil
   end
-  sotr_move(c, x, y)
-  pcall(function() c:Resize(w, h or 22) end)
+  local tw = math.min(w, sotr_ui_width(style, text))
+  local nx = x
+  if align == "center" then nx = x + math.floor((w - tw) / 2)
+  elseif align == "right" then nx = x + w - math.ceil(tw) end
+  sotr_move(c, nx, y)
+  pcall(function() c:Resize(math.max(8, x + w - nx), 24) end)
   c:SetStateText(text)
-  if align == "center" or align == "right" then
-    local okd, tw = pcall(function() return c:TextDimensions() end)
-    if not okd or type(tw) ~= "number" or tw <= 0 then
-      local per = (style == "head" or style == "para") and 11 or ((style == "sect") and 12.5 or 7)
-      tw = math.floor(string.len(text) * per)
-    end
-    tw = math.min(tw, w)
-    local nx = align == "center" and (x + math.floor((w - tw) / 2)) or (x + w - tw)
-    pcall(function() c:Resize(tw + 4, h or 22) end)
-    sotr_move(c, nx, y)
-  end
+  if MOCK_MEASURE then rawset(c, "maxw", x + w - nx); rawset(c, "style", style or "plain") end
   if tip then pcall(function() c:SetTooltipText(tip) end) else pcall(function() c:SetInteractive(false) end) end
   return c
 end
 
--- How many lines a text takes at a width (for the building box's list).
-function sotr_est_lines(text, w, per)
-  local n = 0
-  for line in string.gmatch(text .. "\n", "([^\n]*)\n") do
-    n = n + math.max(1, math.ceil(string.len(line) * (per or 6.3) / math.max(40, w)))
+-- A wrapped text: one line component each, lh apart, at most maxl lines (the
+-- last shortened). Returns the y below the last line and the lines used.
+function sotr_ui_para(parent, idbase, style, text, x, y, w, lh, maxl, align, tip)
+  local lines = sotr_ui_wrap(style, text, w)
+  local n = #lines
+  if maxl and n > maxl then
+    n = maxl
+    lines[n] = sotr_ui_fit(style, lines[n] .. " " .. (lines[n + 1] or ""), w)
+    if sotr_ui_width(style, lines[n]) <= w and string.sub(lines[n], -3) ~= "..." then
+      lines[n] = sotr_ui_fit(style, lines[n] .. " ...", w)
+    end
   end
-  return n
+  for i = 1, n do
+    sotr_ui_text(parent, idbase .. "_" .. i, style, lines[i], x, y + (i - 1) * lh, w, align, tip)
+  end
+  return y + n * lh, n
+end
+
+-- The 0.8.12 call, kept for the market and the older parts: one line, fitted.
+function sotr_est_text(parent, id, style, text, x, y, w, tip, align, h)
+  return sotr_ui_text(parent, id, style, text, x, y, w, align, tip)
+end
+
+-- How many lines a text takes at a width in a style.
+function sotr_est_lines(text, w, per, style)
+  return #sotr_ui_wrap(style, text, w)
 end
 
 function sotr_est_status(s)
@@ -3968,36 +4237,41 @@ function sotr_est_can_upgrade(rname, owner, idx, s, money)
 end
 
 -- One card as the settlement draws its building cards. o: {kind, icon, tier,
--- tip, dim, token (turns), upgrade, damaged, empty, selected, convert, locked}.
--- The pieces are named with the card's id, so a click on any of them is a
--- click on the card.
+-- tip, busy, token (turns), upgrade, damaged, empty, selected, convert,
+-- locked, special}. The pieces are named with the card's id, so a click on
+-- any of them is a click on the card. Everything is drawn solid: a busy or
+-- locked card gets a dark veil over its picture, never transparency.
 function sotr_est_draw_card(layer, id, x, y, o)
-  if o.selected then sotr_est_art(layer, sotr_est_id("SotR_Est_G" .. id), "sotr_k_sel", x - 8, y - 8) end
+  if o.selected then sotr_ui_art(layer, sotr_est_id("SotR_Est_G" .. id), "sotr_k_sel", x - 8, y - 8) end
   if o.empty then
-    sotr_est_art(layer, sotr_est_id("SotR_Est_F" .. id), "sotr_k_empty", x, y, o.tip)
-    sotr_est_art(layer, sotr_est_id("SotR_Est_Z" .. id), "sotr_k_plus", x + 31, y + 15, o.tip)
+    sotr_ui_art(layer, sotr_est_id("SotR_Est_F" .. id), "sotr_k_empty", x, y, o.tip)
+    sotr_ui_art(layer, sotr_est_id("SotR_Est_Z" .. id), "sotr_k_plus", x + 31, y + 15, o.tip)
     return
   end
-  local frame = o.damaged and "damaged" or (o.off and "off" or (o.kind or "plain"))
-  sotr_est_art(layer, sotr_est_id("SotR_Est_F" .. id), "sotr_k_cframe_" .. frame, x, y, o.tip)
+  local frame = o.damaged and "damaged" or (o.locked and "off" or (o.kind or "plain"))
+  sotr_ui_art(layer, sotr_est_id("SotR_Est_F" .. id), "sotr_k_cframe_" .. frame, x, y, o.tip)
   if o.special then
-    sotr_est_art(layer, sotr_est_id("SotR_Est_P" .. id), "sotr_k_dark", x, y, o.tip)
-    sotr_est_art(layer, sotr_est_id("SotR_Est_Z" .. id), "sotr_k_" .. o.special, x + 29, y + 16, o.tip)
+    -- an action (demolish, cancel, repair): the game's action art on a dark card
+    sotr_ui_piece(layer, sotr_est_id("SotR_Est_P" .. id), "carddark", x + 8, y + 8, 92, 60, o.tip)
+    sotr_ui_art(layer, sotr_est_id("SotR_Est_Z" .. id), "sotr_k_" .. o.special, x + 29, y + 16, o.tip)
+    sotr_ui_art(layer, sotr_est_id("SotR_Est_S" .. id), "sotr_k_sframe", x + 7, y + 7)
     return
   end
-  local pic = sotr_est_art(layer, sotr_est_id("SotR_Est_P" .. id), o.icon and ("sotr_estc_" .. o.icon) or "sotr_k_empty", x + 8, y + 8, o.tip)
-  if pic and (o.dim or o.locked) then pcall(function() pic:SetOpacity(o.locked and 110 or 150) end) end
-  sotr_est_art(layer, sotr_est_id("SotR_Est_S" .. id), "sotr_k_sframe", x + 7, y + 7)
+  sotr_ui_art(layer, sotr_est_id("SotR_Est_P" .. id), o.icon and ("sotr_estc_" .. o.icon) or "sotr_k_empty", x + 8, y + 8, o.tip)
+  if o.busy or o.locked then
+    sotr_ui_piece(layer, sotr_est_id("SotR_Est_V" .. id), o.locked and "veil" or "veil2", x + 8, y + 8, 92, 60, o.tip)
+  end
+  sotr_ui_art(layer, sotr_est_id("SotR_Est_S" .. id), "sotr_k_sframe", x + 7, y + 7)
   if o.token then
-    sotr_est_art(layer, sotr_est_id("SotR_Est_T" .. id), "sotr_k_token", x + 39, y + 23, o.tip)
-    sotr_est_text(layer, sotr_est_id("SotR_Est_U" .. id), "head", tostring(o.token), x + 39, y + 27, 30, nil, "center")
+    sotr_ui_art(layer, sotr_est_id("SotR_Est_T" .. id), "sotr_k_token", x + 39, y + 23, o.tip)
+    sotr_ui_text(layer, sotr_est_id("SotR_Est_U" .. id), "head", tostring(o.token), x + 39, y + 28, 30, "center")
   end
   if o.tier and o.tier >= 1 and o.tier <= 5 then
-    sotr_est_art(layer, sotr_est_id("SotR_Est_N" .. id), "sotr_k_num" .. o.tier, x + 12, y + (o.tier >= 4 and 40 or 41))
+    sotr_ui_art(layer, sotr_est_id("SotR_Est_N" .. id), "sotr_k_num" .. o.tier, x + 12, y + (o.tier >= 4 and 40 or 41))
   end
-  if o.upgrade then sotr_est_art(layer, sotr_est_id("SotR_Est_H" .. id), "sotr_k_upg", x + 84, y + 4) end
-  if o.convert then sotr_est_art(layer, sotr_est_id("SotR_Est_C" .. id), "sotr_k_convsm", x + 74, y + 8) end
-  if o.damaged then sotr_est_art(layer, sotr_est_id("SotR_Est_D" .. id), "sotr_k_damaged", x + 31, y + 15, o.tip) end
+  if o.upgrade then sotr_ui_art(layer, sotr_est_id("SotR_Est_H" .. id), "sotr_k_upg", x + 84, y + 4) end
+  if o.convert then sotr_ui_art(layer, sotr_est_id("SotR_Est_C" .. id), "sotr_k_convsm", x + 74, y + 8) end
+  if o.damaged then sotr_ui_art(layer, sotr_est_id("SotR_Est_D" .. id), "sotr_k_damaged", x + 31, y + 15, o.tip) end
 end
 
 function sotr_est_icon_of(key, tier)
@@ -4046,13 +4320,13 @@ function sotr_est_draw()
   local money = sotr_est_treasury(me)
   local inc = SOTR_EST_INCOME[oname]
   -- the skin, as the settlement panel's
-  sotr_est_art(skin, sotr_est_id("SotR_Est_k1"), "sotr_k_frame", X, Y)
-  sotr_est_art(skin, sotr_est_id("SotR_Est_k2"), "sotr_k_parch", X + 8, PY)
-  sotr_est_art(skin, sotr_est_id("SotR_Est_k3"), "sotr_k_parchc", X + 699, PY)
-  sotr_est_art(skin, sotr_est_id("SotR_Est_k4"), "sotr_k_hbar2", X + 8, PY - 10)
-  sotr_est_art(skin, sotr_est_id("SotR_Est_k5"), "sotr_k_hbar2", X + 8, PY + SOTR_EST_PARCH - 9)
-  sotr_est_art(skin, sotr_est_id("SotR_Est_k6"), "sotr_k_plate", X + 252, Y - 18)
-  sotr_est_text(skin, sotr_est_id("SotR_Est_title"), "sect", "Estates of " .. sotr_region_title(rname), X + 262, Y - 4, 340, nil, "center")
+  sotr_ui_art(skin, sotr_est_id("SotR_Est_k1"), "sotr_k_frame", X, Y)
+  sotr_ui_art(skin, sotr_est_id("SotR_Est_k2"), "sotr_k_parch", X + 8, PY)
+  sotr_ui_art(skin, sotr_est_id("SotR_Est_k3"), "sotr_k_parchc", X + 699, PY)
+  sotr_ui_art(skin, sotr_est_id("SotR_Est_k4"), "sotr_k_hbar2", X + 8, PY - 10)
+  sotr_ui_art(skin, sotr_est_id("SotR_Est_k5"), "sotr_k_hbar2", X + 8, PY + SOTR_EST_PARCH - 9)
+  sotr_ui_art(skin, sotr_est_id("SotR_Est_k6"), "sotr_k_plate", X + 252, Y - 18)
+  sotr_ui_text(skin, sotr_est_id("SotR_Est_title"), "sect", "Estates of " .. sotr_region_title(rname), X + 272, Y - 4, 320, "center")
   -- the gold tab: the town's wealth, as the game counts it
   local stock = math.floor((SOTR_TOWN_WEALTH or {})[rname] or 0)
   local pct = (type(sotr_town_pct) == "function") and sotr_town_pct(stock) or 0
@@ -4064,19 +4338,21 @@ function sotr_est_draw()
     town_tip = town_tip .. string.format("\n\nStored: %d. Each turn: settlement buildings %+d, estates %+d, taxes %+d.",
       stock, built - from_estates, from_estates, tax)
   end)
-  sotr_est_art(skin, sotr_est_id("SotR_Est_k7"), "sotr_k_tab", X + 262, Y + 22, town_tip, 340, 39)
-  sotr_est_text(skin, sotr_est_id("SotR_Est_town"), "head", string.format("Town wealth %d  (%+d%%)", stock, pct), X + 277, Y + 31, 310, town_tip, "center")
+  sotr_ui_piece(skin, sotr_est_id("SotR_Est_k7"), "tab", X + 262, Y + 22, 340, 39, town_tip)
+  local town_text = string.format("Town wealth %d  (%+d%%)", stock, pct)
+  if sotr_ui_width("head", town_text) > 290 then town_text = string.format("Town %d  (%+d%%)", stock, pct) end
+  sotr_ui_text(skin, sotr_est_id("SotR_Est_town"), "head", town_text, X + 287, Y + 33, 290, "center", town_tip)
   local info = SOTR_EST_REGIONS[rname] or {c = 0}
   local kind_text = (info.c or 0) >= 3 and "Island province" or ((info.c or 0) > 0 and "Coastal province" or "Inland province")
   if SOTR_EST_RAIDED[rname] then kind_text = kind_text .. ", raided" end
-  sotr_est_text(skin, sotr_est_id("SotR_Est_kind"), "light", kind_text, X + 28, Y + 30, 250,
+  sotr_est_text(skin, sotr_est_id("SotR_Est_kind"), "light", kind_text, X + 28, Y + 30, 226,
     SOTR_EST_RAIDED[rname] and "Raided||The estates make half while raiders stay in the province, and are damaged each turn."
       or "The province's estates||Farms, mines, crops, guilds, roads, the coast and the province's monastery: ten estates of four tiers each, beside the settlement's own buildings.")
   if inc and mine then
-    sotr_est_text(skin, sotr_est_id("SotR_Est_pay"), "light", string.format("Estates pay %d a turn", inc.paid), X + 586, Y + 30, 250,
+    sotr_est_text(skin, sotr_est_id("SotR_Est_pay"), "light", string.format("Estates pay %d a turn", inc.paid), X + 612, Y + 30, 224,
       string.format("Estates||The realm's estates make %d wealth a turn; the land tax pays %d of it to the treasury.", inc.wealth, inc.paid), "right")
   elseif not mine then
-    sotr_est_text(skin, sotr_est_id("SotR_Est_pay"), "light", "Held by " .. sotr_faction_title(oname), X + 586, Y + 30, 250, nil, "right")
+    sotr_est_text(skin, sotr_est_id("SotR_Est_pay"), "light", "Held by " .. sotr_faction_title(oname), X + 612, Y + 30, 224, nil, "right")
   end
   -- the ten estates
   local cx0, cy0 = X + math.floor((SOTR_EST_W - (5 * SOTR_EST_PITCH_X - 4)) / 2), PY + 16
@@ -4095,27 +4371,39 @@ function sotr_est_draw()
       local busy = (s.b or 0) > 0 or (s.dm or 0) > 0
       local shown = s.nc and (s.b or 0) > 0 and s.nc or s.c
       sotr_est_draw_card(side, tostring(idx), x, y, {kind = kind, tip = tip, selected = sel == idx,
-        icon = sotr_est_icon_of(s.c, tier), tier = tier, dim = busy, token = busy and ((s.dm or 0) > 0 and 1 or (s.n or 1)) or nil,
+        icon = sotr_est_icon_of(s.c, tier), tier = tier, busy = busy, token = busy and ((s.dm or 0) > 0 and 1 or (s.n or 1)) or nil,
         damaged = (s.x or 0) > 0, upgrade = mine and sotr_est_can_upgrade(rname, owner, idx, s, money)})
     end
   end
   pcall(sotr_est_draw_box, rname, region, owner, mine, sel, layout, slots)
   if not sel or not mine then return end
-  -- the menu above the chosen card
+  -- the menu above the strip, as the settlement's build menu opens above its
+  -- panel: a solid frame and parchment, a title, and a card for each choice
+  -- with its name and its cost and time (or why it cannot be built) beneath
   local kind = layout[sel]
   local s = slots[sel]
   local options = {}
-  local function card_option(id, key, tier, tip, convert)
+  local title
+  local function card_option(id, key, tier, tip, convert, verb)
     local o = SOTR_EST_CHAINS[key]
     local locked = not sotr_est_tech_ok(owner, key, tier)
     local cost = o.cost[tier] or 0
-    tip = tip .. string.format("\n\nCost %d, %d turn%s.", cost, o.turns[tier] or 1, (o.turns[tier] or 1) == 1 and "" or "s")
-    if locked then tip = tip .. "\n" .. sotr_est_tech_text(key, tier)
-    elseif money < cost then tip = tip .. "\nNot enough money in the treasury." end
+    local turns = o.turns[tier] or 1
+    tip = tip .. string.format("\n\nCost %d, %d turn%s.", cost, turns, turns == 1 and "" or "s")
+    local sub = string.format("%d  -  %d turn%s", cost, turns, turns == 1 and "" or "s")
+    if locked then
+      tip = tip .. "\n" .. sotr_est_tech_text(key, tier)
+      sub = "Needs research"
+    elseif money < cost then
+      tip = tip .. "\nNot enough money in the treasury."
+      sub = string.format("%d: too costly", cost)
+    end
     table.insert(options, {id = id, icon = sotr_est_icon_of(key, tier), tier = tier, kind = kind, tip = tip,
-      locked = locked or money < cost, convert = convert})
+      locked = locked or money < cost, convert = convert, label = (verb or "") .. sotr_est_cname(o, tier) .. " " .. SOTR_EST_ROMAN[tier],
+      sub = sub})
   end
   if not s then
+    title = "Build in the " .. string.lower(SOTR_EST_SLOT_NAMES[kind]) .. " slot"
     -- MK1212's farms share one picture at tier I and branch at tier II, so a
     -- choice whose tier I picture another choice also has shows its tier II picture
     local keys = sotr_est_options(rname, owner, kind)
@@ -4141,69 +4429,125 @@ function sotr_est_draw()
       local i1 = (SOTR_EST_ICONS[key] or {})[1]
       if i1 and (shared[i1] or 0) > 1 then options[#options].icon = sotr_est_icon_of(key, 2) end
     end
-  elseif (s.dm or 0) > 0 then
-    table.insert(options, {id = "SotR_Est_K", special = "dismantle", tip = "Call off the demolition||The estate stays as it is."})
-  elseif (s.b or 0) > 0 then
-    table.insert(options, {id = "SotR_Est_K", special = "dismantle",
-      tip = string.format("Cancel construction||Stop building and get the %d back.", s.p or 0)})
-  elseif (s.x or 0) > 0 then
-    local cost = sotr_est_repair_cost(s)
-    table.insert(options, {id = "SotR_Est_R", special = "repair", locked = money < cost,
-      tip = string.format("Repair||Raiders damaged this estate; it makes and gives nothing until it is repaired.\n\nCost %d.", cost)})
   else
-    local down = s.t > 1 and (sotr_est_cname(SOTR_EST_CHAINS[s.c], s.t - 1) .. " " .. SOTR_EST_ROMAN[s.t - 1]) or "an empty slot"
-    table.insert(options, {id = "SotR_Est_X", special = "dismantle",
-      tip = "Demolish||Takes the estate down to " .. down .. " at the end of the turn. Nothing is refunded; the estate works until then."})
-    if s.t < SOTR_EST_TIERS then
-      local t = s.t + 1
-      local nexts = sotr_est_next(s.c, s.t)
-      for _, key in ipairs(nexts) do
-        local nc = SOTR_EST_CHAINS[key]
-        if nc and nc.cost[t] and sotr_est_allowed(key, rname, owner, kind) then
-          local same = key == s.c and #nexts == 1
-          card_option(same and "SotR_Est_U" or ("SotR_Est_B_" .. key), key, t,
-            (same and "Upgrade to " or "Grow into ") .. sotr_est_cname(nc, t) .. " " .. SOTR_EST_ROMAN[t] .. ": " .. nc.tiers[t] .. "||" .. nc.text .. "\n\n" .. sotr_est_tier_text(nc, t))
+    local tier = (s.t or 0) > 0 and s.t or s.b
+    title = sotr_est_cname(SOTR_EST_CHAINS[s.c], tier) .. " " .. SOTR_EST_ROMAN[tier]
+    if (s.dm or 0) > 0 then
+      table.insert(options, {id = "SotR_Est_K", special = "dismantle", label = "Call off", sub = "the demolition",
+        tip = "Call off the demolition||The estate stays as it is."})
+    elseif (s.b or 0) > 0 then
+      table.insert(options, {id = "SotR_Est_K", special = "dismantle", label = "Cancel", sub = string.format("refund %d", s.p or 0),
+        tip = string.format("Cancel construction||Stop building and get the %d back.", s.p or 0)})
+    elseif (s.x or 0) > 0 then
+      local cost = sotr_est_repair_cost(s)
+      table.insert(options, {id = "SotR_Est_R", special = "repair", locked = money < cost, label = "Repair",
+        sub = money < cost and string.format("%d: too costly", cost) or tostring(cost),
+        tip = string.format("Repair||Raiders damaged this estate; it makes and gives nothing until it is repaired.\n\nCost %d.", cost)})
+    else
+      local down = s.t > 1 and (sotr_est_cname(SOTR_EST_CHAINS[s.c], s.t - 1) .. " " .. SOTR_EST_ROMAN[s.t - 1]) or "an empty slot"
+      table.insert(options, {id = "SotR_Est_X", special = "dismantle", label = "Demolish", sub = "to " .. down,
+        tip = "Demolish||Takes the estate down to " .. down .. " at the end of the turn. Nothing is refunded; the estate works until then."})
+      if s.t < SOTR_EST_TIERS then
+        local t = s.t + 1
+        local nexts = sotr_est_next(s.c, s.t)
+        for _, key in ipairs(nexts) do
+          local nc = SOTR_EST_CHAINS[key]
+          if nc and nc.cost[t] and sotr_est_allowed(key, rname, owner, kind) then
+            local same = key == s.c and #nexts == 1
+            card_option(same and "SotR_Est_U" or ("SotR_Est_B_" .. key), key, t,
+              (same and "Upgrade to " or "Grow into ") .. sotr_est_cname(nc, t) .. " " .. SOTR_EST_ROMAN[t] .. ": " .. nc.tiers[t] .. "||" .. nc.text .. "\n\n" .. sotr_est_tier_text(nc, t))
+          end
         end
       end
-    end
-    for _, key in ipairs(sotr_est_conversions(rname, owner, sel)) do
-      local nc = SOTR_EST_CHAINS[key]
-      card_option("SotR_Est_V_" .. key, key, s.t,
-        "Convert to " .. sotr_est_cname(nc, s.t) .. " " .. SOTR_EST_ROMAN[s.t] .. ": " .. nc.tiers[s.t] .. "||" .. nc.text .. "\n\n" .. sotr_est_tier_text(nc, s.t)
-          .. "\n\nThe " .. sotr_est_cname(SOTR_EST_CHAINS[s.c], s.t) .. " works until the new estate is finished.", true)
+      for _, key in ipairs(sotr_est_conversions(rname, owner, sel)) do
+        local nc = SOTR_EST_CHAINS[key]
+        card_option("SotR_Est_V_" .. key, key, s.t,
+          "Convert to " .. sotr_est_cname(nc, s.t) .. " " .. SOTR_EST_ROMAN[s.t] .. ": " .. nc.tiers[s.t] .. "||" .. nc.text .. "\n\n" .. sotr_est_tier_text(nc, s.t)
+            .. "\n\nThe " .. sotr_est_cname(SOTR_EST_CHAINS[s.c], s.t) .. " works until the new estate is finished.", true)
+      end
     end
   end
   if #options == 0 then return end
-  -- the menu opens above the strip, over the chosen card's column (the game's
-  -- opens above its slot), in as many columns as the room above needs
-  local room = math.max(SOTR_EST_PITCH_Y, Y - 30 - 8)
-  local max_rows = math.max(1, math.floor((room - 12) / SOTR_EST_PITCH_Y))
-  local cols = math.max(#options > 4 and 2 or 1, math.ceil(#options / max_rows))
-  local rows = math.ceil(#options / cols)
-  local pw, ph = cols * SOTR_EST_PITCH_X + 12, rows * SOTR_EST_PITCH_Y + 12
-  local card = cards[sel]
-  local px = card.x + math.floor(SOTR_EST_CARD_W / 2) - math.floor(pw / 2)
-  local py = Y - 30 - ph
-  local okw, sw = pcall(function() return root:Bounds() end)
-  if okw and type(sw) == "number" and sw > 0 then px = math.max(8, math.min(px, sw - pw - 8)) end
-  if py < 8 then py = 8 end
-  sotr_est_art(view, sotr_est_id("SotR_Est_popb"), "sotr_k_info", px, py, nil, pw, ph)
-  for k, o in ipairs(options) do
+  pcall(sotr_est_draw_menu, view, root, X, Y, title, options)
+end
+
+-- The menu panel: up to six cards a row, as many rows as the room above the
+-- strip allows (at most three). Each size of panel is a piece of its own.
+SOTR_EST_MENU_CELL_W, SOTR_EST_MENU_CELL_H = 124, 132   -- card 76, name 2 x 16, cost 16
+SOTR_EST_MENU_TOP = 72   -- keep clear of the game's top bar
+function sotr_est_menu_size(cols, rows)
+  return 24 + cols * SOTR_EST_MENU_CELL_W, 52 + rows * SOTR_EST_MENU_CELL_H + 12
+end
+
+function sotr_est_draw_menu(view, root, X, Y, title, options)
+  local n = #options
+  local room = Y - 26 - SOTR_EST_MENU_TOP
+  local max_rows = 3
+  while max_rows > 1 and select(2, sotr_est_menu_size(6, max_rows)) > room do max_rows = max_rows - 1 end
+  local cols = math.min(6, n)
+  local rows = math.ceil(n / cols)
+  if rows > max_rows then rows = max_rows end
+  -- fewer columns when the cards would leave a short last row
+  while cols > 1 and math.ceil(n / (cols - 1)) <= rows do cols = cols - 1 end
+  local shown = math.min(n, cols * rows)
+  local pw, ph = sotr_est_menu_size(cols, rows)
+  local px = X + math.floor((SOTR_EST_W - pw) / 2)
+  local py = math.max(SOTR_EST_MENU_TOP, Y - 26 - ph)
+  sotr_ui_piece(view, sotr_est_id("SotR_Est_m1"), "frame", px, py, pw, ph)
+  sotr_ui_piece(view, sotr_est_id("SotR_Est_m2"), "ptile", px + 8, py + 44, pw - 16, ph - 52)
+  sotr_ui_piece(view, sotr_est_id("SotR_Est_m3"), "hbar", px + 8, py + 34, pw - 16, 19)
+  sotr_ui_text(view, sotr_est_id("SotR_Est_mt"), "sect", title, px + 16, py + 10, pw - 32, "center")
+  for k = 1, shown do
+    local o = options[k]
     local col, row = (k - 1) % cols, math.floor((k - 1) / cols)
-    local x, y = px + 8 + col * SOTR_EST_PITCH_X, py + 8 + row * SOTR_EST_PITCH_Y
+    local cx, cy = px + 12 + col * SOTR_EST_MENU_CELL_W, py + 52 + 10 + row * SOTR_EST_MENU_CELL_H
     SOTR_EST_OPT_IDS[k] = o.id
-    o.off = o.locked and not o.special
-    sotr_est_draw_card(view, "Q" .. k, x, y, o)
-    -- the card's picture carries the option's own name, so a click reads it directly
+    sotr_est_draw_card(view, "Q" .. k, cx + 8, cy, o)
     local pic = view:Find(sotr_est_id("SotR_Est_PQ" .. k))
     if pic then pcall(function() UIComponent(pic):SetTooltipText(o.tip) end) end
+    -- the name on up to two lines, then the cost and time (or why not)
+    local cw = SOTR_EST_MENU_CELL_W - 4
+    local ny = sotr_ui_para(view, sotr_est_id("SotR_Est_LQ" .. k), nil, o.label or "", cx + 2, cy + 79, cw, 16, 2, "center", o.tip)
+    if o.sub and o.sub ~= "" then
+      sotr_ui_text(view, sotr_est_id("SotR_Est_MQ" .. k), "small", o.sub, cx + 2, ny + 1, cw, "center", o.tip)
+    end
+  end
+  if shown < n then
+    sotr_ui_text(view, sotr_est_id("SotR_Est_more"), "small", string.format("and %d more: pick an estate with fewer choices", n - shown),
+      px + 16, py + ph - 20, pw - 32, "center")
   end
 end
 
--- The building box (0.8.12): the chosen estate at the bottom left of the
--- screen, as the game shows a settlement building there: its name, the
--- picture in its frame with the tier numeral, the estate's kind between the
--- game's red rules, its description in italics, and each effect with its icon.
+-- Where the building box goes: just above the game's own province panel at
+-- the bottom left (Public order, Food, Income, Province effects), at its left
+-- edge, so neither covers the other.
+function sotr_est_box_anchor(root)
+  local okb, sw, sh = pcall(function() return root:Bounds() end)
+  if not okb or type(sh) ~= "number" then sw, sh = 1920, 1080 end
+  for _, name in ipairs({"province_info", "info_panel_holder"}) do
+    local ok, x, y, w, h = pcall(function()
+      local c = root:Find(name)
+      if not c then return nil end
+      c = UIComponent(c)
+      if not c:Visible() then return nil end
+      local cx, cy = c:Position()
+      local cw, ch = c:Bounds()
+      return cx, cy, cw, ch
+    end)
+    if ok and type(x) == "number" and type(y) == "number" and y > 200 then
+      return math.max(4, x), y - 6, sw, sh
+    end
+  end
+  return 8, sh - 300, sw, sh
+end
+
+SOTR_EST_BOX_HEIGHTS = {380, 420, 460, 500, 540, 580, 620, 660, 700, 740, 780, 820}
+
+-- The building box (0.8.12, laid out again in 0.8.13): the chosen estate as
+-- the game shows a settlement building: its name, the picture in its frame
+-- with the tier numeral, the estate's kind between the game's red rules, its
+-- description in italics, and each effect with its icon. Every text is
+-- wrapped to the box; effects that do not fit are counted at the bottom.
 function sotr_est_draw_box(rname, region, owner, mine, sel, layout, slots)
   local root = cm:ui_root()
   local box = UIComponent(root:Find("SotR_Est_Box"))
@@ -4212,68 +4556,90 @@ function sotr_est_draw_box(rname, region, owner, mine, sel, layout, slots)
   local s = slots[sel]
   local kind = layout[sel]
   local c = s and SOTR_EST_CHAINS[s.c]
-  local okb, sw, sh = pcall(function() return root:Bounds() end)
-  if not okb or type(sh) ~= "number" then sw, sh = 1920, 1080 end
-  local W, H = SOTR_EST_BOX_W, SOTR_EST_BOX_H
-  local bx, by = 8, math.max(8, sh - H - 64)
+  local bx, bottom = sotr_est_box_anchor(root)
+  local W = SOTR_EST_BOX_W
+  local x0, w0 = bx + 18, W - 36
+  -- the height the box needs, then the smallest of its sizes that holds it
+  -- (or the largest the room above the province panel allows)
+  local tier0 = s and (((s.t or 0) > 0) and s.t or s.b) or 0
+  local need = 18 + 26 + 24 + 156 + 4 + 18 + 22 + 24 + 16
+  local desc0 = c and c.text or ("An empty " .. string.lower(SOTR_EST_SLOT_NAMES[kind]) .. " slot." .. (mine and " Choose an estate in the menu above the strip." or ""))
+  need = need + math.min(3, #sotr_ui_wrap("ital", desc0, w0)) * 17
+  local st0 = sotr_est_status(s)
+  if st0 ~= "" then need = need + math.min(2, #sotr_ui_wrap(nil, st0, w0)) * 17 + 4 end
+  if c and (s.t or 0) > 0 then
+    for part in string.gmatch(c.fx[s.t] or "", "[^;]+") do
+      need = need + math.max(24, #sotr_ui_wrap(nil, (string.gsub(part, "^%s+", "")), w0 - 30) * 16 + 4)
+    end
+  end
+  local H = nil
+  for _, h in ipairs(SOTR_EST_BOX_HEIGHTS) do
+    if bottom - h >= SOTR_EST_MENU_TOP and (not H or H < need) then H = h end
+  end
+  H = H or SOTR_EST_BOX_HEIGHTS[1]
+  local by = math.max(4, bottom - H)
   local gen = SOTR_EST_GEN
   local function id(n) return "SotR_Est_b" .. n .. "#" .. gen end
-  sotr_est_art(box, id("bg"), "sotr_k_pbasic", bx + 6, by + 6, nil, W - 12, H - 12)
-  sotr_est_art(box, id("fr"), "sotr_k_radar", bx, by, nil, W, H)
-  local x0, w0 = bx + 20, W - 40
-  local y = by + 20
-  local tier = s and (((s.t or 0) > 0) and s.t or s.b) or 0
+  sotr_ui_piece(box, id("bg"), "ptile", bx + 6, by + 6, W - 12, H - 12)
+  sotr_ui_piece(box, id("fr"), "radar", bx, by, W, H)
+  local y = by + 18
+  local tier = tier0
   local title = c and (sotr_est_cname(c, tier) .. " " .. SOTR_EST_ROMAN[tier]) or (SOTR_EST_SLOT_NAMES[kind] .. " slot")
-  sotr_est_text(box, id("t"), "head", title, x0, y, w0, nil, "center")
+  sotr_ui_text(box, id("t"), "head", title, x0, y, w0, "center")
+  y = y + 26
+  sotr_ui_text(box, id("loc"), "ital", "Province of " .. sotr_region_title(rname), x0, y, w0, "center")
   y = y + 24
-  sotr_est_art(box, id("hl"), "sotr_k_hline", x0 + 14, y - 4, nil, w0 - 28, 24)
-  sotr_est_text(box, id("loc"), "ital", "Province of " .. sotr_region_title(rname), x0, y + 6, w0, nil, "center")
-  y = y + 30
   -- the picture in its frame
   local fw, fh = 236, 156
   local fx = bx + math.floor((W - fw) / 2)
-  sotr_est_art(box, id("pf"), "sotr_k_bigframe", fx, y, nil, fw, fh)
+  sotr_ui_art(box, id("pf"), "sotr_k_bigframe", fx, y)
   local icon = c and sotr_est_icon_of(s.c, tier)
   if icon then
-    sotr_est_art(box, id("pic"), "sotr_estd_" .. icon, fx + 8, y + 8, nil)
-    if tier >= 1 then sotr_est_art(box, id("num"), "sotr_k_num" .. tier, fx + 16, y + fh - 34) end
+    sotr_ui_art(box, id("pic"), "sotr_estd_" .. icon, fx + 8, y + 8)
+    if (s.b or 0) > 0 or (s.dm or 0) > 0 then sotr_ui_piece(box, id("veil"), "veil2", fx + 8, y + 8, 220, 140) end
+    if tier >= 1 then sotr_ui_art(box, id("num"), "sotr_k_num" .. tier, fx + 16, y + fh - 34) end
   else
-    sotr_est_art(box, id("pic"), "sotr_k_empty", fx + 8, y + 8, nil, fw - 16, fh - 16)
-    sotr_est_art(box, id("plus"), "sotr_k_plus", fx + math.floor(fw / 2) - 23, y + math.floor(fh / 2) - 23)
+    sotr_ui_piece(box, id("pic"), "emptybig", fx + 8, y + 8, 220, 140)
+    sotr_ui_art(box, id("plus"), "sotr_k_plus", fx + math.floor(fw / 2) - 23, y + math.floor(fh / 2) - 23)
   end
-  y = y + fh + 6
+  y = y + fh + 4
   -- the estate's kind between the red rules
   local kind_name = (c and c.tiers[tier]) or SOTR_EST_SLOT_NAMES[kind]
-  sotr_est_art(box, id("r1"), "sotr_k_pbar", x0, y + 2, nil, w0, 19)
+  sotr_ui_piece(box, id("r1"), "rule", x0, y, w0, 19)
   y = y + 18
-  sotr_est_text(box, id("k"), nil, kind_name, x0, y, w0, nil, "center")
-  y = y + 22
-  local desc = c and c.text or ("An empty " .. string.lower(SOTR_EST_SLOT_NAMES[kind]) .. " slot. " .. (mine and "Pick a building in the menu above it." or ""))
-  local dl = sotr_est_lines(desc, w0, 6.6)
-  sotr_est_text(box, id("d"), "ital", desc, x0, y, w0, nil, nil, dl * 17 + 4)
-  y = y + dl * 17 + 6
-  sotr_est_art(box, id("r2"), "sotr_k_pbar", x0, y, nil, w0, 19)
+  sotr_ui_text(box, id("k"), nil, kind_name, x0, y, w0, "center")
+  y = y + 20
+  y = sotr_ui_para(box, id("d"), "ital", desc0, x0, y, w0, 17, 3, "center")
+  sotr_ui_piece(box, id("r2"), "rule", x0, y + 2, w0, 19)
   y = y + 24
   -- status (building, demolishing, damaged, raided)
   local st = sotr_est_status(s)
   if st ~= "" then
-    sotr_est_text(box, id("st"), "head", st, x0, y, w0, nil, "center", 40)
-    y = y + sotr_est_lines(st, w0, 8.5) * 19 + 4
+    y = sotr_ui_para(box, id("st"), nil, st, x0, y, w0, 17, 2, "center")
+    y = y + 4
   end
   -- the effects, each with its icon
   if c and (s.t or 0) > 0 then
     local icons = {}
     for i in string.gmatch((c.fxi and c.fxi[s.t]) or "", "[^;]+") do table.insert(icons, i) end
-    local k = 0
-    for part in string.gmatch(c.fx[s.t] or "", "[^;]+") do
-      k = k + 1
-      local text = (string.gsub(part, "^%s+", ""))
-      local lines = sotr_est_lines(text, w0 - 30, 6.4)
-      if y + lines * 17 > by + H - 22 then break end
+    local parts = {}
+    for part in string.gmatch(c.fx[s.t] or "", "[^;]+") do table.insert(parts, (string.gsub(part, "^%s+", ""))) end
+    local limit = by + H - 16
+    for k, text in ipairs(parts) do
+      local lines = sotr_ui_wrap(nil, text, w0 - 30)
+      local need = math.max(24, #lines * 16 + 4)
+      local last = k == #parts
+      if y + need > limit - (last and 0 or 18) then
+        sotr_ui_text(box, id("more"), "small", string.format("and %d more: see the card's tooltip", #parts - k + 1),
+          x0, limit - 16, w0, "center")
+        break
+      end
       local ic = icons[k] or "wealth_positive.png"
-      sotr_est_art(box, id("i" .. k), "sotr_fxi_" .. string.gsub(ic, "%.png$", ""), x0, y)
-      sotr_est_text(box, id("e" .. k), nil, text, x0 + 30, y + 2, w0 - 30, nil, nil, lines * 17 + 4)
-      y = y + math.max(26, lines * 17 + 8)
+      sotr_ui_art(box, id("i" .. k), "sotr_fxi_" .. string.gsub(ic, "%.png$", ""), x0, y)
+      for li, line in ipairs(lines) do
+        sotr_ui_text(box, id("e" .. k .. "_" .. li), nil, line, x0 + 30, y + 3 + (li - 1) * 16, w0 - 30)
+      end
+      y = y + need
     end
   end
   box:SetVisible(true)
@@ -4576,12 +4942,9 @@ SOTR_RANK_SEL = SOTR_RANK_SEL or nil -- realms on the graph
 SOTR_RANK_FOCUS = SOTR_RANK_FOCUS or nil
 SOTR_RANK_OPEN = false
 SOTR_RANK_GEN = 0
-SOTR_RANK_PORTRAITS = {}
-for _, k in ipairs({"abbasids", "almohad", "antioch", "aragon", "austria", "ayyubid", "bohemia", "brabant", "bulgaria", "burgundy",
-  "castile", "cilicia", "croatia", "cumans", "denmark", "england", "epirus", "flanders", "france", "genoa", "georgia", "ghurid",
-  "goldenhorde", "hafsid", "hre", "hungary", "ildegizid", "ilkhanate", "jerusalem", "khwarazm", "kiev", "latinempire", "lithuania",
-  "lorraine", "makuria", "marinid", "milan", "navarre", "nicaea", "pisa", "poland", "portugal", "schwyz", "scotland", "seljuks",
-  "serbia", "sicily", "sweden", "teuton", "toulouse", "trebizond", "trier", "venice", "volga", "wales"}) do SOTR_RANK_PORTRAITS[k] = true end
+-- 0.8.13: each realm's leader portrait, from MK1212's own table of which
+-- political party leads which realm (filled at launch: faction -> suffix)
+SOTR_RANK_PORTRAIT = SOTR_RANK_PORTRAIT or {}
 
 function sotr_rank_log(text) pcall(sotr_goods_log, "rankings: " .. text) end
 
@@ -4732,6 +5095,46 @@ local function sotr_rank_fmt(v)
   return tostring(v)
 end
 
+-- The screen (laid out again in 0.8.13), built from the pieces of MK1212's
+-- large panels at the sizes they are drawn: the double frame, the name plate,
+-- the bars and the parchments. The flags of every realm across the top, on
+-- the frame's dark ground as on the campaign selection screen; the chosen
+-- realm's leader and its places on the left; the measure's tabs, the graph
+-- and the leading realms on the right.
+SOTR_RANK_W, SOTR_RANK_H = 1240, 840
+SOTR_RANK_FLAG, SOTR_RANK_PITCH = 30, 36
+SOTR_RANK_GW, SOTR_RANK_GH = 520, 260      -- the graph's area
+SOTR_RANK_POINTS = 30                      -- points drawn per line, at most
+SOTR_RANK_SEG = {512, 256, 128, 64, 32, 16, 8, 4, 2, 1}
+
+-- A run of a line, horizontal or vertical, from the pieces of its colour.
+local function sotr_rank_run(body, idbase, colour, x, y, len, vertical)
+  local k, at = 0, 0
+  len = math.floor(len + 0.5)
+  for _, p in ipairs(SOTR_RANK_SEG) do
+    while len - at >= p do
+      k = k + 1
+      if vertical then
+        sotr_ui_art(body, idbase .. "_" .. k, "sotr_z_seg" .. colour .. "_3x" .. p, x, y + at)
+      else
+        sotr_ui_art(body, idbase .. "_" .. k, "sotr_z_seg" .. colour .. "_" .. p .. "x3", x + at, y)
+      end
+      at = at + p
+    end
+  end
+end
+
+-- The samples to draw for a line: every one, or SOTR_RANK_POINTS spread evenly.
+local function sotr_rank_points(n)
+  local out = {}
+  if n <= SOTR_RANK_POINTS then
+    for i = 1, n do out[i] = i end
+  else
+    for i = 1, SOTR_RANK_POINTS do out[i] = 1 + math.floor((i - 1) * (n - 1) / (SOTR_RANK_POINTS - 1) + 0.5) end
+  end
+  return out
+end
+
 function sotr_rank_draw()
   SOTR_RANK_GEN = SOTR_RANK_GEN + 1
   local gen = SOTR_RANK_GEN
@@ -4741,194 +5144,171 @@ function sotr_rank_draw()
   body:DestroyChildren()
   local okb, sw, sh = pcall(function() return root:Bounds() end)
   if not okb or type(sh) ~= "number" then sw, sh = 1920, 1080 end
-  local W, H = math.min(1320, sw - 60), math.min(900, sh - 110)
-  local X, Y = math.floor((sw - W) / 2), math.max(56, math.floor((sh - H) / 2) - 20)
+  local W, H = SOTR_RANK_W, SOTR_RANK_H
+  local X = math.max(0, math.floor((sw - W) / 2))
+  local Y = math.max(56, math.floor((sh - H) / 2))
   local me = cm:get_local_faction()
   local stat = SOTR_RANK_STAT
   local stat_def = SOTR_RANK_STATS[1]
   for _, st in ipairs(SOTR_RANK_STATS) do if st.key == stat then stat_def = st end end
-  -- the frame, as the game's large panels
-  -- the dimmed map and the frame take the clicks that fall on them, as the
-  -- game's own panels do
-  local dim = sotr_est_art(body, id("dim"), "sotr_k_dim", 0, 0, nil, sw, sh)
-  local frame = sotr_est_art(body, id("frame"), "sotr_k_frame", X, Y, nil, W, H)
-  for _, c in ipairs({dim, frame}) do pcall(function() c:SetInteractive(true) end) end
-  sotr_est_art(body, id("plate"), "sotr_k_plate", X + math.floor(W / 2) - 230, Y - 20, nil, 460, 52)
-  sotr_est_text(body, id("title"), "sect", "Rankings of the Realms", X + math.floor(W / 2) - 220, Y - 6, 440, nil, "center")
-  -- the flags of the realms, alive first
+  -- the frame (it takes the clicks that fall on it, as the game's panels do)
+  sotr_ui_piece(body, id("frame"), "dframe", X, Y, W, H, "")
+  sotr_ui_piece(body, id("plate"), "plate", X + math.floor(W / 2) - 210, Y - 16, 420, 50)
+  sotr_ui_text(body, id("title"), "sect", "Rankings of the Realms", X + math.floor(W / 2) - 190, Y - 2, 380, "center")
+  -- the flags, three rows across the top; the realms on the graph are marked
+  -- with their line's colour, fallen realms are greyed
   local names = {}
-  for name, _ in pairs(SOTR_RANK.regions or {}) do
-    local ever = false
-    for _, v in ipairs(SOTR_RANK.regions[name]) do if v > 0 then ever = true; break end end
-    if ever then table.insert(names, name) end
-  end
+  for name, _ in pairs(SOTR_RANK.regions or {}) do table.insert(names, name) end
   table.sort(names, function(a, b)
-    local la, lb = sotr_rank_alive(a), sotr_rank_alive(b)
-    if la ~= lb then return la end
+    local aa, ab = sotr_rank_alive(a), sotr_rank_alive(b)
+    if aa ~= ab then return aa end
     return sotr_faction_title(a) < sotr_faction_title(b)
   end)
   local sel = {}
   for k, n in ipairs(SOTR_RANK_SEL or {}) do sel[n] = k end
-  local fx0, fy0, pitch = X + 34, Y + 44, 46
-  local per_row = math.max(10, math.floor((W - 68) / pitch))
-  local rows = math.ceil(#names / per_row)
+  local inner = W - 66
+  local per_row = math.floor((inner - 20) / SOTR_RANK_PITCH)
+  local rows = math.min(3, math.ceil(#names / per_row))
+  local fy0 = Y + 76
   for k, name in ipairs(names) do
-    local col, row = (k - 1) % per_row, math.floor((k - 1) / per_row)
-    local x, y = fx0 + col * pitch, fy0 + row * pitch
+    if k > per_row * rows then break end
+    local row = math.floor((k - 1) / per_row)
+    local in_row = math.min(per_row, #names - row * per_row)
+    local col = (k - 1) % per_row
+    local x = X + 33 + math.floor((inner - in_row * SOTR_RANK_PITCH) / 2) + col * SOTR_RANK_PITCH + 3
+    local y = fy0 + row * SOTR_RANK_PITCH
     local alive = sotr_rank_alive(name)
-    local tip = sotr_faction_title(name) .. (alive and "" or " (fallen)") .. "||" ..
-      (sel[name] and "On the graph. Click to take it off." or "Click to add it to the graph and show it on the left.")
-    if sel[name] then sotr_est_art(body, id("fs" .. k), "sotr_k_sel", x - 6, y - 6, nil, 54, 54) end
-    local ok, flag = pcall(function()
-      body:CreateComponent("SotR_Rank_F_" .. name .. "#" .. gen, "UI/new/faction_flags/" .. name .. "_flag_big")
-      return UIComponent(body:Find("SotR_Rank_F_" .. name .. "#" .. gen))
-    end)
-    if ok and flag then
-      pcall(function() flag:Resize(40, 40) end)
-      sotr_move(flag, x, y)
-      pcall(function() flag:SetTooltipText(tip) end)
-      if not alive then pcall(function() flag:SetOpacity(80) end) end
-    end
-    if sel[name] then sotr_est_art(body, id("fd" .. k), "sotr_k_dot" .. sel[name], x + 30, y + 30) end
+    local tip = sotr_faction_title(name) .. "||" .. (alive and "" or "Fallen. ") .. (sel[name] and "On the graph: click to take it off." or "Click to add it to the graph and show it on the left.")
+    if sel[name] then sotr_ui_piece(body, id("fs" .. k), "sel", x - 4, y - 4, SOTR_RANK_FLAG + 8, SOTR_RANK_FLAG + 8) end
+    local flag = sotr_ui_art(body, "SotR_Rank_F_" .. name .. "#" .. gen, "sotr_flag30_" .. name, x, y, tip, alive and nil or 90)
+    if not flag then sotr_ui_piece(body, "SotR_Rank_F_" .. name .. "#" .. gen, "veil", x, y, SOTR_RANK_FLAG, SOTR_RANK_FLAG, tip) end
+    if sel[name] then sotr_ui_art(body, id("fd" .. k), "sotr_k_dot" .. sel[name], x + SOTR_RANK_FLAG - 7, y + SOTR_RANK_FLAG - 7) end
   end
-  local top = fy0 + rows * pitch + 14
+  sotr_ui_piece(body, id("hbar"), "hbar", X + 33, Y + 192, W - 66, 19)
+  local top = Y + 214
   -- the left: the chosen realm's leader and its places
   local focus = SOTR_RANK_FOCUS or me
-  local lx, lw = X + 30, 260
-  local suffix = string.gsub(focus, "^mk_fact_", "")
-  local port = SOTR_RANK_PORTRAITS[suffix] and suffix or (SOTR_RANK_PORTRAITS[string.gsub(suffix, "s$", "")] and string.gsub(suffix, "s$", "")) or nil
-  sotr_est_art(body, id("pbg"), "sotr_k_pbasic", lx - 4, top - 4, nil, lw + 8, H - (top - Y) - 30)
-  sotr_est_text(body, id("fname"), "head", sotr_faction_title(focus), lx, top + 6, lw, nil, "center")
-  sotr_est_art(body, id("frule"), "sotr_k_pbar", lx + 10, top + 28, nil, lw - 20, 19)
-  local py = top + 52
-  if port then
-    sotr_est_art(body, id("pframe"), "sotr_k_pframe", lx + 6, py - 4)
-    sotr_est_art(body, id("port"), "sotr_port_" .. port, lx + 14, py + 4)
-    py = py + 404
-  else
-    sotr_est_art(body, id("flagbig"), "sotr_k_empty", lx + 30, py, nil, 200, 200)
+  local lx, lw = X + 40, 300
+  sotr_ui_piece(body, id("lbg"), "ptile", lx, top, lw, 560)
+  sotr_ui_text(body, id("fname"), "head", sotr_faction_title(focus), lx + 14, top + 16, lw - 40, "center")
+  sotr_ui_piece(body, id("frule"), "rule", lx + 20, top + 38, 240, 19)
+  local py = top + 62
+  sotr_ui_piece(body, id("pframe"), "sframe", lx + 46, py, 200, 318)
+  local suffix = SOTR_RANK_PORTRAIT[focus]
+  local port = suffix and sotr_ui_art(body, id("port"), "sotr_port_" .. suffix, lx + 53, py + 10)
+  if not port then
+    sotr_ui_piece(body, id("pbg"), "carddark", lx + 53, py + 10, 186, 297)
     pcall(function()
       body:CreateComponent(id("fb"), "UI/new/faction_flags/" .. focus .. "_flag_big")
       local fb = UIComponent(body:Find(id("fb")))
-      fb:Resize(160, 160); sotr_move(fb, lx + 50, py + 20)
+      sotr_move(fb, lx + 82, py + 94)
+      pcall(function() fb:SetInteractive(false) end)
     end)
-    py = py + 214
   end
-  if not sotr_rank_alive(focus) then
-    sotr_est_text(body, id("fallen"), "head", "Fallen", lx, py, lw, nil, "center"); py = py + 24
-  end
+  if not sotr_rank_alive(focus) then sotr_ui_piece(body, id("pveil"), "veil", lx + 53, py + 10, 186, 297) end
+  py = py + 330
+  sotr_ui_text(body, id("fallen"), "head", sotr_rank_alive(focus) and "Places among the realms" or "Fallen", lx + 14, py, lw - 40, "center")
+  py = py + 26
   for k, st in ipairs(SOTR_RANK_STATS) do
     local place = sotr_rank_place(st.key, focus)
-    sotr_est_text(body, id("ls" .. k), nil, st.name, lx + 12, py, 130, st.tip)
-    sotr_est_text(body, id("lv" .. k), nil, (place and ("#" .. place .. "   ") or "") .. sotr_rank_fmt(sotr_rank_value(st.key, focus)),
-      lx + 130, py, lw - 142, nil, "right")
+    if k % 2 == 1 then sotr_ui_piece(body, id("lb" .. k), "band", lx + 18, py - 2, 252, 21) end
+    sotr_ui_text(body, id("ls" .. k), nil, st.name, lx + 24, py, 110, nil, st.tip)
+    sotr_ui_text(body, id("lp" .. k), nil, place and ("#" .. place) or "", lx + 134, py, 50, "right", st.tip)
+    sotr_ui_text(body, id("lv" .. k), nil, sotr_rank_fmt(sotr_rank_value(st.key, focus)), lx + 190, py, 74, "right", st.tip)
     py = py + 22
   end
-  -- the right: the measure's tabs, the graph and the table
-  local rx = lx + lw + 30
-  local rw = X + W - 30 - rx
-  local ry, rh = top - 4, H - (top - Y) - 30
-  sotr_est_art(body, id("rbg"), "sotr_k_pbasic", rx - 4, ry, nil, rw + 8, rh)
-  local tw = math.floor((rw - 20) / #SOTR_RANK_STATS)
+  -- the right: the measure's tabs, the graph and its key, the leading realms
+  local rx, rw = X + 350, 852
+  sotr_ui_piece(body, id("rbg"), "ptile", rx, top, rw, 560)
   for k, st in ipairs(SOTR_RANK_STATS) do
-    local tx = rx + 10 + (k - 1) * tw
+    local tx = rx + 8 + (k - 1) * 140
     local chosen = st.key == stat
-    sotr_est_art(body, "SotR_Rank_TT_" .. st.key .. "#" .. gen, chosen and "sotr_k_tab" or "sotr_k_tab2", tx, ry + 10, st.tip, tw - 4, 36)
-    sotr_est_text(body, "SotR_Rank_TX_" .. st.key .. "#" .. gen, "head", st.name, tx, ry + 19, tw - 4, st.tip, "center")
+    sotr_ui_piece(body, "SotR_Rank_TT_" .. st.key .. "#" .. gen, chosen and "tab" or "tab2", tx, top + 10, 136, 34, st.tip)
+    sotr_ui_text(body, "SotR_Rank_TX_" .. st.key .. "#" .. gen, nil, st.name, tx + 12, top + 19, 112, "center", st.tip)
   end
-  -- the graph
-  local gx, gy = rx + 70, ry + 70
-  local gw = rw - 100
-  local gh = math.max(160, math.floor(rh * 0.48))
-  local turns = SOTR_RANK_TURNS
+  local gx, gy, gw, gh = rx + 76, top + 64, SOTR_RANK_GW, SOTR_RANK_GH
+  local series = SOTR_RANK[stat] or {}
+  local turns = SOTR_RANK_TURNS or {}
   local nsamp = #turns
-  local maxv = 1
-  for _, n in ipairs(SOTR_RANK_SEL or {}) do
-    for _, v in ipairs((SOTR_RANK[stat] or {})[n] or {}) do if v > maxv then maxv = v end end
+  local vmax = 1
+  for _, name in ipairs(SOTR_RANK_SEL or {}) do
+    for _, v in ipairs(series[name] or {}) do if v > vmax then vmax = v end end
   end
   -- a round top for the scale
-  local mag = 10 ^ math.floor(math.log10(maxv))
-  local top_v = math.ceil(maxv / mag) * mag
-  if top_v < maxv then top_v = maxv end
+  local mag = 10 ^ math.floor(math.log10(vmax))
+  local top_v = math.ceil(vmax / mag) * mag
+  if top_v < 4 then top_v = 4 end
   for k = 0, 4 do
     local yy = gy + gh - math.floor(gh * k / 4)
-    sotr_est_art(body, id("grid" .. k), k == 0 and "sotr_k_axis" or "sotr_k_grid", gx, yy, nil, gw, k == 0 and 2 or 1)
-    sotr_est_text(body, id("gl" .. k), "small", sotr_rank_fmt(top_v * k / 4), gx - 64, yy - 9, 58, nil, "right")
+    if k == 0 then sotr_ui_piece(body, id("xaxis"), "axis", gx, yy, gw, 2)
+    else sotr_ui_piece(body, id("grid" .. k), "grid", gx, yy, gw, 1) end
+    sotr_ui_text(body, id("gl" .. k), "small", sotr_rank_fmt(top_v * k / 4), gx - 70, yy - 8, 62, "right")
   end
-  sotr_est_art(body, id("yaxis"), "sotr_k_axis", gx, gy, nil, 2, gh)
+  sotr_ui_piece(body, id("yaxis"), "axis", gx, gy, 2, gh)
   if nsamp >= 1 then
-    sotr_est_text(body, id("t0"), "small", "Turn " .. tostring(turns[1]), gx - 20, gy + gh + 6, 80)
-    sotr_est_text(body, id("t1"), "small", "Turn " .. tostring(turns[nsamp]), gx + gw - 60, gy + gh + 6, 80, nil, "right")
+    sotr_ui_text(body, id("t0"), "small", "Turn " .. tostring(turns[1]), gx - 20, gy + gh + 8, 90)
+    if nsamp > 1 then sotr_ui_text(body, id("t1"), "small", "Turn " .. tostring(turns[nsamp]), gx + gw - 70, gy + gh + 8, 90, "right") end
   end
-  local function px(k) return gx + (nsamp <= 1 and gw or math.floor(gw * (k - 1) / (nsamp - 1))) end
-  local function py_(v) return gy + gh - math.floor(gh * math.min(1, v / top_v)) end
+  local pts = sotr_rank_points(nsamp)
+  local function px_of(i) return (#pts <= 1) and (gx + gw) or (gx + math.floor((i - 1) * gw / (#pts - 1))) end
+  local function py_of(v) return gy + gh - math.floor(math.max(0, math.min(1, v / top_v)) * gh) end
   for s, name in ipairs(SOTR_RANK_SEL or {}) do
-    local list = (SOTR_RANK[stat] or {})[name] or {}
-    -- a stepped line: across to the next turn, then up or down to its value
-    local step = math.max(1, math.ceil(#list / 40))
+    local list = series[name] or {}
     local prev_x, prev_y = nil, nil
-    local k = 1
-    while k <= #list do
-      local x, y = px(k), py_(list[k])
+    for i, at in ipairs(pts) do
+      local x, y = px_of(i), py_of(list[at] or 0)
       if prev_x then
-        sotr_est_art(body, id("h" .. s .. "_" .. k), "sotr_k_seg" .. s, prev_x, prev_y - 1, nil, math.max(2, x - prev_x), 3)
-        if math.abs(y - prev_y) > 1 then
-          sotr_est_art(body, id("v" .. s .. "_" .. k), "sotr_k_seg" .. s, x - 1, math.min(y, prev_y), nil, 3, math.abs(y - prev_y) + 2)
+        sotr_rank_run(body, id("h" .. s .. "_" .. i), s, prev_x, prev_y - 1, x - prev_x, false)
+        if y ~= prev_y then
+          sotr_rank_run(body, id("v" .. s .. "_" .. i), s, x - 1, math.min(y, prev_y) - 1, math.abs(y - prev_y) + 3, true)
         end
       end
       prev_x, prev_y = x, y
-      if k == #list then break end
-      k = math.min(#list, k + step)
     end
     if prev_x then
-      sotr_est_art(body, id("e" .. s), "sotr_k_dot" .. s, prev_x - 4, prev_y - 4,
-        sotr_faction_title(name) .. "||" .. stat_def.name .. ": " .. sotr_rank_fmt(list[#list] or 0) .. " " .. stat_def.unit)
+      sotr_ui_art(body, id("e" .. s), "sotr_k_dot" .. s, prev_x - 4, prev_y - 4,
+        sotr_faction_title(name) .. "||" .. stat_def.name .. ": " .. sotr_rank_fmt(list[#list] or 0))
     end
   end
-  -- the legend under the graph
-  local ly = gy + gh + 30
-  local lxk = gx
+  -- the key: one line per realm on the graph
+  local kx, ky = gx + gw + 24, gy
   for s, name in ipairs(SOTR_RANK_SEL or {}) do
-    sotr_est_art(body, id("ld" .. s), "sotr_k_dot" .. s, lxk, ly + 6)
-    local label = sotr_faction_title(name)
-    sotr_est_text(body, "SotR_Rank_L_" .. name .. "#" .. gen, nil, label, lxk + 14, ly, 150, "Click to show this realm on the left.")
-    lxk = lxk + math.min(170, 30 + string.len(label) * 7)
-    if lxk > gx + gw - 120 then lxk = gx; ly = ly + 22 end
+    sotr_ui_art(body, id("ld" .. s), "sotr_k_dot" .. s, kx, ky + 5)
+    local label = sotr_faction_title(name) .. (sotr_rank_alive(name) and "" or " (fallen)")
+    sotr_ui_text(body, "SotR_Rank_L_" .. name .. "#" .. gen, nil, label, kx + 16, ky, rx + rw - 16 - (kx + 16),
+      nil, "Click to show this realm on the left.")
+    ky = ky + 24
   end
-  -- the table of the leading realms
-  local ty = ly + 34
-  sotr_est_text(body, id("thead"), "head", "The leading realms: " .. stat_def.name, rx + 10, ty, rw - 20, nil, "center")
-  sotr_est_art(body, id("trule"), "sotr_k_pbar", rx + 40, ty + 20, nil, rw - 80, 19)
-  ty = ty + 44
+  if #(SOTR_RANK_SEL or {}) == 0 then
+    sotr_ui_para(body, id("nokey"), "ital", "Click the realms' flags above to compare them here.", kx, ky, rx + rw - 16 - kx, 16, 3)
+  end
+  -- the leading realms in this measure, two columns of seven
+  local ty = top + 360
+  sotr_ui_text(body, id("thead"), "head", "The leading realms: " .. stat_def.name, rx + 20, ty, rw - 40, "center")
+  sotr_ui_piece(body, id("trule"), "rule", rx + 126, ty + 20, 600, 19)
   local order = sotr_rank_order(stat)
-  local per_col = math.max(3, math.floor((ry + rh - 16 - ty) / 22))
-  local cols = 2
-  local cw = math.floor((rw - 40) / cols)
-  local shown = {}
-  for k = 1, math.min(#order, per_col * cols) do shown[k] = order[k] end
-  local mine_place = sotr_rank_place(stat, me)
-  if mine_place and mine_place > #shown then shown[#shown] = me end
-  for k, name in ipairs(shown) do
-    local col, row = math.floor((k - 1) / per_col), (k - 1) % per_col
-    local x, y = rx + 20 + col * cw, ty + row * 22
-    local place = sotr_rank_place(stat, name)
-    if name == me then sotr_est_art(body, id("tb" .. k), "sotr_k_band", x - 4, y - 2, nil, cw - 10, 22) end
-    sotr_est_text(body, id("tp" .. k), nil, tostring(place or k) .. ".", x, y, 30)
-    pcall(function()
-      body:CreateComponent(id("tf" .. k), "UI/new/faction_flags/" .. name .. "_flag_small")
-      local fl = UIComponent(body:Find(id("tf" .. k)))
-      pcall(function() fl:Resize(20, 20) end)
-      sotr_move(fl, x + 30, y)
-      pcall(function() fl:SetInteractive(false) end)
-      if not sotr_rank_alive(name) then pcall(function() fl:SetOpacity(80) end) end
-    end)
-    sotr_est_text(body, "SotR_Rank_N_" .. name .. "#" .. gen, nil, sotr_faction_title(name) .. (sotr_rank_alive(name) and "" or " (fallen)"),
-      x + 56, y, cw - 160, "Click to show this realm on the left and on the graph.")
-    sotr_est_text(body, id("tv" .. k), nil, sotr_rank_fmt(sotr_rank_value(stat, name)), x + cw - 110, y, 90, nil, "right")
+  local list = {}
+  for k = 1, math.min(13, #order) do table.insert(list, order[k]) end
+  local mine_at = nil
+  for k, n in ipairs(order) do if n == me then mine_at = k end end
+  if mine_at and mine_at > 13 then table.insert(list, me) else
+    if order[14] then table.insert(list, order[14]) end
+  end
+  local cw = 400
+  for k, name in ipairs(list) do
+    local col, row = math.floor((k - 1) / 7), (k - 1) % 7
+    local x, y = rx + 22 + col * (cw + 8), ty + 44 + row * 21
+    local place = (name == me and mine_at) or k
+    if name == me then sotr_ui_piece(body, id("tb" .. k), "band", x - 4, y - 2, cw, 21) end
+    sotr_ui_text(body, id("tp" .. k), nil, tostring(place) .. ".", x, y, 30)
+    sotr_ui_art(body, id("tf" .. k), "sotr_flag18_" .. name, x + 30, y)
+    sotr_ui_text(body, "SotR_Rank_N_" .. name .. "#" .. gen, nil, sotr_faction_title(name) .. (sotr_rank_alive(name) and "" or " (fallen)"),
+      x + 54, y, cw - 150, nil, "Click to show this realm on the left and on the graph.")
+    sotr_ui_text(body, id("tv" .. k), nil, sotr_rank_fmt(sotr_rank_value(stat, name)), x + cw - 98, y, 88, "right")
   end
   -- close
-  sotr_est_art(body, "SotR_Rank_Close#" .. gen, "sotr_k_tab", X + math.floor(W / 2) - 90, Y + H - 26, "Close the rankings.", 180, 36)
-  sotr_est_text(body, "SotR_Rank_CloseT#" .. gen, "head", "Close", X + math.floor(W / 2) - 90, Y + H - 17, 180, "Close the rankings.", "center")
+  sotr_ui_piece(body, "SotR_Rank_Close#" .. gen, "tab", X + math.floor(W / 2) - 80, Y + H - 40, 160, 34, "Close the rankings.")
+  sotr_ui_text(body, "SotR_Rank_CloseT#" .. gen, "head", "Close", X + math.floor(W / 2) - 66, Y + H - 31, 132, "center", "Close the rankings.")
 end
 
 function sotr_rank_toggle(name)
@@ -4941,29 +5321,9 @@ function sotr_rank_toggle(name)
   SOTR_RANK_FOCUS = name
 end
 
-function sotr_rank_button()
-  local root = cm:ui_root()
-  local market = root:Find("SotR_Market_Button")
-  if not market then return end
-  market = UIComponent(market)
-  local b = root:Find("SotR_Rank_Button")
-  if not b then
-    local ok = pcall(function() root:CreateComponent("SotR_Rank_Button", "UI/new/sotr_rank_button") end)
-    if not ok or not root:Find("SotR_Rank_Button") then
-      root:CreateComponent("SotR_Rank_Button", "UI/new/button_small_decision_map")
-    end
-    b = root:Find("SotR_Rank_Button")
-    if not b then return end
-  end
-  b = UIComponent(b)
-  local okp, mx, my = pcall(function() return market:Position() end)
-  local okb, mw, mh = pcall(function() return market:Bounds() end)
-  if not okp or not okb or type(mx) ~= "number" then return end
-  pcall(function() b:Resize(mw, mh) end)
-  sotr_move(b, mx + mw + 6, my)
-  pcall(function() b:SetVisible(market:Visible()) end)
-  pcall(function() b:SetTooltipText("Rankings||How the realms compare: territory, population, armies, treasury, trade and town wealth, over the campaign.") end)
-end
+-- 0.8.13: the button is part of the game's button bar (added to its layout at
+-- launch, beside the Market button), so nothing is placed here any more.
+function sotr_rank_button() end
 
 function SotR_Rank_Clicked(context)
   local s = string.gsub(tostring(context.string or ""), "#%d+$", "")
@@ -5024,6 +5384,9 @@ end
 -- saved: the turns sampled and each measure's series, one realm to an entry
 cm:register_saving_game_callback(
   function(context)
+    local node_on = {}
+    for f, v in pairs(SOTR_NODE_ON or {}) do table.insert(node_on, f .. "=" .. v) end
+    cm:save_value("SOTR_NODE_ON", table.concat(node_on, ";"), context)
     cm:save_value("SOTR_RANK_TURNS", table.concat(SOTR_RANK_TURNS, ","), context)
     for _, st in ipairs(SOTR_RANK_STATS) do
       local parts = {}
@@ -5034,6 +5397,11 @@ cm:register_saving_game_callback(
 )
 cm:register_loading_game_callback(
   function(context)
+    SOTR_NODE_ON = {}
+    for entry in string.gmatch(cm:load_value("SOTR_NODE_ON", "", context) or "", "[^;]+") do
+      local f, v = string.match(entry, "^([^=]+)=(.*)$")
+      if f then SOTR_NODE_ON[f] = v end
+    end
     SOTR_RANK_TURNS = {}
     for v in string.gmatch(cm:load_value("SOTR_RANK_TURNS", "", context) or "", "[^,]+") do table.insert(SOTR_RANK_TURNS, tonumber(v)) end
     for _, st in ipairs(SOTR_RANK_STATS) do
@@ -5593,11 +5961,12 @@ function sotr_region_title(key)
   return (string.gsub(string.gsub(key, "^[a-z]+_reg_", ""), "_", " "))
 end
 
-local -- Town demand by class (0.7.7): 1 staples, 2 everyday, 3 fine, 4 luxuries.
+-- Town demand by class (0.7.7): 1 staples, 2 everyday, 3 fine, 4 luxuries.
 -- Town wealth at which a town buys its full basket of that class, and the
--- share it buys with none.
-SOTR_DEMAND_FULL = {250, 500, 1000, 2000}
-SOTR_DEMAND_FLOOR = {0.25, 0, 0, 0}
+-- share it buys with none. 0.8.13: full at lower wealth, and a small share of
+-- every class even when poor (a town of 300 town wealth bought no furs at all).
+SOTR_DEMAND_FULL = {200, 400, 800, 1500}
+SOTR_DEMAND_FLOOR = {0.25, 0.05, 0.03, 0.02}
 function sotr_demand_class(rate)
   if rate >= 4 then return 1 elseif rate >= 3 then return 2 elseif rate >= 2 then return 3 end
   return 4
@@ -5861,6 +6230,7 @@ function sotr_node_arrivals()
   if d then
     pcall(sotr_trade_turn, fname, d, true)
     pcall(sotr_goods_apply_bundles, fname, d)
+    pcall(sotr_node_apply, fname, d)
   end
   if SOTR_MARKET_OPEN then SOTR_MARKET_PENDING = "refresh"; pcall(function() cm:add_time_trigger("sotr_market_redraw", 0.05) end) end
 end
@@ -5875,21 +6245,81 @@ function sotr_node_nearest(x, y)
 end
 
 -- Each frontier's goods, shared among the merchants there, go to their realms.
-function sotr_node_trade(factions, visits, supply)
+-- 0.8.13: a merchant buys only what his realm lacks and what its trading
+-- partners lack (to sell on), up to his share of the node's goods. A good the
+-- realm did not know becomes known: its towns want it from now on.
+function sotr_node_trade(factions, visits, supply, partners)
   local per = {}
   for _, v in ipairs(visits) do per[v.node.key] = (per[v.node.key] or 0) + 1 end
+  local function short_of(d, good, all)
+    local towns = (all and d.staples_all or d.staples)[good] or 0
+    return math.max(0, (d.use[good] or 0) + towns - (d.prod[good] or 0))
+  end
   for _, v in ipairs(visits) do
     local d = factions[v.faction]
     d.node_imp = d.node_imp or {}
+    d.node_cap = d.node_cap or {}
     for good, amount in pairs(v.node.goods) do
       if SOTR_GOODS_BASE[good] then
-        local take = amount / per[v.node.key]
-        d.imp[good] = (d.imp[good] or 0) + take
-        d.node_imp[good] = (d.node_imp[good] or 0) + take
-        sotr_add(supply, good, take)
+        local cap = amount / per[v.node.key]
+        local own = short_of(d, good, true) - (d.node_imp[good] or 0)
+        local resale = 0
+        for _, pn in ipairs((partners or {})[v.faction] or {}) do
+          local pd = factions[pn]
+          if pd then resale = resale + short_of(pd, good, false) end
+        end
+        local take = math.floor(math.min(cap, math.max(0, own) + resale) + 0.5)
+        d.node_cap[good] = (d.node_cap[good] or 0) + cap
+        if take > 0 then
+          d.imp[good] = (d.imp[good] or 0) + take
+          d.node_imp[good] = (d.node_imp[good] or 0) + take
+          sotr_add(supply, good, take)
+          if d.known and not d.known[good] then
+            d.known[good] = true
+            d.staples[good] = (d.staples_all or {})[good] or 0
+          end
+        end
       end
     end
   end
+end
+
+-- 0.8.13: the goods bought at trade nodes land at the realm's capital as the
+-- game's own production, so its Trade & Finance screen and its buildings'
+-- requirements see them (one bundle per good, at the nearest amount).
+SOTR_NODE_ON = SOTR_NODE_ON or {}   -- faction -> "region|bundle,bundle" applied (saved)
+function sotr_node_step(n)
+  local best = nil
+  for _, v in ipairs(SOTR_NODE_STEPS or {}) do
+    if not best or math.abs(v - n) < math.abs(best - n) then best = v end
+  end
+  return best
+end
+
+function sotr_node_apply(faction_name, d)
+  local call = sotr_region_call_global and sotr_region_call_global()
+  if not call then return end
+  local cap = nil
+  pcall(function() cap = cm:model():world():faction_by_key(faction_name):home_region():name() end)
+  local want = {}
+  if cap then
+    for good, n in pairs((d and d.node_imp) or {}) do
+      if n >= 2.5 and SOTR_NODE_BUNDLE and SOTR_NODE_BUNDLE[good] and sotr_node_step(n) then
+        want["sotr_bundle_node_" .. good .. "_" .. sotr_node_step(n)] = true
+      end
+    end
+  end
+  local old_region, old_list = string.match(SOTR_NODE_ON[faction_name] or "", "^([^|]*)|(.*)$")
+  for b in string.gmatch(old_list or "", "[^,]+") do
+    if old_region ~= cap or not want[b] then pcall(call.remove, call.obj, b, old_region) end
+  end
+  local list = {}
+  for b, _ in pairs(want) do
+    pcall(call.apply, call.obj, b, cap, 0)
+    table.insert(list, b)
+  end
+  table.sort(list)
+  SOTR_NODE_ON[faction_name] = (#list > 0 and cap) and (cap .. "|" .. table.concat(list, ",")) or nil
 end
 
 -- Where each realm's merchants stand (0.7.0). Returns buyer -> list of
@@ -6039,7 +6469,9 @@ function sotr_goods_world(hold_prices)
       for good, k in pairs(factions[p] and factions[p].prod or {}) do if k > 0 then known[good] = true end end
     end
     d.known = known
-    for good, _ in pairs(d.staples) do
+    d.staples_all = {}
+    for good, k in pairs(d.staples) do
+      d.staples_all[good] = k
       if not known[good] then d.staples[good] = 0 end
     end
   end
@@ -6055,7 +6487,7 @@ function sotr_goods_world(hold_prices)
   table.sort(names)
   local okm, missions, visits = pcall(sotr_merchants_scan, factions, partners, names)
   if not okm then sotr_goods_log("merchants failed: " .. tostring(missions)); missions, visits = {}, {} end
-  local okn, node_err = pcall(sotr_node_trade, factions, visits or {}, supply)
+  local okn, node_err = pcall(sotr_node_trade, factions, visits or {}, supply, partners)
   if not okn then sotr_goods_log("frontier trade failed: " .. tostring(node_err)) end
   local spare = {}
   for n, d in pairs(factions) do
@@ -6940,6 +7372,8 @@ function SotR_Goods_Turn(faction)
   end
   local okb, bonus_text = pcall(sotr_goods_apply_bundles, faction_name, d)
   if not okb then bonus_text = "surplus bonuses failed: " .. tostring(bonus_text) end
+  local okn, node_err = pcall(sotr_node_apply, faction_name, d)
+  if not okn then sotr_goods_log("node goods failed for " .. faction_name .. ": " .. tostring(node_err)) end
   local okt, trade_err = pcall(sotr_trade_turn, faction_name, d)
   local oks, slaves_info = pcall(sotr_slaves_turn, faction, d)
   local okg, growth_total, growth_changed = pcall(sotr_growth_turn, faction)
@@ -7088,7 +7522,7 @@ cm:register_loading_game_callback(
   end
 )
 
-''' + MARKET_LUA + ESTATES_LUA + '''
+''' + MARKET_LUA + _Z_LUA + ESTATES_LUA + '''
 function Add_MK1212_Common_Listeners()
 \tpcall(SotR_Great_Works_Add_Listeners);
 \tpcall(SotR_Market_Add_Listeners);
@@ -9131,6 +9565,7 @@ GOODS_SUMMARY = {}
 # the bytes it expects and refuses if MK1212's layout has changed.
 LAYOUT_PATH = "ui/campaign ui/layout"
 MARKET_BUTTON_ID = "SotR_Market_Button"
+RANK_BUTTON_ID = "SotR_Rank_Button"
 
 
 def _u16s(text: str) -> bytes:
@@ -9201,7 +9636,32 @@ def _layout_market_button(data: bytes) -> bytes:
         fresh += 1
     for old, new in mapping.items():
         copy = copy.replace(old, new)
-    out = data[:first - 4] + struct.pack("<I", 8) + data[first:end] + copy + data[end:]
+    # 0.8.13: a second copy for the rankings, beside the market's, so it sits in
+    # the bar at the bar's own size and spacing (0.8.12 placed one by hand)
+    rank = bytearray(block)
+    rank_uid = struct.pack("<I", 0x524F5452)  # "RTOR"
+    if data.count(rank_uid) or copy.count(rank_uid):
+        fail("the rankings button's id is already in use")
+    rank[0:4] = rank_uid
+    rank = bytes(rank)
+    rank = rank.replace(_u16s("button_decisions"), _u16s(RANK_BUTTON_ID), 1)
+    rank = rank.replace(icon_old, _u16s("ui\\skins\\default\\icon_objectives_trophy.png"), 1)
+    if rank.count(tip_old) == 1:
+        rank = rank.replace(tip_old, _w16s("Rankings||How the realms compare: territory, population, armies, treasury, trade and town wealth, over the campaign."), 1)
+    rank = rank.replace(key_old, _w16s("sotr_rank_button_Tooltip"), 1)
+    fresh2 = 0x53550000
+    mapping2 = {}
+    for old in ids:
+        if old in mapping2 or old in (b"\x00" * 4, b"\xff" * 4) or old == uid:
+            continue
+        while (struct.pack("<I", fresh2) in data or struct.pack("<I", fresh2) in copy
+               or struct.pack("<I", fresh2) in rank):
+            fresh2 += 1
+        mapping2[old] = struct.pack("<I", fresh2)
+        fresh2 += 1
+    for old, new in mapping2.items():
+        rank = rank.replace(old, new)
+    out = data[:first - 4] + struct.pack("<I", 9) + data[first:end] + copy + rank + data[end:]
     return out
 
 
@@ -9354,7 +9814,8 @@ GOODS_ICON_PATHS = {
     'res_sotr_wool': 'ui\\campaign ui\\pips\\resource_wool.png',
 }
 for _good, _path in GOODS_ICON_PATHS.items():
-    UI_LAYOUTS[f"ui/new/sotr_res_{_good}"] = (_path, (20, 20), False, None)
+    # 0.8.13: copied into our own skin folder at launch (the pips folder drew white)
+    UI_LAYOUTS[f"ui/new/sotr_res_{_good}"] = (f"sotr_res_{_good}.png", (20, 20), False, None)
 # 0.8.12: the rankings screen. The leaders' portraits of MK1212's campaign
 # selection screen (one per faction that has one), the game's inactive tab,
 # and a point of each of the graph's eight colours.
@@ -9366,8 +9827,6 @@ RANK_PORTRAITS = ("abbasids", "almohad", "antioch", "aragon", "austria", "ayyubi
                   "trebizond", "trier", "venice", "volga", "wales")
 RANK_COLOURS = ((214, 52, 40, 255), (40, 96, 200, 255), (232, 176, 32, 255), (40, 150, 70, 255),
                 (140, 60, 170, 255), (30, 160, 170, 255), (210, 110, 30, 255), (90, 90, 90, 255))
-for _suffix in RANK_PORTRAITS:
-    UI_LAYOUTS[f"ui/new/sotr_port_{_suffix}"] = (f"fe_porthole_mk_politics_{_suffix}_ruler.png", (232, 384), False, None)
 UI_LAYOUTS["ui/new/sotr_k_tab2"] = ("tab_small_active.png", (150, 36), True, None)
 UI_LAYOUTS["ui/new/sotr_k_pframe"] = ("settlement_frame.png", (248, 400), True, None)
 UI_SHAPES = {   # layout: (image, size, rgba, kind, border) - drawn by us
@@ -9485,6 +9944,63 @@ def _style_layout(data: bytes, index: int, image: str, width: int, height: int, 
     return out
 
 
+def _piece_layout(data: bytes, index: int, image: str, native, size, tiled, margins, rgba=None) -> bytes:
+    """0.8.13: one image at one size, set up as the game's own layouts set it up:
+    the image declared at its own size, drawn at `size`, tiled or stretched, its
+    margins kept whole, and free to be resized. A copy of MK1212's bullet layout."""
+    def fail(why):
+        raise PatchError(f"{SOTR_NAME} {SOTR_VERSION}: MK1212's bullet layout has changed ({why}); refusing to copy it")
+    if not data.startswith(b"Version09"):
+        fail("version")
+    old = struct.pack("<H", len(STYLE_TEMPLATE_IMAGE)) + STYLE_TEMPLATE_IMAGE
+    if data.count(old) != 1:
+        fail("image path")
+    at = data.index(old)
+    image_uid = data[at - 4:at]
+    path = (image if "\\" in image else "ui\\skins\\default\\" + image).encode()
+    if data[at + len(old):at + len(old) + 8] != struct.pack("<II", 16, 16):
+        fail("image size")
+    out = data[:at] + struct.pack("<H", len(path)) + path + struct.pack("<II", *native) + data[at + len(old) + 8:]
+    place = image_uid + b"\x00" * 8 + struct.pack("<II", 16, 16)
+    if out.count(place) != 1:
+        fail("image placement")
+    sz = struct.pack("<II", *size)
+    out = out.replace(place, image_uid + b"\x00" * 8 + sz)
+    colour = out.index(image_uid + b"\x00" * 8 + sz) + len(image_uid) + 16
+    if out[colour:colour + 4] != b"\xff\xff\xff\xff":
+        fail("image colour")
+    if rgba is not None:
+        r, g, b, a = rgba
+        out = out[:colour] + bytes([b, g, r, a]) + out[colour + 4:]
+    # after the colour: tiled (0), ..., can be resized across and down (15, 16),
+    # ..., the four margins (47 to 62), as the game's own layouts store them
+    t = colour + 4
+    tail = bytearray(out[t:t + 63])
+    if len(tail) < 63 or tail[0] or tail[15] or tail[16] or any(tail[47:63]):
+        fail("image settings")
+    tail[0] = 1 if tiled else 0
+    tail[15] = tail[16] = 1
+    tail[47:63] = struct.pack("<4f", *margins)
+    out = out[:t] + bytes(tail) + out[t + 63:]
+    name = b"\x15\x00template_bullet_point"
+    if out.count(name) != 1:
+        fail("component name")
+    state = out.index(b"\x08\x00NewState", out.index(name))
+    out = out[:state + 10] + sz + out[state + 18:]
+    seen = set()
+    for m in re.finditer(rb"(.{4})\x08\x00NewState", out, re.S):
+        seen.add(m.group(1))
+    for m in re.finditer(rb"(.{4})(.{2})(?:root|template_bullet_point)", out, re.S):
+        seen.add(m.group(1))
+    seen.add(image_uid)
+    for k, uid in enumerate(sorted(seen)):
+        fresh = b"Z" + bytes([0x30 + index // 200, 0x30 + index % 200, 0x41 + k])
+        if out.count(uid) < 1 or fresh in data:
+            fail("ids")
+        out = out.replace(uid, fresh)
+    return out
+
+
 # 0.8.12: text in the game's own type. MK1212's plain text layout (tx_votes)
 # is copied with the font and text style of the game's panels: the dark
 # small capitals of parchment headings, the light capitals of the name plates,
@@ -9582,13 +10098,45 @@ def _style_files(relative_paths, read):
         files.append((f"ui/skins/default/{image}", _shape_png(size, rgba, kind, border), f"{SOTR_NAME} {SOTR_VERSION}: interface ({image})"))
         index += 1
     for icon in EST_FX_ICONS:
-        files.append((f"ui/new/sotr_fxi_{icon[:-4]}", _style_layout(data, index, "ui\\campaign ui\\effect_bundles\\" + icon, 24, 24),
+        # 0.8.13: from our own skin folder (copied there at launch); the game
+        # drew the effect icons' own folder as white squares
+        files.append((f"ui/new/sotr_fxi_{icon[:-4]}", _style_layout(data, index, f"sotr_fx_{icon}", 24, 24),
                       f"{SOTR_NAME} {SOTR_VERSION}: effect icon {icon}"))
         index += 1
-    bt = next((rel for rel in relative_paths if rel.replace("\\", "/").casefold() == RANK_BUTTON_TEMPLATE), None)
-    if bt is not None:
-        files.append(("ui/new/sotr_rank_button", _button_layout(read(bt), "ui/skins/default/icon_objectives_trophy.png"),
-                      f"{SOTR_NAME} {SOTR_VERSION}: rankings button"))
+    # 0.8.13: every stretched piece at each size it is drawn
+    zi = 0
+    for piece, sizes in SIZES.items():
+        for w, h in dict.fromkeys(sizes):
+            if piece in PIECES:
+                image, native, tiled, margins, rgba = PIECES[piece]
+            else:
+                image, native, tiled, margins, rgba = f"sotr_z_{piece}.png", (4, 4), 0, (0, 0, 0, 0), None
+            files.append((f"ui/new/sotr_z_{piece}_{w}x{h}", _piece_layout(data, zi, image, native, (w, h), tiled, margins, rgba),
+                          f"{SOTR_NAME} {SOTR_VERSION}: interface piece {piece} {w}x{h}"))
+            zi += 1
+    for piece, rgba in SHAPE_PIECES.items():
+        files.append((f"ui/skins/default/sotr_z_{piece}.png", _solid_png(rgba), f"{SOTR_NAME} {SOTR_VERSION}: interface colour {piece}"))
+    # the leaders' portraits (MK1212's, in the skin folder the game draws from)
+    for suffix in RANK_PORTRAITS:
+        files.append((f"ui/new/sotr_port_{suffix}", _piece_layout(data, zi, f"fe_porthole_mk_politics_{suffix}_ruler.png", (372, 594),
+                      (186, 297), 0, (0, 0, 0, 0)), f"{SOTR_NAME} {SOTR_VERSION}: portrait {suffix}"))
+        zi += 1
+    # each realm's flag at the rankings' two sizes, from MK1212's own flag layouts
+    by_name = {rel.replace("\\", "/").casefold(): rel for rel in relative_paths}
+    for rel_cf, rel in sorted(by_name.items()):
+        m = re.match(r"ui/new/faction_flags/(.+)_flag_(big|small)$", rel_cf)
+        if not m:
+            continue
+        flag = read(rel)
+        img = re.search(rb"[\x05-\x90]\x00(ui[\\/]skins[\\/]default[\\/]flag_[ -~]+?\.png)", flag)
+        if not img:
+            continue
+        path = img.group(1).decode().replace("/", "\\")
+        native = (128, 128) if m.group(2) == "big" else (24, 24)
+        size = (30, 30) if m.group(2) == "big" else (18, 18)
+        files.append((f"ui/new/sotr_flag{size[0]}_{m.group(1)}", _piece_layout(data, zi, path, native, size, 0, (0, 0, 0, 0)),
+                      f"{SOTR_NAME} {SOTR_VERSION}: flag {m.group(1)}"))
+        zi += 1
     tx = next((rel for rel in relative_paths if rel.replace("\\", "/").casefold() == TEXT_TEMPLATE), None)
     if tx is not None:
         tdata = read(tx)
@@ -9607,6 +10155,116 @@ def _style_files(relative_paths, read):
     return files
 
 
+# 0.8.13: the goods a merchant brings back from a trade node, set on the realm's
+# capital so the game's own Trade & Finance screen and its building
+# requirements see them, as an estate's goods are. One bundle per good and
+# amount; the script picks the nearest amount to what the merchants bought.
+NODE_GOODS = ("res_sotr_gold", "res_att_salt", "res_att_slaves", "res_sotr_ivory", "res_sotr_incense", "res_att_spices",
+              "res_sotr_cotton", "res_rom_textiles", "res_sotr_horses", "res_rom_leather", "res_att_gems")
+NODE_STEPS = (5, 10, 15, 20, 25, 30, 40, 50, 60)
+
+
+def _node_bundles(t: _Tables):
+    global GOODS_LUA_DATA
+    produces = {}
+    for effect, kind, good in t.get("effect_bonus_value_resource_junction"):
+        if kind == "production" and (good not in produces or effect.startswith("att_effect_region_resource_")):
+            produces[good] = effect
+    bundles, rows, have = [], [], []
+    for good in NODE_GOODS:
+        effect = produces.get(good)
+        if not effect:
+            continue
+        have.append(good)
+        name = (GOODS_NAMES.get(good) if "GOODS_NAMES" in globals() else None) or good
+        for n in NODE_STEPS:
+            key = f"sotr_bundle_node_{good}_{n}"
+            title = "Goods from beyond the frontier"
+            text = ("What the realm's merchants bring back from a trade node at the edge of the map, landed at the capital: "
+                    "the realm has the good for its buildings and its trade while they stay there.")
+            bundles.append([key, text, title, "resource_positive.png", "region"])
+            rows.append([key, effect, "region_to_region_own", float(n), "start_turn_completed"])
+            LOCALISATION[f"effect_bundles_localised_title_{key}"] = title
+            LOCALISATION[f"effect_bundles_localised_description_{key}"] = text
+    t.append("effect_bundles", bundles, (0,), "goods from trade nodes")
+    t.append("effect_bundles_to_effects_junctions", rows, (0, 1, 2), "goods from trade nodes")
+    lua = ("\n-- 0.8.13: goods a trade node can land at the capital, and the amounts\n"
+           "SOTR_NODE_BUNDLE = {" + ",".join(f'["{g}"]=true' for g in have) + "}\n"
+           "SOTR_NODE_STEPS = {" + ",".join(str(n) for n in NODE_STEPS) + "}\n")
+    GOODS_LUA_DATA = GOODS_LUA_DATA + lua.encode()
+
+
+def _rank_data(t: _Tables):
+    """0.8.13: which leader's portrait goes with which realm, from MK1212's table
+    of the party that leads each realm (only where MK1212 has the portrait)."""
+    global GOODS_LUA_DATA
+    path = next((p for p in t.paths if p.replace("\\", "/").casefold().startswith(
+        "db/faction_political_parties_junctions_tables/")), None)
+    portraits = {}
+    if path is not None:
+        data = t.read(path)
+        strings = [m.group(2)[:m.group(1)[0]].decode("utf-8", "replace")
+                   for m in re.finditer(rb"([\x03-\x80])\x00([ -~]{3,128})", data)]
+        have = {p.replace("\\", "/").casefold() for p in t.paths}
+        for a, b in zip(strings, strings[1:]):
+            m = re.fullmatch(r"mk_politics_(\w+)_ruler", b)
+            if a.startswith("mk_fact_") and m and m.group(1) in RANK_PORTRAITS and \
+               f"ui/skins/default/fe_porthole_mk_politics_{m.group(1)}_ruler.png" in have:
+                portraits.setdefault(a, m.group(1))
+    lua = "\n-- 0.8.13: each realm's leader portrait\nSOTR_RANK_PORTRAIT = {" + ",".join(
+        f'["{k}"]="{v}"' for k, v in sorted(portraits.items())) + "}\n"
+    GOODS_LUA_DATA = GOODS_LUA_DATA + lua.encode()
+
+
+def _icon_copies(relative_paths, read, extra_file=None, stock_read=None):
+    """0.8.13: the goods' and effects' icons, copied into our own skin folder.
+
+    The game draws an image from a layout only out of a skin folder: pointing at
+    the pips or effect_bundles folders drew white squares (0.8.12), as pointing
+    at MK1212's building art did (0.8.3). The icons come from MK1212's pack, from
+    State of the Realm's own files, or from the game's own packs."""
+    by_name = {rel.replace("\\", "/").casefold(): rel for rel in relative_paths}
+    extra_by_path = {path.casefold(): name for path, name in EXTRA_FILES.items()}
+
+    def find(rel):
+        rel = rel.replace("\\", "/")
+        hit = by_name.get(rel.casefold())
+        if hit is not None:
+            return read(hit)
+        name = extra_by_path.get(rel.casefold())
+        if name is not None and extra_file is not None:
+            try:
+                return extra_file(name)
+            except OSError:
+                pass
+        if stock_read is not None:
+            return stock_read(rel)
+        return None
+
+    wanted = []
+    for good, path in GOODS_ICON_PATHS.items():
+        source = path.replace("\\", "/")
+        wanted.append((f"sotr_res_{good}.png", [source, "ui/campaign ui/effect_bundles/resource_positive.png"]))
+    for icon in EST_FX_ICONS:
+        wanted.append((f"sotr_fx_{icon}", [f"ui/campaign ui/effect_bundles/{icon}",
+                                           "ui/campaign ui/effect_bundles/" + ("wealth_negative.png" if "negative" in icon else "wealth_positive.png")]))
+    out, missing = [], []
+    for dest, sources in wanted:
+        data = None
+        for src in sources:
+            data = find(src)
+            if data:
+                break
+        if not data:
+            missing.append(dest)
+            continue
+        out.append((f"ui/skins/default/{dest}", data, f"{SOTR_NAME} {SOTR_VERSION}: icon {dest}"))
+    if missing:
+        out.append(("text/db/sotr_missing_icons.txt", ("\n".join(missing) + "\n").encode(),
+                    f"{SOTR_NAME} {SOTR_VERSION}: icons not found ({len(missing)})"))
+    return out
+
+
 def _estate_art(relative_paths, read):
     """0.8.4: MK1212's building pictures for the Province panel, copied into our skin folder."""
     by_name = {rel.replace("\\", "/").casefold(): rel for rel in relative_paths}
@@ -9623,11 +10281,12 @@ def _estate_art(relative_paths, read):
     return out
 
 
-def pack_changes(relative_paths: set[str], read, extra_file=None):
+def pack_changes(relative_paths: set[str], read, extra_file=None, stock_read=None):
     """Database changes for one source pack.
 
     ``read(relative_path)`` returns a file's bytes; ``extra_file(name)`` returns
-    the bytes of a file shipped with State of the Realm. Returns (edits,
+    the bytes of a file shipped with State of the Realm; ``stock_read(path)``
+    (0.8.13) returns a file from the game's own packs, or None. Returns (edits,
     additions): edits replace MK1212's own files; additions are new files.
     Only the pack that carries MK1212's building_levels table is changed.
     """
@@ -9635,7 +10294,7 @@ def pack_changes(relative_paths: set[str], read, extra_file=None):
     layout = next((rel for rel in relative_paths if rel.replace("\\", "/").casefold() == LAYOUT_PATH), None)
     if layout is not None:
         layout_edits.append((layout, _layout_market_button(read(layout)),
-                             f"{SOTR_NAME} {SOTR_VERSION}: market button in the button bar beside Decisions"))
+                             f"{SOTR_NAME} {SOTR_VERSION}: Market and Rankings buttons in the button bar beside Decisions"))
     if BUILDING_LEVELS[0] not in relative_paths:
         return layout_edits, _style_files(relative_paths, read)
     t = _Tables(relative_paths, read)
@@ -9679,6 +10338,8 @@ def pack_changes(relative_paths: set[str], read, extra_file=None):
     _sanitation_growth(t)
     _goods_data(t)
     _estates(t)
+    _node_bundles(t)
+    _rank_data(t)
     edits = t.edits() + layout_edits
     for path, changes in LOC_OVERRIDES.items():
         if path not in relative_paths:
@@ -9690,6 +10351,7 @@ def pack_changes(relative_paths: set[str], read, extra_file=None):
         entries.update(changes)
         edits.append((path, write_loc(entries), f"{SOTR_NAME} {SOTR_VERSION}: renamed {len(changes)} texts"))
     additions = _estate_art(relative_paths, read)
+    additions += _icon_copies(relative_paths, read, extra_file, stock_read)
     additions += [("text/db/sotr_state_of_the_realm.loc", write_loc(LOCALISATION),
                   f"{SOTR_NAME} {SOTR_VERSION}: localisation")]
     for path, (data, label) in NEW_TABLES.items():
