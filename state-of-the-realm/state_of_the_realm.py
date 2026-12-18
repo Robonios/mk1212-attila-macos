@@ -17,7 +17,7 @@ import struct
 from dataclasses import dataclass
 
 SOTR_NAME = "State of the Realm"
-SOTR_VERSION = "0.8.14"
+SOTR_VERSION = "0.8.15"
 
 
 class PatchError(RuntimeError):
@@ -372,6 +372,7 @@ SCHEMAS = {
     "character_skill_level_to_effects_junctions": "SSSIF",
     "character_skills": "SSSSOIBBBF",
     "character_skill_level_details": "OOSISOI",
+    "technology_effects_junction": "SSSF",
 }
 LEVEL_RESOURCE, LEVEL_ID = 17, 18
 BUILDING_LEVELS = ("db/building_levels_tables/building_levels", SCHEMAS["building_levels"])
@@ -1670,6 +1671,1174 @@ _Z_LUA = ("\n-- 0.8.13: the pieces made at launch, at the sizes they are drawn\n
           + ",".join(f'["{k}"]=true' for k in _z_keys()) + "}\n")
 
 
+PROSPERITY_LUA = r'''-- ===========================================================================
+-- State of the Realm 0.8.15: trade and prosperity (agreed 18 December 2026)
+-- ===========================================================================
+-- The rule over everything: the script never moves money itself. Every gain
+-- or loss is an effect the game applies (a wealth bonus, public order,
+-- growth, the game's own trade income), so the game's forecast, Trade &
+-- Finance and the province panel agree with what happens.
+--
+-- Prosperity: each province keeps a stored number (saved) that places it in
+-- one of six levels. Buildings, estates and the merchants' share of trade add
+-- to it each turn; the land tax takes a share of it; sacking takes 80%.
+-- Demand: every province's peasants, burghers and nobles want their goods
+-- from the first turn, more in richer provinces, less when prices are high.
+-- Trade: each realm sells its surplus and buys its shortfall from its trading
+-- partners. Customs are taxed at both borders at each realm's own rate; the
+-- crown's customs ride on the game's own trade income line, and the merchants'
+-- share becomes prosperity at both ends.
+
+function sotr_addv(t, k, n) t[k] = (t[k] or 0) + n end
+
+SOTR_PROSP = SOTR_PROSP or {}            -- region -> stored prosperity (saved)
+SOTR_PROSP_ON = {}                       -- region -> level bundle applied this session
+SOTR_PROSP_LAST = SOTR_PROSP_LAST or {}  -- region -> last turn's gains and losses (not saved)
+SOTR_RATE = SOTR_RATE or {}              -- good -> demand per 1,000 people of its class (saved; set at launch)
+SOTR_MONEY_SCALE = SOTR_MONEY_SCALE or nil   -- florins per unit of goods value (saved; set at launch)
+SOTR_CUSTOMS = SOTR_CUSTOMS or {}        -- faction -> customs setting 1..4 (saved)
+SOTR_FULFILLED = SOTR_FULFILLED or {}    -- faction -> set of goods (and staples) Fulfilled last round (saved)
+SOTR_TMOD = SOTR_TMOD or {}              -- faction -> the trade income modifier we apply, in percent (saved)
+SOTR_TBASE = SOTR_TBASE or {}            -- faction -> the game's own trade income before modifiers (saved)
+SOTR_TPRED = {}                          -- faction -> the trade income we expect the game to pay next
+SOTR_TMOD_FRESH = {}                     -- faction -> its modifier bundles are known this session
+SOTR_TLINE_OFF = SOTR_TLINE_OFF or nil   -- true if the game's trade line did not follow the modifier (saved)
+SOTR_TLINE_MISSES = 0
+SOTR_TPARTNERS = {}                      -- faction -> trading partners when its trade income was last checked
+SOTR_EST_WON = SOTR_EST_WON or {}        -- region -> estates' wealth share applied (saved)
+SOTR_CHECKS = {}                         -- the launch checks, for the log and the Market panel
+
+-- ---------------------------------------------------------------------------
+-- Levels and small helpers
+-- ---------------------------------------------------------------------------
+function sotr_prosp_level(v)
+  local idx = 1
+  for i, l in ipairs(SOTR_PROSP_LEVELS) do if (v or 0) >= l.from then idx = i end end
+  return idx
+end
+
+function sotr_prosp_of(rname)
+  local v = SOTR_PROSP[rname]
+  if v == nil then
+    v = (SOTR_PROSP_START or {})[rname] or SOTR_PROSP_POOR
+    SOTR_PROSP[rname] = v
+  end
+  return v
+end
+
+function sotr_round5(v) return math.floor(v / 5 + 0.5) * 5 end
+function sotr_ceil5(v) return math.ceil(v / 5 - 1e-9) * 5 end
+
+-- 1 Low, 2 Normal, 3 High, 4 Very high. 0.8.14 saves had five trade tax
+-- settings (Minimal to Very high); Minimal and Low both become Low.
+function sotr_trade_level(n)
+  local v = SOTR_CUSTOMS[n]
+  if v == nil and SOTR_TRADE_TAX and SOTR_TRADE_TAX[n] then
+    v = ({1, 1, 2, 3, 4})[SOTR_TRADE_TAX[n]] or 2
+    SOTR_CUSTOMS[n] = v
+  end
+  return v or 2
+end
+
+function sotr_customs_rate(n) return SOTR_CUSTOMS_RATE[sotr_trade_level(n)] or 0.2 end
+
+function sotr_price(good) return SOTR_PRICE[good] or SOTR_GOODS_BASE[good] or 0 end
+
+-- A province's people by the three classes that buy goods: peasants (with
+-- slaves), burghers (with tribesmen and foreigners), nobles.
+function sotr_people_of(rname)
+  local p = POPULATION_REGIONS_POPULATIONS and POPULATION_REGIONS_POPULATIONS[rname]
+  if type(p) ~= "table" then return nil end
+  local function n(i) return math.max(0, tonumber(p[i]) or 0) end
+  local slaves = math.max(0, (SOTR_SLAVES or {})[rname] or 0)
+  return {n(3) + slaves, n(2) + n(4) + n(5), n(1)}
+end
+
+-- How much of a good a province's people want, for one point of the rate:
+-- class sizes, the class one step down reaching up when prosperous, the
+-- prosperity multiplier, and the price factor (staples ignore price; Rich and
+-- Opulent provinces feel half of it).
+function sotr_price_factor(good, lvl)
+  if SOTR_PEOPLE_GOODS[good] == 1 then return 1 end
+  local base = SOTR_GOODS_BASE[good] or 1
+  local pf = math.max(0.25, math.min(2, base / math.max(0.01, sotr_price(good))))
+  if lvl >= SOTR_PROSP_HALF then pf = (1 + pf) / 2 end
+  return pf
+end
+
+function sotr_people_weights(rname, muslim)
+  local people = sotr_people_of(rname)
+  if not people then return nil end
+  local lvl = sotr_prosp_level(sotr_prosp_of(rname))
+  local L = SOTR_PROSP_LEVELS[lvl]
+  local w = {}
+  for good, cls in pairs(SOTR_PEOPLE_GOODS) do
+    if not (muslim and SOTR_GOODS_BASKET[good] and SOTR_GOODS_BASKET[good].halal == 0) then
+      local k = 0
+      for c = 1, 3 do
+        local share = 0
+        if cls == c then share = 1
+        elseif cls == c + 1 and SOTR_CROSS_FROM[c] and lvl >= SOTR_CROSS_FROM[c] then share = SOTR_CROSS end
+        if share > 0 then k = k + people[c] * share end
+      end
+      if k > 0 then w[good] = k / 1000 * L.mult * sotr_price_factor(good, lvl) end
+    end
+  end
+  return w, people
+end
+
+-- ---------------------------------------------------------------------------
+-- One realm's goods: what its buildings and estates make and use, and its
+-- people's weights per good (the rates turn them into need).
+-- ---------------------------------------------------------------------------
+function sotr_goods_faction(f)
+  local d = {prod = {}, use = {}, people = {}, need = {}, imp = {}, exp = {}, bal = {}, rprod = {}, rneed = {}, rw = {},
+             cut = {}, regions = {}, flows_in = {}, flows_out = {}, node_imp = {}, merch_r = {}, pop = 0, nopop = 0,
+             tariff_bld = 0}
+  d.staples = d.people   -- 0.8.14's name for the people's need, read by the Prices tab
+  local okr, religion = pcall(function() return f:state_religion() end)
+  d.muslim = okr and SOTR_GOODS_MUSLIM[religion] ~= nil
+  local regions = f:region_list()
+  for i = 0, regions:num_items() - 1 do
+    local region = regions:item_at(i)
+    local rname = region:name()
+    table.insert(d.regions, rname)
+    local rp, ru = {}, {}
+    d.rprod[rname], d.rneed[rname] = rp, ru
+    local why = SOTR_SUPPLY_CUTS and SOTR_SUPPLY_CUTS[rname]
+    local function made(good, n)
+      if why then
+        d.cut[rname] = d.cut[rname] or {why = why, goods = {}}
+        sotr_addv(d.cut[rname].goods, good, n)
+      else
+        sotr_addv(d.prod, good, n); sotr_addv(rp, good, n)
+      end
+    end
+    local ok, buildings = pcall(function() return region:garrison_residence():buildings() end)
+    if ok and buildings then
+      for j = 0, buildings:num_items() - 1 do
+        local key = buildings:item_at(j):name()
+        for good, n in pairs(SOTR_GOODS_PROD[key] or {}) do made(good, n) end
+        for good, n in pairs(SOTR_GOODS_USE[key] or {}) do sotr_addv(d.use, good, n); sotr_addv(ru, good, n) end
+        d.tariff_bld = d.tariff_bld + ((SOTR_TARIFF_BLD or {})[key] or 0)
+      end
+    end
+    local oke, eg = pcall(function() return sotr_est_goods and sotr_est_goods(rname) end)
+    if oke and eg then for good, n in pairs(eg) do made(good, n) end end
+    for bundle in string.gmatch((SOTR_EST_ON or {})[rname] or "", "[^,]+") do
+      d.tariff_bld = d.tariff_bld + ((SOTR_TARIFF_ESTB or {})[bundle] or 0)
+    end
+    local w, people = sotr_people_weights(rname, d.muslim)
+    if w then
+      d.rw[rname] = w
+      d.pop = d.pop + people[1] + people[2] + people[3]
+    else
+      d.rw[rname] = {}
+      d.nopop = d.nopop + 1
+    end
+  end
+  return d
+end
+
+-- The realm's bonus on its customs from ports, markets, technologies and its
+-- faction trait, in percent: the same trade-income effects the game's own
+-- trade uses, read from the game's tables.
+function sotr_tariff_bonus(f, n, d)
+  local b = (d and d.tariff_bld or 0) + ((SOTR_TARIFF_FACTION or {})[n] or 0)
+  for tech, v in pairs(SOTR_TARIFF_TECH or {}) do
+    local ok, has = pcall(function() return f:has_technology(tech) end)
+    if ok and has == true then b = b + v end
+  end
+  return b
+end
+
+-- ---------------------------------------------------------------------------
+-- The rates, set once at launch from the campaign's own start: world
+-- production of each good against the world's people who want it. Staples
+-- come out about level, everyday goods a little short, luxuries two to three
+-- times short. A good nobody makes yet takes the middle rate of its class.
+-- ---------------------------------------------------------------------------
+function sotr_rates_calibrate(factions, names)
+  local missing = false
+  for good, _ in pairs(SOTR_PEOPLE_GOODS) do if not SOTR_RATE[good] then missing = true end end
+  if not missing then return end
+  local made, weight = {}, {}
+  for _, n in ipairs(names) do
+    local d = factions[n]
+    for good, q in pairs(d.prod) do sotr_addv(made, good, q) end
+    for _, w in pairs(d.rw) do for good, k in pairs(w) do sotr_addv(weight, good, k) end end
+  end
+  local by_class, lines = {{}, {}, {}}, {}
+  for good, cls in pairs(SOTR_PEOPLE_GOODS) do
+    if not SOTR_RATE[good] and (made[good] or 0) > 0 and (weight[good] or 0) > 0 then
+      SOTR_RATE[good] = SOTR_FILL_TARGET[cls] * made[good] / weight[good]
+      table.insert(lines, string.format("%s %.4g", (string.gsub(good, "^res_%a+_", "")), SOTR_RATE[good]))
+    end
+    if SOTR_RATE[good] then table.insert(by_class[cls], SOTR_RATE[good]) end
+  end
+  local fallback = {}
+  for good, cls in pairs(SOTR_PEOPLE_GOODS) do
+    if not SOTR_RATE[good] then
+      local list = by_class[cls]
+      table.sort(list)
+      local mid = list[math.max(1, math.floor((#list + 1) / 2))]
+      if mid then
+        SOTR_RATE[good] = mid
+        table.insert(fallback, (string.gsub(good, "^res_%a+_", "")))
+      end
+    end
+  end
+  table.sort(lines); table.sort(fallback)
+  sotr_goods_log("demand rates set at launch (per 1,000 people): " .. table.concat(lines, ", ")
+    .. (#fallback > 0 and ("; nobody makes " .. table.concat(fallback, ", ") .. " yet: the middle rate of its class") or ""))
+end
+
+-- ---------------------------------------------------------------------------
+-- Frontier trade nodes (0.7.4): a merchant at a node brings its good to the
+-- capital, as the realm's own production, up to what the realm and its
+-- partners lack.
+-- ---------------------------------------------------------------------------
+function sotr_node_trade(factions, visits, partners)
+  local per = {}
+  for _, v in ipairs(visits) do per[v.node.key] = (per[v.node.key] or 0) + 1 end
+  local function short_of(d, good) return math.max(0, (d.need[good] or 0) - (d.prod[good] or 0)) end
+  for _, v in ipairs(visits) do
+    local d = factions[v.faction]
+    if d then
+      d.node_cap = d.node_cap or {}
+      local cap_region = nil
+      pcall(function() cap_region = d.obj:home_region():name() end)
+      for good, amount in pairs(v.node.goods) do
+        if SOTR_GOODS_BASE[good] then
+          local cap = amount / per[v.node.key]
+          local resale = 0
+          for _, pn in ipairs((partners or {})[v.faction] or {}) do
+            local pd = factions[pn]
+            if pd then resale = resale + short_of(pd, good) end
+          end
+          local take = math.floor(math.min(cap, short_of(d, good) + resale) + 0.5)
+          d.node_cap[good] = (d.node_cap[good] or 0) + cap
+          if take > 0 then
+            sotr_addv(d.node_imp, good, take)
+            sotr_addv(d.prod, good, take)
+            if cap_region and d.rprod[cap_region] then sotr_addv(d.rprod[cap_region], good, take) end
+          end
+        end
+      end
+    end
+  end
+end
+
+-- ---------------------------------------------------------------------------
+-- Trade: each realm's surplus is offered to its partners; each realm's
+-- shortfall is filled from them, a trade mission's partner first, then
+-- shared out by what each partner has on offer (lower customs a little
+-- preferred). A realm never imports and exports the same good.
+-- ---------------------------------------------------------------------------
+function sotr_trade_allocate(factions, names, partners, missions)
+  local spare, want = {}, {}
+  for _, n in ipairs(names) do
+    local d = factions[n]
+    spare[n], want[n] = {}, {}
+    for good, _ in pairs(SOTR_GOODS_BASE) do
+      local b = (d.prod[good] or 0) - (d.need[good] or 0)
+      d.bal[good] = b
+      if b > 0.01 then spare[n][good] = b elseif b < -0.01 then want[n][good] = -b end
+    end
+  end
+  local merged = {}
+  local function flow(s, b, good, q)
+    if q <= 1e-6 then return end
+    spare[s][good] = spare[s][good] - q
+    want[b][good] = want[b][good] - q
+    sotr_addv(factions[s].exp, good, q)
+    sotr_addv(factions[b].imp, good, q)
+    local k = s .. "|" .. b .. "|" .. good
+    if merged[k] then merged[k][3] = merged[k][3] + q
+    else
+      merged[k] = {b, good, q}
+      table.insert(factions[s].flows_out, merged[k])
+      table.insert(factions[b].flows_in, {s, good, 0, k})
+    end
+  end
+  for _, n in ipairs(names) do
+    for _, p in ipairs((missions or {})[n] or {}) do
+      if spare[p] then
+        for good, w in pairs(want[n]) do
+          local s = spare[p][good] or 0
+          if w > 0.01 and s > 0.01 then flow(p, n, good, math.min(w, s)) end
+        end
+      end
+    end
+  end
+  for _ = 1, 4 do
+    local req = {}
+    for _, n in ipairs(names) do
+      for good, w in pairs(want[n]) do
+        if w > 0.01 then
+          local tot, offers = 0, {}
+          for _, p in ipairs(partners[n] or {}) do
+            local s = spare[p] and spare[p][good] or 0
+            if s > 0.01 then
+              local wt = s * (1 - sotr_customs_rate(p) / 2)
+              tot = tot + wt
+              table.insert(offers, {p, wt})
+            end
+          end
+          for _, o in ipairs(offers) do
+            req[o[1]] = req[o[1]] or {}
+            req[o[1]][good] = req[o[1]][good] or {}
+            table.insert(req[o[1]][good], {n, w * o[2] / tot})
+          end
+        end
+      end
+    end
+    local moved = false
+    for s, goods in pairs(req) do
+      for good, list in pairs(goods) do
+        local total = 0
+        for _, e in ipairs(list) do total = total + e[2] end
+        local share = total > 0 and math.min(1, (spare[s][good] or 0) / total) or 0
+        for _, e in ipairs(list) do
+          if e[2] * share > 1e-6 then flow(s, e[1], good, e[2] * share); moved = true end
+        end
+      end
+    end
+    if not moved then break end
+  end
+  -- the buyer's side of each merged flow, its amount final
+  for _, n in ipairs(names) do
+    for _, fl in ipairs(factions[n].flows_in) do fl[3] = merged[fl[4]][3] end
+  end
+end
+
+-- The money of every flow: each realm's customs at its own border, the
+-- merchants' share (what is left) split half to each realm's provinces: the
+-- exporter's to the provinces that made the good, the importer's to the
+-- provinces whose need it filled.
+function sotr_trade_money(factions, names)
+  local scale = SOTR_MONEY_SCALE or 0
+  for _, n in ipairs(names) do
+    local d = factions[n]
+    d.vexp, d.vimp, d.merch_exp, d.merch_imp, d.merch_r = 0, 0, 0, 0, {}
+  end
+  for _, s in ipairs(names) do
+    local ds = factions[s]
+    local rs = sotr_customs_rate(s)
+    for _, fl in ipairs(ds.flows_out) do
+      local b, good, q = fl[1], fl[2], fl[3]
+      local db = factions[b]
+      if db then
+        local rb = sotr_customs_rate(b)
+        local v = q * sotr_price(good) * scale
+        fl.v, fl.share = v, math.max(0, 1 - rs - rb)
+        ds.vexp = ds.vexp + v
+        db.vimp = db.vimp + v
+        local half = v * math.max(0, 1 - rs - rb) / 2
+        ds.merch_exp = ds.merch_exp + half
+        db.merch_imp = db.merch_imp + half
+        local made = ds.prod[good] or 0
+        if made > 0 then
+          for r, rp in pairs(ds.rprod) do
+            if (rp[good] or 0) > 0 then sotr_addv(ds.merch_r, r, half * rp[good] / made) end
+          end
+        end
+        local need = db.need[good] or 0
+        if need > 0 then
+          for r, rn in pairs(db.rneed) do
+            if (rn[good] or 0) > 0 then sotr_addv(db.merch_r, r, half * rn[good] / need) end
+          end
+        end
+      end
+    end
+  end
+  for _, n in ipairs(names) do
+    local d = factions[n]
+    d.rate_used = sotr_customs_rate(n)
+    d.customs = d.rate_used * (d.vexp + d.vimp)
+  end
+end
+
+-- Each good's state for a realm: Fulfilled (all its need met; any surplus
+-- exported), Partial, or No access. Once Fulfilled it stays so until supply
+-- falls below 95% of the need. Staples are also judged together for their
+-- penalties (grain and rice as one).
+function sotr_goods_states(n, d)
+  local was = SOTR_FULFILLED[n] or {}
+  local now = {}
+  d.state, d.staple = {}, {}
+  local function judge(need, have, key)
+    if need <= 0.01 then
+      if have > 0.01 then now[key] = true; return "fulfilled" end
+      return nil
+    end
+    local ratio = have / need
+    if ratio >= 0.999 or (was[key] and ratio >= SOTR_KEEP_FULFILLED) then now[key] = true; return "fulfilled" end
+    if have > 0.01 then return "partial" end
+    return "none"
+  end
+  for good, _ in pairs(SOTR_GOODS_BASE) do
+    d.state[good] = judge(d.need[good] or 0, (d.prod[good] or 0) + (d.imp[good] or 0), good)
+  end
+  for key, spec in pairs(SOTR_STAPLES) do
+    local need, have = 0, 0
+    for _, good in ipairs(spec.goods) do
+      need = need + (d.need[good] or 0)
+      have = have + (d.prod[good] or 0) + (d.imp[good] or 0)
+    end
+    d.staple[key] = judge(need, have, "staple:" .. key)
+  end
+  SOTR_FULFILLED[n] = now
+end
+
+-- Florins: the conversion from goods at market prices to the game's money,
+-- set once (saved) so that the world's customs at Normal start near the
+-- game's own world trade income.
+function sotr_money_calibrate(factions, names)
+  if SOTR_MONEY_SCALE then return end
+  local engine, value = 0, 0
+  local okl, me = pcall(function() return cm:get_local_faction() end)
+  for _, n in ipairs(names) do
+    local d = factions[n]
+    local okt, v = pcall(function() return d.obj:trade_value() end)
+    v = okt and tonumber(v) or 0
+    local m = SOTR_TMOD[n]
+    if m == nil and okl and n == me and SOTR_TRADE_LAST then m = SOTR_TRADE_LAST.mod end
+    if m and m ~= 0 then
+      local x = 1 + ((d.tariff or 0) + m) / 100
+      if x > 0.1 then v = v / x * (1 + (d.tariff or 0) / 100) else v = 0 end
+    end
+    engine = engine + v
+    for _, fl in ipairs(d.flows_out) do value = value + fl[3] * sotr_price(fl[2]) end
+  end
+  SOTR_MONEY_TRIES = (SOTR_MONEY_TRIES or 0) + 1
+  if engine > 0 and value > 0 then
+    SOTR_MONEY_SCALE = math.max(0.5, math.min(200, engine / (value * 2 * SOTR_CUSTOMS_RATE[2])))
+    sotr_goods_log(string.format("florins set at launch: the game's world trade income %d against world trade of %d at market prices; one unit of value is %.2f florins",
+      math.floor(engine), math.floor(value), SOTR_MONEY_SCALE))
+  elseif SOTR_MONEY_TRIES >= 3 then
+    SOTR_MONEY_SCALE = SOTR_MONEY_FALLBACK
+    sotr_goods_log(string.format("florins: no trade to measure after %d rounds (game's trade %d, market %d); %.1f florins a unit",
+      SOTR_MONEY_TRIES, math.floor(engine), math.floor(value), SOTR_MONEY_SCALE))
+  else
+    sotr_goods_log(string.format("florins: not set yet (game's world trade income %d, world trade at market prices %d); the game's own trade income stands this round",
+      math.floor(engine), math.floor(value)))
+  end
+end
+
+-- ---------------------------------------------------------------------------
+-- The world pass, once a round (and on load, prices held).
+-- ---------------------------------------------------------------------------
+function sotr_goods_world(hold_prices)
+  local world = cm:model():world()
+  local list = world:faction_list()
+  local okc, cuts = pcall(sotr_supply_cuts, list)
+  SOTR_SUPPLY_CUTS = okc and cuts or {}
+  local ncut = 0
+  for _ in pairs(SOTR_SUPPLY_CUTS) do ncut = ncut + 1 end
+  if ncut > 0 then sotr_goods_log(string.format("supply lines: %d regions cut off this round", ncut)) end
+  local factions, names, supply, demand = {}, {}, {}, {}
+  local pop_regions, nopop_regions = 0, 0
+  for i = 0, list:num_items() - 1 do
+    local f = list:item_at(i)
+    local ok, alive = pcall(function() return f:region_list():num_items() > 0 end)
+    if ok and alive then
+      local okd, d = pcall(sotr_goods_faction, f)
+      if okd and d then
+        d.obj = f
+        factions[f:name()] = d
+        table.insert(names, f:name())
+        pop_regions = pop_regions + #d.regions - d.nopop
+        nopop_regions = nopop_regions + d.nopop
+      else
+        sotr_goods_log("goods of " .. tostring(f:name()) .. " failed: " .. tostring(d))
+      end
+    end
+  end
+  table.sort(names)
+  if not SOTR_CHECKS.people then
+    SOTR_CHECKS.people = string.format("people by class read for %d regions%s", pop_regions,
+      nopop_regions > 0 and string.format(", not for %d (no demand there)", nopop_regions) or "")
+    sotr_goods_log("check 3: " .. SOTR_CHECKS.people)
+  end
+  for _, n in ipairs(names) do
+    local d = factions[n]
+    local okb, b = pcall(sotr_tariff_bonus, d.obj, n, d)
+    d.tariff = okb and b or 0
+  end
+  local okr, rerr = pcall(sotr_rates_calibrate, factions, names)
+  if not okr then sotr_goods_log("demand rates failed: " .. tostring(rerr)) end
+  -- the people's need, then buildings' and people's together
+  for _, n in ipairs(names) do
+    local d = factions[n]
+    for r, w in pairs(d.rw) do
+      for good, k in pairs(w) do
+        local q = k * (SOTR_RATE[good] or 0)
+        if q > 0 then sotr_addv(d.people, good, q); sotr_addv(d.rneed[r], good, q) end
+      end
+    end
+    for good, q in pairs(d.use) do sotr_addv(d.need, good, q) end
+    for good, q in pairs(d.people) do sotr_addv(d.need, good, q) end
+  end
+  -- partners: the game's own trade agreements, and caravan contracts
+  local partners = {}
+  for _, n in ipairs(names) do partners[n] = {} end
+  for i = 1, #names do
+    for k = i + 1, #names do
+      local a, b = factions[names[i]].obj, factions[names[k]].obj
+      local ok, yes = pcall(function() return a:is_trading_with(b) end)
+      if ok and yes then
+        table.insert(partners[names[i]], names[k]); table.insert(partners[names[k]], names[i])
+      end
+    end
+  end
+  local okm, missions, visits = pcall(sotr_merchants_scan, factions, partners, names)
+  if not okm then sotr_goods_log("merchants failed: " .. tostring(missions)); missions, visits = {}, {} end
+  local okn, node_err = pcall(sotr_node_trade, factions, visits or {}, partners)
+  if not okn then sotr_goods_log("frontier trade failed: " .. tostring(node_err)) end
+  for _, n in ipairs(names) do
+    for good, q in pairs(factions[n].prod) do sotr_addv(supply, good, q) end
+  end
+  -- which goods reach a realm at all: its own, a partner's, a node's
+  for _, n in ipairs(names) do
+    local d = factions[n]
+    d.access = {}
+    for good, q in pairs(d.prod) do if q > 0 then d.access[good] = true end end
+    for _, p in ipairs(partners[n]) do
+      for good, q in pairs(factions[p].prod) do if q > 0 then d.access[good] = true end end
+    end
+    d.partners = #partners[n]
+    d.partner_list = partners[n]
+  end
+  local oka, aerr = pcall(sotr_trade_allocate, factions, names, partners, missions)
+  if not oka then sotr_goods_log("trade failed: " .. tostring(aerr)) end
+  local okc2, cerr = pcall(sotr_money_calibrate, factions, names)
+  if not okc2 then sotr_goods_log("florins failed: " .. tostring(cerr)) end
+  local okt, terr = pcall(sotr_trade_money, factions, names)
+  if not okt then sotr_goods_log("trade money failed: " .. tostring(terr)) end
+  for _, n in ipairs(names) do pcall(sotr_goods_states, n, factions[n]) end
+  -- prices: world supply against the need of the realms the good can reach
+  -- (an isolated realm's wants do not raise them)
+  for _, n in ipairs(names) do
+    local d = factions[n]
+    for good, q in pairs(d.need) do if d.access[good] then sotr_addv(demand, good, q) end end
+  end
+  for good, base in pairs(SOTR_GOODS_BASE) do
+    local s, dm = supply[good] or 0, demand[good] or 0
+    local ratio = 1
+    if s > 0 and dm > 0 then ratio = math.max(SOTR_PRICE_FLOOR, math.min(SOTR_PRICE_CEILING, dm / s))
+    elseif s > 0 then ratio = SOTR_PRICE_FLOOR
+    elseif dm > 0 then ratio = SOTR_PRICE_CEILING end
+    local target, current = base * ratio, SOTR_PRICE[good] or base
+    local step = current * SOTR_PRICE_STEP
+    if hold_prices then
+    elseif target > current + step then current = current + step
+    elseif target < current - step then current = current - step
+    else current = target end
+    SOTR_PRICE[good] = current
+  end
+  -- the handles are dropped once the pass is done (0.8.12: a handle kept
+  -- into a later faction's turn can point at nothing)
+  for _, fd in pairs(factions) do fd.obj = nil end
+  SOTR_GOODS, SOTR_GOODS_SUPPLY, SOTR_GOODS_DEMAND = factions, supply, demand
+  if not hold_prices then pcall(sotr_market_push_history) end
+  local links, flows, value = 0, 0, 0
+  for _, l in pairs(partners) do links = links + #l end
+  for _, n in ipairs(names) do flows = flows + #factions[n].flows_out; value = value + (factions[n].vexp or 0) end
+  sotr_goods_log(string.format("world pass%s: %d realms with regions, %d trading links, %d trades worth %d florins",
+    hold_prices and " (on load, prices held)" or "", #names, links / 2, flows, math.floor(value)))
+end
+
+-- ---------------------------------------------------------------------------
+-- Bundles a realm carries for its goods: each Fulfilled good's bonus, the
+-- staples' shortage penalties, and its customs' public order.
+-- ---------------------------------------------------------------------------
+SOTR_GOODS_APPLIED = {}   -- faction -> bundle -> on (this session)
+function sotr_goods_apply_bundles(fname, d)
+  local on = SOTR_GOODS_APPLIED[fname]
+  local fresh = on == nil
+  local failed, first_error = 0, nil
+  if fresh then
+    on = {}
+    SOTR_GOODS_APPLIED[fname] = on
+    -- 0.8.14's bundles a save can carry: great surpluses, shortages, luxuries, coinage
+    local old = {}
+    for _, keys in pairs(SOTR_GOODS_BUNDLES or {}) do table.insert(old, keys[2]) end
+    for _, key in pairs(SOTR_GOODS_DEFICIT or {}) do table.insert(old, key) end
+    for _, key in ipairs(SOTR_LUXURY_BUNDLES or {}) do table.insert(old, key) end
+    for _, key in pairs(SOTR_COIN_BUNDLES or {}) do table.insert(old, key) end
+    for _, key in ipairs(old) do pcall(function() cm:remove_effect_bundle(key, fname) end) end
+  end
+  local function set(key, want)
+    if not key then return end
+    if not fresh and (on[key] or false) == want then return end
+    if want then
+      local ok, err = pcall(function() cm:apply_effect_bundle(key, fname, 0) end)
+      if not ok then failed = failed + 1; first_error = first_error or (key .. ": " .. tostring(err)); want = false end
+    else
+      pcall(function() cm:remove_effect_bundle(key, fname) end)
+    end
+    on[key] = want
+  end
+  local bonuses, short = {}, {}
+  for good, keys in pairs(SOTR_GOODS_BUNDLES or {}) do
+    local yes = d.state and d.state[good] == "fulfilled"
+    set(keys[1], yes)
+    if on[keys[1]] then table.insert(bonuses, (string.gsub(good, "^res_%a+_", ""))) end
+  end
+  for key, spec in pairs(SOTR_STAPLES) do
+    local st = d.staple and d.staple[key]
+    set(spec.partial, st == "partial")
+    set(spec.none, st == "none")
+    if st == "partial" or st == "none" then table.insert(short, spec.name .. " (" .. (st == "none" and "no access" or "partial") .. ")") end
+  end
+  local level = sotr_trade_level(fname)
+  for i = 1, #SOTR_CUSTOMS_NAMES do set(SOTR_CUSTOMS_BUNDLE[i], i == level) end
+  table.sort(bonuses); table.sort(short)
+  local text = string.format("bonuses of Fulfilled goods: %s; staples short: %s; customs %s (%+d public order)",
+    #bonuses > 0 and table.concat(bonuses, ", ") or "none", #short > 0 and table.concat(short, ", ") or "none",
+    SOTR_CUSTOMS_NAMES[level], SOTR_CUSTOMS_ORDER[level] or 0)
+  if failed > 0 then text = text .. string.format("; %d failed (%s)", failed, first_error) end
+  return text
+end
+
+-- ---------------------------------------------------------------------------
+-- The crown's customs, paid through the game's own trade income: the game's
+-- trade-income effect (the one its ports, markets and technologies use) is
+-- set on the realm so that the game pays its customs, with its port and
+-- technology bonus on top, and nothing of its own trade besides. The game's
+-- base trade income is measured each turn from what it pays and the
+-- modifier in force, so the modifier can be set for next turn.
+-- ---------------------------------------------------------------------------
+function sotr_tmod_split(m)
+  local c = math.floor(m / 100) * 100
+  return c, m - c
+end
+
+function sotr_tmod_ckey(v) return "sotr_bundle_tmod_c" .. (v < 0 and "n" or "p") .. math.abs(v) end
+function sotr_tmod_fkey(v) return "sotr_bundle_tmod_f" .. v end
+
+function sotr_tmod_set(fname, m)
+  local have = SOTR_TMOD[fname]
+  if not SOTR_TMOD_FRESH[fname] then
+    SOTR_TMOD_FRESH[fname] = true
+    for _, v in ipairs(SOTR_TMOD_COARSE) do pcall(function() cm:remove_effect_bundle(sotr_tmod_ckey(v), fname) end) end
+    for _, v in ipairs(SOTR_TMOD_FINE) do pcall(function() cm:remove_effect_bundle(sotr_tmod_fkey(v), fname) end) end
+    local okl, me = pcall(function() return cm:get_local_faction() end)
+    if okl and me == fname and SOTR_TRADE_MOD_MIN then
+      -- 0.8.14's trade tax adjustment in the top bar
+      for v = SOTR_TRADE_MOD_MIN, SOTR_TRADE_MOD_MAX, 5 do
+        if v ~= 0 then
+          pcall(function() cm:remove_effect_bundle("sotr_bundle_trade_mod_" .. (v < 0 and "n" or "p") .. math.abs(v), fname) end)
+        end
+      end
+    end
+    have = nil
+  end
+  local c, fp = sotr_tmod_split(m)
+  local hc, hf = nil, nil
+  if have then hc, hf = sotr_tmod_split(have) end
+  if hc ~= c then
+    if hc and hc ~= 0 then pcall(function() cm:remove_effect_bundle(sotr_tmod_ckey(hc), fname) end) end
+    if c ~= 0 then pcall(function() cm:apply_effect_bundle(sotr_tmod_ckey(c), fname, 0) end) end
+  end
+  if hf ~= fp then
+    if hf and hf ~= 0 then pcall(function() cm:remove_effect_bundle(sotr_tmod_fkey(hf), fname) end) end
+    if fp ~= 0 then pcall(function() cm:apply_effect_bundle(sotr_tmod_fkey(fp), fname, 0) end) end
+  end
+  SOTR_TMOD[fname] = m
+end
+
+-- keep_base: a change within the turn (the player's customs), when the game
+-- has not paid since the modifier was last set, so its base is not read again.
+function sotr_trade_line(fname, d, keep_base)
+  if not d then return nil end
+  local rate = sotr_customs_rate(fname)
+  local b = d.tariff or 0
+  local customs = rate * ((d.vexp or 0) + (d.vimp or 0))
+  local line = {customs = customs, b = b, target = customs * (1 + b / 100), rate = rate}
+  d.line = line
+  if not SOTR_MONEY_SCALE then line.note = "florins not set yet: the game's own trade income stands"; return line end
+  if SOTR_TLINE_OFF then
+    line.note = "the game's trade income did not follow the customs; its own trade income stands"
+    if (SOTR_TMOD[fname] or 0) ~= 0 or not SOTR_TMOD_FRESH[fname] then sotr_tmod_set(fname, 0) end
+    return line
+  end
+  local okf, f = pcall(function() return cm:model():world():faction_by_key(fname) end)
+  if not okf or not f then return line end
+  local okv, V = pcall(function() return f:trade_value() end)
+  V = okv and tonumber(V) or 0
+  local m_prev = SOTR_TMOD[fname]
+  if m_prev == nil then
+    local okl, me = pcall(function() return cm:get_local_faction() end)
+    m_prev = (okl and me == fname and SOTR_TRADE_LAST and SOTR_TRADE_LAST.mod) or 0
+  end
+  local x_prev = 1 + (b + m_prev) / 100
+  local B = SOTR_TBASE[fname]
+  if not keep_base and x_prev >= 0.1 then B = V / x_prev; SOTR_TBASE[fname] = B end
+  local m
+  if line.target <= 0.5 then m = sotr_ceil5(-100 - b)
+  elseif B and B >= 1 then m = sotr_round5(100 * (line.target / B - 1) - b)
+  else m = -sotr_round5(b) end   -- the game's base not known: let it show once, to measure it
+  m = math.max(SOTR_TMOD_MIN, math.min(SOTR_TMOD_MAX, m))
+  if not keep_base then line.expected, line.paid = SOTR_TPRED[fname], V end
+  line.V, line.B, line.m_prev, line.m = V, B, m_prev, m
+  line.pays = B and math.max(0, B * (1 + (b + m) / 100)) or nil
+  SOTR_TPRED[fname] = line.pays
+  sotr_tmod_set(fname, m)
+  return line
+end
+
+-- Check 1, on the player's turns: does the game pay what the modifier asks?
+-- Twice far off in a row (with something to pay), the game's own trade income
+-- is kept for every realm instead, and the log says so.
+function sotr_trade_line_check(fname, line, d)
+  if not line or not line.expected or line.expected < 100 then return nil end
+  local off = math.abs((line.paid or 0) - line.expected) / line.expected
+  local note = string.format("the game paid %d, %d expected (%+d%%)", math.floor(line.paid or 0), math.floor(line.expected),
+    math.floor(((line.paid or 0) / line.expected - 1) * 100 + 0.5))
+  local partners = d and d.partners or 0
+  local changed = SOTR_TPARTNERS[fname] ~= nil and SOTR_TPARTNERS[fname] ~= partners
+  SOTR_TPARTNERS[fname] = partners
+  if changed then
+    note = note .. "; trading partners changed, so not counted"
+  elseif off > SOTR_TLINE_TOLERANCE then
+    SOTR_TLINE_MISSES = SOTR_TLINE_MISSES + 1
+    if SOTR_TLINE_MISSES >= 2 and not SOTR_TLINE_OFF then
+      SOTR_TLINE_OFF = true
+      sotr_goods_log("check 1 failed: " .. note .. ", twice in a row; the game's own trade income stands for every realm from now on")
+    end
+  else
+    SOTR_TLINE_MISSES = 0
+  end
+  SOTR_CHECKS.line = note
+  return note
+end
+
+-- ---------------------------------------------------------------------------
+-- The AI's customs, by character and circumstance: merchant realms low,
+-- realms at war high, at war and short of money higher still.
+-- ---------------------------------------------------------------------------
+function sotr_customs_ai(faction, d)
+  local n = faction:name()
+  local war = false
+  local okw, w = pcall(function() return faction:at_war() end)
+  if SOTR_AT_WAR_ROUTE == nil then
+    SOTR_AT_WAR_ROUTE = okw and type(w) == "boolean"
+    sotr_goods_log("customs of the AI: war read " .. (SOTR_AT_WAR_ROUTE and "through at_war" or "nowhere (counted as at peace)"))
+  end
+  if okw and w == true then war = true end
+  local okt, t = pcall(function() return faction:treasury() end)
+  t = okt and tonumber(t) or 0
+  local merchant = (SOTR_MERCHANT_REALMS or {})[n] or ((d and d.tariff or 0) >= 25)
+  local level = merchant and 1 or 2
+  if war then level = level + 1 end
+  if war and t < SOTR_CUSTOMS_POOR then level = level + 1 end
+  level = math.max(1, math.min(#SOTR_CUSTOMS_NAMES, level))
+  SOTR_CUSTOMS[n] = level
+  return level
+end
+
+-- ---------------------------------------------------------------------------
+-- Prosperity, at each realm's turn.
+-- ---------------------------------------------------------------------------
+function sotr_prosp_buildings(region)
+  local g = 0
+  local ok, b = pcall(function() return region:garrison_residence():buildings() end)
+  if ok and b then
+    for j = 0, b:num_items() - 1 do g = g + ((SOTR_TOWN_GROWTH or {})[b:item_at(j):name()] or 0) end
+  end
+  return g
+end
+
+-- The level's bundle on the region, again each turn (occupation can strip
+-- region bundles).
+function sotr_prosp_apply(rname, call)
+  call = call or (sotr_region_call_global and sotr_region_call_global())
+  if not call then return end
+  local lvl = sotr_prosp_level(sotr_prosp_of(rname))
+  local want = SOTR_PROSP_LEVELS[lvl].bundle
+  local have = SOTR_PROSP_ON[rname]
+  if have == nil then
+    for _, l in ipairs(SOTR_PROSP_LEVELS) do
+      if l.bundle and l.bundle ~= want then pcall(call.remove, call.obj, l.bundle, rname) end
+    end
+  elseif have ~= want and have ~= "" then
+    pcall(call.remove, call.obj, have, rname)
+  end
+  if want then pcall(call.apply, call.obj, want, rname, 0) end
+  SOTR_PROSP_ON[rname] = want or ""
+end
+
+-- Once a session: 0.8.14's town wealth bundles come off the regions that
+-- carried them.
+function sotr_prosp_cleanup_old(call)
+  if SOTR_PROSP_CLEANED or not call then return end
+  SOTR_PROSP_CLEANED = true
+  local n = 0
+  for r, v in pairs(SOTR_TOWN_PCT_ON or {}) do
+    if v and v ~= 0 then pcall(call.remove, call.obj, "sotr_bundle_town_pct_" .. v, r); n = n + 1 end
+  end
+  for r, v in pairs(SOTR_TOWN_WEALTH_ON or {}) do
+    if v and v ~= 0 then pcall(call.remove, call.obj, "sotr_bundle_town_wealth_" .. v, r); n = n + 1 end
+  end
+  SOTR_TOWN_PCT_ON, SOTR_TOWN_WEALTH_ON = {}, {}
+  if n > 0 then sotr_goods_log(string.format("prosperity: 0.8.14's town wealth bundles taken off %d regions", n)) end
+end
+
+function sotr_prosperity_turn(faction, d)
+  local fname = faction:name()
+  local call = sotr_region_call_global and sotr_region_call_global()
+  pcall(sotr_prosp_cleanup_old, call)
+  local tax = 3
+  pcall(function() tax = sotr_land_tax_level(faction) end)
+  local rate = SOTR_PROSP_LOSS[tax] or 0.03
+  local rl = faction:region_list()
+  local sum = {before = 0, built = 0, est = 0, trade = 0, loss = 0, raid = 0, after = 0, n = 0}
+  for k = 0, rl:num_items() - 1 do
+    local region = rl:item_at(k)
+    local rname = region:name()
+    local before = sotr_prosp_of(rname)
+    local built = sotr_prosp_buildings(region)
+    local est = 0
+    if type(SotR_Estates_Town) == "function" then
+      local oke, e = pcall(SotR_Estates_Town, rname)
+      if oke and tonumber(e) then est = e end
+    end
+    if SOTR_SUPPLY_CUTS and SOTR_SUPPLY_CUTS[rname] then built, est = 0, 0 end
+    local trade = ((d and d.merch_r) or {})[rname] or 0
+    trade = trade * SOTR_PROSP_PER_FLORIN
+    -- the land tax takes its share, never below Poor (only sacking and raids go lower)
+    local loss = before * rate
+    if before - loss < SOTR_PROSP_FLOOR then loss = math.max(0, before - SOTR_PROSP_FLOOR) end
+    local after = before - loss + built + est + trade
+    local raid = 0
+    if SOTR_EST_RAIDED and SOTR_EST_RAIDED[rname] then raid = after * SOTR_PROSP_RAID; after = after - raid end
+    after = math.max(0, after)
+    SOTR_PROSP[rname] = after
+    SOTR_PROSP_LAST[rname] = {before = before, built = built, est = est, trade = trade, loss = loss, raid = raid,
+                              after = after, tax = tax, rate = rate}
+    pcall(sotr_prosp_apply, rname, call)
+    for k2, v in pairs({before = before, built = built, est = est, trade = trade, loss = loss, raid = raid, after = after}) do
+      sum[k2] = sum[k2] + v
+    end
+    sum.n = sum.n + 1
+  end
+  sum.tax, sum.rate = tax, rate
+  if d then d.prosp = sum end
+  return sum
+end
+
+-- Occupying, sacking and razing (through MK1212's occupation handlers).
+function sotr_prosp_occupied(region_name, how)
+  local f = (SOTR_PROSP_RULES or {})[how]
+  if not f or not region_name then return end
+  local before = sotr_prosp_of(region_name)
+  SOTR_PROSP[region_name] = before * f
+  pcall(sotr_prosp_apply, region_name)
+  sotr_goods_log(string.format("prosperity: %s %s, %d to %d", region_name, how == "sack" and "sacked" or (how == "raze" and "razed" or "occupied"),
+    math.floor(before), math.floor(SOTR_PROSP[region_name])))
+end
+
+-- A province's prosperity as the panels show it.
+function sotr_prosp_tip(rname)
+  local v = sotr_prosp_of(rname)
+  local lvl = sotr_prosp_level(v)
+  local L = SOTR_PROSP_LEVELS[lvl]
+  local fx = {}
+  if L.wealth ~= 0 then table.insert(fx, string.format("%+d%% wealth", L.wealth)) end
+  if L.growth ~= 0 then table.insert(fx, string.format("%+d growth", L.growth)) end
+  local lines = {string.format("Prosperity: %s (%d)", L.name, math.floor(v))}
+  table.insert(lines, (#fx > 0 and table.concat(fx, ", ") or "No effects") .. string.format("; its people want %s as much as a Poor province's.",
+    L.mult == 1 and "just" or (tostring(L.mult) .. " times")))
+  local last = SOTR_PROSP_LAST[rname]
+  if last then
+    table.insert(lines, string.format("Last turn: buildings %+d, estates %+d, trade %+d, land tax %+d (%d%%)%s.",
+      math.floor(last.built + 0.5), math.floor(last.est + 0.5), math.floor(last.trade + 0.5), -math.floor(last.loss + 0.5),
+      math.floor(last.rate * 100 + 0.5), last.raid > 0 and string.format(", raids %+d", -math.floor(last.raid + 0.5)) or ""))
+  end
+  local nxt = SOTR_PROSP_LEVELS[lvl + 1]
+  if nxt then table.insert(lines, string.format("%s from %d.", nxt.name, nxt.from)) end
+  if lvl > 1 then
+    table.insert(lines, "The land tax takes 1% (Minimal) to 7% (Very high) of it each turn, never below Poor; sacking takes 80%.")
+  end
+  return table.concat(lines, "\n")
+end
+
+-- ---------------------------------------------------------------------------
+-- The estates' wealth (0.8.15): added to the region's wealth as a share of
+-- it, a game effect the game taxes and shows in the province's Wealth
+-- Breakdown and the forecast. No payment by script.
+-- ---------------------------------------------------------------------------
+function sotr_region_base_wealth(region)
+  local w = 0
+  local ok, b = pcall(function() return region:garrison_residence():buildings() end)
+  if ok and b then
+    for j = 0, b:num_items() - 1 do w = w + ((SOTR_BLD_GDP or {})[b:item_at(j):name()] or 0) end
+  end
+  return w
+end
+
+function sotr_est_wealth_step(pct)
+  if pct < 0.5 then return 0 end
+  local best, err = 0, nil
+  for _, v in ipairs(SOTR_ESTW_STEPS) do
+    local e = math.abs(pct - v)
+    if not err or e < err then best, err = v, e end
+  end
+  return best
+end
+
+function sotr_est_wealth_apply(region, wealth)
+  local rname = region:name()
+  local call = sotr_region_call_global and sotr_region_call_global()
+  local base = sotr_region_base_wealth(region)
+  local pct = 0
+  if wealth > 0 then pct = sotr_est_wealth_step(100 * wealth / math.max(SOTR_ESTW_MIN_BASE, base)) end
+  local had = SOTR_EST_WON[rname] or 0
+  if call then
+    if had ~= 0 and had ~= pct then pcall(call.remove, call.obj, "sotr_bundle_estwealth_" .. had, rname) end
+    if pct ~= 0 then pcall(call.apply, call.obj, "sotr_bundle_estwealth_" .. pct, rname, 0) end
+  end
+  SOTR_EST_WON[rname] = pct ~= 0 and pct or nil
+  return pct, base
+end
+
+-- ---------------------------------------------------------------------------
+-- The goods turn, at the start of every realm's turn.
+-- ---------------------------------------------------------------------------
+function SotR_Goods_Turn(faction)
+  pcall(SotR_Trace, "goods turn: " .. tostring(faction:name()))
+  local okr, round = pcall(function() return cm:model():turn_number() end)
+  if okr and round ~= SOTR_GOODS_ROUND then
+    SOTR_GOODS_ROUND = round
+    local ok, err = pcall(sotr_goods_world)
+    if not ok then sotr_goods_log("world pass failed: " .. tostring(err)) end
+  end
+  local fname = faction:name()
+  local d = SOTR_GOODS[fname]
+  local okh, human = pcall(function() return faction:is_human() end)
+  human = okh and human
+  if not human and fname ~= "rebels" then pcall(sotr_customs_ai, faction, d) end
+  local okp, prosp = pcall(sotr_prosperity_turn, faction, d)
+  if not okp then sotr_goods_log("prosperity failed for " .. fname .. ": " .. tostring(prosp)) end
+  if not d then
+    if human then sotr_goods_log("no goods data for " .. fname .. " this round") end
+    return
+  end
+  local okb, bonus_text = pcall(sotr_goods_apply_bundles, fname, d)
+  if not okb then bonus_text = "bundles failed: " .. tostring(bonus_text) end
+  local okn, node_err = pcall(sotr_node_apply, fname, d)
+  if not okn then sotr_goods_log("node goods failed for " .. fname .. ": " .. tostring(node_err)) end
+  local okt, line = pcall(sotr_trade_line, fname, d)
+  if not okt then sotr_goods_log("trade line failed for " .. fname .. ": " .. tostring(line)); line = nil end
+  local oks, slaves_info = pcall(sotr_slaves_turn, faction, d)
+  local okg, growth_total, growth_changed = pcall(sotr_growth_turn, faction)
+  if not okg then sotr_goods_log("growth failed for " .. fname .. ": " .. tostring(growth_total)) end
+  if not oks then sotr_goods_log("slaves failed for " .. fname .. ": " .. tostring(slaves_info)) end
+  if not human then return end
+  pcall(sotr_block, fname, "goods", {}, true)   -- 0.8.14 and before could hide buildings for deficits
+  local check = line and sotr_trade_line_check(fname, line, d)
+  sotr_goods_log(string.format("round %s %s: %s", tostring(round), fname, tostring(bonus_text)))
+  if line then
+    sotr_goods_log(string.format("trade: customs %s (%d%%); exports %d, imports %d florins; to the crown %d, with ports and technologies +%d%%: %d; merchants' share %d (exports) and %d (imports)",
+      SOTR_CUSTOMS_NAMES[sotr_trade_level(fname)], math.floor(line.rate * 100 + 0.5), math.floor(d.vexp or 0), math.floor(d.vimp or 0),
+      math.floor(line.customs), math.floor(line.b), math.floor(line.target), math.floor(d.merch_exp or 0), math.floor(d.merch_imp or 0)))
+    sotr_goods_log(string.format("trade line: %s; the game's trade value %s with modifier %s; its base %s; modifier now %s, so it should pay %s%s",
+      check or "nothing to compare yet", tostring(line.V and math.floor(line.V) or "-"), tostring(line.m_prev or "-"),
+      tostring(line.B and math.floor(line.B) or "-"), tostring(line.m or "-"), tostring(line.pays and math.floor(line.pays) or "-"),
+      line.note and ("; " .. line.note) or ""))
+  end
+  if okp and prosp then
+    sotr_goods_log(string.format("prosperity: %d in %d provinces (land tax level %d, -%d%% a turn); buildings %+d, estates %+d, trade %+d, land tax %+d, raids %+d",
+      math.floor(prosp.after), prosp.n, prosp.tax, math.floor(prosp.rate * 100 + 0.5), math.floor(prosp.built),
+      math.floor(prosp.est), math.floor(prosp.trade), -math.floor(prosp.loss), -math.floor(prosp.raid)))
+  end
+  if oks and type(slaves_info) == "table" then
+    sotr_goods_log(string.format("slaves: %d in the realm; %d slave markets bring %d a turn; trade %+d",
+      slaves_info.total, slaves_info.markets, slaves_info.inflow, math.floor(slaves_info.traded)))
+  end
+  if okg and growth_total then
+    sotr_goods_log(string.format("growth from population: %d points across the realm (%d regions changed)", growth_total, growth_changed or 0))
+  end
+  local cut_lines = {}
+  for r, c in pairs(d.cut or {}) do
+    local lost = {}
+    for good, n in pairs(c.goods) do table.insert(lost, string.format("%s %d", (string.gsub(good, "^res_%a+_", "")), n)) end
+    table.sort(lost)
+    table.insert(cut_lines, string.format("%s (%s: %s)", r, c.why, table.concat(lost, ", ")))
+  end
+  if #cut_lines > 0 then sotr_goods_log("supply lines cut: " .. table.concat(cut_lines, "; ")) end
+  pcall(function() cm:add_time_trigger("sotr_hide_bundles", 0.3) end)
+  pcall(sotr_goods_ledger2, fname, d, round)
+end
+
+-- On loading a save: the goods worked out at once, prices held; the player's
+-- bundles and trade line set again (the modifier's base is not read again,
+-- since the game has not paid since).
+function SotR_Goods_Load()
+  local ok, err = pcall(sotr_goods_world, true)
+  if not ok then sotr_goods_log("world pass on load failed: " .. tostring(err)); return end
+  local okl, me = pcall(function() return cm:get_local_faction() end)
+  if not okl or type(me) ~= "string" then sotr_goods_log("on load: no local faction"); return end
+  local d = SOTR_GOODS[me]
+  if not d then sotr_goods_log("on load: no goods data for " .. me); return end
+  local okb, bonus_text = pcall(sotr_goods_apply_bundles, me, d)
+  sotr_goods_log("on load " .. me .. ": " .. tostring(okb and bonus_text or ("bundles failed: " .. tostring(bonus_text))))
+  pcall(function() sotr_growth_turn(cm:model():world():faction_by_key(me)) end)
+  local fresh_base = SOTR_TBASE[me] == nil
+  local okt, line = pcall(sotr_trade_line, me, d, not fresh_base)
+  if okt and line then
+    sotr_goods_log(string.format("on load: customs %d to the crown next turn (%s)", math.floor(line.target or 0),
+      line.note or string.format("modifier %s", tostring(line.m))))
+  end
+  -- 0.8.14's town wealth bundles off at once (they would show in this turn's
+  -- forecast), and every province's level bundle again, the player's own
+  pcall(sotr_prosp_cleanup_old, sotr_region_call_global and sotr_region_call_global())
+  pcall(function()
+    local rl = cm:model():world():faction_by_key(me):region_list()
+    for i = 0, rl:num_items() - 1 do pcall(sotr_prosp_apply, rl:item_at(i):name()) end
+  end)
+  local okr, round = pcall(function() return cm:model():turn_number() end)
+  pcall(sotr_goods_ledger2, me, d, okr and round or "?")
+end
+
+-- The player's ledger, written each turn (sotr_goods_ledger.txt).
+function sotr_goods_ledger2(fname, d, round)
+  local goods = {}
+  for good, _ in pairs(SOTR_GOODS_BASE) do
+    if (d.prod[good] or 0) > 0 or (d.need[good] or 0) > 0 or (d.imp[good] or 0) > 0 then table.insert(goods, good) end
+  end
+  table.sort(goods)
+  local lines = {string.format("Round %s, %s: %d trading partners; customs %s; exports %d, imports %d florins; to the crown %d",
+      tostring(round), fname, d.partners or 0, SOTR_CUSTOMS_NAMES[sotr_trade_level(fname)], math.floor(d.vexp or 0),
+      math.floor(d.vimp or 0), math.floor(d.line and d.line.target or 0)),
+    string.format("%-18s %7s %7s %7s %7s %7s %10s %6s %6s", "good", "made", "people", "build", "import", "export", "state", "price", "base")}
+  for _, good in ipairs(goods) do
+    table.insert(lines, string.format("%-18s %7.1f %7.1f %7.1f %7.1f %7.1f %10s %6.1f %6.1f", good, d.prod[good] or 0, d.people[good] or 0,
+      d.use[good] or 0, d.imp[good] or 0, d.exp[good] or 0, tostring(d.state and d.state[good] or "-"), sotr_price(good),
+      SOTR_GOODS_BASE[good] or 0))
+  end
+  table.insert(lines, "")
+  table.insert(lines, "World supply and demand (demand of the realms a good can reach)")
+  local all = {}
+  for good, _ in pairs(SOTR_GOODS_BASE) do table.insert(all, good) end
+  table.sort(all)
+  for _, good in ipairs(all) do
+    table.insert(lines, string.format("%-18s supply %8.1f demand %8.1f price %6.1f (base %4.1f) rate %s", good,
+      SOTR_GOODS_SUPPLY[good] or 0, SOTR_GOODS_DEMAND[good] or 0, sotr_price(good), SOTR_GOODS_BASE[good] or 0,
+      SOTR_RATE[good] and string.format("%.4g", SOTR_RATE[good]) or "-"))
+  end
+  if SOTR_GOODS_WRITE then SOTR_GOODS_WRITE("sotr_goods_ledger.txt", table.concat(lines, "\n") .. "\n") end
+end
+
+-- ---------------------------------------------------------------------------
+-- Saving and loading. 0.8.14's values are read once, to carry a campaign
+-- over: its trade tax becomes customs, its towns' wealth starting prosperity.
+-- ---------------------------------------------------------------------------
+function sotr_pack_numbers(map, digits)
+  local out = {}
+  for k, v in pairs(map or {}) do
+    if type(v) == "number" then out[k] = digits and math.floor(v * 10 ^ digits + 0.5) / 10 ^ digits or math.floor(v + 0.5) end
+  end
+  return out
+end
+
+function sotr_set_list(map)
+  local out = {}
+  for k, set in pairs(map or {}) do
+    local list = {}
+    for g, _ in pairs(set) do table.insert(list, g) end
+    table.sort(list)
+    out[k] = table.concat(list, ",")   -- the pack itself uses ";" and "="
+  end
+  return out
+end
+
+cm:register_saving_game_callback(
+  function(context)
+    cm:save_value("SOTR_PRICE", SOTR_PACK(SOTR_PRICE), context)
+    cm:save_value("SOTR_PRICE_HIST", SOTR_PACK(SOTR_PRICE_HIST), context)
+    cm:save_value("SOTR_SUPPLY_HIST", SOTR_PACK(SOTR_SUPPLY_HIST), context)
+    cm:save_value("SOTR_DEMAND_HIST", SOTR_PACK(SOTR_DEMAND_HIST), context)
+    local slaves = {}
+    for k, v in pairs(SOTR_SLAVES) do if v >= 1 then slaves[k] = math.floor(v + 0.5) end end
+    cm:save_value("SOTR_SLAVES", SOTR_PACK(slaves), context)
+    local gon = {}
+    for k, v in pairs(SOTR_GROWTH_ON) do if v ~= 0 then gon[k] = v end end
+    cm:save_value("SOTR_GROWTH_ON", SOTR_PACK(gon), context)
+    if SOTR_GROWTH_SCALE then cm:save_value("SOTR_GROWTH_SCALE", tostring(SOTR_GROWTH_SCALE), context) end
+    cm:save_value("SOTR_SLAVES_SEEDED", SOTR_PACK(SOTR_SLAVES_SEEDED), context)
+    -- 0.8.15
+    cm:save_value("SOTR_PROSP", SOTR_PACK(sotr_pack_numbers(SOTR_PROSP, 1)), context)
+    cm:save_value("SOTR_RATE", SOTR_PACK(sotr_pack_numbers(SOTR_RATE, 6)), context)
+    if SOTR_MONEY_SCALE then cm:save_value("SOTR_MONEY_SCALE", tostring(SOTR_MONEY_SCALE), context) end
+    cm:save_value("SOTR_CUSTOMS", SOTR_PACK(SOTR_CUSTOMS), context)
+    cm:save_value("SOTR_FULFILLED", SOTR_PACK(sotr_set_list(SOTR_FULFILLED)), context)
+    cm:save_value("SOTR_TMOD", SOTR_PACK(SOTR_TMOD), context)
+    cm:save_value("SOTR_TBASE", SOTR_PACK(sotr_pack_numbers(SOTR_TBASE)), context)
+    cm:save_value("SOTR_EST_WON", SOTR_PACK(SOTR_EST_WON), context)
+    if SOTR_TLINE_OFF then cm:save_value("SOTR_TLINE_OFF", "1", context) end
+    cm:save_value("SOTR_ECONOMY", "0.8.15", context)
+  end
+)
+
+cm:register_loading_game_callback(
+  function(context)
+    SOTR_UNPACK(cm:load_value("SOTR_PRICE", "", context), SOTR_PRICE, true)
+    SOTR_UNPACK(cm:load_value("SOTR_PRICE_HIST", "", context), SOTR_PRICE_HIST, false)
+    SOTR_UNPACK(cm:load_value("SOTR_SUPPLY_HIST", "", context), SOTR_SUPPLY_HIST, false)
+    SOTR_UNPACK(cm:load_value("SOTR_DEMAND_HIST", "", context), SOTR_DEMAND_HIST, false)
+    SOTR_UNPACK(cm:load_value("SOTR_SLAVES", "", context), SOTR_SLAVES, true)
+    SOTR_UNPACK(cm:load_value("SOTR_GROWTH_ON", "", context), SOTR_GROWTH_ON, true)
+    local gs = tonumber(cm:load_value("SOTR_GROWTH_SCALE", "", context))
+    if gs then SOTR_GROWTH_SCALE = gs end
+    SOTR_UNPACK(cm:load_value("SOTR_SLAVES_SEEDED", "", context), SOTR_SLAVES_SEEDED, true)
+    local economy = cm:load_value("SOTR_ECONOMY", "", context)
+    SOTR_UNPACK(cm:load_value("SOTR_PROSP", "", context), SOTR_PROSP, true)
+    SOTR_UNPACK(cm:load_value("SOTR_RATE", "", context), SOTR_RATE, true)
+    local ms = tonumber(cm:load_value("SOTR_MONEY_SCALE", "", context))
+    if ms then SOTR_MONEY_SCALE = ms end
+    SOTR_UNPACK(cm:load_value("SOTR_CUSTOMS", "", context), SOTR_CUSTOMS, true)
+    local fl = {}
+    SOTR_UNPACK(cm:load_value("SOTR_FULFILLED", "", context), fl, false)
+    for k, v in pairs(fl) do
+      SOTR_FULFILLED[k] = {}
+      for g in string.gmatch(tostring(v), "[^,]+") do SOTR_FULFILLED[k][g] = true end
+    end
+    SOTR_UNPACK(cm:load_value("SOTR_TMOD", "", context), SOTR_TMOD, true)
+    SOTR_UNPACK(cm:load_value("SOTR_TBASE", "", context), SOTR_TBASE, true)
+    SOTR_UNPACK(cm:load_value("SOTR_EST_WON", "", context), SOTR_EST_WON, true)
+    if cm:load_value("SOTR_TLINE_OFF", "", context) == "1" then SOTR_TLINE_OFF = true end
+    if economy == "" then
+      -- a 0.8.14 campaign: its trade tax, its towns' wealth bundles (to take
+      -- off), the trade tax adjustment in force, and its towns' wealth as
+      -- starting prosperity where that is more than the starting level
+      SOTR_TRADE_TAX = SOTR_TRADE_TAX or {}
+      SOTR_UNPACK(cm:load_value("SOTR_TRADE_TAX", "", context), SOTR_TRADE_TAX, true)
+      SOTR_TOWN_WEALTH, SOTR_TOWN_WEALTH_ON, SOTR_TOWN_PCT_ON = {}, {}, {}
+      SOTR_UNPACK(cm:load_value("SOTR_TOWN_WEALTH2", "", context), SOTR_TOWN_WEALTH, true)
+      SOTR_UNPACK(cm:load_value("SOTR_TOWN_WEALTH_ON2", "", context), SOTR_TOWN_WEALTH_ON, true)
+      SOTR_UNPACK(cm:load_value("SOTR_TOWN_PCT_ON", "", context), SOTR_TOWN_PCT_ON, true)
+      local last = {}
+      for v in string.gmatch(cm:load_value("SOTR_TRADE_LAST", "", context) or "", "[^,]+") do table.insert(last, tonumber(v)) end
+      if #last >= 8 then SOTR_TRADE_LAST = {mod = last[8] or 0} end
+      local moved = 0
+      for r, stock in pairs(SOTR_TOWN_WEALTH) do
+        local start = (SOTR_PROSP_START or {})[r] or SOTR_PROSP_POOR
+        SOTR_PROSP[r] = math.max(start, tonumber(stock) or 0)
+        moved = moved + 1
+      end
+      SOTR_PROSP_CARRIED = moved
+      -- the old model's prices meant a different demand: the new one starts,
+      -- as a new campaign does, from the goods' base values
+      for good, base in pairs(SOTR_GOODS_BASE or {}) do SOTR_PRICE[good] = base end
+    end
+  end
+)
+'''
+
+
 MARKET_LUA = r'''-- State of the Realm: the market panel. It is a second copy of MK1212's HRE
 -- panel layout under its own name; MK1212's HRE panel is untouched. Opening
 -- one closes the other, and MK1212's HRE script only reacts while its own
@@ -1681,67 +2850,18 @@ SOTR_MARKET_GOOD = nil                    -- the good shown on the Prices tab
 SOTR_HIST_LEN = 20
 SOTR_MARKET_OPEN = false
 SOTR_GOODS_SHORT = {res_att_industry = "Manufactures", res_sotr_fine_clothing = "Fine cloth"}
--- 0.8.13: the State column wide enough for "Surplus" and "Enough" beside their icons
-SOTR_MARKET_COLS = {{"good", 0, 150}, {"made", 150, 44}, {"used", 194, 44}, {"exported", 238, 70}, {"imported", 308, 70},
-                    {"price", 378, 48}, {"vsbase", 426, 56}, {"bonus", 482, 88}}
+-- 0.8.15: the ledger: made, needed, bought or sold, its state and its price
+SOTR_MARKET_COLS = {{"good", 0, 150}, {"made", 150, 52}, {"needed", 202, 60}, {"trade", 262, 86}, {"state", 348, 112},
+                    {"price", 460, 50}, {"vsbase", 510, 60}}
 SOTR_MARKET_PENDING = nil                 -- a redraw asked for by a click, run just after it
 
 function sotr_market_log(text) pcall(sotr_goods_log, "market panel: " .. text) end
 
 -- ---------------------------------------------------------------------------
--- The trade tax (0.4.17). Our market replaces the engine's trade income: each
--- turn the engine's trade income is taken back and the crown's share of the
--- realm's sales, plus tariffs on its imports, is paid instead. The merchants'
--- share of the sales becomes wealth in the regions that made the goods; the
--- import bill is taken from the regions' wealth.
-SOTR_TRADE_LIVE = true
-SOTR_TRADE_CAP = 2                          -- trade brings at most this many times the engine's trade income (0.8.8)
-SOTR_TRADE_NAMES = {"Minimal", "Low", "Normal", "High", "Very high"}
-SOTR_TRADE_RATE = {0.10, 0.20, 0.30, 0.40, 0.50}
-SOTR_TRADE_VOLUME = {1.20, 1.10, 1.00, 0.85, 0.65}
-SOTR_TRADE_TAX = SOTR_TRADE_TAX or {}       -- faction -> level 1..5 (saved; 3 unless chosen)
-SOTR_REGION_WEALTH = {}                     -- region -> amount applied this session
-SOTR_FACTION_WEALTH = {}                    -- faction -> amount applied realm-wide this session
+-- 0.8.14's trade tax (Minimal to Very high), read from an older save: it
+-- becomes customs (0.8.15).
+SOTR_TRADE_TAX = SOTR_TRADE_TAX or {}
 SOTR_REGION_CALL = nil                      -- how bundles reach a region, found once
-
-function sotr_trade_level(n) return SOTR_TRADE_TAX[n] or 3 end
-
--- Our market's prices are on a smaller scale than the engine's trade income
--- (which also pays tariffs pegged to partners' wealth). Each round, the
--- world's engine trade income is compared with the world's market sales, and
--- one conversion factor (saved) puts market values on the engine's scale; the
--- tax, volume, prices and buyers then decide each realm's share.
-SOTR_TRADE_SCALE = SOTR_TRADE_SCALE or nil
-
--- 0.8.6: the factor follows the world every round. Calibrated once, on the
--- first round, it was set when the world's market had hardly started (sales
--- of 333 against 64,522 of engine trade gave a factor of 194), so as trade
--- grew the crown was paid several times the engine's own trade income. The
--- factor now moves most of the way to the world's ratio each round. The
--- player's engine trade income is counted without the top-bar adjustment.
-function sotr_trade_calibrate(factions)
-  local engine, sales = 0, 0
-  local okl, local_name = pcall(function() return cm:get_local_faction() end)
-  for name, d in pairs(factions) do
-    local okt, v = pcall(function() return d.obj:trade_value() end)
-    v = okt and tonumber(v) or 0
-    if okl and name == local_name and (SOTR_TRADE_MOD_ON or 0) ~= 0 then v = v / (1 + SOTR_TRADE_MOD_ON / 100) end
-    engine = engine + v
-    for good, n in pairs(d.exp or {}) do sales = sales + n * (SOTR_PRICE[good] or SOTR_GOODS_BASE[good] or 0) end
-  end
-  if engine <= 0 or sales <= 0 then return end
-  local target = math.max(0.05, math.min(200, engine / sales))
-  local old = SOTR_TRADE_SCALE
-  if old and old > 0 then
-    SOTR_TRADE_SCALE = math.exp(0.25 * math.log(old) + 0.75 * math.log(target))
-  else
-    SOTR_TRADE_SCALE = target
-  end
-  sotr_goods_log(string.format("trade: world engine trade income %d, world market sales %d; factor %.2f (was %s, world ratio %.2f)",
-    math.floor(engine), math.floor(sales), SOTR_TRADE_SCALE, old and string.format("%.2f", old) or "unset", target))
-end
-
-local function sotr_price_of(good) return SOTR_PRICE[good] or SOTR_GOODS_BASE[good] or 0 end
 
 -- Finds the script call that applies an effect bundle to one region.
 local function sotr_region_call()
@@ -1757,209 +2877,11 @@ local function sotr_region_call()
       break
     end
   end
-  sotr_goods_log("trade wealth: " .. (SOTR_REGION_CALL and ("applied per region through " .. SOTR_REGION_CALL.name)
-    or "no per-region call in this engine; applied realm-wide instead"))
+  sotr_goods_log("region bundles: " .. (SOTR_REGION_CALL and ("applied through " .. SOTR_REGION_CALL.name)
+    or "no per-region call in this engine"))
   return SOTR_REGION_CALL
 end
 sotr_region_call_global = sotr_region_call
-
--- Sets an amount of trade wealth as a sum of bundles (25 to 6,400; signed).
-local function sotr_wealth_step(amount)
-  local a = math.abs(amount or 0)
-  if a < 12.5 then return nil end
-  local best, err = nil, nil
-  for _, v in ipairs(SOTR_TRADE_STEPS) do
-    local e = math.abs(math.log(a / v))
-    if not err or e < err then best, err = v, e end
-  end
-  return "sotr_bundle_trade_wealth_%s_" .. (amount < 0 and "n" or "p") .. best
-end
-
-local function sotr_set_wealth(kind, target, old, new, apply, remove)
-  local want = sotr_wealth_step(new)
-  want = want and string.format(want, kind)
-  if old == nil then
-    for _, v in ipairs(SOTR_TRADE_STEPS) do
-      for _, sign in ipairs({"p", "n"}) do pcall(remove, "sotr_bundle_trade_wealth_" .. kind .. "_" .. sign .. v, target) end
-    end
-  else
-    local have = sotr_wealth_step(old)
-    have = have and string.format(have, kind)
-    if have == want then return end
-    if have then pcall(remove, have, target) end
-  end
-  if want then pcall(apply, want, target) end
-end
-
--- The merchants' share goes to the regions that made the goods; the import bill
--- is shared by the regions by how much their towns need.
--- 0.7.9: the game does not count a flat amount of wealth set on a region by an
--- effect bundle (a region's wealth breakdown sums its buildings only), so the
--- merchants' share and town wealth were never taxed. Both now reach the
--- treasury directly, at the share the land tax takes, and the old bundles are
--- removed. Share by land tax level (lowest to highest).
-SOTR_LAND_TAX_SHARE = {0.15, 0.25, 0.35, 0.45, 0.55}
-function sotr_land_share(faction_name)
-  local level = 3
-  pcall(function() level = sotr_land_tax_level(cm:model():world():faction_by_key(faction_name)) end)
-  return SOTR_LAND_TAX_SHARE[level] or 0.35, level
-end
-
-local function sotr_trade_wealth(faction_name, d, rate, scale)
-  local per_region, total_need = {}, 0
-  for r, need in pairs(d.rneed or {}) do total_need = total_need + need; per_region[r] = 0 end
-  for good, n in pairs(d.exp or {}) do
-    local made = d.prod[good] or 0
-    if made > 0 then
-      local value = n * sotr_price_of(good) * scale * (1 - rate)
-      for r, rp in pairs(d.rprod or {}) do
-        if rp[good] then per_region[r] = (per_region[r] or 0) + value * rp[good] / made end
-      end
-    end
-  end
-  d.merchant_regions = {}
-  for r, v in pairs(per_region) do d.merchant_regions[r] = v end
-  local bill = 0
-  for good, n in pairs(d.imp or {}) do bill = bill + n * sotr_price_of(good) * scale end
-  for good, n in pairs(d.node_imp or {}) do bill = bill - n * sotr_price_of(good) * scale * (SOTR_NODE_DISCOUNT or 0) end
-  if total_need > 0 then
-    for r, need in pairs(d.rneed) do per_region[r] = (per_region[r] or 0) - bill * need / total_need end
-  end
-  local call = sotr_region_call()
-  if call then
-    local count = 0
-    local net = 0
-    for _, amount in pairs(per_region) do net = net + amount end
-    d.merchant_net = net
-    for r, amount in pairs(per_region) do
-      local new = 0   -- 0.7.9: no longer set on the region (see SOTR_LAND_TAX_SHARE)
-      if (SOTR_REGION_WEALTH[r] or 0) ~= 0 and new ~= SOTR_REGION_WEALTH[r] then
-        sotr_set_wealth("r", r, SOTR_REGION_WEALTH[r], new,
-          function(key, target) call.apply(call.obj, key, target, 0) end,
-          function(key, target) call.remove(call.obj, key, target) end)
-        SOTR_REGION_WEALTH[r] = new
-      end
-      count = count + 1
-    end
-    return string.format("%d regions", count)
-  else
-    local total, regions = 0, 0
-    for _, amount in pairs(per_region) do total = total + amount; regions = regions + 1 end
-    d.merchant_net = total
-    local each = 0   -- 0.7.9: see SOTR_LAND_TAX_SHARE
-    if each ~= SOTR_FACTION_WEALTH[faction_name] then
-      sotr_set_wealth("f", faction_name, SOTR_FACTION_WEALTH[faction_name], each,
-        function(key, target) cm:apply_effect_bundle(key, target, 0) end,
-        function(key, target) cm:remove_effect_bundle(key, target) end)
-      SOTR_FACTION_WEALTH[faction_name] = each
-    end
-    return string.format("realm-wide, %d in each of %d regions", each, regions)
-  end
-end
-
--- The crown's expected trade income next turn, from a turn's trade at a level.
-function sotr_trade_expect(last, level)
-  local vol = SOTR_TRADE_VOLUME[last.level] or 1
-  local sales = last.sales / vol * (SOTR_TRADE_VOLUME[level] or 1)
-  return sales * SOTR_TRADE_RATE[level] + last.bill * SOTR_TRADE_RATE[level], sales
-end
-
--- Brings the engine's own trade income to about the crown's, so the top bar's
--- projected income shows the trade tax (0.4.23). The player's realm only.
-SOTR_TRADE_MOD_ON = nil   -- percent applied this session (nil: not yet known)
-function sotr_trade_mod_apply(faction_name)
-  local last = SOTR_TRADE_LAST
-  local want = 0
-  if last and last.engine and last.engine > 0 then
-    local base = last.engine / (1 + (last.mod or 0) / 100)
-    if base > 0 then
-      local target = math.min(sotr_trade_expect(last, sotr_trade_level(faction_name)) + (last.landtax or 0), (SOTR_TRADE_CAP or 2) * base)
-        + (last.townpaid or 0)
-      want = math.floor((target / base - 1) * 20 + 0.5) * 5
-      want = math.max(SOTR_TRADE_MOD_MIN, math.min(SOTR_TRADE_MOD_MAX, want))
-    end
-  end
-  local function key(v) return "sotr_bundle_trade_mod_" .. (v < 0 and "n" or "p") .. math.abs(v) end
-  if SOTR_TRADE_MOD_ON == want then return end
-  if SOTR_TRADE_MOD_ON == nil then
-    for v = SOTR_TRADE_MOD_MIN, SOTR_TRADE_MOD_MAX, 5 do
-      if v ~= 0 then pcall(function() cm:remove_effect_bundle(key(v), faction_name) end) end
-    end
-  elseif SOTR_TRADE_MOD_ON ~= 0 then
-    pcall(function() cm:remove_effect_bundle(key(SOTR_TRADE_MOD_ON), faction_name) end)
-  end
-  if want ~= 0 then pcall(function() cm:apply_effect_bundle(key(want), faction_name, 0) end) end
-  SOTR_TRADE_MOD_ON = want
-  pcall(function() cm:add_time_trigger("sotr_hide_bundles", 0.2) end)
-end
-
-function sotr_trade_turn(faction_name, d, preview)
-  local level = sotr_trade_level(faction_name)
-  local rate = SOTR_TRADE_RATE[level]
-  local scale = SOTR_TRADE_SCALE or 1
-  local sales, bill = 0, 0
-  for good, n in pairs(d.exp or {}) do sales = sales + n * sotr_price_of(good) * scale end
-  for good, n in pairs(d.imp or {}) do bill = bill + n * sotr_price_of(good) * scale end
-  for good, n in pairs(d.node_imp or {}) do bill = bill - n * sotr_price_of(good) * scale * (SOTR_NODE_DISCOUNT or 0) end
-  -- 0.8.12: a fresh handle for the faction. The handles kept from the world
-  -- pass go stale during the round; trade_value() on one crashed the game
-  -- (17 December, at Toulouse's turn: the handle's faction pointer was null).
-  local okt, engine = pcall(function() return cm:model():world():faction_by_key(faction_name):trade_value() end)
-  engine = okt and tonumber(engine) or 0
-  local t = {level = level, sales = math.floor(sales), crown = math.floor(sales * rate),
-             merchants = math.floor(sales * (1 - rate)), bill = math.floor(bill), tariff = math.floor(bill * rate),
-             engine = math.floor(engine)}
-  t.delta = t.crown + t.tariff - t.engine
-  d.trade = t
-  local okl, local_name = pcall(function() return cm:get_local_faction() end)
-  if okl and local_name == faction_name then
-    t.mod = SOTR_TRADE_MOD_ON or 0
-    SOTR_TRADE_LAST = t
-    pcall(sotr_trade_mod_apply, faction_name)
-  end
-  if preview then
-    local share = sotr_land_share(faction_name)
-    local net = 0
-    for good, n in pairs(d.exp or {}) do if (d.prod[good] or 0) > 0 then net = net + n * sotr_price_of(good) * scale * (1 - rate) end end
-    t.net = math.floor(net - bill); t.landtax = math.floor((net - bill) * share); t.share = share
-    t.townpaid = SOTR_TRADE_LAST and SOTR_TRADE_LAST.townpaid or 0
-    SOTR_TRADE_LAST = t; d.trade = t
-    pcall(sotr_trade_mod_apply, faction_name)
-    return t
-  end
-  if not SOTR_TRADE_LIVE or not SOTR_TRADE_SCALE then
-    t.delta = 0; t.wealth_note = SOTR_TRADE_SCALE and "not applied (trade tax off)" or "not applied (not calibrated yet)"
-    return t
-  end
-  local okw, note = pcall(sotr_trade_wealth, faction_name, d, rate, scale)
-  t.wealth_note = okw and note or ("failed: " .. tostring(note))
-  local share = sotr_land_share(faction_name)
-  t.net = math.floor(d.merchant_net or 0)
-  t.landtax = math.floor((d.merchant_net or 0) * share)
-  t.share = share
-  -- 0.8.6: the engine's trade income taken back, the crown's share and
-  -- tariffs paid, and the land tax on the merchants' trade, as one change.
-  -- Before 0.8.6 a negative change was never applied (the game ignores a
-  -- negative treasury change); it now goes through sotr_treasury_charge,
-  -- which never takes more than half the treasury in one turn.
-  -- 0.8.8: a realm's trade never brings in more than twice the engine's own
-  -- trade income for it. The world's market is mostly the player's estates in
-  -- the first turns (Sicily sold 43% of the world's exports on turn 2), so
-  -- the world factor alone still paid it about seven times the engine's.
-  local change = t.delta + t.landtax
-  local base = t.engine
-  if (t.mod or 0) ~= 0 then base = t.engine / (1 + t.mod / 100) end   -- the top-bar adjustment in force when it was read
-  local most = math.floor((SOTR_TRADE_CAP or 2) * math.max(0, base)) - t.engine
-  if change > most then t.capped = change; change = most end
-  local okc, applied = pcall(sotr_treasury_charge, faction_name, change)
-  if not okc and not SOTR_TRADE_PAY_FAILED then
-    SOTR_TRADE_PAY_FAILED = true
-    sotr_goods_log("trade: treasury change failed: " .. tostring(applied))
-  end
-  t.change = change
-  t.applied = okc and applied or 0
-  return t
-end
 
 local function sotr_hist_push(store, good, value, fmt)
   local list = {}
@@ -2055,13 +2977,9 @@ local function sotr_shape(parent, id, layout, x, y)
   end
 end
 
--- A good's class, from the agreed demand per tier.
-local SOTR_CLASSES = {{4, "Staples"}, {3, "Everyday goods"}, {2, "Fine goods"}, {1, "Luxuries"}, {0, "Other goods"}}
+-- A good's class (0.8.15): 1 peasants', 2 burghers', 3 nobles', 4 buildings' only.
 local function sotr_class(good)
-  local b = SOTR_GOODS_BASKET and SOTR_GOODS_BASKET[good]
-  local r = b and b.rate or 0
-  if r >= 4 then return 4 elseif r >= 3 then return 3 elseif r >= 2 then return 2 elseif r >= 1 then return 1 end
-  return 0
+  return (SOTR_PEOPLE_GOODS and SOTR_PEOPLE_GOODS[good]) or 4
 end
 
 -- A chart point: MK1212's bullet point, its text emptied.
@@ -2178,7 +3096,7 @@ end
 
 -- The button sits on the interface root, beside MK1212's Decisions button,
 -- not inside the game's own button bar, which the engine lays out itself.
-SOTR_MARKET_TIP = "Market||Goods, prices and trade of the realm."
+SOTR_MARKET_TIP = "Market||The realm's goods, customs, trade and prosperity, and the world's prices."
 SOTR_RANK_TIP = "Rankings||How the realms compare: territory, population, armies, treasury, trade and town wealth, over the campaign."
 
 function sotr_market_button()
@@ -2277,26 +3195,42 @@ function sotr_market_button()
   sotr_market_log("no button in the layout; a separate button instead; " .. note)
 end
 
+-- A good's tooltip: the world's supply and demand, the realm's need by who
+-- needs it, its trade, its price history and its Fulfilled bonus.
 function sotr_market_tooltip(good, d)
   local h = {}
   for _, v in ipairs(sotr_market_history(good)) do table.insert(h, string.format("%.1f", v)) end
   local lines = {SOTR_GOODS_NAMES[good] or good,
-    string.format("World supply %d, world demand %d", SOTR_GOODS_SUPPLY[good] or 0, SOTR_GOODS_DEMAND[good] or 0),
-    string.format("Base value %.1f", SOTR_GOODS_BASE[good] or 0)}
+    string.format("World supply %d, world demand %d (of the realms it can reach)", math.floor(SOTR_GOODS_SUPPLY[good] or 0),
+      math.floor(SOTR_GOODS_DEMAND[good] or 0)),
+    string.format("Base value %.1f, price now %.1f", SOTR_GOODS_BASE[good] or 0, SOTR_PRICE[good] or SOTR_GOODS_BASE[good] or 0)}
   if d then
-    table.insert(lines, string.format("Your towns use %d", math.floor(d.staples[good] or 0)))
-    table.insert(lines, string.format("Exported %d, imported %d", math.floor((d.exp or {})[good] or 0), math.floor(d.imp[good] or 0)))
+    local cls = SOTR_PEOPLE_GOODS[good]
+    local who = cls and SOTR_PEOPLE_CLASS_NAMES[cls] or "Wanted by buildings only"
+    table.insert(lines, string.format("%s. Your people need %.0f, your buildings %.0f", who, d.people[good] or 0, d.use[good] or 0))
+    if (d.imp[good] or 0) > 0 then table.insert(lines, string.format("Imported %.0f from your trading partners", d.imp[good]))
+    elseif (d.exp[good] or 0) > 0 then table.insert(lines, string.format("Exported %.0f to your trading partners", d.exp[good])) end
+    if (d.node_imp[good] or 0) > 0 then table.insert(lines, string.format("%.0f of what you make came from a trade node", d.node_imp[good])) end
   end
   table.insert(lines, "Prices, oldest first: " .. (#h > 0 and table.concat(h, ", ") or "none yet"))
-  if SOTR_GOODS_BONUS_TEXT[good] then
-    table.insert(lines, "Surplus bonus from " .. SOTR_SURPLUS_SMALL .. ", larger from " .. SOTR_SURPLUS_LARGE .. ": " .. SOTR_GOODS_BONUS_TEXT[good])
-  end
+  if SOTR_FULFILLED_TEXT and SOTR_FULFILLED_TEXT[good] then table.insert(lines, "When Fulfilled: " .. SOTR_FULFILLED_TEXT[good]) end
   return table.concat(lines, "\n")
 end
 
 local function sotr_pct(a, b) return string.format("%+d%%", math.floor((a / b - 1) * 100 + 0.5)) end
 
--- Goods tab: the realm's goods on the left, a summary on the parchment.
+SOTR_STATE_NAMES = {fulfilled = "Fulfilled", partial = "Partial", none = "No access"}
+
+-- The ledger's numbers: whole above ten, one decimal below.
+function sotr_qty(v)
+  v = v or 0
+  if v > 0 and v < 9.95 and math.floor(v) ~= v then return string.format("%.1f", v) end
+  return tostring(math.floor(v + 0.5))
+end
+
+-- Goods tab: the realm's ledger on the right parchment (each good made,
+-- needed, imported or exported, its state and its price), the realm's trade,
+-- customs and prosperity on the left.
 local function sotr_market_fill_goods(panel, parchment, faction_name, d)
   local view = UIComponent(panel:Find("SotR_Market_Goods"))
   local side = UIComponent(panel:Find("SotR_Market_Summary"))
@@ -2305,11 +3239,10 @@ local function sotr_market_fill_goods(panel, parchment, faction_name, d)
   local qw, qh = parchment:Bounds()
   local px = panel:Position()
   local x0, y = qx + 40, qy + 30
-  -- the plaques at the top left: the realm and its market income
+  -- the plaques at the top left: the realm and its customs next turn
   pcall(function() UIComponent(panel:Find("tx_emperor")):SetStateText(sotr_faction_title(faction_name)) end)
   pcall(function() UIComponent(panel:Find("tx_pretender")):SetStateText(
-    (d and d.trade) and string.format("Trade income: %d", d.trade.crown + d.trade.tariff) or "Market") end)
-  -- the parchment's own heading and divider
+    (d and d.line) and string.format("Customs: %d a turn", math.floor((d.line.target or 0) + 0.5)) or "Market") end)
   pcall(function()
     local title = UIComponent(parchment:Find("dy_faction_name"))
     title:SetVisible(true); title:SetStateText("Goods of the Realm")
@@ -2328,37 +3261,37 @@ local function sotr_market_fill_goods(panel, parchment, faction_name, d)
     sotr_plain(view, "SotR_Mkt_none", "The market opens at the start of your next turn.", x0, y, 600)
     return
   end
-  local heads = {good = "Good", made = "Made", used = "Used", exported = "Exported", imported = "Imported",
-                 price = "Price", vsbase = "vs base", bonus = "State"}
-  local head_tips = {made = "Made by the realm's own buildings this turn.",
-                     used = "Used by the realm's buildings and eaten by its towns this turn.",
-                     exported = "Sold abroad to other realms this turn.",
-                     imported = "Bought from other realms this turn."}
+  local heads = {good = "Good", made = "Made", needed = "Needed", trade = "Trade", state = "State", price = "Price", vsbase = "vs base"}
+  local head_tips = {made = "Made by the realm's buildings and estates this turn (and brought in at trade nodes).",
+                     needed = "Needed by the realm's people (by class, more in prosperous provinces, less when the price is high) and by its buildings.",
+                     trade = "Bought from trading partners (in) or sold to them (out) this turn. A realm never buys and sells the same good.",
+                     state = "Fulfilled: all the need met (the good's bonus applies). Partial: part of it. No access: none made and none bought.",
+                     price = "The world price, from world supply against the demand of the realms it can reach.",
+                     vsbase = "The price against the good's base value."}
   for _, col in ipairs(SOTR_MARKET_COLS) do
     sotr_ui_text(view, "SotR_Mkt_head_" .. col[1], "small", heads[col[1]], x0 + col[2] + (col[1] == "good" and 18 or 0), y + 3,
       col[3] - 4 - (col[1] == "good" and 18 or 0), nil, head_tips[col[1]])
   end
-  if SOTR_STYLE_OK then
-    sotr_shape(view, "SotR_Mkt_head_rule", "sotr_table_rule", x0 - 2, y + 23)
-  end
+  if SOTR_STYLE_OK then sotr_shape(view, "SotR_Mkt_head_rule", "sotr_table_rule", x0 - 2, y + 23) end
   if not SOTR_STYLE_OK then sotr_plain(view, "SotR_Mkt_head_rule", string.rep("_", 72), x0, y + 8, 600) end
   y = y + 30
-  local goods = {}
-  local shortages = {}
+  -- every good the realm makes or needs; a good made nowhere in the world is
+  -- named once at the bottom instead
+  local goods, nowhere = {}, {}
   for good, _ in pairs(SOTR_GOODS_BASE) do
-    local penalty = SOTR_GOODS_DEFICIT[good] or SOTR_LUXURY_SHORT[good]
-    local short = penalty and sotr_goods_level(d, good) < 0
-    if short then table.insert(shortages, good) end
-    if short or (d.prod[good] or 0) ~= 0 or (d.use[good] or 0) ~= 0 or ((d.imp or {})[good] or 0) ~= 0
-       or ((d.exp or {})[good] or 0) ~= 0 then table.insert(goods, good) end
+    local need, made = d.need[good] or 0, d.prod[good] or 0
+    if made > 0 or (d.imp[good] or 0) > 0 or (d.exp[good] or 0) > 0 then table.insert(goods, good)
+    elseif need > 0.01 then
+      if (SOTR_GOODS_SUPPLY[good] or 0) > 0 then table.insert(goods, good) else table.insert(nowhere, good) end
+    end
   end
   table.sort(goods, function(a, b)
     local ca, cb = sotr_class(a), sotr_class(b)
-    if ca ~= cb then return ca > cb end
+    if ca ~= cb then return ca < cb end
     return (SOTR_GOODS_NAMES[a] or a) < (SOTR_GOODS_NAMES[b] or b)
   end)
+  table.sort(nowhere, function(a, b) return (SOTR_GOODS_NAMES[a] or a) < (SOTR_GOODS_NAMES[b] or b) end)
   local bottom = qy + qh - 36
-  -- 0.7.8: pages, so every good can be seen (click the line at the bottom)
   local page_of, pages = {}, 1
   do
     local yy, cls = y, nil
@@ -2374,18 +3307,15 @@ local function sotr_market_fill_goods(panel, parchment, faction_name, d)
   SOTR_MKT_PAGE = SOTR_MKT_PAGE or 1
   local shown, active, class = 0, {}, nil
   for _, good in ipairs(goods) do
-    local level = sotr_goods_level(d, good)
-    if level > 0 and SOTR_GOODS_BUNDLES[good] then table.insert(active, {good, level}) end
+    local st = d.state and d.state[good]
+    if st == "fulfilled" and SOTR_FULFILLED_TEXT and SOTR_FULFILLED_TEXT[good] then table.insert(active, good) end
     local c = sotr_class(good)
     if page_of[good] ~= SOTR_MKT_PAGE then
     elseif c ~= class and y + 44 <= bottom then
       class = c
-      for _, k in ipairs(SOTR_CLASSES) do
-        if k[1] == c then
-          if not sotr_est_text(view, "SotR_Mkt_class_" .. c, "head", k[2], x0, y + 3, 300) then
-            sotr_plain(view, "SotR_Mkt_class_" .. c, string.upper(k[2]), x0, y + 4, 300)
-          end
-        end
+      local title = SOTR_PEOPLE_CLASS_NAMES[c] or SOTR_PEOPLE_CLASS_NAMES[4]
+      if not sotr_est_text(view, "SotR_Mkt_class_" .. c, "head", title, x0, y + 3, 300) then
+        sotr_plain(view, "SotR_Mkt_class_" .. c, string.upper(title), x0, y + 4, 300)
       end
       y = y + 24
     end
@@ -2396,34 +3326,32 @@ local function sotr_market_fill_goods(panel, parchment, faction_name, d)
         if k > 1 then sotr_shape(view, "SotR_Mkt_vl_" .. k .. "_" .. good, "sotr_col_line", x0 + col[2] - 5, y - 1) end
       end
       local price, base = SOTR_PRICE[good] or SOTR_GOODS_BASE[good], SOTR_GOODS_BASE[good]
-      local hist = sotr_market_history(good)
-      local previous = hist[#hist - 1]
-      local used = (d.use[good] or 0) + (d.staples[good] or 0)
+      local imp, exp = d.imp[good] or 0, d.exp[good] or 0
+      local trade = "-"
+      if imp >= 0.05 then trade = sotr_qty(imp) .. " in" elseif exp >= 0.05 then trade = sotr_qty(exp) .. " out" end
       local cells = {
         good = SOTR_GOODS_NAMES[good] or good,
-        made = tostring(d.prod[good] or 0),
-        -- 0.8.13: a town's small use shows (0.4 rather than 0)
-        used = (used > 0 and used < 10 and math.floor(used) ~= used) and string.format("%.1f", used) or tostring(math.floor(used)),
-        exported = tostring(math.floor((d.exp or {})[good] or 0)),
-        imported = tostring(math.floor((d.imp or {})[good] or 0)),
+        made = sotr_qty(d.prod[good]),
+        needed = (d.need[good] or 0) > 0 and sotr_qty(d.need[good]) or "-",
+        trade = trade,
+        state = st and SOTR_STATE_NAMES[st] or "-",
         price = string.format("%.1f", price),
         vsbase = sotr_pct(price, base),
-        bonus = level == 2 and "Great" or (level == 1 and "Surplus" or (level == 0 and "Enough" or "Short")),
       }
       for _, col in ipairs(SOTR_MARKET_COLS) do
         local tip = nil
         if col[1] == "good" then tip = sotr_market_tooltip(good, d)
-        elseif col[1] == "bonus" then
-          tip = sotr_market_state_tip(good, level)
+        elseif col[1] == "state" then tip = sotr_market_state_tip(good, st, d)
+        elseif col[1] == "needed" and (d.need[good] or 0) > 0 then
+          tip = string.format("Your people need %s, your buildings %s.", sotr_qty(d.people[good]), sotr_qty(d.use[good]))
         end
-        local inset = (col[1] == "good" and 18 or 0) + (col[1] == "bonus" and 27 or 0)
+        local inset = (col[1] == "good" and 18 or 0) + ((col[1] == "state" and st) and 27 or 0)
         local text = cells[col[1]]
         if col[1] == "good" and sotr_ui_width(nil, text) > col[3] - inset - 4 and SOTR_GOODS_SHORT[good] then text = SOTR_GOODS_SHORT[good] end
         sotr_ui_text(view, "SotR_Mkt_" .. col[1] .. "_" .. good, nil, text, x0 + inset + col[2], y, col[3] - inset - 4, nil, tip)
-        -- 0.8.12: the good's own icon, and the state's (green surplus, red shortage)
         if col[1] == "good" then pcall(sotr_shape, view, "SotR_Mkt_icon_" .. good, "sotr_res_" .. good, x0 + col[2] - 6, y) end
-        if col[1] == "bonus" then
-          local ic = level == 2 and "trade_positive" or (level == 1 and "resource_positive" or (level < 0 and "resource_negative" or nil))
+        if col[1] == "state" then
+          local ic = st == "fulfilled" and "resource_positive" or (st == "none" and "resource_negative" or nil)
           if ic then pcall(sotr_shape, view, "SotR_Mkt_sicon_" .. good, "sotr_fxi_" .. ic, x0 + col[2] - 1, y - 2) end
         end
       end
@@ -2433,21 +3361,26 @@ local function sotr_market_fill_goods(panel, parchment, faction_name, d)
   if pages > 1 then
     sotr_plain(view, "SotR_Mkt_more", string.format("Page %d of %d: click here for %s", SOTR_MKT_PAGE, pages,
       SOTR_MKT_PAGE < pages and "the next goods" or "the first goods"), x0, y + 6, 420, "Shows the realm's other goods.")
+    y = y + 24
+  end
+  if #nowhere > 0 and SOTR_MKT_PAGE == pages and y + 30 <= bottom then
+    local names = {}
+    for _, g in ipairs(nowhere) do table.insert(names, SOTR_GOODS_NAMES[g] or g) end
+    sotr_ui_para(view, "SotR_Mkt_nowhere", "small", "Wanted, but made nowhere yet: " .. table.concat(names, ", ") .. ".", x0, y + 8, 560, 16,
+      math.max(1, math.floor((bottom - y - 8) / 16)), nil, "Your people want these goods, but no realm makes them yet, so no one can sell them.")
   end
 
-  -- the summary on the left parchment: its own title, then sections, each a
-  -- heading in the game's parchment capitals over a red rule (0.8.13: laid out
-  -- to the page: every line fits its width, and a section that would run past
-  -- the bottom is cut short with a note, never drawn over the frame)
+  -- the left parchment: trade, customs, prosperity (0.8.13: every line fits
+  -- its width, and a section that would run past the bottom is cut short)
   pcall(function()
     local t = UIComponent(UIComponent(panel:Find("SotR_Market_Left")):Find("tx_title"))
     t:SetVisible(true); t:SetStateText("Trade of the Realm")
   end)
   local sx, sy, sw, n = px + 110, qy + 70, qx - px - 180, 0
-  local bottom = qy + qh - 34
+  local bottom2 = qy + qh - 34
   local half = math.floor(sw / 2)
   local LH = 21
-  local function room(lines) return sy + lines * LH <= bottom end
+  local function room(lines) return sy + lines * LH <= bottom2 end
   local function head(text)
     if n > 0 then sy = sy + 8 end
     n = n + 1
@@ -2461,7 +3394,6 @@ local function sotr_market_fill_goods(panel, parchment, faction_name, d)
     sotr_ui_text(side, "SotR_Mkt_side_" .. n, nil, text, sx + 12, sy, sw - 12, nil, tip)
     sy = sy + LH
   end
-  -- a section: its heading and as many of its lines as fit (at least one)
   local function section(title, lines, more_tip)
     if not room(3) then return false end
     head(title)
@@ -2486,19 +3418,19 @@ local function sotr_market_fill_goods(panel, parchment, faction_name, d)
       sotr_ui_text(side, "SotR_Mkt_side_" .. n, nil, text, x, sy, half - 16, nil, tip)
     end
   end
+  -- customs: four settings; the chosen one on the game's gold tab
   local level = sotr_trade_level(faction_name)
-  head("Trade tax")
-  local tax_tip = "The crown's share of each sale, and the tariff on what the realm imports. Lower taxes sell more and come first with buyers; higher taxes take more of less. Takes effect at the start of your next turn."
-  -- five equal places; the chosen one sits on the game's gold tab, wide
-  -- enough for its name and no wider than its place
-  local cell = math.floor(sw / 5)
-  for i = 1, 5 do
+  head("Customs")
+  local tax_tip = "Customs are taxed on every trade at your borders, on what you sell and on what you buy, at this rate; your partner taxes the same trade at its own. The crown's customs are paid as the realm's trade income in Trade & Finance. What is left is the merchants' share: half of it adds to the prosperity of your provinces. Low customs please the people; high ones anger them. Takes effect at once."
+  local count = #SOTR_CUSTOMS_NAMES
+  local cell = math.floor(sw / count)
+  for i = 1, count do
     n = n + 1
     local cx = sx + (i - 1) * cell
-    local tip = string.format("%s: the crown takes %d%%; %d%% of normal trade volume. %s", SOTR_TRADE_NAMES[i],
-      math.floor(SOTR_TRADE_RATE[i] * 100 + 0.5), math.floor(SOTR_TRADE_VOLUME[i] * 100 + 0.5), tax_tip)
+    local tip = string.format("%s customs: %d%% of every trade at your borders; %+d public order. %s", SOTR_CUSTOMS_NAMES[i],
+      math.floor(SOTR_CUSTOMS_RATE[i] * 100 + 0.5), SOTR_CUSTOMS_ORDER[i] or 0, tax_tip)
     if i == level then
-      local need = sotr_ui_width(nil, SOTR_TRADE_NAMES[i]) + 50
+      local need = sotr_ui_width(nil, SOTR_CUSTOMS_NAMES[i]) + 50
       local tabw = 80
       for _, w in ipairs({80, 90, 100, 110, 120, 130, 140, 150, 160, 170, 180}) do
         if w <= cell then tabw = w end
@@ -2506,73 +3438,95 @@ local function sotr_market_fill_goods(panel, parchment, faction_name, d)
       end
       sotr_ui_piece(side, "SotR_Tax_tab", "tab", cx + math.floor((cell - tabw) / 2), sy - 7, tabw, 34, tip)
     end
-    sotr_ui_text(side, "SotR_Tax_" .. i, nil, SOTR_TRADE_NAMES[i], cx + 2, sy, cell - 4, "center", tip)
+    sotr_ui_text(side, "SotR_Tax_" .. i, nil, SOTR_CUSTOMS_NAMES[i], cx + 2, sy, cell - 4, "center", tip)
   end
   sy = sy + 30
-  line(string.format("%d%% of each sale to the crown, %d%% of normal volume",
-    math.floor(SOTR_TRADE_RATE[level] * 100 + 0.5), math.floor(SOTR_TRADE_VOLUME[level] * 100 + 0.5)), tax_tip)
-  local last = d.trade or SOTR_TRADE_LAST
-  if last and SOTR_TRADE_VOLUME[last.level] then
-    local expect, sales = sotr_trade_expect(last, level)
-    line(string.format("Next turn about %d to the crown (%d last turn)", math.floor(expect + 0.5), last.crown + last.tariff),
-      string.format("An estimate from last turn's trade at the chosen level, before buyers react; merchants about %d. A lower tax also puts your goods first with buyers, so it can sell more than this.",
-        math.floor(sales * (1 - SOTR_TRADE_RATE[level]) + 0.5)))
-  end
-  local t = d.trade or SOTR_TRADE_LAST
-  local trade_lines = {}
-  if t then
-    table.insert(trade_lines, {string.format("Exports sold %d:  crown %d,  merchants %d", t.sales, t.crown, t.merchants),
-      "The goods the realm's partners bought from it, at market prices. The crown's share goes to the treasury; the merchants' share stays in the economy as wealth in the regions that made the goods, and the land tax collects part of it."})
-    table.insert(trade_lines, {string.format("Imports bought %d:  tariffs %d", t.bill, t.tariff),
-      "The regions pay for what the realm imports, out of their wealth; the crown collects the tariff."})
-    if t.landtax then
-      table.insert(trade_lines, {string.format("Merchants' trade after imports %d;  land tax %d%%: %+d", t.net or 0,
-        math.floor((t.share or 0) * 100 + 0.5), t.landtax),
-        "The merchants' share of exports, less what the realm's regions pay for imports, taxed at the land tax and paid to the treasury directly (the game does not count wealth a script sets on a region)."})
+  line(string.format("%d%% of every trade, out and in;  public order %+d", math.floor(SOTR_CUSTOMS_RATE[level] * 100 + 0.5),
+    SOTR_CUSTOMS_ORDER[level] or 0), tax_tip)
+  local ln = d.line
+  if ln then
+    if ln.note then
+      line("Customs not yet paid this way", "The game's own trade income stands: " .. ln.note .. ".")
+    else
+      line(string.format("To the crown next turn: about %d", math.floor((ln.target or 0) + 0.5)),
+        string.format("Customs %d, with %+d%% from your ports, markets and technologies (the game's own trade bonuses), paid as your trade income in Trade & Finance.",
+          math.floor((ln.customs or 0) + 0.5), math.floor((ln.b or 0) + 0.5)))
     end
-    table.insert(trade_lines, {string.format("Trade income to the treasury %d%s", t.crown + t.tariff,
-      t.applied and string.format(";  net change %+d", t.applied) or ""),
-      string.format("Replaces the engine's own trade income (%d this turn), which is taken back. The net change counts that, the crown's share and tariffs, and the land tax on the merchants' trade; a charge never takes more than half the treasury in one turn.", t.engine)})
-  else
-    table.insert(trade_lines, {"Worked out at the start of your next turn."})
   end
+  local trade_lines = {}
+  local rate = SOTR_CUSTOMS_RATE[level]
+  table.insert(trade_lines, {string.format("Exports %d florins:  customs %d", math.floor((d.vexp or 0) + 0.5), math.floor((d.vexp or 0) * rate + 0.5)),
+    "What your trading partners bought from you this turn, at world prices; your customs on it go to the crown."})
+  table.insert(trade_lines, {string.format("Imports %d florins:  customs %d", math.floor((d.vimp or 0) + 0.5), math.floor((d.vimp or 0) * rate + 0.5)),
+    "What you bought from your trading partners this turn, at world prices; your customs on it go to the crown."})
+  local merch = (d.merch_exp or 0) + (d.merch_imp or 0)
+  table.insert(trade_lines, {string.format("Merchants' share %d florins:  %+d prosperity", math.floor(merch + 0.5),
+    math.floor(merch * SOTR_PROSP_PER_FLORIN + 0.5)),
+    string.format("What is left of each trade after both realms' customs, half to each side: %d from your exports, to the provinces that made the goods; %d from your imports, to the provinces whose need they filled. A point of prosperity for every %d florins.",
+      math.floor((d.merch_exp or 0) + 0.5), math.floor((d.merch_imp or 0) + 0.5), math.floor(1 / SOTR_PROSP_PER_FLORIN + 0.5))})
+  table.insert(trade_lines, {string.format("%d trading partner%s", d.partners or 0, (d.partners or 0) == 1 and "" or "s"),
+    "Realms you have a trade agreement with (and caravan contracts your merchants hold)."})
   section("Trade this turn", trade_lines)
-  local c = d.coin
-  local coin_tip = "Coin is struck from the gold, silver and copper the realm has (more with mints), comes in from what it sells abroad and goes out on what it buys; a tenth wears away each turn. Against the value of the realm's goods that gives a price level, compared with the world's middle realm. Every realm starts at its ordinary circulation. Twice the middle or more: high inflation, +10% building and unit costs. Half or less: high deflation, -10% commerce wealth."
-  if c then
-    local names = {inflation = "High inflation", balanced = "Balanced", deflation = "High deflation"}
-    section("Coinage: " .. (names[c.state] or "Balanced"), {
-      {string.format("Price level %.2f times the world's middle realm", c.ratio or 1), coin_tip},
-      {string.format("Coin struck %d, trade %s%d; %s ordinary circulation by %d", math.floor(c.struck + 0.5), c.net >= 0 and "+" or "",
-        math.floor(c.net + 0.5), c.stock >= 0 and "above" or "below", math.floor(math.abs(c.stock) + 0.5)), coin_tip}})
+  -- prosperity across the realm
+  local counts, total = {}, 0
+  local okr, rl = pcall(function() return cm:model():world():faction_by_key(faction_name):region_list() end)
+  if okr and rl then
+    for i = 0, rl:num_items() - 1 do
+      local rn = rl:item_at(i):name()
+      local v = sotr_prosp_of(rn)
+      local lvl = sotr_prosp_level(v)
+      counts[lvl] = (counts[lvl] or 0) + 1
+      total = total + v
+    end
   end
-  if d.town then
-    section(string.format("Town wealth: %d", d.town.stock), {
-      {string.format("%+d this turn;  +1%% of region wealth per %d stored", d.town.growth, SOTR_TOWN_PCT_PER or 20),
-       "Each town's stored wealth raises its region's wealth (\"Wealth: +N% from the town's wealth\" in the province's effects), which the game counts in the settlement's income and taxes at your tax rate. It grows with the towns' buildings and estates and with the land tax (lowest +1, low -2, normal -4, high -8, highest -16 a town). Towns buy goods with it: 200 buys a town's full share of staples, 400 its everyday goods, 800 its fine goods, 1500 its luxuries; less, proportionally less."}})
+  local parts = {}
+  for i = #SOTR_PROSP_LEVELS, 1, -1 do
+    if counts[i] then table.insert(parts, string.format("%s %d", SOTR_PROSP_LEVELS[i].name, counts[i])) end
   end
+  local prosp_tip = "Each province's prosperity grows with its buildings and estates and with the merchants' share of trade, and the land tax takes 1% (Minimal) to 7% (Very high) of it each turn, never below Poor. Destitute (below 50, only after a sack): -10% wealth, less growth. Poor (50): no effects. Modest (200): +5% wealth. Prosperous (600): +10% wealth, +1 growth. Rich (1,200): +20% wealth, +2 growth. Opulent (2,400): +30% wealth, +3 growth. The richer a province, the more goods its people want. Sacking takes 80%."
+  local p_lines = {{#parts > 0 and table.concat(parts, ",  ") or "No provinces", prosp_tip}}
+  local pr = d.prosp
+  if pr then
+    table.insert(p_lines, {string.format("Last turn: buildings %+d, estates %+d, trade %+d", math.floor(pr.built + 0.5), math.floor(pr.est + 0.5),
+      math.floor(pr.trade + 0.5)), prosp_tip})
+    table.insert(p_lines, {string.format("Land tax %+d (%d%% a turn)%s", -math.floor(pr.loss + 0.5), math.floor(pr.rate * 100 + 0.5),
+      pr.raid > 0 and string.format(",  raids %+d", -math.floor(pr.raid + 0.5)) or ""), prosp_tip})
+  end
+  section(string.format("Prosperity: %d", math.floor(total + 0.5)), p_lines, prosp_tip)
+  -- staples short
+  local s_lines = {}
+  for key, spec in pairs(SOTR_STAPLES) do
+    local st = d.staple and d.staple[key]
+    if st == "partial" or st == "none" then
+      local pen = SOTR_STAPLE_PENALTY[st]
+      table.insert(s_lines, {string.format("%s: %s;  %+d public order%s", spec.name, st == "none" and "no access" or "partial",
+        pen[1], pen[2] ~= 0 and string.format(", %+d growth", pen[2]) or ""), (SOTR_STAPLE_TEXT or {})[key]})
+    end
+  end
+  table.sort(s_lines, function(a, b) return a[1] < b[1] end)
+  if #s_lines > 0 then section("Staples short", s_lines) end
   local sl = SOTR_SLAVES_LAST and SOTR_SLAVES_LAST[faction_name]
   if sl and (sl.total > 0 or sl.markets > 0) then
-    local slave_tip = "Slaves are a sixth class beside MK1212's five. They do not grow on their own: slave markets bring them in (100 a turn per tier), spread evenly over the realm's regions; buying the slaves good brings 10 per unit, selling takes 10 away; they decline by 0.05% a turn, less on sugar plantations. Where they are 5%, 10%, 20% or 35% of a region's people, farm and herding wealth rises by 5% to 20%; at 35% public order falls by 2."
+    local slave_tip = "Slaves are a sixth class beside MK1212's five. They do not grow on their own: slave markets bring them in (100 a turn per tier), spread evenly over the realm's regions; buying the slaves good brings 10 per unit, selling takes 10 away; they decline by 0.05% a turn, less on sugar plantations. They want what peasants want. Where they are 5%, 10%, 20% or 35% of a region's people, farm and herding wealth rises by 5% to 20%; at 35% public order falls by 2."
     section(string.format("Slaves: %d", sl.total), {{string.format("%d slave markets bring %d a turn; trade %s%d", sl.markets, sl.inflow,
       sl.traded >= 0 and "+" or "", math.floor(sl.traded)), slave_tip}})
   end
   if d.merchants and #d.merchants > 0 then
-    local merchant_tip = "Merchants are your champions, recruited at markets, bazaars and trade ports. A merchant set to Trade Mission in a trading partner's capital holds a trade mission: your realm buys that partner's spare goods before anyone else. A merchant in the capital of a realm you do not trade with opens a caravan contract through a partner you both trade with. At war, or with no partner in common, he does nothing. Trade nodes, marked on the map at its edges, each trade one good from the lands beyond: a merchant who reaches one buys what the realm lacks and what its trading partners will buy from it, up to the node's goods a turn, at half the world price; the goods land at the capital and count in the game's own trade. A merchant elsewhere shows how far he is from the nearest node."
+    local merchant_tip = "Merchants are your champions, recruited at markets, bazaars and trade ports. A merchant set to Trade Mission in a trading partner's capital holds a trade mission: your realm buys that partner's spare goods before anyone else. A merchant in the capital of a realm you do not trade with opens a caravan contract through a partner you both trade with. At war, or with no partner in common, he does nothing. Trade nodes, marked on the map at its edges, each trade one good from the lands beyond: a merchant who reaches one brings in what the realm and its trading partners lack, up to the node's goods a turn; the goods land at the capital as the realm's own. A merchant elsewhere shows how far he is from the nearest node."
     local lines = {}
     for _, m in ipairs(d.merchants) do
       local where = m.target and (sotr_region_title(m.region) .. " (" .. sotr_faction_title(m.target) .. ")") or nil
       local text
       if m.kind == "node" then
         local nd = SOTR_NODE_BY_KEY[m.node]
-        local parts = {}
+        local got = {}
         for good, _ in pairs(nd and nd.goods or {}) do
-          local got = math.floor(((d.node_imp or {})[good] or 0) + 0.5)
-          table.insert(parts, got > 0 and string.format("%s %d", SOTR_GOODS_NAMES[good] or good, got)
+          local k = math.floor(((d.node_imp or {})[good] or 0) + 0.5)
+          table.insert(got, k > 0 and string.format("%s %d", SOTR_GOODS_NAMES[good] or good, k)
             or ((SOTR_GOODS_NAMES[good] or good) .. ": no buyers"))
         end
-        table.sort(parts)
-        text = (nd and nd.name or m.node) .. ": " .. table.concat(parts, ", ")
+        table.sort(got)
+        text = (nd and nd.name or m.node) .. ": " .. table.concat(got, ", ")
       elseif m.kind == "mission" then text = where .. ": trade mission"
       elseif m.kind == "contract" then text = where .. ": caravan contract through " .. sotr_faction_title(m.via)
       elseif m.kind == "no_route" then text = where .. ": no partner in common"
@@ -2590,7 +3544,7 @@ local function sotr_market_fill_goods(panel, parchment, faction_name, d)
   local cut_list = {}
   for r, info in pairs(d.cut or {}) do table.insert(cut_list, {sotr_region_title(r), info}) end
   table.sort(cut_list, function(a, b) return a[1] < b[1] end)
-  local supply_tip = "A province's goods reach the realm only while its link holds. The link is cut while its settlement is under siege, an enemy army raids the region, or its port is blockaded; its production is lost to the realm until the link is restored."
+  local supply_tip = "A province's goods reach the realm only while its link holds. The link is cut while its settlement is under siege, an enemy army raids the region, or its port is blockaded; its production is lost to the realm, and its prosperity does not grow from its buildings, until the link is restored."
   if #cut_list > 0 then
     local lines = {}
     for _, cl in ipairs(cut_list) do
@@ -2601,45 +3555,45 @@ local function sotr_market_fill_goods(panel, parchment, faction_name, d)
     end
     section(string.format("Supply lines: %d cut", #cut_list), lines, supply_tip)
   end
-  -- surpluses and shortages: their icons, two to a line (the State column has each)
-  table.sort(active, function(a, b) return (SOTR_GOODS_NAMES[a[1]] or a[1]) < (SOTR_GOODS_NAMES[b[1]] or b[1]) end)
-  table.sort(shortages, function(a, b) return (SOTR_GOODS_NAMES[a] or a) < (SOTR_GOODS_NAMES[b] or b) end)
-  local function goods_section(title, list, name_of, tip_of)
-    if #list == 0 or not room(3) then return end
-    head(title)
-    for i, entry in ipairs(list) do
+  -- the Fulfilled goods' bonuses: their icons, two to a line
+  table.sort(active, function(a, b) return (SOTR_GOODS_NAMES[a] or a) < (SOTR_GOODS_NAMES[b] or b) end)
+  if #active > 0 and room(3) then
+    head(string.format("Bonuses of Fulfilled goods (%d)", #active))
+    for i, good in ipairs(active) do
       if (i - 1) % 2 == 0 and not room(1) then break end
-      if (i - 1) % 2 == 0 and not room(2) and i + 1 < #list then
-        line(string.format("and %d more: see the State column", #list - i + 1))
+      if (i - 1) % 2 == 0 and not room(2) and i + 1 < #active then
+        line(string.format("and %d more: see the State column", #active - i + 1))
         break
       end
-      item(name_of(entry), tip_of(entry), (i - 1) % 2, type(entry) == "table" and entry[1] or entry)
-      if i % 2 == 0 or i == #list then sy = sy + LH end
+      item(SOTR_GOODS_NAMES[good] or good, SOTR_FULFILLED_TEXT[good], (i - 1) % 2, good)
+      if i % 2 == 0 or i == #active then sy = sy + LH end
     end
   end
-  goods_section(string.format("Surplus bonuses (%d)", #active), active,
-    function(a) return (SOTR_GOODS_NAMES[a[1]] or a[1]) .. (a[2] == 2 and " (great)" or "") end,
-    function(a) return SOTR_GOODS_BONUS_TEXT[a[1]] end)
-  goods_section(string.format("Shortages (%d)", #shortages), shortages,
-    function(g) return SOTR_GOODS_NAMES[g] or g end,
-    function(g) return sotr_market_state_tip(g, -1) end)
 end
 
 -- What a good's state means for the realm, for the State column's tooltip.
-function sotr_market_state_tip(good, level)
+function sotr_market_state_tip(good, st, d)
   local lines = {}
-  if level == 2 then table.insert(lines, "Great surplus: 100 or more beyond the realm's need, after imports.")
-  elseif level == 1 then table.insert(lines, "Surplus: 20 or more beyond the realm's need, after imports.")
-  elseif level == 0 then table.insert(lines, "Enough: the realm's need is covered, after imports.")
-  else table.insert(lines, "Short: production and imports fall short of the realm's need (its buildings and towns).") end
-  if SOTR_GOODS_BONUS_TEXT[good] then
-    table.insert(lines, (level > 0 and "Bonus, active: " or "Bonus from a surplus: ") .. SOTR_GOODS_BONUS_TEXT[good])
+  local need, have = 0, 0
+  if d then need, have = d.need[good] or 0, (d.prod[good] or 0) + (d.imp[good] or 0) end
+  if st == "fulfilled" then
+    table.insert(lines, need > 0 and string.format("Fulfilled: %s of %s needed is had (made and bought).", sotr_qty(have), sotr_qty(need))
+      or "Fulfilled: made, and not needed at home; the surplus is sold abroad.")
+    table.insert(lines, "It stays Fulfilled until supply falls below 95% of the need.")
+  elseif st == "partial" then
+    table.insert(lines, string.format("Partial: %s of %s needed (%d%%).", sotr_qty(have), sotr_qty(need), math.floor(have / math.max(need, 0.01) * 100)))
+  elseif st == "none" then
+    table.insert(lines, "No access: none made at home and none bought from your trading partners.")
+  else
+    table.insert(lines, "Not needed by the realm.")
   end
-  if SOTR_GOODS_DEFICIT_TEXT[good] then
-    table.insert(lines, (level < 0 and "Penalty, active: " or "Penalty when short: ") .. SOTR_GOODS_DEFICIT_TEXT[good])
-  elseif SOTR_LUXURY_SHORT[good] then
-    table.insert(lines, (level < 0 and "Penalty, active: " or "Penalty when short: ")
-      .. "-1% commerce wealth for each luxury the realm lacks, at most -5% in all")
+  if SOTR_FULFILLED_TEXT and SOTR_FULFILLED_TEXT[good] then
+    table.insert(lines, (st == "fulfilled" and "Bonus, active: " or "Bonus when Fulfilled: ") .. SOTR_FULFILLED_TEXT[good])
+  end
+  for key, spec in pairs(SOTR_STAPLES or {}) do
+    for _, g in ipairs(spec.goods) do
+      if g == good then table.insert(lines, "A staple: " .. ((SOTR_STAPLE_TEXT or {})[key] or "")) end
+    end
   end
   return table.concat(lines, "\n")
 end
@@ -2809,10 +3763,19 @@ function SotR_Market_Clicked(context)
       sotr_market_draw_prices()
     elseif string.sub(s, 1, 9) == "SotR_Tax_" then
       local level = tonumber(string.sub(s, 10))
-      if level and SOTR_TRADE_RATE[level] then
-        SOTR_TRADE_TAX[cm:get_local_faction()] = level
-        sotr_market_log("trade tax set to " .. SOTR_TRADE_NAMES[level])
-        pcall(sotr_trade_mod_apply, cm:get_local_faction())
+      if level and SOTR_CUSTOMS_RATE[level] then
+        local me = cm:get_local_faction()
+        SOTR_CUSTOMS[me] = level
+        -- the customs' public order and the crown's trade income change at
+        -- once, so the forecast shows them (the game has not paid since the
+        -- turn began, so its base trade income is not read again)
+        local d = SOTR_GOODS and SOTR_GOODS[me]
+        if d then
+          pcall(sotr_goods_apply_bundles, me, d)
+          pcall(sotr_trade_line, me, d, true)
+        end
+        sotr_market_log("customs set to " .. SOTR_CUSTOMS_NAMES[level] .. (d and d.line and d.line.target
+          and string.format("; about %d to the crown next turn", math.floor(d.line.target + 0.5)) or ""))
         SOTR_MARKET_PENDING = "refresh"
         pcall(function() cm:add_time_trigger("sotr_market_redraw", 0.05) end)
       end
@@ -2991,7 +3954,8 @@ function sotr_hide_bundles(why)
     seen = seen + 1
     local cx, cy = child:Position()
     table.insert(slots, {cx, cy})
-    if string.sub(id, 1, 18) == "sotr_bundle_goods_" or string.sub(id, 1, 22) == "sotr_bundle_trade_mod_" then
+    if string.sub(id, 1, 18) == "sotr_bundle_goods_" or string.sub(id, 1, 22) == "sotr_bundle_trade_mod_"
+       or string.sub(id, 1, 17) == "sotr_bundle_tmod_" then
       if child:Visible() then child:SetVisible(false) end
       hidden = hidden + 1
     elseif child:Visible() then
@@ -3032,7 +3996,7 @@ ESTATES_LUA = r'''
 -- growth of the building each tier stands for.
 SOTR_EST = SOTR_EST or {}         -- region -> slot -> {c = chain, t = tier built, b = tier building, n = turns left, p = paid}
 SOTR_EST_ON = SOTR_EST_ON or {}   -- region -> "bundle,bundle" applied (saved)
-SOTR_EST_INCOME = {}              -- faction -> {wealth, paid, share} last turn (not saved)
+SOTR_EST_INCOME = {}              -- faction -> {wealth} last turn (not saved)
 SOTR_EST_OPEN = false
 SOTR_EST_REGION = nil             -- the province shown in the panel
 SOTR_EST_SEL = nil                -- the slot selected in the panel
@@ -3516,7 +4480,7 @@ function SotR_Estates_Turn(faction)
   local okscan, scan_err = pcall(sotr_est_scan_raids)
   if not okscan then sotr_est_log("raid check failed: " .. tostring(scan_err)) end
   local regions = faction:region_list()
-  local wealth, done, damaged, raided = 0, SOTR_EST_DONE[fname] or {}, {}, {}
+  local wealth, done, damaged, raided, shares = 0, SOTR_EST_DONE[fname] or {}, {}, {}, {}
   for i = 0, regions:num_items() - 1 do
     local rname = regions:item_at(i):name()
     if SOTR_EST_RAIDED[rname] then
@@ -3534,19 +4498,23 @@ function SotR_Estates_Turn(faction)
       end
     end
     local factor = SOTR_EST_RAIDED[rname] and SOTR_EST_RAID_OUTPUT or 1
+    local here = 0
     for idx, s in pairs(SOTR_EST[rname] or {}) do
       local c = SOTR_EST_CHAINS[s.c]
-      if c and (s.t or 0) > 0 and (s.x or 0) == 0 then wealth = wealth + math.floor((c.wealth[s.t] or 0) * factor) end
+      if c and (s.t or 0) > 0 and (s.x or 0) == 0 then here = here + math.floor((c.wealth[s.t] or 0) * factor) end
     end
+    wealth = wealth + here
     pcall(sotr_est_apply, rname)
+    -- 0.8.15: the estates' wealth joins the region's own as a game effect
+    -- (a share of the region's wealth), taxed by the game and shown in its
+    -- forecast; 0.8.0 to 0.8.14 paid the land tax's share of it by script
+    local okw, pct, base = pcall(sotr_est_wealth_apply, regions:item_at(i), here)
+    if okw and pct and pct > 0 then table.insert(shares, string.format("%s %d (+%d%% of %d)", sotr_region_title(rname), here, pct, base)) end
   end
-  local share = sotr_land_share(fname)
-  local paid = math.floor(wealth * share)
-  if paid > 0 then sotr_treasury_add(fname, paid) end
-  SOTR_EST_INCOME[fname] = {wealth = wealth, paid = paid, share = share}
+  SOTR_EST_INCOME[fname] = {wealth = wealth}
   if human then
-    sotr_est_log(string.format("%s: estates make %d wealth; the land tax takes %d%%, %d to the treasury%s%s", fname, wealth,
-      math.floor(share * 100 + 0.5), paid, #done > 0 and ("; finished: " .. table.concat(done, ", ")) or "",
+    sotr_est_log(string.format("%s: estates make %d wealth, added to their regions' wealth%s%s%s", fname, wealth,
+      #shares > 0 and (": " .. table.concat(shares, ", ")) or "", #done > 0 and ("; finished: " .. table.concat(done, ", ")) or "",
       #damaged > 0 and ("; damaged by raiders: " .. table.concat(damaged, ", ")) or ""))
     if #raided > 0 then sotr_est_log(fname .. ": provinces being raided (estates make half): " .. table.concat(raided, ", ")) end
     if SOTR_EST_OPEN then SOTR_EST_PENDING = true; pcall(function() cm:add_time_trigger("sotr_est_redraw", 0.2) end) end
@@ -4417,22 +5385,14 @@ function sotr_est_draw()
   sotr_ui_art(skin, sotr_est_id("SotR_Est_k5"), "sotr_k_hbar2", X + 8, PY + SOTR_EST_PARCH - 9)
   sotr_ui_piece(skin, sotr_est_id("SotR_Est_k6"), "plate2", X + 252, Y - 18, 360, 50)
   sotr_ui_text(skin, sotr_est_id("SotR_Est_title"), "sect", "Estates of " .. sotr_region_title(rname), X + 272, Y - 4, 320, "center")
-  -- the gold tab: the town's wealth, as the game counts it
-  local stock = math.floor((SOTR_TOWN_WEALTH or {})[rname] or 0)
-  local pct = (type(sotr_town_pct) == "function") and sotr_town_pct(stock) or 0
-  local town_tip = "Town wealth||The wealth the town has stored up. It raises the region's wealth by one point for every "
-    .. tostring(SOTR_TOWN_PCT_PER or 20) .. " stored, counted in the settlement's income and taxed at your tax rate."
-  pcall(function()
-    local built, tax = sotr_town_growth(region, oname)
-    local from_estates = SotR_Estates_Town(rname)
-    town_tip = town_tip .. string.format("\n\nStored: %d. Each turn: settlement buildings %+d, estates %+d, taxes %+d.",
-      stock, built - from_estates, from_estates, tax)
-  end)
+  -- the gold tab: the province's prosperity (0.8.15; town wealth before)
+  local pv = math.floor(sotr_prosp_of(rname) + 0.5)
+  local PL = SOTR_PROSP_LEVELS[sotr_prosp_level(pv)]
+  local town_tip = "Prosperity: " .. PL.name .. "||" .. sotr_prosp_tip(rname)
   sotr_ui_piece(skin, sotr_est_id("SotR_Est_k7"), "tab", X + 262, Y + 22, 340, 39, town_tip)
-  -- 0.8.14: in the light capitals the settlement's own gold tab uses, centred
-  -- in the tab (0.8.13's dark text sat low and ran into its lower edge)
-  local town_text = string.format("Town wealth %d  (%+d%%)", stock, pct)
-  if sotr_ui_width("para", town_text) > 290 then town_text = string.format("Town %d  (%+d%%)", stock, pct) end
+  -- in the light capitals the settlement's own gold tab uses, centred in the tab
+  local town_text = string.format("Prosperity: %s  %d", PL.name, pv)
+  if sotr_ui_width("para", town_text) > 290 then town_text = string.format("%s  %d", PL.name, pv) end
   sotr_ui_text(skin, sotr_est_id("SotR_Est_town"), "para", town_text, X + 287, Y + 30, 290, "center", town_tip)
   local info = SOTR_EST_REGIONS[rname] or {c = 0}
   local kind_text = (info.c or 0) >= 3 and "Island province" or ((info.c or 0) > 0 and "Coastal province" or "Inland province")
@@ -4440,9 +5400,19 @@ function sotr_est_draw()
   sotr_est_text(skin, sotr_est_id("SotR_Est_kind"), "light", kind_text, X + 28, Y + 30, 226,
     SOTR_EST_RAIDED[rname] and "Raided||The estates make half while raiders stay in the province, and are damaged each turn."
       or "The province's estates||Farms, mines, crops, guilds, roads, the coast and the province's monastery: ten estates of four tiers each, beside the settlement's own buildings.")
-  if inc and mine then
-    sotr_est_text(skin, sotr_est_id("SotR_Est_pay"), "light", string.format("Estates pay %d a turn", inc.paid), X + 612, Y + 30, 224,
-      string.format("Estates||The realm's estates make %d wealth a turn; the land tax pays %d of it to the treasury.", inc.wealth, inc.paid), "right")
+  if mine then
+    -- 0.8.15: the estates' wealth joins the region's, as a share of it
+    local here = 0
+    for _, a in ipairs(sotr_est_active(rname)) do
+      local c = SOTR_EST_CHAINS[a[1]]
+      here = here + ((c and c.wealth and c.wealth[a[2]]) or 0)
+    end
+    if SOTR_EST_RAIDED[rname] then here = math.floor(here * SOTR_EST_RAID_OUTPUT) end
+    local share = SOTR_EST_WON[rname] or 0
+    sotr_est_text(skin, sotr_est_id("SotR_Est_pay"), "light", share > 0 and string.format("Estates: %+d%% wealth", share) or "Estates: no wealth yet",
+      X + 612, Y + 30, 224,
+      string.format("Estates||This province's estates make %d wealth a turn, added to the region's own wealth (%+d%%): the game taxes it at your tax rate and shows it in the province's wealth and your income.%s",
+        here, share, inc and string.format("\n\nAll your estates: %d wealth a turn.", inc.wealth or 0) or ""), "right")
   elseif not mine then
     sotr_est_text(skin, sotr_est_id("SotR_Est_pay"), "light", "Held by " .. sotr_faction_title(oname), X + 612, Y + 30, 224, nil, "right")
   end
@@ -5054,6 +6024,87 @@ function SotR_Estates_Clicked(context)
   end
 end
 
+-- 0.8.15: the province's prosperity beside public order: its level and
+-- number, with its effects and last turn's gains and losses in the tooltip.
+-- The public order components are found by name, in the province details
+-- (bottom left) and then the settlement panel; where none is found, the
+-- Province strip's gold tab shows it (check 4).
+SOTR_PROSP_MARK_LOGGED = 0
+function sotr_prosp_marker_hide()
+  local m = cm:ui_root():Find("SotR_Prosp_Mark")
+  if m then UIComponent(m):SetVisible(false) end
+end
+
+function sotr_prosp_marker(why)
+  local root = cm:ui_root()
+  local sp = root:Find("settlement_panel")
+  local rname = REGION_SELECTED or SOTR_EST_REGION
+  if not sp or not UIComponent(sp):Visible() or not rname or rname == "" then sotr_prosp_marker_hide(); return end
+  local function box(c)
+    local okp, x, y = pcall(function() return c:Position() end)
+    local okb, w, h = pcall(function() return c:Bounds() end)
+    if okp and okb and type(x) == "number" and type(w) == "number" and w > 0 then return {x = x, y = y, w = w, h = h} end
+  end
+  local found, holder, parts = nil, nil, {}
+  for _, pid in ipairs({"province_info", "settlement_panel"}) do
+    local p = root:Find(pid)
+    if p and UIComponent(p):Visible() then
+      p = UIComponent(p)
+      for _, id in ipairs({"public_order_bar", "ProvincePublicOrderBar", "dy_public_order", "icon_public_order"}) do
+        local c = p:Find(id)
+        if c and UIComponent(c):Visible() then
+          local b = box(UIComponent(c))
+          if b then
+            table.insert(parts, string.format("%s/%s %d,%d %dx%d", pid, id, b.x, b.y, b.w, b.h))
+            if not found then found, holder = b, box(p); found.id = pid .. "/" .. id end
+          end
+        end
+      end
+      if found then break end
+    end
+  end
+  local m = root:Find("SotR_Prosp_Mark")
+  if not m then
+    root:CreateComponent("SotR_Prosp_Mark", "UI/campaign ui/script_dummy")
+    m = root:Find("SotR_Prosp_Mark")
+  end
+  m = UIComponent(m)
+  m:DestroyChildren()
+  if not found then
+    m:SetVisible(false)
+    if SOTR_PROSP_MARK_LOGGED < 3 then
+      SOTR_PROSP_MARK_LOGGED = SOTR_PROSP_MARK_LOGGED + 1
+      sotr_est_log("check 4: public order not found in the province details or the settlement panel (" .. tostring(why) .. "); prosperity shows on the Province strip's tab")
+    end
+    return
+  end
+  local v = math.floor(sotr_prosp_of(rname) + 0.5)
+  local L = SOTR_PROSP_LEVELS[sotr_prosp_level(v)]
+  local text = string.format("%s %d", L.name, v)
+  local tw = math.ceil(sotr_ui_width("light", text)) + 4
+  local w = 26 + tw
+  local x, y = found.x + found.w + 8, found.y + math.floor((found.h - 24) / 2)
+  local where = "right of " .. found.id
+  if holder and x + w > holder.x + holder.w - 4 then
+    x = found.x - w - 8
+    where = "left of " .. found.id
+    if x < holder.x + 4 then
+      x, y = found.x, found.y + found.h + 2
+      where = "under " .. found.id
+    end
+  end
+  local tip = "Prosperity: " .. L.name .. "||" .. sotr_prosp_tip(rname)
+  local icon = (L.wealth or 0) < 0 and "sotr_fxi_wealth_negative" or "sotr_fxi_wealth_positive"
+  sotr_ui_art(m, "SotR_Prosp_Mark_i", icon, x, y, tip)
+  sotr_ui_text(m, "SotR_Prosp_Mark_t", "light", text, x + 26, y + 2, tw + 8, nil, tip)
+  m:SetVisible(true)
+  if SOTR_PROSP_MARK_LOGGED < 3 then
+    SOTR_PROSP_MARK_LOGGED = SOTR_PROSP_MARK_LOGGED + 1
+    sotr_est_log(string.format("check 4: prosperity placed at %d,%d, %s (%s; holder %s)", x, y, where, table.concat(parts, "; "),
+      holder and string.format("%d,%d %dx%d", holder.x, holder.y, holder.w, holder.h) or "?"))
+  end
+end
+
 function SotR_Estates_Timer(context)
   if string.sub(tostring(context.string), 1, 9) == "sotr_est_" then pcall(SotR_Trace, "timer " .. tostring(context.string)) end
   if context.string == "sotr_est_redraw" then
@@ -5069,6 +6120,8 @@ function SotR_Estates_Timer(context)
     if not SOTR_EST_UI_LIVE then return end
     local ok, err = pcall(sotr_est_tidy_effects, "timer")
     if not ok then sotr_est_log("province effects could not be tidied: " .. tostring(err)) end
+    local okm, errm = pcall(sotr_prosp_marker, "timer")
+    if not okm then sotr_est_log("prosperity beside public order failed: " .. tostring(errm)) end
   elseif context.string == "sotr_est_trial" then
     local ok, err = pcall(sotr_est_handover_trial_done)
     if not ok then sotr_est_log("hand-over trial check failed: " .. tostring(err)) end
@@ -5081,6 +6134,7 @@ function SotR_Estates_Timer(context)
     if not ok then sotr_est_log("button failed: " .. tostring(err)) end
     local okf, errf = pcall(sotr_est_tidy_effects, "panel")
     if not okf then sotr_est_log("province effects could not be tidied: " .. tostring(errf)) end
+    pcall(sotr_prosp_marker, "panel")
   elseif context.string == "sotr_init" then
     local okc, errc = pcall(sotr_est_convert_all)
     if not okc then sotr_est_log("new-campaign hand-over failed: " .. tostring(errc)) end
@@ -5168,16 +6222,20 @@ function SotR_Estates_Add_Listeners()
     {"PanelOpenedCampaign", function(context)
       if context.string == "settlement_panel" then
         place()
-      elseif SOTR_EST_OPEN then
-        -- another panel over the map: the strip steps aside until it closes
-        SOTR_EST_STEPPED_ASIDE = context.string
-        pcall(sotr_est_close)
+      else
+        pcall(sotr_prosp_marker_hide)
+        if SOTR_EST_OPEN then
+          -- another panel over the map: the strip steps aside until it closes
+          SOTR_EST_STEPPED_ASIDE = context.string
+          pcall(sotr_est_close)
+        end
       end
     end},
     {"PanelClosedCampaign", function(context)
       if context.string == "settlement_panel" then
         SOTR_EST_STEPPED_ASIDE = nil
         pcall(sotr_est_close)
+        pcall(sotr_prosp_marker_hide)
         pcall(function() local b = cm:ui_root():Find("SotR_Est_Button"); if b then UIComponent(b):SetVisible(false) end end)
       elseif SOTR_EST_STEPPED_ASIDE == context.string then
         SOTR_EST_STEPPED_ASIDE = nil
@@ -5243,6 +6301,7 @@ function SotR_Estates_Add_Listeners()
       if ok and human then
         pcall(SotR_Trace, "the player's turn ends")
         pcall(sotr_est_close)
+        pcall(sotr_prosp_marker_hide)
         SOTR_EST_UI_LIVE = false
         pcall(function() local b = cm:ui_root():Find("SotR_Est_Button"); if b then UIComponent(b):SetVisible(false) end end)
       end
@@ -5306,7 +6365,7 @@ SOTR_RANK_STATS = {
   {key = "army", name = "Armies", unit = "units", tip = "The units in each realm's armies (not its fleets)."},
   {key = "treasury", name = "Treasury", unit = "", tip = "The money in each realm's treasury."},
   {key = "trade", name = "Trade", unit = "a turn", tip = "Each realm's trade income as the game counts it."},
-  {key = "town", name = "Towns", unit = "town wealth", tip = "The wealth stored in each realm's towns."},
+  {key = "town", name = "Prosperity", unit = "prosperity", tip = "The prosperity of each realm's provinces, added up."},
 }
 SOTR_RANK = SOTR_RANK or {}          -- stat -> faction -> {values} (saved)
 SOTR_RANK_TURNS = SOTR_RANK_TURNS or {}   -- the turn of each sample (saved)
@@ -5360,7 +6419,7 @@ function sotr_rank_measure()
         local rn = regions:item_at(k):name()
         local p = POPULATION_REGIONS_POPULATIONS and POPULATION_REGIONS_POPULATIONS[rn]
         if type(p) == "table" then for _, v in pairs(p) do pop = pop + (tonumber(v) or 0) end end
-        town = town + ((SOTR_TOWN_WEALTH or {})[rn] or 0)
+        town = town + ((SOTR_PROSP or {})[rn] or 0)
       end
       out.pop[name] = math.floor(pop)
       out.town[name] = math.floor(town)
@@ -6161,9 +7220,11 @@ local function sotr_gw_pack(map)
   return table.concat(parts, ";")
 end
 
+SOTR_PACK = sotr_gw_pack   -- 0.8.15: for the trade and prosperity module
 local function sotr_gw_unpack(text, map, numeric)
   for k, v in string.gmatch(text, "([^;=]+)=([^;]+)") do map[k] = numeric and tonumber(v) or v end
 end
+SOTR_UNPACK = sotr_gw_unpack
 
 cm:register_saving_game_callback(
   function(context)
@@ -6246,6 +7307,7 @@ function sotr_goods_log(text)
   end)
 end
 
+SOTR_GOODS_WRITE = nil   -- 0.8.15: set just below, for the trade and prosperity module
 local function sotr_goods_write(name, text)
   pcall(function()
     for _, path in ipairs(sotr_goods_path(name)) do
@@ -6255,6 +7317,7 @@ local function sotr_goods_write(name, text)
   end)
 end
 
+SOTR_GOODS_WRITE = sotr_goods_write
 local function sotr_add(t, good, n) t[good] = (t[good] or 0) + n end
 
 -- Every building level a faction could have hidden for any reason, so that
@@ -6370,77 +7433,6 @@ function sotr_region_title(key)
   local names = REGIONS_NAMES_LOCALISATION
   if type(names) == "table" and type(names[key]) == "string" and names[key] ~= "" then return names[key] end
   return (string.gsub(string.gsub(key, "^[a-z]+_reg_", ""), "_", " "))
-end
-
--- Town demand by class (0.7.7): 1 staples, 2 everyday, 3 fine, 4 luxuries.
--- Town wealth at which a town buys its full basket of that class, and the
--- share it buys with none. 0.8.13: full at lower wealth, and a small share of
--- every class even when poor (a town of 300 town wealth bought no furs at all).
-SOTR_DEMAND_FULL = {200, 400, 800, 1500}
-SOTR_DEMAND_FLOOR = {0.25, 0.05, 0.03, 0.02}
-function sotr_demand_class(rate)
-  if rate >= 4 then return 1 elseif rate >= 3 then return 2 elseif rate >= 2 then return 3 end
-  return 4
-end
-
-function sotr_goods_faction(faction)
-  local prod, use, staples = {}, {}, {}
-  local rprod, rneed = {}, {}
-  local mints = 0
-  local cut = {}
-  local okr, religion = pcall(function() return faction:state_religion() end)
-  local muslim = okr and SOTR_GOODS_MUSLIM[religion] ~= nil
-  local regions = faction:region_list()
-  for i = 0, regions:num_items() - 1 do
-    local region = regions:item_at(i)
-    local rname = region:name()
-    rprod[rname], rneed[rname] = {}, 0
-    local ok, buildings = pcall(function() return region:garrison_residence():buildings() end)
-    if ok and buildings then
-      for j = 0, buildings:num_items() - 1 do
-        local key = buildings:item_at(j):name()
-        local p = SOTR_GOODS_PROD[key]
-        local why = SOTR_SUPPLY_CUTS[rname]
-        if p and why then
-          cut[rname] = cut[rname] or {why = why, goods = {}}
-          for good, n in pairs(p) do sotr_add(cut[rname].goods, good, n) end
-        elseif p then for good, n in pairs(p) do sotr_add(prod, good, n); sotr_add(rprod[rname], good, n) end end
-        local u = SOTR_GOODS_USE[key]
-        if u then for good, n in pairs(u) do sotr_add(use, good, n) end end
-        if SOTR_COIN_MINTS and SOTR_COIN_MINTS[key] then mints = mints + SOTR_COIN_MINTS[key] end
-        local tier = SOTR_GOODS_TIER[key]
-        if tier and tier > 0 then
-          -- 0.7.7: towns buy with their town wealth. A town's demand for a
-          -- class of goods grows with its stock of town wealth, reaching the
-          -- full basket at SOTR_DEMAND_FULL; staples never fall below a floor.
-          local tw = (SOTR_TOWN_WEALTH and SOTR_TOWN_WEALTH[rname]) or 0
-          for good, b in pairs(SOTR_GOODS_BASKET) do
-            if tier >= b.from and (b.halal == 1 or not muslim) then
-              local cls = sotr_demand_class(b.rate)
-              local share = math.max(SOTR_DEMAND_FLOOR[cls], math.min(1, tw / SOTR_DEMAND_FULL[cls]))
-              local n = b.rate * (tier - b.from + 1) * share
-              sotr_add(staples, good, n)
-              rneed[rname] = rneed[rname] + n
-            end
-          end
-        end
-      end
-    end
-    -- 0.8.0: the province's estates
-    local oke, eg = pcall(function() return sotr_est_goods and sotr_est_goods(rname) end)
-    if oke and eg then
-      local why = SOTR_SUPPLY_CUTS[rname]
-      for good, n in pairs(eg) do
-        if why then
-          cut[rname] = cut[rname] or {why = why, goods = {}}
-          sotr_add(cut[rname].goods, good, n)
-        else
-          sotr_add(prod, good, n); sotr_add(rprod[rname], good, n)
-        end
-      end
-    end
-  end
-  return prod, use, staples, rprod, rneed, mints, cut
 end
 
 -- Off-map trade (0.7.4): trade nodes at the edges of the map, marked on the
@@ -6639,7 +7631,7 @@ function sotr_node_arrivals()
   if not ok then sotr_goods_log("recount after arrival failed: " .. tostring(err)); return end
   local d = SOTR_GOODS and SOTR_GOODS[fname]
   if d then
-    pcall(sotr_trade_turn, fname, d, true)
+    pcall(sotr_trade_line, fname, d, true)
     pcall(sotr_goods_apply_bundles, fname, d)
     pcall(sotr_node_apply, fname, d)
   end
@@ -6653,46 +7645,6 @@ function sotr_node_nearest(x, y)
     if not bd or dist < bd then best, bd = nd.key, dist end
   end
   return best, bd
-end
-
--- Each frontier's goods, shared among the merchants there, go to their realms.
--- 0.8.13: a merchant buys only what his realm lacks and what its trading
--- partners lack (to sell on), up to his share of the node's goods. A good the
--- realm did not know becomes known: its towns want it from now on.
-function sotr_node_trade(factions, visits, supply, partners)
-  local per = {}
-  for _, v in ipairs(visits) do per[v.node.key] = (per[v.node.key] or 0) + 1 end
-  local function short_of(d, good, all)
-    local towns = (all and d.staples_all or d.staples)[good] or 0
-    return math.max(0, (d.use[good] or 0) + towns - (d.prod[good] or 0))
-  end
-  for _, v in ipairs(visits) do
-    local d = factions[v.faction]
-    d.node_imp = d.node_imp or {}
-    d.node_cap = d.node_cap or {}
-    for good, amount in pairs(v.node.goods) do
-      if SOTR_GOODS_BASE[good] then
-        local cap = amount / per[v.node.key]
-        local own = short_of(d, good, true) - (d.node_imp[good] or 0)
-        local resale = 0
-        for _, pn in ipairs((partners or {})[v.faction] or {}) do
-          local pd = factions[pn]
-          if pd then resale = resale + short_of(pd, good, false) end
-        end
-        local take = math.floor(math.min(cap, math.max(0, own) + resale) + 0.5)
-        d.node_cap[good] = (d.node_cap[good] or 0) + cap
-        if take > 0 then
-          d.imp[good] = (d.imp[good] or 0) + take
-          d.node_imp[good] = (d.node_imp[good] or 0) + take
-          sotr_add(supply, good, take)
-          if d.known and not d.known[good] then
-            d.known[good] = true
-            d.staples[good] = (d.staples_all or {})[good] or 0
-          end
-        end
-      end
-    end
-  end
 end
 
 -- 0.8.13: the goods bought at trade nodes land at the realm's capital as the
@@ -6817,350 +7769,6 @@ function sotr_merchants_scan(factions, partners, names)
     count.mission or 0, count.contract or 0, count.node or 0,
     (count.idle or 0) + (count.no_route or 0) + (count.war or 0) + (count.no_stance or 0)))
   return missions, visits
-end
-
-function sotr_goods_world(hold_prices)
-  local list = cm:model():world():faction_list()
-  local factions, names, supply, demand, basket = {}, {}, {}, {}, {}
-  local okc, cuts = pcall(sotr_supply_cuts, list)
-  SOTR_SUPPLY_CUTS = okc and cuts or {}
-  local ncut = 0
-  for _ in pairs(SOTR_SUPPLY_CUTS) do ncut = ncut + 1 end
-  if ncut > 0 then sotr_goods_log(string.format("supply lines: %d regions cut off this round", ncut)) end
-  for i = 0, list:num_items() - 1 do
-    local f = list:item_at(i)
-    local ok, alive = pcall(function() return f:region_list():num_items() > 0 end)
-    if ok and alive then
-      local prod, use, staples, rprod, rneed, mints, cut = sotr_goods_faction(f)
-      local bal = {}
-      for good, n in pairs(prod) do bal[good] = n; sotr_add(supply, good, n) end
-      for good, n in pairs(use) do bal[good] = (bal[good] or 0) - n; sotr_add(demand, good, n) end
-      -- Until the province layer spreads timber and salt, settlements' staples
-      -- move world prices only; they do not count against the faction's balance.
-      for good, n in pairs(staples) do sotr_add(basket, good, n) end
-      factions[f:name()] = {obj = f, prod = prod, use = use, staples = staples, bal = bal, imp = {}, exp = {},
-                            rprod = rprod, rneed = rneed, mints = mints, cut = cut}
-      table.insert(names, f:name())
-    end
-  end
-  -- Calibrate once per campaign: scale each good's basket so that world
-  -- demand starts near world supply. A good with no supply yet keeps its basket.
-  for good, raw in pairs(basket) do
-    if SOTR_GOODS_SCALE[good] == nil and SOTR_GOODS_CALIBRATE then
-      local s_, u_ = supply[good] or 0, demand[good] or 0
-      local scale = 1
-      if s_ > 0 and raw > 0 then scale = math.max(0.05, math.min(20, math.max(s_ - u_, 0.25 * s_) / raw)) end
-      SOTR_GOODS_SCALE[good] = scale
-      sotr_goods_log(string.format("calibrated %s: supply %d, building use %d, basket %d, scale %.3f", good, s_, u_, raw, scale))
-    end
-    sotr_add(demand, good, raw * (SOTR_GOODS_SCALE[good] or 1))
-  end
-  for _, fd in pairs(factions) do
-    for good, n in pairs(fd.staples) do fd.staples[good] = n * (SOTR_GOODS_SCALE[good] or 1) end
-  end
-  local partners = {}
-  for _, n in ipairs(names) do partners[n] = {} end
-  SOTR_KNOWN_PENDING = true
-  for i = 1, #names do
-    for k = i + 1, #names do
-      local a, b = factions[names[i]].obj, factions[names[k]].obj
-      local ok, yes = pcall(function() return a:is_trading_with(b) end)
-      if ok and yes then
-        table.insert(partners[names[i]], names[k]); table.insert(partners[names[k]], names[i])
-      end
-    end
-  end
-  -- 0.7.9: towns only want goods the realm knows: grain, salt and timber,
-  -- what it makes, and what a trading partner makes. A good that does not reach
-  -- the realm's economy is neither short nor in surplus.
-  for n, d in pairs(factions) do
-    local known = {res_mk_grain = true, res_att_salt = true, res_rom_timber = true}
-    for good, k in pairs(d.prod) do if k > 0 then known[good] = true end end
-    for _, p in ipairs(partners[n] or {}) do
-      for good, k in pairs(factions[p] and factions[p].prod or {}) do if k > 0 then known[good] = true end end
-    end
-    d.known = known
-    d.staples_all = {}
-    for good, k in pairs(d.staples) do
-      d.staples_all[good] = k
-      if not known[good] then d.staples[good] = 0 end
-    end
-  end
-  -- Trade (0.4.17): each realm offers what is left after its own need (its
-  -- buildings and towns), at the volume its trade tax allows; each realm buys
-  -- what it lacks, at the volume its own tax (as a tariff) allows, from its
-  -- partners, the lowest-taxed sellers first.
-  -- Merchants (0.7.0): read where every realm's merchants stand. One in a
-  -- partner's capital is a trade mission; one in the capital of a realm it does
-  -- not trade with opens a caravan contract through a partner both trade with.
-  -- 0.7.11: read before the realms' spare goods, so goods bought at trade
-  -- nodes count towards them and can be sold on to partners.
-  table.sort(names)
-  local okm, missions, visits = pcall(sotr_merchants_scan, factions, partners, names)
-  if not okm then sotr_goods_log("merchants failed: " .. tostring(missions)); missions, visits = {}, {} end
-  local okn, node_err = pcall(sotr_node_trade, factions, visits or {}, supply, partners)
-  if not okn then sotr_goods_log("frontier trade failed: " .. tostring(node_err)) end
-  local spare = {}
-  for n, d in pairs(factions) do
-    d.need = {}
-    local vol = SOTR_TRADE_VOLUME[sotr_trade_level(n)] or 1
-    spare[n] = {}
-    for good, _ in pairs(SOTR_GOODS_BASE) do
-      local left = (d.prod[good] or 0) + ((d.node_imp or {})[good] or 0) - (d.use[good] or 0) - (d.staples[good] or 0)
-      d.need[good] = left
-      if left > 0 then spare[n][good] = left * vol end
-    end
-  end
-  local remaining = {}
-  for _, n in ipairs(names) do
-    local d = factions[n]
-    local vol = SOTR_TRADE_VOLUME[sotr_trade_level(n)] or 1
-    remaining[n] = {}
-    for good, left in pairs(d.need) do
-      if left < 0 then remaining[n][good] = -left * vol end
-    end
-  end
-  local function buy(n, sellers)
-    local d = factions[n]
-    for good, want in pairs(remaining[n]) do
-      for _, p in ipairs(sellers) do
-        if want <= 0 then break end
-        local have = spare[p] and spare[p][good] or 0
-        if have > 0 then
-          local take = math.min(want, have)
-          spare[p][good] = have - take
-          want = want - take
-          d.imp[good] = (d.imp[good] or 0) + take
-          factions[p].exp[good] = (factions[p].exp[good] or 0) + take
-        end
-      end
-      remaining[n][good] = want
-    end
-  end
-  -- first, realms with a trade mission buy from that partner before anyone else
-  for _, n in ipairs(names) do
-    if missions[n] and #missions[n] > 0 then buy(n, missions[n]) end
-  end
-  for _, n in ipairs(names) do
-    local d = factions[n]
-    local sellers = {}
-    for _, p in ipairs(partners[n]) do table.insert(sellers, p) end
-    table.sort(sellers, function(a, b)
-      local la, lb = sotr_trade_level(a), sotr_trade_level(b)
-      if la ~= lb then return la < lb end
-      return a < b
-    end)
-    buy(n, sellers)
-    d.partners = #partners[n]
-    d.partner_list = partners[n]
-  end
-  pcall(sotr_trade_calibrate, factions)
-  local okc, coin_err = pcall(sotr_coin_world, factions, hold_prices)
-  if not okc then sotr_goods_log("coinage failed: " .. tostring(coin_err)) end
-  for good, base in pairs(SOTR_GOODS_BASE) do
-    local s, dm = supply[good] or 0, demand[good] or 0
-    local ratio = 1
-    if s > 0 and dm > 0 then ratio = math.max(SOTR_PRICE_FLOOR, math.min(SOTR_PRICE_CEILING, dm / s))
-    elseif s > 0 then ratio = SOTR_PRICE_FLOOR
-    elseif dm > 0 then ratio = SOTR_PRICE_CEILING end
-    local target, current = base * ratio, SOTR_PRICE[good] or base
-    local step = current * SOTR_PRICE_STEP
-    if hold_prices then
-    elseif target > current + step then current = current + step
-    elseif target < current - step then current = current - step
-    else current = target end
-    SOTR_PRICE[good] = current
-  end
-  -- 0.8.12: the faction handles are dropped once the pass is done; a handle
-  -- kept into a later faction's turn can point at nothing
-  for _, fd in pairs(factions) do fd.obj = nil end
-  SOTR_GOODS, SOTR_GOODS_SUPPLY, SOTR_GOODS_DEMAND = factions, supply, demand
-  if not hold_prices then pcall(sotr_market_push_history) end
-  local pairs_count = 0
-  for _, list_ in pairs(partners) do pairs_count = pairs_count + #list_ end
-  sotr_goods_log(string.format("world pass%s: %d factions with regions, %d trading links", hold_prices and " (on load, prices held)" or "", #names, pairs_count / 2))
-end
-
-local function sotr_goods_ledger(faction_name, d, pay, round, short)
-  local goods = {}
-  for good, _ in pairs(SOTR_GOODS_BASE) do
-    if (d.prod[good] or 0) ~= 0 or (d.use[good] or 0) ~= 0 or (d.staples[good] or 0) ~= 0 then table.insert(goods, good) end
-  end
-  table.sort(goods)
-  local okt, trade = pcall(function() return cm:model():world():faction_by_key(faction_name):trade_value() end)
-  local lines = {string.format("Round %s, %s: %d trading partners; market sales this turn %d; engine trade value %s",
-                               tostring(round), faction_name, d.partners or 0, pay, okt and tostring(trade) or "unavailable"),
-                 string.format("%-18s %7s %7s %7s %8s %7s %7s %11s", "good", "made", "used", "import", "balance", "price", "base", "towns use")}
-  for _, good in ipairs(goods) do
-    local balance = (d.bal[good] or 0) + (d.imp[good] or 0)
-    table.insert(lines, string.format("%-18s %7d %7d %7d %8d %7.1f %7.1f %11d%s", good, d.prod[good] or 0,
-      d.use[good] or 0, d.imp[good] or 0, balance, SOTR_PRICE[good] or 0, SOTR_GOODS_BASE[good], d.staples[good] or 0,
-      (short[good] and (SOTR_GOODS_ENFORCE and "  DEFICIT: buildings needing it hidden" or "  deficit (not enforced)") or "")
-      .. ((SOTR_GOODS_BUNDLES[good] and sotr_goods_level(d, good) > 0) and ("  bonus: " .. (sotr_goods_level(d, good) == 2 and "great surplus" or "surplus")) or "")))
-  end
-  table.insert(lines, "")
-  table.insert(lines, "World supply and demand")
-  local all = {}
-  for good, _ in pairs(SOTR_GOODS_BASE) do table.insert(all, good) end
-  table.sort(all)
-  for _, good in ipairs(all) do
-    local producers = {}
-    for name, fd in pairs(SOTR_GOODS) do
-      if (fd.prod[good] or 0) > 0 then table.insert(producers, {name, fd.prod[good]}) end
-    end
-    table.sort(producers, function(a, b) return a[2] > b[2] end)
-    local top = {}
-    for i = 1, math.min(4, #producers) do table.insert(top, producers[i][1]:gsub("^mk_fact_", "") .. " " .. producers[i][2]) end
-    table.insert(lines, string.format("%-18s supply %7d demand %7d price %6.1f (base %4.1f)  %d producers: %s", good,
-      SOTR_GOODS_SUPPLY[good] or 0, SOTR_GOODS_DEMAND[good] or 0, SOTR_PRICE[good] or 0, SOTR_GOODS_BASE[good],
-      #producers, table.concat(top, ", ")))
-  end
-  sotr_goods_write("sotr_goods_ledger.txt", table.concat(lines, "\\n") .. "\\n")
-end
-
--- Surplus bonuses: one bundle per good, by the size of the faction's surplus
--- (what it makes beyond what its own buildings use). Bundles stay in a save, so
--- the first pass after a load clears any this session has not set itself.
-SOTR_GOODS_EFFECTS = true
-SOTR_GOODS_APPLIED = {}   -- faction -> good -> level applied this session (not saved)
-SOTR_GOODS_APPLIED_B = {} -- faction -> bundle -> on, for shortages and coinage (not saved)
-
--- A good's state for a realm (0.4.21), against its own need (buildings and
--- towns) after imports: 2 great surplus, 1 surplus, 0 sufficient, -1 deficit.
-function sotr_goods_stock(d, good)
-  local imp = ((d.imp or {})[good] or 0)
-  if d.need and d.need[good] then imp = imp - ((d.node_imp or {})[good] or 0) end   -- 0.7.11: already in need
-  return ((d.need and d.need[good]) or (d.bal and d.bal[good]) or 0) + imp
-end
-
-function sotr_goods_level(d, good)
-  local stock = sotr_goods_stock(d, good)
-  if stock >= SOTR_SURPLUS_LARGE then return 2 elseif stock >= SOTR_SURPLUS_SMALL then return 1
-  elseif stock >= 0 then return 0 end
-  return -1
-end
-
--- Coinage (0.4.21): each realm's coin stock (saved), struck from the gold,
--- silver and copper it has (more with mints), plus what it sells abroad, less
--- what it buys, a tenth wearing away each turn. Coin against the value of the
--- goods it has gives a price level; against the world's middle realm, that is
--- high inflation, balanced, or high deflation.
-SOTR_COIN = SOTR_COIN or {}
-
-local function sotr_coin_price(good) return SOTR_PRICE[good] or SOTR_GOODS_BASE[good] or 0 end
-
-function sotr_coin_world(factions, hold)
-  local levels = {}
-  local fresh = 0
-  for n, d in pairs(factions) do
-    local goods, metal = 0, 0
-    for good, _ in pairs(SOTR_GOODS_BASE) do
-      local price = sotr_coin_price(good)
-      local have = (d.prod[good] or 0) + (d.imp[good] or 0) - (d.exp[good] or 0)
-      if have > 0 then goods = goods + have * price end
-      local w = SOTR_COIN_METALS[good]
-      if w then metal = metal + ((d.prod[good] or 0) + (d.imp[good] or 0)) * price * w end
-    end
-    local struck = metal * (1 + math.min(SOTR_COIN_MINT_CAP, (d.mints or 0) * SOTR_COIN_MINT_BONUS))
-    local net = 0
-    for good, k in pairs(d.exp) do net = net + k * sotr_coin_price(good) end
-    for good, k in pairs(d.imp) do net = net - k * sotr_coin_price(good) end
-    local stock = SOTR_COIN[n]
-    local floor = -0.9 * SOTR_COIN_HORIZON * goods
-    if stock == nil then
-      stock = 0
-      fresh = fresh + 1
-    elseif not hold then
-      stock = math.max(floor, stock * SOTR_COIN_KEEP + struck + net)
-    end
-    SOTR_COIN[n] = stock
-    d.coin = {struck = struck, net = net, stock = stock, goods = goods, mints = d.mints or 0}
-    if goods > 0 then
-      d.coin.level = 1 + stock / (SOTR_COIN_HORIZON * goods)
-      table.insert(levels, d.coin.level)
-    end
-  end
-  table.sort(levels)
-  local median = levels[math.max(1, math.floor((#levels + 1) / 2))] or 1
-  SOTR_COIN_MEDIAN = median
-  local count = {inflation = 0, balanced = 0, deflation = 0}
-  for _, d in pairs(factions) do
-    local c = d.coin
-    if c then
-      c.ratio = (c.level and median > 0) and c.level / median or 1
-      c.state = c.ratio >= SOTR_COIN_HIGH and "inflation" or (c.ratio <= SOTR_COIN_LOW and "deflation" or "balanced")
-      count[c.state] = count[c.state] + 1
-    end
-  end
-  sotr_goods_log(string.format("coinage: world median price level %.2f; %d in high inflation, %d balanced, %d in high deflation%s",
-    median, count.inflation, count.balanced, count.deflation, fresh > 0 and string.format(" (%d new coin stocks)", fresh) or ""))
-end
-
-function sotr_goods_apply_bundles(faction_name, d)
-  if not SOTR_GOODS_EFFECTS then return "surplus bonuses off" end
-  local active, failed, first_error = {}, 0, nil
-  local applied = SOTR_GOODS_APPLIED[faction_name]
-  local fresh = applied == nil
-  if fresh then applied = {}; SOTR_GOODS_APPLIED[faction_name] = applied end
-  for good, keys in pairs(SOTR_GOODS_BUNDLES) do
-    local want = math.max(0, sotr_goods_level(d, good))
-    local have = applied[good] or 0
-    if fresh or want ~= have then
-      for level = 1, 2 do
-        if level ~= want and (fresh or level == have) then
-          pcall(function() cm:remove_effect_bundle(keys[level], faction_name) end)
-        end
-      end
-      if want > 0 and want ~= have then
-        local ok, err = pcall(function() cm:apply_effect_bundle(keys[want], faction_name, 0) end)
-        if not ok then
-          failed = failed + 1
-          first_error = first_error or (keys[want] .. ": " .. tostring(err))
-          want = 0
-        end
-      end
-      applied[good] = want
-    end
-    if (applied[good] or 0) > 0 then
-      table.insert(active, string.gsub(good, "^res_%a+_", "") .. (applied[good] == 2 and " (great)" or ""))
-    end
-  end
-  table.sort(active)
-  local text = "surplus bonuses: " .. (#active > 0 and table.concat(active, ", ") or "none")
-  -- shortages, luxuries and coinage: one on/off bundle each
-  local on_b = SOTR_GOODS_APPLIED_B[faction_name]
-  local fresh_b = on_b == nil
-  if fresh_b then on_b = {}; SOTR_GOODS_APPLIED_B[faction_name] = on_b end
-  local function set(key, on)
-    if not fresh_b and (on_b[key] or false) == on then return end
-    if on then
-      local ok, err = pcall(function() cm:apply_effect_bundle(key, faction_name, 0) end)
-      if not ok then failed = failed + 1; first_error = first_error or (key .. ": " .. tostring(err)); on = false end
-    else
-      pcall(function() cm:remove_effect_bundle(key, faction_name) end)
-    end
-    on_b[key] = on
-  end
-  local short = {}
-  for good, key in pairs(SOTR_GOODS_DEFICIT or {}) do
-    local on = sotr_goods_level(d, good) < 0
-    set(key, on)
-    if on_b[key] then table.insert(short, (string.gsub(good, "^res_%a+_", ""))) end
-  end
-  table.sort(short)
-  local lux = 0
-  for good, _ in pairs(SOTR_LUXURY_SHORT or {}) do
-    if sotr_goods_level(d, good) < 0 then lux = lux + 1 end
-  end
-  local lux_n = math.min(lux, #(SOTR_LUXURY_BUNDLES or {}))
-  for i, key in ipairs(SOTR_LUXURY_BUNDLES or {}) do set(key, i == lux_n) end
-  d.luxuries_short = lux
-  local state = d.coin and d.coin.state or "balanced"
-  for k, key in pairs(SOTR_COIN_BUNDLES or {}) do set(key, k == state) end
-  text = text .. "; shortages: " .. (#short > 0 and table.concat(short, ", ") or "none")
-    .. string.format("; luxuries short %d (penalty %d%%); coinage %s", lux, lux_n, state)
-  if failed > 0 then text = text .. string.format("; %d failed (%s)", failed, first_error) end
-  return text
 end
 
 -- Slaves (0.5.0): a sixth class kept beside MK1212's five, per region (saved).
@@ -7487,14 +8095,10 @@ function sotr_slaves_hook()
           if region and SOTR_SLAVES[region:name()] then
             SOTR_SLAVES[region:name()] = math.floor(SOTR_SLAVES[region:name()] * factor)
           end
-          local tf = ({CharacterPerformsOccupationDecisionOccupy_Population = SOTR_TOWN_WEALTH_RULES.occupy,
-                       CharacterPerformsOccupationDecisionLootSack_Population = SOTR_TOWN_WEALTH_RULES.sack,
-                       CharacterPerformsOccupationDecisionRaze_Population = SOTR_TOWN_WEALTH_RULES.raze})[name]
-          if region and tf and SOTR_TOWN_WEALTH[region:name()] then
-            local before = SOTR_TOWN_WEALTH[region:name()]
-            SOTR_TOWN_WEALTH[region:name()] = math.floor(before * tf)
-            sotr_goods_log(string.format("town wealth: %s lost %d of %d", region:name(), before - SOTR_TOWN_WEALTH[region:name()], math.floor(before)))
-          end
+          local how = ({CharacterPerformsOccupationDecisionOccupy_Population = "occupy",
+                        CharacterPerformsOccupationDecisionLootSack_Population = "sack",
+                        CharacterPerformsOccupationDecisionRaze_Population = "raze"})[name]
+          if region and how then sotr_prosp_occupied(region:name(), how) end
         end)
         return orig(context)
       end
@@ -7610,62 +8214,13 @@ function sotr_growth_turn(faction)
   return total, changed
 end
 
--- Town wealth (0.6.1): a stock per region (saved), paid out a little each turn.
-SOTR_TOWN_WEALTH = SOTR_TOWN_WEALTH or {}      -- region -> stock
-SOTR_TOWN_WEALTH_ON = SOTR_TOWN_WEALTH_ON or {} -- region -> payout bundle value applied (saved)
-
-local function sotr_region_tier(region)
-  local tier = 0
-  local ok, b = pcall(function() return region:garrison_residence():buildings() end)
-  if ok and b then
-    for j = 0, b:num_items() - 1 do tier = math.max(tier, SOTR_GOODS_TIER[b:item_at(j):name()] or 0) end
-  end
-  return tier
-end
-
-local function sotr_ladder(amount)
-  if amount < 12.5 then return 0 end
-  local best, err = 0, nil
-  for _, v in ipairs(SOTR_TRADE_STEPS) do
-    local e = math.abs(math.log(amount / v))
-    if not err or e < err then best, err = v, e end
-  end
-  return best
-end
-
--- 0.8.12: town wealth as the game's own wealth. A region's stored town wealth
--- raises the region's wealth by a share ("Wealth: +12% from the town's
--- wealth", one point for every 20 stored), which the game counts in the
--- settlement's income and taxes at the realm's tax rate like any other
--- wealth. 0.7.9 to 0.8.11 paid a land tax on the stock by script instead,
--- because a flat amount of wealth set on a region is shown but not counted;
--- a share of the region's wealth is counted (the game's own battle and
--- disaster penalties are such shares).
-SOTR_TOWN_PCT_PER = 20
-SOTR_TOWN_PCT_ON = SOTR_TOWN_PCT_ON or {}   -- region -> share applied (saved)
-function sotr_town_pct(stock)
-  local want = math.floor((stock or 0) / SOTR_TOWN_PCT_PER + 0.5)
-  if want < 1 then return 0 end
-  local best, err = 0, nil
-  for _, v in ipairs(SOTR_TOWN_PCT_STEPS) do
-    local e = math.abs(want - v)
-    if not err or e < err then best, err = v, e end
-  end
-  return best
-end
-
-local function sotr_town_step(amount)
-  if amount < 2.5 then return 0 end
-  local best, err = 0, nil
-  for _, v in ipairs(SOTR_TOWN_STEPS) do
-    local e = math.abs(amount - v)
-    if not err or e < err then best, err = v, e end
-  end
-  return best
-end
+-- 0.8.14's town wealth, read from an older save to start its provinces' prosperity.
+SOTR_TOWN_WEALTH = SOTR_TOWN_WEALTH or {}
+SOTR_TOWN_WEALTH_ON = SOTR_TOWN_WEALTH_ON or {}
+SOTR_TOWN_PCT_ON = SOTR_TOWN_PCT_ON or {}
 
 -- The realm's land tax level (the finance screen's tax slider), 1 (lowest) to
--- 5 (highest), as town wealth reads it (0.6.3). The engine's script interface
+-- 5 (highest), as prosperity reads it (0.6.3; 0.8.15). The engine's script interface
 -- is probed once for a tax-level call; whatever it answers is logged, and a
 -- realm whose level cannot be read counts as Normal.
 SOTR_TAX_CALL = nil      -- name of the faction call that answered, or false
@@ -7679,7 +8234,7 @@ function sotr_land_tax_level(faction)
       local ok, v = pcall(function() return faction[m](faction) end)
       if ok and v ~= nil then SOTR_TAX_CALL = m; break end
     end
-    sotr_goods_log("town wealth: land tax read through " .. tostring(SOTR_TAX_CALL or "nothing (counted as Normal)"))
+    sotr_goods_log("check 3: land tax read through " .. tostring(SOTR_TAX_CALL or "nothing (every realm counted as Normal)"))
   end
   if SOTR_TAX_CALL then
     local ok, v = pcall(function() return faction[SOTR_TAX_CALL](faction) end)
@@ -7694,246 +8249,13 @@ function sotr_land_tax_level(faction)
   local okh, human = pcall(function() return faction:is_human() end)
   if okh and human and SOTR_TAX_SEEN[faction:name()] ~= level then
     SOTR_TAX_SEEN[faction:name()] = level
-    sotr_goods_log(string.format("town wealth: land tax %s read as level %d of 5", tostring(raw), level))
+    sotr_goods_log(string.format("prosperity: land tax %s read as level %d of 5", tostring(raw), level))
   end
   return level
 end
 
-function sotr_town_growth(region, faction_name)
-  local g = 0
-  local ok, b = pcall(function() return region:garrison_residence():buildings() end)
-  if ok and b then
-    for j = 0, b:num_items() - 1 do g = g + (SOTR_TOWN_GROWTH[b:item_at(j):name()] or 0) end
-  end
-  if type(SotR_Estates_Town) == "function" then
-    local oke, e = pcall(SotR_Estates_Town, region:name())
-    if oke and tonumber(e) then g = g + e end
-  end
-  local level = 3
-  pcall(function() level = sotr_land_tax_level(cm:model():world():faction_by_key(faction_name)) end)
-  return g, SOTR_TOWN_TAX[level] or 0
-end
 
-function sotr_town_wealth_turn(faction, d)
-  local call = SOTR_REGION_CALL
-  if call == nil and type(sotr_region_call_global) == "function" then call = sotr_region_call_global() end
-  local fname = faction:name()
-  local rl = faction:region_list()
-  local stock_total, growth_total = 0, 0
-  for k = 0, rl:num_items() - 1 do
-    local region = rl:item_at(k)
-    local rname = region:name()
-    local built, tax = sotr_town_growth(region, fname)
-    local growth = built + tax
-    if SOTR_SUPPLY_CUTS and SOTR_SUPPLY_CUTS[rname] then growth = 0 end
-    local stock = math.max(0, (SOTR_TOWN_WEALTH[rname] or 0) + growth)
-    SOTR_TOWN_WEALTH[rname] = stock
-    local want = 0   -- 0.7.9: no flat town wealth (shown by the game, not counted)
-    local have = SOTR_TOWN_WEALTH_ON[rname] or 0
-    if call and want ~= have then
-      if have ~= 0 then pcall(call.remove, call.obj, "sotr_bundle_town_wealth_" .. have, rname) end
-      SOTR_TOWN_WEALTH_ON[rname] = want
-    end
-    local pct = sotr_town_pct(stock)
-    local had = SOTR_TOWN_PCT_ON[rname] or 0
-    if call then
-      if had ~= 0 and had ~= pct then pcall(call.remove, call.obj, "sotr_bundle_town_pct_" .. had, rname) end
-      -- again each turn: occupation can strip region bundles
-      if pct ~= 0 then pcall(call.apply, call.obj, "sotr_bundle_town_pct_" .. pct, rname, 0) end
-      SOTR_TOWN_PCT_ON[rname] = pct
-    end
-    stock_total = stock_total + stock
-    growth_total = growth_total + growth
-  end
-  -- 0.8.12: the game taxes the town's share of the region's wealth itself
-  local share = sotr_land_share(fname)
-  if d then d.town_paid, d.town_share = 0, share end
-  return math.floor(stock_total), growth_total
-end
-
-function SotR_Goods_Turn(faction)
-  pcall(SotR_Trace, "goods turn: " .. tostring(faction:name()))
-  local okr, round = pcall(function() return cm:model():turn_number() end)
-  if okr and round ~= SOTR_GOODS_ROUND then
-    SOTR_GOODS_ROUND = round
-    local ok, err = pcall(sotr_goods_world)
-    if not ok then sotr_goods_log("world pass failed: " .. tostring(err)) end
-  end
-  local faction_name = faction:name()
-  local d = SOTR_GOODS[faction_name]
-  if not d then
-    local okh0, human0 = pcall(function() return faction:is_human() end)
-    if okh0 and human0 then sotr_goods_log("no goods data for " .. faction_name .. " this round") end
-    return
-  end
-  local pay = 0
-  for good, b in pairs(d.bal) do
-    local base = SOTR_GOODS_BASE[good]
-    if base and b > 0 then pay = pay + ((SOTR_PRICE[good] or base) - base) * b end
-  end
-  pay = math.floor(pay + 0.5)
-  d.pay = pay
-  if not SOTR_GOODS_PAYOUT then pay = 0 end
-  if pay ~= 0 then
-    local ok, err = pcall(sotr_treasury_charge, faction_name, pay)
-    if not ok and not SOTR_GOODS_PAY_FAILED then
-      SOTR_GOODS_PAY_FAILED = true
-      sotr_goods_log("treasury_mod failed: " .. tostring(err))
-    end
-  end
-  local okb, bonus_text = pcall(sotr_goods_apply_bundles, faction_name, d)
-  if not okb then bonus_text = "surplus bonuses failed: " .. tostring(bonus_text) end
-  local okn, node_err = pcall(sotr_node_apply, faction_name, d)
-  if not okn then sotr_goods_log("node goods failed for " .. faction_name .. ": " .. tostring(node_err)) end
-  local okt, trade_err = pcall(sotr_trade_turn, faction_name, d)
-  local oks, slaves_info = pcall(sotr_slaves_turn, faction, d)
-  local okg, growth_total, growth_changed = pcall(sotr_growth_turn, faction)
-  local okw, town_stock, town_growth = pcall(sotr_town_wealth_turn, faction, d)
-  if not okw then sotr_goods_log("town wealth failed for " .. faction_name .. ": " .. tostring(town_stock)) end
-  d.town = okw and {stock = town_stock, growth = town_growth, paid = d.town_paid or 0, share = d.town_share or 0} or nil
-  if okw and d.trade and d.trade == SOTR_TRADE_LAST then
-    SOTR_TRADE_LAST.townpaid = d.town_paid or 0
-    pcall(sotr_trade_mod_apply, faction_name)
-  end
-  if not okg then sotr_goods_log("growth failed for " .. faction_name .. ": " .. tostring(growth_total)) end
-  if not oks then sotr_goods_log("slaves failed for " .. faction_name .. ": " .. tostring(slaves_info)) end
-  if not okt then sotr_goods_log("trade failed for " .. faction_name .. ": " .. tostring(trade_err)) end
-  local okh, human = pcall(function() return faction:is_human() end)
-  if okh and human then
-    local short, hidden = {}, {}
-    for good, b in pairs(d.bal) do
-      if b + (d.imp[good] or 0) < 0 and SOTR_GOODS_NEEDS[good] then
-        short[good] = true
-        for level, _ in pairs(SOTR_GOODS_NEEDS[good]) do hidden[level] = true end
-      end
-    end
-    local changed, failed, first_error = sotr_block(faction_name, "goods", SOTR_GOODS_ENFORCE and hidden or {}, true)
-    local count = 0
-    for _ in pairs(hidden) do count = count + 1 end
-    sotr_goods_log(string.format("round %s %s: price income %d, %d buildings hidden for deficits (%d calls, %d failed%s)",
-      tostring(round), faction_name, pay, count, changed, failed, first_error and (": " .. tostring(first_error)) or ""))
-    sotr_goods_log(tostring(bonus_text))
-    if oks and type(slaves_info) == "table" then
-      sotr_goods_log(string.format("slaves: %d in the realm; %d slave markets bring %d a turn; trade %+d; slave-soldier units open %s, closed %s",
-        slaves_info.total, slaves_info.markets, slaves_info.inflow, math.floor(slaves_info.traded),
-        tostring(slaves_info.units_open), tostring(slaves_info.units_closed)))
-    end
-    if okw then
-      sotr_goods_log(string.format("town wealth: %d in the realm's towns, %+d this turn; counted as a share of each region's wealth (one point for every %d stored)",
-        town_stock, town_growth, SOTR_TOWN_PCT_PER))
-    end
-    if okg and growth_total then
-      sotr_goods_log(string.format("growth from population: %d points across the realm (%d regions changed); %.1f people per point",
-        growth_total, growth_changed or 0, SOTR_GROWTH_SCALE or 0))
-    end
-    local cut_lines = {}
-    for r, c in pairs(d.cut or {}) do
-      local lost = {}
-      for good, n in pairs(c.goods) do table.insert(lost, string.format("%s %d", (string.gsub(good, "^res_%a+_", "")), n)) end
-      table.sort(lost)
-      table.insert(cut_lines, string.format("%s (%s: %s)", r, c.why, table.concat(lost, ", ")))
-    end
-    if #cut_lines > 0 then sotr_goods_log("supply lines cut: " .. table.concat(cut_lines, "; ")) end
-    if d.trade then
-      local t = d.trade
-      sotr_goods_log(string.format("trade: tax %s (%d%%); exports sold %d, crown %d, merchants %d; imports bought %d, tariffs %d; engine trade income removed %d; land tax on trade %d; treasury change %d%s, applied %d (treasury now %d); trade wealth: %s",
-        SOTR_TRADE_NAMES[t.level], math.floor(SOTR_TRADE_RATE[t.level] * 100 + 0.5), t.sales, t.crown, t.merchants,
-        t.bill, t.tariff, t.engine, t.landtax or 0, t.change or t.delta or 0,
-        t.capped and string.format(" (capped from %d at twice the engine's trade income)", t.capped) or "", t.applied or 0,
-        (function() local ok, v = pcall(sotr_est_treasury, faction_name) return ok and v or -1 end)(), tostring(t.wealth_note)))
-    end
-    pcall(function() cm:add_time_trigger("sotr_hide_bundles", 0.3) end)
-    sotr_goods_ledger(faction_name, d, pay, round, short)
-  end
-end
-
--- On loading a save: work out the goods and the surplus bonuses for the
--- player straight away, without moving prices (they move only at turn start).
-function SotR_Goods_Load()
-  local ok, err = pcall(sotr_goods_world, true)
-  if not ok then sotr_goods_log("world pass on load failed: " .. tostring(err)); return end
-  local okl, local_name = pcall(function() return cm:get_local_faction() end)
-  if not okl or type(local_name) ~= "string" then sotr_goods_log("on load: no local faction"); return end
-  local d = SOTR_GOODS[local_name]
-  if not d then sotr_goods_log("on load: no goods data for " .. local_name); return end
-  local pay = 0
-  for good, b in pairs(d.bal) do
-    local base = SOTR_GOODS_BASE[good]
-    if base and b > 0 then pay = pay + ((SOTR_PRICE[good] or base) - base) * b end
-  end
-  d.pay = math.floor(pay + 0.5)
-  local okb, bonus_text = pcall(sotr_goods_apply_bundles, local_name, d)
-  if not okb then bonus_text = "surplus bonuses failed: " .. tostring(bonus_text) end
-  sotr_goods_log("on load " .. local_name .. ": " .. tostring(bonus_text))
-  pcall(function() sotr_growth_turn(cm:model():world():faction_by_key(local_name)) end)
-  pcall(sotr_trade_mod_apply, local_name)
-  local okr, round = pcall(function() return cm:model():turn_number() end)
-  pcall(sotr_goods_ledger, local_name, d, 0, okr and round or "?", {})
-end
-
-cm:register_saving_game_callback(
-  function(context)
-    cm:save_value("SOTR_PRICE", sotr_gw_pack(SOTR_PRICE), context)
-    cm:save_value("SOTR_GOODS_SCALE", sotr_gw_pack(SOTR_GOODS_SCALE), context)
-    cm:save_value("SOTR_PRICE_HIST", sotr_gw_pack(SOTR_PRICE_HIST), context)
-    cm:save_value("SOTR_TRADE_TAX", sotr_gw_pack(SOTR_TRADE_TAX), context)
-    local coin = {}
-    for k, v in pairs(SOTR_COIN) do coin[k] = math.floor(v + 0.5) end
-    cm:save_value("SOTR_COIN2", sotr_gw_pack(coin), context)
-    local slaves = {}
-    for k, v in pairs(SOTR_SLAVES) do if v >= 1 then slaves[k] = math.floor(v + 0.5) end end
-    cm:save_value("SOTR_SLAVES", sotr_gw_pack(slaves), context)
-    local gon = {}
-    for k, v in pairs(SOTR_GROWTH_ON) do if v ~= 0 then gon[k] = v end end
-    cm:save_value("SOTR_GROWTH_ON", sotr_gw_pack(gon), context)
-    local tw, twon = {}, {}
-    for k, v in pairs(SOTR_TOWN_WEALTH) do if v >= 1 then tw[k] = math.floor(v + 0.5) end end
-    for k, v in pairs(SOTR_TOWN_WEALTH_ON) do if v ~= 0 then twon[k] = v end end
-    cm:save_value("SOTR_TOWN_WEALTH2", sotr_gw_pack(tw), context)
-    cm:save_value("SOTR_TOWN_WEALTH_ON2", sotr_gw_pack(twon), context)
-    cm:save_value("SOTR_TOWN_PCT_ON", sotr_gw_pack(SOTR_TOWN_PCT_ON), context)
-    if SOTR_GROWTH_SCALE then cm:save_value("SOTR_GROWTH_SCALE", tostring(SOTR_GROWTH_SCALE), context) end
-    cm:save_value("SOTR_SLAVES_SEEDED", sotr_gw_pack(SOTR_SLAVES_SEEDED), context)
-    local t = SOTR_TRADE_LAST
-    if t then
-      cm:save_value("SOTR_TRADE_LAST", string.format("%d,%d,%d,%d,%d,%d,%d,%d", t.level, t.sales, t.crown, t.merchants,
-        t.bill, t.tariff, t.engine, t.mod or 0), context)
-    end
-    if SOTR_TRADE_SCALE then cm:save_value("SOTR_TRADE_SCALE", tostring(SOTR_TRADE_SCALE), context) end
-    cm:save_value("SOTR_SUPPLY_HIST", sotr_gw_pack(SOTR_SUPPLY_HIST), context)
-    cm:save_value("SOTR_DEMAND_HIST", sotr_gw_pack(SOTR_DEMAND_HIST), context)
-  end
-)
-
-cm:register_loading_game_callback(
-  function(context)
-    sotr_gw_unpack(cm:load_value("SOTR_PRICE", "", context), SOTR_PRICE, true)
-    sotr_gw_unpack(cm:load_value("SOTR_GOODS_SCALE", "", context), SOTR_GOODS_SCALE, true)
-    sotr_gw_unpack(cm:load_value("SOTR_PRICE_HIST", "", context), SOTR_PRICE_HIST, false)
-    sotr_gw_unpack(cm:load_value("SOTR_TRADE_TAX", "", context), SOTR_TRADE_TAX, true)
-    sotr_gw_unpack(cm:load_value("SOTR_COIN2", "", context), SOTR_COIN, true)
-    sotr_gw_unpack(cm:load_value("SOTR_SLAVES", "", context), SOTR_SLAVES, true)
-    sotr_gw_unpack(cm:load_value("SOTR_GROWTH_ON", "", context), SOTR_GROWTH_ON, true)
-    sotr_gw_unpack(cm:load_value("SOTR_TOWN_WEALTH2", "", context), SOTR_TOWN_WEALTH, true)
-    sotr_gw_unpack(cm:load_value("SOTR_TOWN_WEALTH_ON2", "", context), SOTR_TOWN_WEALTH_ON, true)
-    sotr_gw_unpack(cm:load_value("SOTR_TOWN_PCT_ON", "", context), SOTR_TOWN_PCT_ON, true)
-    local gs = tonumber(cm:load_value("SOTR_GROWTH_SCALE", "", context))
-    if gs then SOTR_GROWTH_SCALE = gs end
-    sotr_gw_unpack(cm:load_value("SOTR_SLAVES_SEEDED", "", context), SOTR_SLAVES_SEEDED, true)
-    local last = {}
-    for v in string.gmatch(cm:load_value("SOTR_TRADE_LAST", "", context) or "", "[^,]+") do table.insert(last, tonumber(v)) end
-    if #last >= 7 then
-      SOTR_TRADE_LAST = {level = last[1], sales = last[2], crown = last[3], merchants = last[4], bill = last[5],
-                         tariff = last[6], engine = last[7], mod = last[8] or 0}
-    end
-    local scale = tonumber(cm:load_value("SOTR_TRADE_SCALE", "", context))
-    if scale then SOTR_TRADE_SCALE = scale end
-    sotr_gw_unpack(cm:load_value("SOTR_SUPPLY_HIST", "", context), SOTR_SUPPLY_HIST, false)
-    sotr_gw_unpack(cm:load_value("SOTR_DEMAND_HIST", "", context), SOTR_DEMAND_HIST, false)
-  end
-)
-
-''' + MARKET_LUA + _Z_LUA + ESTATES_LUA + '''
+''' + MARKET_LUA + _Z_LUA + ESTATES_LUA + PROSPERITY_LUA + '''
 function Add_MK1212_Common_Listeners()
 \tpcall(SotR_Great_Works_Add_Listeners);
 \tpcall(SotR_Market_Add_Listeners);
@@ -9230,6 +9552,7 @@ def _goods_data(t: _Tables):
            + "SOTR_SLAVE_SHARES = {" + ", ".join(f"{{{a}, {b}, {c}}}" for a, b, c in SLAVE_SHARES) + "}\n"
            + f"SOTR_PRICE_FLOOR, SOTR_PRICE_CEILING, SOTR_PRICE_STEP = {PRICE_FLOOR}, {PRICE_CEILING}, {PRICE_STEP}\n")
     GOODS_LUA_DATA = lua.encode()
+    GOOD_NAMES_ALL.clear(); GOOD_NAMES_ALL.update(base)
     GOODS_SUMMARY.update(produce=len(prod), use=len(use), tiers=len(tier), goods=len(base))
 
 
@@ -10700,6 +11023,277 @@ def _estate_art(relative_paths, read):
     return out
 
 
+# ===========================================================================
+# v0.8.15: trade and prosperity (agreed 18 December 2026)
+# ===========================================================================
+# The script moves no money: every gain or loss is a game effect. Prosperity
+# replaces town wealth; customs replace the trade tax; the crown's customs
+# ride on the game's own trade income (its trade-income effect set on the
+# realm), the merchants' share becomes prosperity; estates add wealth as a
+# share of the region's wealth.
+PROSPERITY_LEVELS = (  # key, name, from, demand multiplier, wealth %, growth
+    ("destitute", "Destitute", 0, 0.5, -10, -2),
+    ("poor", "Poor", 50, 1.0, 0, 0),
+    ("modest", "Modest", 200, 1.25, 5, 0),
+    ("prosperous", "Prosperous", 600, 1.5, 10, 1),
+    ("rich", "Rich", 1200, 1.75, 20, 2),
+    ("opulent", "Opulent", 2400, 2.0, 30, 3),
+)
+PROSPERITY_POOR = 100
+# Starting levels. A city not on MK1212's map is matched to the region that
+# holds it where there is one (Palermo: Sicily's region, Syracuse; Bruges and
+# Ghent: Flanders, Tournai; Cologne: the region MK1212 names Antwerp, whose
+# key is Cologne's own); Florence is Pisa's region; Samarkand is not on the map.
+PROSPERITY_START = {
+    1500: ("att_reg_asorstan_ctesiphon", "att_reg_aegyptus_oxyrhynchus", "att_reg_aegyptus_alexandria",
+           "att_reg_palaestinea_nova_trajana_bostra"),
+    800: ("att_reg_venetia_aquileia", "att_reg_liguria_genua", "att_reg_italia_roma", "att_reg_magna_graecia_syracusae",
+          "att_reg_baetica_hispalis"),
+    300: ("att_reg_lugdunensis_turonum", "att_reg_britannia_superior_londinium", "att_reg_belgica_colonia_agrippina",
+          "att_reg_belgica_durocorterum", "att_reg_liguria_mediolanum", "att_reg_italia_fiorentia",
+          "att_reg_thracia_constantinopolis", "att_reg_mauretania_tamousiga", "att_reg_baetica_corduba",
+          "att_reg_africa_carthago", "att_reg_transcaspia_kath"),
+}
+PROSPERITY_LOSS = (0.01, 0.02, 0.03, 0.05, 0.07)   # by land tax, Minimal to Very high
+PROSPERITY_FLOOR = 50          # the land tax never takes a province below Poor
+# The merchants' share: a point for every 100 florins. Florins are on the
+# game's own money scale (a large trading realm moves several thousand a
+# turn), so the agreed first guess, a point for every 10, made every trading
+# city Opulent many times over in the trial runs.
+PROSPERITY_PER_FLORIN = 0.01
+PROSPERITY_RAID = 0.05         # a turn's raiding takes 5%
+PROSPERITY_RULES = {"occupy": 0.9, "sack": 0.2, "raze": 0.0}
+PROSPERITY_HALF = 5            # from Rich up, the price factor is felt half
+# Who wants what (1 peasants and slaves, 2 burghers, tribesmen and foreigners,
+# 3 nobles). The rest are wanted by buildings only.
+PEOPLE_GOODS = {
+    **{g: 1 for g in ("res_mk_grain", "res_sotr_rice", "res_att_salt", "res_sotr_wool", "res_rom_timber")},
+    **{g: 2 for g in ("res_cha_cloth", "res_rom_wine", "res_sotr_honey", "res_rom_oil", "res_sotr_dates", "res_mk_sugar",
+                      "res_sotr_paper", "res_rom_glass", "res_att_industry", "res_att_gems")},
+    **{g: 3 for g in ("res_rom_textiles", "res_sotr_fine_clothing", "res_att_spices", "res_sotr_saffron", "res_sotr_incense",
+                      "res_rom_leather", "res_sotr_gold", "res_mk_silver", "res_sotr_ivory", "res_sotr_horses")},
+}
+PEOPLE_CLASS_NAMES = ("Peasants' goods", "Burghers' goods", "Nobles' goods", "Goods for buildings")
+FILL_TARGET = (1.0, 1.2, 2.5)  # demand against world production at launch, by class
+CROSS_SHARE = 0.25             # what a class wants of the next class's goods when prosperous
+CROSS_FROM = {1: 4, 2: 5}      # peasants reach up from Prosperous, burghers from Rich
+KEEP_FULFILLED = 0.95
+STAPLES = {   # key: (goods, name); a shortage costs public order and growth
+    "food": (("res_mk_grain", "res_sotr_rice"), "Grain"),
+    "wool": (("res_sotr_wool",), "Wool"),
+    "timber": (("res_rom_timber",), "Timber"),
+}
+# public order, growth. Kept small: a realm short of a staple is short in every
+# province, and three staples could otherwise stack into revolt.
+STAPLE_PENALTY = {"partial": (-1, 0), "none": (-2, -1)}
+CUSTOMS = (("low", "Low", 0.10, 1), ("normal", "Normal", 0.20, 0), ("high", "High", 0.30, -1), ("veryhigh", "Very high", 0.40, -2))
+CUSTOMS_POOR = 2000            # an AI realm at war with less than this raises its customs again
+MERCHANT_REALMS = ("mk_fact_venice", "mk_fact_genoa", "mk_fact_pisa", "mk_fact_flanders")
+TRAIT_FACTIONS = {"mk_faction_trait_ayyubid": "mk_fact_ayyubids", "mk_faction_trait_genoa": "mk_fact_genoa",
+                  "mk_faction_trait_kiev": "mk_fact_kiev", "mk_faction_trait_portugal": "mk_fact_portugal"}
+TMOD_COARSE = tuple(v for v in range(-300, 2001, 100) if v != 0)
+TMOD_FINE = tuple(range(5, 100, 5))
+TLINE_TOLERANCE = 0.3
+MONEY_FALLBACK = 10.0
+ESTW_STEPS = tuple(range(1, 101)) + tuple(range(105, 401, 5))
+ESTW_MIN_BASE = 100
+
+PROSP_WEALTH_EFFECT = "sotr_effect_economy_gdp_mod_prosperity"
+PROSP_GROWTH_EFFECT = "sotr_effect_province_growth_prosperity"
+EST_WEALTH_EFFECT = "sotr_effect_economy_gdp_mod_estates"
+CUSTOMS_ORDER_EFFECT = "sotr_effect_public_order_customs"
+STAPLE_ORDER_EFFECT = "sotr_effect_public_order_staples"
+STAPLE_GROWTH_EFFECT = "sotr_effect_province_growth_staples"
+
+
+def _prosp_bundle(key):
+    return None if key == "poor" else f"sotr_bundle_prosperity_{key}"
+
+
+def _staple_bundle(key, state):
+    return f"sotr_bundle_staple_{key}_{state}"
+
+
+def _customs_bundle(key):
+    return None if key == "normal" else f"sotr_bundle_customs_{key}"
+
+
+def _tmod_bundle(kind, value):
+    if kind == "c":
+        return f"sotr_bundle_tmod_c{'n' if value < 0 else 'p'}{abs(value)}"
+    return f"sotr_bundle_tmod_f{value}"
+
+
+def _lua_num(v):
+    if isinstance(v, bool):
+        return "true" if v else "false"
+    if isinstance(v, float):
+        return repr(round(v, 4))
+    return str(v)
+
+
+def _trade_prosperity(t: _Tables):
+    global GOODS_LUA_DATA
+    known = {r[0] for r in t.get("effects")}
+    if TRADE_MOD_EFFECT not in known:
+        raise PatchError(f"{SOTR_NAME} {SOTR_VERSION}: effect {TRADE_MOD_EFFECT} no longer exists in MK1212")
+    for good in list(PEOPLE_GOODS) + [g for k in STAPLES.values() for g in k[0]]:
+        if good not in GOOD_NAMES_ALL:
+            raise PatchError(f"{SOTR_NAME} {SOTR_VERSION}: good {good} is not one of the market's goods")
+    # new effects, each linked to the game's own bonus value
+    effects = [(PROSP_WEALTH_EFFECT, "wealth", "gdp_mod_all", "Wealth: %+n% from prosperity"),
+               (PROSP_GROWTH_EFFECT, "growth", "province_development_growth_added_other", "Growth: %+n from prosperity"),
+               (EST_WEALTH_EFFECT, "wealth", "gdp_mod_all", "Wealth: %+n% from the province's estates"),
+               (CUSTOMS_ORDER_EFFECT, "public_order", "province_public_order_happiness_building_positive_factor",
+                "Public order: %+n from customs"),
+               (STAPLE_ORDER_EFFECT, "public_order", "province_public_order_happiness_building_positive_factor",
+                "Public order: %+n from shortages of staples"),
+               (STAPLE_GROWTH_EFFECT, "growth", "province_development_growth_added_other", "Growth: %+n from shortages of staples")]
+    icons = {"wealth": ("wealth_positive.png", "wealth_negative.png"), "growth": ("growth_positive.png", "growth_positive.png"),
+             "public_order": ("public_order_positive.png", "public_order_negative.png")}
+    t.append("effects", [[e, icons[k][0], 69, icons[k][1]] for e, k, _, _ in effects], label="trade and prosperity")
+    t.append("effect_bonus_value_basic_junction", [[e, bv] for e, _, bv, _ in effects], (0, 1), "trade and prosperity")
+    for e, _, _, text in effects:
+        LOCALISATION[f"effects_description_{e}"] = text
+    bundles, rows = [], []
+
+    def bundle(key, title, text, icon, target, fx):
+        bundles.append([key, text, title, icon, target])
+        for effect, scope, value in fx:
+            rows.append([key, effect, scope, float(value), "start_turn_completed"])
+        LOCALISATION[f"effect_bundles_localised_title_{key}"] = title
+        LOCALISATION[f"effect_bundles_localised_description_{key}"] = text
+
+    for key, name, low, mult, wealth, growth in PROSPERITY_LEVELS:
+        b = _prosp_bundle(key)
+        if not b:
+            continue
+        fx = []
+        if wealth:
+            fx.append((PROSP_WEALTH_EFFECT, "region_to_region_own", wealth))
+        if growth:
+            fx.append((PROSP_GROWTH_EFFECT, "region_to_province_own", growth))
+        bundle(b, f"Prosperity: {name}",
+               f"The province's stored prosperity ({low} or more). Its people buy {mult:g} times what a Poor province's buy. "
+               "Buildings, estates and trade add to it each turn; the land tax takes a share of it; sacking takes most of it.",
+               "wealth_negative.png" if wealth < 0 else "wealth_positive.png", "region", fx)
+    for key, (goods, name) in STAPLES.items():
+        for state, (order, growth) in STAPLE_PENALTY.items():
+            words = "falls short of" if state == "partial" else "cannot be had at all for"
+            bundle(_staple_bundle(key, state), f"{'Short of' if state == 'partial' else 'No'} {name.lower()}",
+                   f"The realm's {name.lower()} {words} what its people need: unrest in its provinces"
+                   + (", and slower growth." if growth else "."),
+                   "wealth_negative.png", "faction",
+                   [fx for fx in ((STAPLE_ORDER_EFFECT, F_PROVINCE, order), (STAPLE_GROWTH_EFFECT, F_PROVINCE, growth)) if fx[2]])
+    for key, name, rate, order in CUSTOMS:
+        b = _customs_bundle(key)
+        if b:
+            bundle(b, f"Customs: {name}",
+                   f"{name} customs at the realm's borders ({int(rate * 100)}% of every trade, out and in). "
+                   + ("Merchants keep more and the people are content." if order > 0 else "The people resent the duties."),
+                   "wealth_positive.png" if order > 0 else "wealth_negative.png", "faction",
+                   [(CUSTOMS_ORDER_EFFECT, F_PROVINCE, order)])
+    for kind, values in (("c", TMOD_COARSE), ("f", TMOD_FINE)):
+        for v in values:
+            bundle(_tmod_bundle(kind, v), "Customs", "The crown's customs on the realm's trade, paid as its trade income.",
+                   "wealth_positive.png", "faction", [(TRADE_MOD_EFFECT, "faction_to_faction_own_unseen", v)])
+    for v in ESTW_STEPS:
+        bundle(f"sotr_bundle_estwealth_{v}", "Estates", "The wealth the province's estates make, counted in the region's wealth.",
+               "wealth_positive.png", "region", [(EST_WEALTH_EFFECT, "region_to_region_own", v)])
+    t.append("effect_bundles", bundles, (0,), "trade and prosperity")
+    t.append("effect_bundles_to_effects_junctions", rows, (0, 1, 2), "trade and prosperity")
+
+    # the game's own trade bonuses: every effect the game counts as trade income
+    tariff_fx = {TRADE_MOD_EFFECT} | {r[0] for r in t.get("effect_bonus_value_basic_junction") if r[1] == "trade_income_mod"}
+    tariff_bld = {}
+    for r in t.get("building_effects_junction"):
+        if r[1] in tariff_fx and r[3]:
+            tariff_bld[r[0]] = tariff_bld.get(r[0], 0) + float(r[3])
+    tariff_tech = {}
+    try:
+        for r in t.get("technology_effects_junction"):
+            if r[1] in tariff_fx and r[3]:
+                tariff_tech[r[0]] = tariff_tech.get(r[0], 0) + float(r[3])
+    except Exception as exc:   # the bonus then counts buildings and traits only
+        t.notes.setdefault("effect_bundles", []).append(f"{SOTR_NAME} {SOTR_VERSION}: [trade] technologies not read: {exc}")
+    tariff_estb, tariff_faction = {}, {}
+    for r in t.get("effect_bundles_to_effects_junctions"):
+        if r[1] in tariff_fx and r[3]:
+            if r[0].startswith("sotr_bundle_estate_"):
+                tariff_estb[r[0]] = tariff_estb.get(r[0], 0) + float(r[3])
+            elif r[0] in TRAIT_FACTIONS:
+                f = TRAIT_FACTIONS[r[0]]
+                tariff_faction[f] = tariff_faction.get(f, 0) + float(r[3])
+    # each building level's own flat wealth, for the estates' share of it
+    gdp = {}
+    for r in t.get("building_effects_junction"):
+        effect, scope, value = r[1], r[2], r[3]
+        if scope == "building_to_building_own" and re.match(r"^(att|mk)_effect_economy_gdp_", effect) and "_mod_" not in effect:
+            gdp[r[0]] = gdp.get(r[0], 0) + float(value) * (EST_FERTILITY if "fertility" in effect else 1)
+    gdp = {k: v for k, v in gdp.items() if v > 0}
+
+    L = ["-- 0.8.15: trade and prosperity (generated by State of the Realm)"]
+    L.append("SOTR_PROSP_LEVELS = {" + ", ".join(
+        f'{{key = "{k}", name = "{n}", from = {lo}, mult = {_lua_num(float(m))}, wealth = {w}, growth = {g}'
+        + (f', bundle = "{_prosp_bundle(k)}"' if _prosp_bundle(k) else "") + "}"
+        for k, n, lo, m, w, g in PROSPERITY_LEVELS) + "}")
+    L.append("SOTR_PROSP_START = {" + ",".join(f'["{r}"]={v}' for v, regions in sorted(PROSPERITY_START.items()) for r in regions) + "}")
+    L.append(f"SOTR_PROSP_POOR, SOTR_PROSP_FLOOR, SOTR_PROSP_PER_FLORIN, SOTR_PROSP_RAID, SOTR_PROSP_HALF = "
+             f"{PROSPERITY_POOR}, {PROSPERITY_FLOOR}, {PROSPERITY_PER_FLORIN}, {PROSPERITY_RAID}, {PROSPERITY_HALF}")
+    L.append("SOTR_PROSP_LOSS = {" + ", ".join(_lua_num(v) for v in PROSPERITY_LOSS) + "}")
+    L.append("SOTR_PROSP_RULES = {" + ", ".join(f"{k} = {_lua_num(v)}" for k, v in PROSPERITY_RULES.items()) + "}")
+    L.append("SOTR_PEOPLE_GOODS = {" + ",".join(f'["{g}"]={c}' for g, c in sorted(PEOPLE_GOODS.items())) + "}")
+    L.append("SOTR_PEOPLE_CLASS_NAMES = {" + ", ".join(f'"{n}"' for n in PEOPLE_CLASS_NAMES) + "}")
+    L.append("SOTR_FILL_TARGET = {" + ", ".join(_lua_num(v) for v in FILL_TARGET) + "}")
+    L.append(f"SOTR_CROSS = {_lua_num(CROSS_SHARE)}")
+    L.append("SOTR_CROSS_FROM = {" + ", ".join(f"[{k}] = {v}" for k, v in CROSS_FROM.items()) + "}")
+    L.append(f"SOTR_KEEP_FULFILLED = {_lua_num(KEEP_FULFILLED)}")
+    L.append("SOTR_STAPLES = {" + ", ".join(
+        f'{key} = {{goods = {{{", ".join(chr(34) + g + chr(34) for g in goods)}}}, name = "{name}", '
+        f'partial = "{_staple_bundle(key, "partial")}", none = "{_staple_bundle(key, "none")}"}}'
+        for key, (goods, name) in STAPLES.items()) + "}")
+    L.append("SOTR_STAPLE_PENALTY = {" + ", ".join(f"{k} = {{{a}, {b}}}" for k, (a, b) in STAPLE_PENALTY.items()) + "}")
+    L.append("SOTR_CUSTOMS_NAMES = {" + ", ".join(f'"{n}"' for _, n, _, _ in CUSTOMS) + "}")
+    L.append("SOTR_CUSTOMS_RATE = {" + ", ".join(_lua_num(r) for _, _, r, _ in CUSTOMS) + "}")
+    L.append("SOTR_CUSTOMS_ORDER = {" + ", ".join(str(o) for _, _, _, o in CUSTOMS) + "}")
+    L.append("SOTR_CUSTOMS_BUNDLE = {" + ", ".join(f'[{i + 1}] = "{_customs_bundle(k)}"' for i, (k, _, _, _) in enumerate(CUSTOMS)
+                                                    if _customs_bundle(k)) + "}")
+    L.append(f"SOTR_CUSTOMS_POOR = {CUSTOMS_POOR}")
+    L.append("SOTR_MERCHANT_REALMS = {" + ",".join(f'["{f}"]=true' for f in MERCHANT_REALMS) + "}")
+    L.append("SOTR_TMOD_COARSE = {" + ", ".join(str(v) for v in TMOD_COARSE) + "}")
+    L.append("SOTR_TMOD_FINE = {" + ", ".join(str(v) for v in TMOD_FINE) + "}")
+    L.append(f"SOTR_TMOD_MIN, SOTR_TMOD_MAX = {min(TMOD_COARSE)}, {max(TMOD_COARSE) + max(TMOD_FINE)}")
+    L.append(f"SOTR_TLINE_TOLERANCE, SOTR_MONEY_FALLBACK = {_lua_num(TLINE_TOLERANCE)}, {_lua_num(MONEY_FALLBACK)}")
+    L.append("SOTR_ESTW_STEPS = {" + ", ".join(str(v) for v in ESTW_STEPS) + "}")
+    L.append(f"SOTR_ESTW_MIN_BASE = {ESTW_MIN_BASE}")
+    L.append("SOTR_TARIFF_BLD = {" + ",".join(f'["{k}"]={_lua_num(v)}' for k, v in sorted(tariff_bld.items())) + "}")
+    L.append("SOTR_TARIFF_TECH = {" + ",".join(f'["{k}"]={_lua_num(v)}' for k, v in sorted(tariff_tech.items())) + "}")
+    L.append("SOTR_TARIFF_ESTB = {" + ",".join(f'["{k}"]={_lua_num(v)}' for k, v in sorted(tariff_estb.items())) + "}")
+    L.append("SOTR_TARIFF_FACTION = {" + ",".join(f'["{k}"]={_lua_num(v)}' for k, v in sorted(tariff_faction.items())) + "}")
+    L.append("SOTR_BLD_GDP = {" + ",".join(f'["{k}"]={_lua_num(round(v, 1))}' for k, v in sorted(gdp.items())) + "}")
+    L.append("SOTR_FULFILLED_TEXT = {" + ",".join(f'["{g}"]="{_fulfilled_text(g)}"' for g in sorted(GOOD_EFFECTS)) + "}")
+    def _pen(state):
+        order, growth = STAPLE_PENALTY[state]
+        return f"{order:+d} public order" + (f" and {growth:+d} growth" if growth else "")
+    L.append("SOTR_STAPLE_TEXT = {" + ", ".join(
+        f'{key} = "{_pen("partial")} in every province when short; {_pen("none")} with none at all"' for key in STAPLES) + "}")
+    GOODS_LUA_DATA = GOODS_LUA_DATA + ("\n".join(L) + "\n").encode()
+    t.note("effect_bundles", f"[trade] {len(tariff_bld)} buildings, {len(tariff_tech)} technologies, {len(tariff_estb)} estate bundles "
+                             f"and {len(tariff_faction)} faction traits give trade bonuses; {len(gdp)} building levels' wealth read")
+
+
+def _fulfilled_text(good):
+    _, effects, _ = GOOD_EFFECTS[good]
+    parts = []
+    for effect, _, small, _ in effects:
+        words, pct = EFFECT_WORDS.get(effect, (effect, False))
+        parts.append(f"{small:+d}{'%' if pct else ''} {words}")
+    return "; ".join(parts)
+
+
+GOOD_NAMES_ALL = set()   # filled from the goods' base values (_goods_data)
+
+
 def pack_changes(relative_paths: set[str], read, extra_file=None, stock_read=None):
     """Database changes for one source pack.
 
@@ -10757,6 +11351,7 @@ def pack_changes(relative_paths: set[str], read, extra_file=None, stock_read=Non
     _sanitation_growth(t)
     _goods_data(t)
     _estates(t)
+    _trade_prosperity(t)
     _node_bundles(t)
     _rank_data(t)
     edits = t.edits() + layout_edits
