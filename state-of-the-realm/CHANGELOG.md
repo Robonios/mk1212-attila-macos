@@ -18,6 +18,7 @@ After the test of 18 December morning (a crash, and eleven points on the provinc
 - **Faction rankings (new).** A Rankings button beside the College of Cardinals and HRE buttons opens a screen laid out like the campaign selection screen: the faction leader's portrait and places on the left, and on the right a graph of the realms over time. Six measures: territory, population, armies, treasury, trade and towns. Choose the realms to compare by their flags (up to eight); fallen realms are greyed out and their lines flatline. A table of the leading realms sits under the graph. The history is sampled every turn and saved with the game; past 60 samples the oldest half is thinned.
 - **The Fur road** (the northernmost off-map node) moves south-west out of the Urals, to where an army can reach it.
 - Saves from 0.8.11 load; orders in progress carry on. The rankings start from the turn the save is loaded.
+- Checked against MK1212's Workshop update of 18 December 2026, which changed only unit tables in the compbuild pack (new Sicilian and Neapolitan units, Nicaean unit renames, Trebizond garrisons). Nothing State of the Realm reads or changes was affected; the launcher rebuilt cleanly.
 
 ## 0.8.11 — 17 December 2026
 

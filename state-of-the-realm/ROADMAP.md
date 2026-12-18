@@ -115,7 +115,7 @@ v0.1, v0.2 and the first v0.3 releases have shipped. Every release is in the [Gi
 | 0.2.0 to 0.2.4 | 4 to 5 Dec 2026 | Shipped | Gold, wool, horses, silver mining, the mint; beeswax, wool and horse requirements |
 | 0.1.0 | 4 Dec 2026 | Shipped | Eight fixes to MK1212's campaign scripts |
 
-Next, in order: tune the province estates, town wealth and rankings after testing, then the rest of v0.8: raiding damage, guild balance and commandments. The export slider is paused (18 December 2026). The merchant, trade missions and caravan contracts since 0.7.0; the merged Spy tree and the merchant's actions since 0.7.1. Off-map trade at five frontiers since 0.7.2. Still to test in play: internal supply lines (0.4.24). Every release is checked against the current MK1212 Workshop packs; the last check was the update of 16 December 2026.
+Next, in order: tune the province estates, town wealth and rankings after testing, then the rest of v0.8: raiding damage, guild balance and commandments. The export slider is paused (18 December 2026). The merchant, trade missions and caravan contracts since 0.7.0; the merged Spy tree and the merchant's actions since 0.7.1. Off-map trade at five frontiers since 0.7.2. Still to test in play: internal supply lines (0.4.24). Every release is checked against the current MK1212 Workshop packs; the last check was the update of 18 December 2026.
 
 ## v0.1 — Upstream fixes
 
@@ -466,6 +466,8 @@ Buildings and research that affect growth then affect it through population.
 Empire and Shogun 2 kept a stock of wealth in each settlement that grew over time; the engine still carries its text, but it is switched off in Attila, so it would be scripted. Each region holds a stock that grows slowly from buildings, technology and part of the merchants' share of trade, grows more slowly under high taxes, and pays out each turn as wealth (the flat wealth effect above). Looting or sacking a settlement wipes part of it (the game reports both to scripts), so rich trading towns become prizes in war. To be tuned once trade income is settled.
 
 **Built in 0.6.1, reworked in 0.6.2 (agreed 16 December 2026):** the whole stock counts as the region's wealth each turn, taxed like any other, with no cap. It grows each turn by what the region's buildings add: the settlement +1 to +4 by tier; a building producing a trade good +2/+4/+6/+8; farms and herds producing none +1 to +4; the civic line +1 to +4; markets, bazaars and trade ports +4/+8/+12 (tiers II to IV); fishing ports +1 to +4; military ports +1. The land tax (the tax slider, since 0.6.3) adds or takes per town, lowest to highest: +1, -2, -4, -8, -16. No growth while under siege, raided or blockaded. Occupy -10%, sack -50%, raze all. Buildings show "Town wealth: +N a turn". Jewish communities +2/+4/+6/+8 and great works their tier-V amounts (+5 civic) since 0.6.5.
+
+**Reworked in 0.8.12 (18 December 2026):** a flat wealth amount added to a region is shown but not counted by the game, so the stock now works as a percentage: each town's region gets "Wealth: +X% from the town's wealth", one point for every 20 stored, up to 300%, which the game counts in the settlement's income and taxes. The script no longer pays the stock into the treasury.
 
 ## v0.7 — Merchants and off-map trade
 
