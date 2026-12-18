@@ -397,15 +397,9 @@ Every penalty is checked against the engine's effects before it is built.
 
 **Built in 0.4.21:** iron +10% heavy unit cost; cloth +10% land unit cost; timber +10% ship cost; stone +10% building cost; beeswax +10% garrison and religious building upkeep; salt +5% army upkeep; horses +5% cavalry cost; hemp +5% navy upkeep; copper +5% farm and industry building cost; manufactured goods +5% civic building cost; glass +5% religious building cost; paper -5% research; honey +5% agent cost; each missing luxury (spices, silk, furs, saffron, incense, sugar, glassware) -1% commerce wealth, at most -5%. Raw fibres, foods other than grain, slaves, gold and silver carry no penalty; grain waits for growth from the population classes. Surplus is now measured the same way, against need after imports, so the towns' need counts.
 
-### Coinage, inflation and deflation (agreed 11 December 2026)
+### Coinage, inflation and deflation (removed 18 December 2026)
 
-Inflation is separate from corruption. Corruption stays a governance leak from size and weak administration; inflation is the coin supply outgrowing the goods it can buy (Europe's price revolution). No currency or exchange rate per faction: one number per faction, worked out each turn like prices.
-
-- **Coin supply:** the realm's gold, silver and copper production, plus the mints' output. A trade deficit drains it: what a realm pays for imports beyond what it earns from exports leaves its economy as coin (as Rome lost gold to the India trade); a trade surplus brings coin in.
-- **Goods supply:** the market value of the goods the realm produces plus those it imports.
-- **Price level:** the ratio of the two, in three states: **high deflation** (too little coin: commerce wealth falls), **balanced** (no effect), **high inflation** (too much coin: building and unit costs rise). Five states may come later if three prove too coarse.
-- A great surplus of gold or silver then adds inflation instead of corruption.
-- Moved into v0.4 on 12 December 2026, since it rests on the market and the deficits. **Built in 0.4.21:** coin is a stock per realm, kept in the save: struck each turn from the gold, silver and copper the realm has (made plus imported, at market value; copper at half weight), 10% more per mint tier held (at most double), plus export sales, less the import bill, with a tenth wearing away each turn. Since 0.4.22 the stock is the coin above or below a realm's ordinary circulation, starting at zero; the price level is 1 + stock / ten turns of goods, compared with the world's middle realm: twice or more is high inflation (+10% building and recruitment costs), half or less is high deflation (-10% commerce wealth). Thresholds to be tuned in play.
+Taken off the roadmap on 18 December 2026, and to come out of the game with the trade rework. It laid a second layer of numbers over a trade system that first has to be simple and correct; it may return later, built on the new trade model. What 0.4.21 built is described in the changelog.
 
 ### Dynamic prices
 
