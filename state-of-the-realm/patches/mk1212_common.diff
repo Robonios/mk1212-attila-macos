@@ -1,6 +1,6 @@
 --- a/campaigns/main_attila/common/mk1212_common.lua
 +++ b/campaigns/main_attila/common/mk1212_common.lua
-@@ -40,7 +40,14667 @@
+@@ -40,7 +40,14697 @@
  	end
  end
  
@@ -8868,8 +8868,10 @@
 +  pcall(function() sotr_slave_units_gate(cm:get_local_faction()) end)
 +  -- 0.8.17: MK1212's population panel reads its last selected character only
 +  -- after it is found again (the crashes of 18 and 19 December)
-+  local okg, guarded = pcall(sotr_last_char_guard)
-+  sotr_goods_log("selected character: " .. tostring(okg and guarded or 0) .. " of MK1212's population and crusade panel handlers guarded")
++  local okg, guarded, missing = pcall(sotr_last_char_guard)
++  sotr_goods_log("selected character: " .. (okg and tostring(guarded) or ("guard failed: " .. tostring(guarded)))
++    .. " of MK1212's selection, population, crusade and nickname handlers guarded, in " .. tostring(SOTR_LCS_ENV)
++    .. ((okg and missing and missing ~= "") and ("; not found: " .. missing) or ""))
 +  sotr_goods_log(string.format("slaves: hooked into MK1212's population totals, tooltip, occupation handlers and replenishment; %d slave-soldier units recruited from slaves", units))
 +end
 +
@@ -10012,50 +10014,78 @@
 +-- disbanded), and reading one crashed the game (18 and 19 December: the same
 +-- place in both crash reports). The character is found again by its number
 +-- before those handlers read it; if it is gone, they are skipped.
++-- 0.8.23: 0.8.17's guard never ran (it looked for MK1212's handlers in _G;
++-- MK1212 keeps them in its own script environment, as this script does) and
++-- it trusted the kept character's own is_null_interface(). Now the kept
++-- character is always fetched again by its number before it is read; if the
++-- game no longer has it, it is cleared. True when there is a character to read.
 +function SotR_Fresh_Last_Character()
-+  local c = LAST_CHARACTER_SELECTED
-+  if c == nil then return end
-+  local ok, isnull = pcall(function() return c:is_null_interface() end)
-+  if ok and isnull == false then return end
++  if LAST_CHARACTER_SELECTED == nil or not SOTR_LAST_CHAR_CQI then return LAST_CHARACTER_SELECTED ~= nil end
 +  local fresh = nil
-+  if SOTR_LAST_CHAR_CQI then
-+    pcall(function()
-+      local f = cm:model():character_for_command_queue_index(SOTR_LAST_CHAR_CQI)
-+      if f and not f:is_null_interface() then fresh = f end
-+    end)
-+  end
++  pcall(function()
++    local f = cm:model():character_for_command_queue_index(SOTR_LAST_CHAR_CQI)
++    if f and not f:is_null_interface() then fresh = f end
++  end)
 +  LAST_CHARACTER_SELECTED = fresh
-+  if SOTR_LAST_CHAR_LOGGED < 5 then
++  if not fresh and SOTR_LAST_CHAR_LOGGED < 8 then
 +    SOTR_LAST_CHAR_LOGGED = SOTR_LAST_CHAR_LOGGED + 1
-+    pcall(sotr_market_log, "the kept selected character was gone: " .. (fresh and "found again by its number" or "cleared, its unit card handler skipped"))
++    pcall(sotr_market_log, "the kept selected character (" .. tostring(SOTR_LAST_CHAR_CQI)
++      .. ") is no longer in the game: cleared before MK1212 read it")
 +  end
++  return fresh ~= nil
 +end
 +
++-- the components, timers and shortcuts on which MK1212's handlers read it
++function sotr_lcs_needs(context)
++  local ok, s = pcall(function() return context.string end)
++  s = ok and s or nil
++  return type(s) == "string" and (string.find(s, "LandUnit") ~= nil or string.find(s, "_recruitable") ~= nil
++    or string.find(s, "_crusader") ~= nil or s == "button_replace_general" or s == "button_join_crusade"
++    or s == "Unit_Cards" or s == "Check_Disbanded_Units" or s == "Update_Force_CQI" or s == "auto_merge_units"
++    or s == "Character_Nickname" or string.find(s, "Crusade") ~= nil)
++end
++
++SOTR_LCS_ENV = nil
 +function sotr_last_char_guard()
-+  if SOTR_LAST_CHAR_GUARDED then return 0 end
++  if SOTR_LAST_CHAR_GUARDED then return 0, "" end
 +  SOTR_LAST_CHAR_GUARDED = true
-+  local n = 0
-+  -- the components, timers and shortcuts on which those handlers read it
-+  local function needs(s)
-+    return type(s) == "string" and (string.find(s, "LandUnit") ~= nil or string.find(s, "_recruitable") ~= nil
-+      or string.find(s, "_crusader") ~= nil or s == "button_replace_general" or s == "button_join_crusade"
-+      or s == "Unit_Cards" or s == "Check_Disbanded_Units" or s == "Update_Force_CQI" or s == "auto_merge_units")
++  -- MK1212's scripts and this one share one environment (this script is part
++  -- of mk1212_common.lua); MK1212's listeners call these functions by name in it
++  local env = getfenv(1)
++  SOTR_LCS_ENV = (env == _G) and "_G" or "MK1212's script environment"
++  local n, missing = 0, {}
++  local function wrap(name, make)
++    local orig = env[name]
++    if type(orig) ~= "function" then missing[#missing + 1] = name return end
++    env[name] = make(orig)
++    n = n + 1
 +  end
-+  for _, name in ipairs({"OnComponentMouseOn_Population_UI", "OnComponentLClickUp_Population_UI", "TimeTrigger_Population_UI",
-+                         "ShortcutTriggered_Population_UI", "OnComponentMouseOn_Pope_UI", "OnComponentLClickUp_Pope_UI"}) do
-+    local orig = _G[name]
-+    if type(orig) == "function" then
-+      _G[name] = function(context)
-+        if needs(context.string) then
-+          pcall(SotR_Fresh_Last_Character)
-+          if LAST_CHARACTER_SELECTED == nil then return end
-+        end
-+        return orig(context)
++  -- on selection: the character's number, before MK1212 keeps the character
++  for _, name in ipairs({"CharacterSelected_Global", "CharacterSelected_Pope_UI"}) do
++    wrap(name, function(orig)
++      return function(context, ...)
++        pcall(function() SOTR_LAST_CHAR_CQI = context:character():command_queue_index() end)
++        return orig(context, ...)
 +      end
-+      n = n + 1
-+    end
++    end)
 +  end
-+  return n
++  -- every handler that reads the kept character later
++  for _, name in ipairs({"Check_Last_Character_Force", "OnComponentMouseOn_Population_UI", "OnComponentLClickUp_Population_UI",
++                         "TimeTrigger_Population_UI", "ShortcutTriggered_Population_UI", "OnComponentMouseOn_Pope_UI",
++                         "OnComponentLClickUp_Pope_UI", "TimeTrigger_Pope_UI", "UnitDisbanded_Pope_UI", "TimeTrigger_Nicknames"}) do
++    wrap(name, function(orig)
++      return function(context, ...)
++        if LAST_CHARACTER_SELECTED ~= nil and not SotR_Fresh_Last_Character() then
++          -- gone: what would read it is skipped; anything else runs, its errors caught
++          if context == nil or sotr_lcs_needs(context) then return end
++          pcall(orig, context, ...)
++          return
++        end
++        return orig(context, ...)
++      end
++    end)
++  end
++  return n, table.concat(missing, ", ")
 +end
 +
 +-- 0.8.17: the game sends no event when a character stops moving, so a
@@ -14668,7 +14698,7 @@
  	cm:add_listener(
  		"FactionTurnStart_Global",
  		"FactionTurnStart",
-@@ -142,7 +14802,7 @@
+@@ -142,7 +14832,7 @@
  end
  
  function FactionTurnStart_Global(context)

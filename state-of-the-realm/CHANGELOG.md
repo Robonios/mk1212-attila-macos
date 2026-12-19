@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.8.23 — 19 December 2026
+
+After the test of 0.8.22 (a crash at the start of round 6, nine seconds into the player's turn):
+
+- **The crash at the start of a turn.** The crash report matches the crashes of 18 and 19 December frame for frame: MK1212 reading the last character you selected after the game had removed that character (a general killed or an army merged or disbanded during the end of turn, for example). MK1212 keeps that character and reads it from its population, crusade and nickname handlers: when the pointer passes over a unit card or the recruitment list, on some timers and shortcuts, and when a panel closes. 0.8.17 meant to guard those reads, but the guard never ran. It looked for MK1212's handlers among Lua's globals, while MK1212 keeps its functions in its own script environment, so it found none: every log since says "0 of MK1212's population and crusade panel handlers guarded". It also asked the kept character whether it was empty, which a removed character need not answer truly.
+- **The fix.** The guard now finds the handlers where MK1212 keeps them (12 of them: selection, population, crusade and nickname). When you select a character, its number is noted before MK1212 keeps it. Before any of those handlers runs, the character is fetched again from the game by that number; if the game no longer has it, the kept character is cleared and anything that would read it is skipped. The log names how many handlers are guarded and records each time a removed character is cleared.
+
 ## 0.8.22 — 19 December 2026
 
 - **The slots that open with the town, by kind.** Level II opens a farmland slot in every province; level III a coastal slot on a coast or an island, a farmland slot inland; level IV an infrastructure slot in every province. 0.8.16 to 0.8.21 shut the eighth, ninth and tenth slots whatever their kind, which in most provinces meant three farmland slots. A province still has ten slots of the same kinds as before: the ones that wait are its last farmland slot, its last coastal slot (inland, the farmland slot before the last) and its second infrastructure slot. They are drawn last on the strip, in the order they open. Every slot keeps its kind, so a campaign under way carries on: an estate already standing in one of these slots stays, and its card moves to the end of the strip.
