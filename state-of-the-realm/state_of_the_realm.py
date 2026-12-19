@@ -17,7 +17,7 @@ import struct
 from dataclasses import dataclass
 
 SOTR_NAME = "State of the Realm"
-SOTR_VERSION = "0.8.18"
+SOTR_VERSION = "0.8.19"
 
 
 class PatchError(RuntimeError):
@@ -4299,9 +4299,29 @@ function sotr_est_muslim(faction)
   return ok and SOTR_GOODS_MUSLIM ~= nil and SOTR_GOODS_MUSLIM[rel] ~= nil
 end
 
+-- 0.8.19: one Banking House per realm. True when the realm already has one
+-- (built, being built or damaged) in another of its provinces.
+function sotr_bank_elsewhere(faction, region_name)
+  if not SOTR_BANK or not faction then return false end
+  local found = false
+  pcall(function()
+    local regions = faction:region_list()
+    for i = 0, regions:num_items() - 1 do
+      local r = regions:item_at(i):name()
+      if r ~= region_name then
+        for _, s in pairs(SOTR_EST[r] or {}) do
+          if s.c == SOTR_BANK.chain or s.nc == SOTR_BANK.chain then found = true end
+        end
+      end
+    end
+  end)
+  return found
+end
+
 function sotr_est_allowed(key, region_name, faction, slot_type)
   local c = SOTR_EST_CHAINS[key]
   if not c or c.slot ~= slot_type then return false end
+  if SOTR_BANK and key == SOTR_BANK.chain and sotr_bank_elsewhere(faction, region_name) then return false end   -- 0.8.19
   local info = SOTR_EST_REGIONS[region_name] or {z = "W", c = 0}
   if c.coastal and (info.c or 0) == 0 then return false end
   if c.muslim ~= nil and faction and c.muslim ~= sotr_est_muslim(faction) then return false end
@@ -10413,7 +10433,8 @@ EST_GUILDS = {
     # the treasury, unrest among Christians and Muslims) comes from the
     # realm's best Banking House only, by script (BANK_* below)
     "banking": ("Banking House", [], False,
-                "Money changers, moneylenders and bills of exchange: credit for the crown and for trade, and resentment at usury."),
+                "Money changers, moneylenders and bills of exchange: credit for the crown and for trade, and resentment at usury. "
+                "One per realm."),
 }
 # 0.8.18: each guild's wealth (and where it comes from) and prosperity a turn
 EST_GUILD_WEALTH = {
@@ -10455,7 +10476,7 @@ EST_CHAINS["guild_banking"]["lines"] = [
     [(f"Prosperity: +{BANK_TOWN[i]} a turn in every province of the realm", "wealth_positive.png"),
      (f"Income: +{BANK_INTEREST[i]}% interest on treasury at end of turn", "wealth_positive.png"),
      (f"Public order: up to {BANK_UNREST[i]} from the presence of Christians and Muslims, in every province", "public_order_negative.png"),
-     ("The realm's best Banking House sets these three for the whole realm.", "wealth_positive.png")]
+     ("One Banking House per realm; these three apply to the whole realm.", "wealth_positive.png")]
     for i in range(4)]
 EST_ICONS = {  # estate: icon per tier (ui/buildings/icons, MK1212's own art)
     "grain": ('mk_bld_weskingdoms_agriculture_generic_1', 'mk_bld_weskingdoms_agriculture_grain_2', 'mk_bld_weskingdoms_agriculture_grain_3', 'mk_bld_weskingdoms_agriculture_grain_4'),
@@ -11802,7 +11823,7 @@ def _banking(t: _Tables):
     for i in range(EST_TIERS):
         key = f"sotr_bundle_bank_realm_{i + 1}"
         title = f"Banking House: {tiers[i]}"
-        text = (f"The realm's best Banking House ({tiers[i]}): {BANK_INTEREST[i]}% interest on the treasury each turn, "
+        text = (f"The realm's Banking House ({tiers[i]}): {BANK_INTEREST[i]}% interest on the treasury each turn, "
                 f"{BANK_TOWN[i]} prosperity a turn in every province, and Christians and Muslims who resent usury.")
         bundles.append([key, text, title, "wealth_positive.png", "faction"])
         rows.append([key, BANK_INTEREST_EFFECT, "faction_to_faction_own", float(BANK_INTEREST[i]), "start_turn_completed"])

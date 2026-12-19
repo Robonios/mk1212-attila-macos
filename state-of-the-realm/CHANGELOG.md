@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.19 — 19 December 2026
+
+- **One Banking House per realm.** A realm with a Banking House built, being built or damaged in one of its provinces is not offered another, and the AI follows the same rule. Its realm-wide effects (prosperity in every province, interest on the treasury and usury's unrest) always apply while it stands. A realm that captures a second bank keeps it; the higher tier sets the realm's effects.
+
 ## 0.8.18 — 19 December 2026
 
 The estate changes from the review sheet of 19 December, the Banking House, and the settlement's Bricklayers' and Architecture Guilds handed to the Masons' Guild. 0.8.17 has not been tested in game yet; this release includes it.
