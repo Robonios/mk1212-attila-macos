@@ -1,6 +1,6 @@
 --- a/campaigns/main_attila/common/mk1212_common.lua
 +++ b/campaigns/main_attila/common/mk1212_common.lua
-@@ -40,7 +40,14695 @@
+@@ -40,7 +40,14740 @@
  	end
  end
  
@@ -6190,7 +6190,7 @@
 +  ["guild_scholars"]={["cost"]={1500,3000,5000,8000},["fx"]={"Wealth: 25 from culture; Prosperity: +1 a turn; Research rate: +3%","Wealth: 50 from culture; Prosperity: +2 a turn; Research rate: +6%","Wealth: 75 from culture; Prosperity: +3 a turn; Research rate: +9%","Wealth: 100 from culture; Prosperity: +4 a turn; Research rate: +12%"},["fxi"]={"wealth_positive.png;wealth_positive.png;technology_positive.png","wealth_positive.png;wealth_positive.png;technology_positive.png","wealth_positive.png;wealth_positive.png;technology_positive.png","wealth_positive.png;wealth_positive.png;technology_positive.png"},["goods"]={{},{},{},{}},["name"]="Scholars' Guild",["short"]="Scholars",["slot"]="guild",["tech"]={{},{},{"mk_barb_civil_regional_chronicling","mk_east_civil_patronage_astronomy","mk_noma_civil_urban_settlement","mk_orth_civil_literary_revival","mk_west_civil_scholasticism"},{"mk_barb_civil_church_alliance","mk_east_civil_compiled_pharmacopeia","mk_noma_civil_central_bureaucracy","mk_orth_civil_advanced_medical_codices","mk_west_civil_legal_profession","mk_west_civil_scholasticism"}},["text"]="Masters and students: law, medicine and the arts.",["tiers"]={"Chapter","Lodge","Guildhall","Great Guildhall"},["town"]={1,2,3,4},["turns"]={2,3,4,5},["wealth"]={25,50,75,100}},
 +  ["guild_theologians"]={["cost"]={1500,3000,5000,8000},["fx"]={"Wealth: 25 from culture; Prosperity: +1 a turn; Agent recruit experience: +1 for priests; Religious influence: +1 state religion","Wealth: 50 from culture; Prosperity: +2 a turn; Maximum amount of active Priests increased by +1; Agent recruit experience: +1 for priests; Religious influence: +2 state religion","Wealth: 75 from culture; Prosperity: +3 a turn; Maximum amount of active Priests increased by +1; Agent recruit experience: +2 for priests; Religious influence: +3 state religion","Wealth: 100 from culture; Prosperity: +4 a turn; Maximum amount of active Priests increased by +2; Agent recruit experience: +2 for priests; Religious influence: +4 state religion"},["fxi"]={"wealth_positive.png;wealth_positive.png;agent_positive.png;religion_positive.png","wealth_positive.png;wealth_positive.png;dignitary_positive.png;agent_positive.png;religion_positive.png","wealth_positive.png;wealth_positive.png;dignitary_positive.png;agent_positive.png;religion_positive.png","wealth_positive.png;wealth_positive.png;dignitary_positive.png;agent_positive.png;religion_positive.png"},["goods"]={{},{},{},{}},["name"]="Theologians' Guild",["short"]="Theologians",["slot"]="guild",["tech"]={{},{},{"mk_east_civil_diwan_offices","mk_orth_civil_bureaucratic_education","mk_west_civil_revived_roman_law"},{"mk_east_civil_turko_islamic_imperial_admin","mk_orth_civil_codified_constitutional_reform","mk_west_civil_legal_profession","mk_west_civil_revived_roman_law"}},["text"]="Doctors of divinity who train the clergy and preach the faith.",["tiers"]={"Chapter","Lodge","Guildhall","Great Guildhall"},["town"]={1,2,3,4},["turns"]={2,3,4,5},["wealth"]={25,50,75,100}},
 +  ["guild_thieves"]={["cost"]={1500,3000,5000,8000},["fx"]={"Wealth: 50 from other sources; Prosperity: +1 a turn; Maximum amount of active Spies increased by +1","Wealth: 100 from other sources; Prosperity: +2 a turn; Maximum amount of active Spies increased by +1","Wealth: 150 from other sources; Prosperity: +3 a turn; Maximum amount of active Spies increased by +1","Wealth: 200 from other sources; Prosperity: +4 a turn; Maximum amount of active Spies increased by +1"},["fxi"]={"wealth_positive.png;wealth_positive.png;wealth_negative.png","wealth_positive.png;wealth_positive.png;wealth_negative.png","wealth_positive.png;wealth_positive.png;wealth_negative.png","wealth_positive.png;wealth_positive.png;wealth_negative.png"},["goods"]={{},{},{},{}},["name"]="Thieves' Guild",["short"]="Thieves",["slot"]="guild",["tech"]={{},{},{"mk_barb_civil_codified_law_reforms","mk_orth_civil_craftsmen_guilds","mk_west_civil_city_charters"},{"mk_barb_civil_municipal_bureaucracy","mk_orth_civil_municipal_officials","mk_west_civil_city_charters","mk_west_civil_urban_planning"}},["text"]="Fences, informers and cutpurses: eyes and ears for hire.",["tiers"]={"Chapter","Lodge","Guildhall","Great Guildhall"},["town"]={1,2,3,4},["turns"]={2,3,4,5},["wealth"]={50,100,150,200}},
-+  ["guild_explorers"]={["cost"]={1500,3000,5000,8000},["fx"]={"Wealth: 50 from maritime commerce; Prosperity: +1 a turn; Campaign movement range: +2% for armies; Campaign movement range: +2% for navies","Wealth: 100 from maritime commerce; Prosperity: +2 a turn; Campaign movement range: +3% for armies; Campaign movement range: +3% for navies","Wealth: 150 from maritime commerce; Prosperity: +3 a turn; Campaign movement range: +4% for armies; Campaign movement range: +4% for navies","Wealth: 200 from maritime commerce; Prosperity: +4 a turn; Campaign movement range: +5% for armies; Campaign movement range: +5% for navies"},["fxi"]={"wealth_positive.png;wealth_positive.png;campaign_movement_positive.png;campaign_movement_positive.png","wealth_positive.png;wealth_positive.png;campaign_movement_positive.png;campaign_movement_positive.png","wealth_positive.png;wealth_positive.png;campaign_movement_positive.png;campaign_movement_positive.png","wealth_positive.png;wealth_positive.png;campaign_movement_positive.png;campaign_movement_positive.png"},["goods"]={{},{},{},{}},["name"]="Explorers' Guild",["short"]="Explorers",["slot"]="guild",["tech"]={{},{},{"mk_barb_civil_treadmill_cranes","mk_east_civil_treadmill_cranes","mk_noma_civil_treadmill_cranes","mk_orth_civil_trade_right_grants","mk_west_civil_treadmill_cranes"},{"mk_barb_civil_trade_treaties","mk_east_civil_european_trade_rights","mk_noma_civil_trade_route_infrastructure","mk_orth_civil_foreign_minister_and_embassies","mk_west_civil_marine_insurance"}},["text"]="Pilots, guides and mapmakers.",["tiers"]={"Chapter","Lodge","Guildhall","Great Guildhall"},["town"]={1,2,3,4},["turns"]={2,3,4,5},["wealth"]={50,100,150,200}},
++  ["guild_explorers"]={["cost"]={1500,3000,5000,8000},["fx"]={"Wealth: 50 from maritime commerce; Prosperity: +1 a turn; Campaign movement range: +2% for armies; Campaign movement range: +2% for navies","Wealth: 100 from maritime commerce; Prosperity: +2 a turn; Campaign movement range: +3% for armies; Campaign movement range: +3% for navies; Opens a trade node to your merchants: Silk of the Indies (the Arabian Sea)","Wealth: 150 from maritime commerce; Prosperity: +3 a turn; Campaign movement range: +4% for armies; Campaign movement range: +4% for navies; Opens trade nodes to your merchants: Silk of the Indies (the Arabian Sea), Guinea coast pepper (off West Africa)","Wealth: 200 from maritime commerce; Prosperity: +4 a turn; Campaign movement range: +5% for armies; Campaign movement range: +5% for navies; Opens trade nodes to your merchants: Silk of the Indies, Guinea coast pepper, and in the Atlantic, New World silver and Caribbean sugar"},["fxi"]={"wealth_positive.png;wealth_positive.png;campaign_movement_positive.png;campaign_movement_positive.png","wealth_positive.png;wealth_positive.png;campaign_movement_positive.png;campaign_movement_positive.png;resource_positive.png","wealth_positive.png;wealth_positive.png;campaign_movement_positive.png;campaign_movement_positive.png;resource_positive.png","wealth_positive.png;wealth_positive.png;campaign_movement_positive.png;campaign_movement_positive.png;resource_positive.png"},["goods"]={{},{},{},{}},["name"]="Explorers' Guild",["short"]="Explorers",["slot"]="guild",["tech"]={{},{},{"mk_barb_civil_treadmill_cranes","mk_east_civil_treadmill_cranes","mk_noma_civil_treadmill_cranes","mk_orth_civil_trade_right_grants","mk_west_civil_treadmill_cranes"},{"mk_barb_civil_imperial_autocracy","mk_east_civil_discovery_of_coffee","mk_noma_civil_chingissid_legacy","mk_orth_civil_imperial_restoration","mk_west_civil_new_world_expeditions"}},["text"]="Pilots, guides and mapmakers, who open sea routes to new trade. One per realm.",["tiers"]={"Chapter","Lodge","Guildhall","Great Guildhall"},["town"]={1,2,3,4},["turns"]={2,3,4,5},["wealth"]={50,100,150,200}},
 +  ["guild_shipwrights"]={["coastal"]=true,["cost"]={1500,3000,5000,8000},["fx"]={"Wealth: 25 from maritime commerce; Prosperity: +1 a turn; Recruitment cost: -10% for naval units","Wealth: 50 from maritime commerce; Prosperity: +2 a turn; Unit experience: +1 for all ship recruits; Recruitment cost: -15% for naval units","Wealth: 75 from maritime commerce; Prosperity: +3 a turn; Unit experience: +2 for all ship recruits; Recruitment cost: -20% for naval units","Wealth: 100 from maritime commerce; Prosperity: +4 a turn; Unit experience: +3 for all ship recruits; Recruitment cost: -25% for naval units"},["fxi"]={"wealth_positive.png;wealth_positive.png;navy_positive.png","wealth_positive.png;wealth_positive.png;experience_positive.png;navy_positive.png","wealth_positive.png;wealth_positive.png;experience_positive.png;navy_positive.png","wealth_positive.png;wealth_positive.png;experience_positive.png;navy_positive.png"},["goods"]={{},{},{},{}},["name"]="Shipwrights' Guild",["short"]="Shipwrights",["slot"]="guild",["tech"]={{},{"mk_noma_military_foreign_naval_expertise"},{"mk_barb_military_dry_compass","mk_east_military_dry_compass","mk_noma_military_dry_compass","mk_orth_military_dry_compass","mk_west_military_dry_compass"},{"mk_barb_military_naval_gunnery","mk_east_military_modular_shipbuilding","mk_noma_military_naval_gunnery","mk_orth_military_modular_shipbuilding","mk_west_military_modular_shipbuilding"}},["text"]="Shipwrights and ropewalks.",["tiers"]={"Chapter","Lodge","Guildhall","Great Guildhall"},["town"]={1,2,3,4},["turns"]={2,3,4,5},["wealth"]={25,50,75,100}},
 +  ["guild_banking"]={["cost"]={1500,3000,5000,8000},["fx"]={"Wealth: 100 from banking services; Prosperity: +2 a turn in every province of the realm; Income: +1% interest on treasury at end of turn; Public order: up to -1 from the presence of Christians and Muslims, in every province; One Banking House per realm, these three apply to the whole realm.","Wealth: 200 from banking services; Prosperity: +4 a turn in every province of the realm; Income: +2% interest on treasury at end of turn; Public order: up to -2 from the presence of Christians and Muslims, in every province; One Banking House per realm, these three apply to the whole realm.","Wealth: 300 from banking services; Prosperity: +6 a turn in every province of the realm; Income: +3% interest on treasury at end of turn; Public order: up to -3 from the presence of Christians and Muslims, in every province; One Banking House per realm, these three apply to the whole realm.","Wealth: 400 from banking services; Prosperity: +8 a turn in every province of the realm; Income: +4% interest on treasury at end of turn; Public order: up to -4 from the presence of Christians and Muslims, in every province; One Banking House per realm, these three apply to the whole realm."},["fxi"]={"wealth_positive.png;wealth_positive.png;wealth_positive.png;public_order_negative.png;wealth_positive.png","wealth_positive.png;wealth_positive.png;wealth_positive.png;public_order_negative.png;wealth_positive.png","wealth_positive.png;wealth_positive.png;wealth_positive.png;public_order_negative.png;wealth_positive.png","wealth_positive.png;wealth_positive.png;wealth_positive.png;public_order_negative.png;wealth_positive.png"},["goods"]={{},{},{},{}},["name"]="Banking House",["short"]="Bank",["slot"]="guild",["tech"]={{},{},{"mk_barb_civil_professional_judicial_officials","mk_east_civil_diwan_offices","mk_noma_civil_yam_and_paiza","mk_orth_civil_trade_right_grants","mk_west_civil_city_charters"},{"mk_barb_civil_trade_treaties","mk_east_civil_market_price_control","mk_noma_civil_trading_colony_treaties","mk_orth_civil_foreign_minister_and_embassies","mk_west_civil_banking_houses","mk_west_civil_city_charters"}},["text"]="Money changers, moneylenders and bills of exchange: credit for the crown and for trade, and resentment at usury. One per realm.",["tiers"]={"Money Changers","Counting House","Banking House","Great Banking House"},["town"]={0,0,0,0},["turns"]={2,3,4,5},["wealth"]={100,200,300,400}}
 +}
@@ -7507,7 +7507,7 @@
 +  ["sotr_bld_weskingdoms_agriculture_horses_3"]=true,
 +  ["sotr_bld_weskingdoms_agriculture_horses_4"]=true
 +}
-+SOTR_EST_TECH_NAMES = {["mk_barb_civil_baltic_timber_trade"]="Baltic Timber Trade",["mk_barb_civil_church_alliance"]="Church Alliance",["mk_barb_civil_codified_law_reforms"]="Codified Law Reforms",["mk_barb_civil_monastic_estates"]="Monastic Estates",["mk_barb_civil_municipal_bureaucracy"]="Municipal Bureaucracy",["mk_barb_civil_organized_fur_supply_system"]="Organized Fur Supply System",["mk_barb_civil_professional_judicial_officials"]="Professional Judicial Officials",["mk_barb_civil_regional_centralization"]="Regional Centralization",["mk_barb_civil_regional_chronicling"]="Regional Chronicling Traditions",["mk_barb_civil_sokha"]="Sokha Plough",["mk_barb_civil_suzdalian_architecture"]="Suzdalian Architecture",["mk_barb_civil_trade_treaties"]="Trade Treaties",["mk_barb_civil_treadmill_cranes"]="Treadmill-Powered Cranes",["mk_barb_civil_urban_monasteries"]="Urban Monasteries",["mk_barb_civil_windmill"]="Windmill",["mk_barb_military_adaptive_warfare"]="Adaptive Warfare",["mk_barb_military_advanced_tactical_formations"]="Advanced Tactical Formations",["mk_barb_military_dry_compass"]="Dry Compass",["mk_barb_military_militarized_gunpowder"]="Militarized Gunpowder",["mk_barb_military_mongol_siege_engines"]="Mongol Siege Engines",["mk_barb_military_naval_gunnery"]="Naval Gunnery",["mk_barb_military_nomad_cavalry"]="Nomad Cavalry & Tactics",["mk_barb_military_plate_mail_armour"]="Plated Mail Armour",["mk_barb_military_professional_military_elite"]="Professional Military Elite",["mk_barb_military_slave_raiding"]="Slave Raiding",["mk_east_civil_bloom_and_wheel"]="Pedal-Operated Bloom & Spinning Wheel",["mk_east_civil_compiled_pharmacopeia"]="Compiled Pharmacopeia",["mk_east_civil_craftsmen_guilds"]="Craftsmen Guilds",["mk_east_civil_crankshaft_chainpump"]="Crankshaft & Chainpump",["mk_east_civil_diwan_offices"]="Diwan Offices",["mk_east_civil_european_trade_rights"]="European Trade Right Grants",["mk_east_civil_girih_tiles"]="Girih Tiles",["mk_east_civil_indian_roller_gin"]="Indian Roller Gin",["mk_east_civil_kulliye_complexes"]="Külliye Complexes",["mk_east_civil_market_price_control"]="Market Price Control",["mk_east_civil_mechanical_bellows"]="Mechanical Bellows",["mk_east_civil_patronage_astronomy"]="Patronage of Astronomy",["mk_east_civil_royal_plantations"]="Royal Plantations",["mk_east_civil_taxation_in_cash"]="Taxation in Cash",["mk_east_civil_treadmill_cranes"]="Treadmill-Powered Cranes",["mk_east_civil_turko_islamic_imperial_admin"]="Turko-Islamic Imperial Administration",["mk_east_civil_windmill"]="Windmill",["mk_east_military_advanced_castle_architecture"]="Advanced Castle Architecture",["mk_east_military_annual_hunting_expeditions"]="Annual Hunting Expeditions",["mk_east_military_centralized_army_structure"]="Centralized Army Structure",["mk_east_military_dry_compass"]="Dry Compass",["mk_east_military_furusiyya_manuals"]="Furusiyya Manuals",["mk_east_military_ghazi_warfare"]="Ghazi Warfare",["mk_east_military_ghulam_training"]="Ghulam Training Doctrine",["mk_east_military_militarized_gunpowder"]="Militarized Gunpowder",["mk_east_military_modular_shipbuilding"]="Modular Shipbuilding Assembly Line",["mk_east_military_nomad_land_grants"]="Nomad Land Grants",["mk_east_military_plated_mail_armour"]="Plated Mail Armour",["mk_noma_civil_central_bureaucracy"]="Central Bureaucracy",["mk_noma_civil_conscription_engineers_craftsmen"]="Conscripted Engineers and Craftsmen",["mk_noma_civil_dynastic_rule"]="Dynastic Rule",["mk_noma_civil_livestock_exports"]="Livestock Exports",["mk_noma_civil_organized_tributary_system"]="Organized Tribute Systrem",["mk_noma_civil_pagan_syncretism"]="Pagan Syncretism",["mk_noma_civil_paper_money"]="Paper Money",["mk_noma_civil_state_religion"]="State Religion",["mk_noma_civil_trade_route_infrastructure"]="Trade Route Infrastructure",["mk_noma_civil_trading_colony_treaties"]="Trading Colony Treaties",["mk_noma_civil_treadmill_cranes"]="Treadmill-Powered Cranes",["mk_noma_civil_urban_settlement"]="Urban Settlement",["mk_noma_civil_windmill"]="Windmill",["mk_noma_civil_yam_and_paiza"]="Yam and Paiza",["mk_noma_military_beklyaribek_office"]="Beklyaribek Office",["mk_noma_military_decimal_system"]="Decimal System",["mk_noma_military_dry_compass"]="Dry Compass",["mk_noma_military_foreign_naval_expertise"]="Foreign Naval Expertise",["mk_noma_military_integrate_military_culture"]="Local Military Traditions",["mk_noma_military_militarized_gunpowder"]="Militarized Gunpowder",["mk_noma_military_naval_gunnery"]="Naval Gunnery",["mk_noma_military_plated_mail_armour"]="Plated Mail Armour",["mk_noma_military_sinomongol_siege_tactics"]="Sino-Mongol Siege Tactics",["mk_noma_military_slave_raiding"]="Slave Raiding",["mk_noma_military_subject_armies"]="Subject Armies",["mk_noma_military_timurid_military_structure"]="Timurid Military Structure",["mk_orth_civil_advanced_medical_codices"]="Advanced Medical Codices",["mk_orth_civil_bureaucratic_education"]="Bureaucratic Education",["mk_orth_civil_codified_constitutional_reform"]="Codified Constitutional Reform",["mk_orth_civil_craftsmen_guilds"]="Craftsmen Guilds",["mk_orth_civil_foreign_minister_and_embassies"]="Foreign Minister & Embassies",["mk_orth_civil_hesychastic_practices"]="Hesychastic Practices",["mk_orth_civil_literary_revival"]="Literary Revival",["mk_orth_civil_mechanical_bellows"]="Mechanical Bellows",["mk_orth_civil_municipal_officials"]="Municipal Officials",["mk_orth_civil_regional_church_designs"]="Regional Church Designs",["mk_orth_civil_renewed_glass_industry"]="Renewed Glass Mozaic Industry",["mk_orth_civil_saxon_mining_regulations"]="Saxon Mining Regulations",["mk_orth_civil_trade_right_grants"]="Trade Right Grants",["mk_orth_civil_treadmill_cranes"]="Treadmill-Powered Cranes",["mk_orth_civil_windmill"]="Windmill",["mk_orth_military_case_hardened_plates"]="Case-Hardened Plates",["mk_orth_military_dry_compass"]="Dry Compass",["mk_orth_military_imperial_traditions"]="Imperial Traditions",["mk_orth_military_imported_arms"]="Imported Arms & Armour",["mk_orth_military_militarized_gunpowder"]="Militarized Gunpowder",["mk_orth_military_military_aristocracy"]="Military Aristocracy",["mk_orth_military_modular_shipbuilding"]="Modular Shipbuilding Assembly Line",["mk_orth_military_provincial_military_administration"]="Provincial Military Administration",["mk_west_civil_banking_houses"]="Banking Houses",["mk_west_civil_blast_furnace"]="Blast Furnace",["mk_west_civil_city_charters"]="City Charters",["mk_west_civil_commercial_plantations"]="Commercial Plantations",["mk_west_civil_craftsmen_guilds"]="Craftsmen Guilds",["mk_west_civil_legal_profession"]="Legal Profession",["mk_west_civil_marine_insurance"]="Marine Insurance",["mk_west_civil_mechanical_bellows"]="Mechanical Bellows",["mk_west_civil_mendicant_orders"]="Mendicant Orders",["mk_west_civil_revived_roman_law"]="Revived Roman Legal Traditions",["mk_west_civil_scholasticism"]="Scholasticism",["mk_west_civil_treadmill_cranes"]="Treadmill-Powered Cranes",["mk_west_civil_urban_planning"]="Urban Planning",["mk_west_civil_wheelbarrow"]="Wheelbarrow",["mk_west_civil_windmill"]="Windmill",["mk_west_military_case_hardened_plates"]="Case-Hardened Plates",["mk_west_military_composite_laths"]="Composite Laths",["mk_west_military_dry_compass"]="Dry Compass",["mk_west_military_lance_units"]="Lance Units",["mk_west_military_militarized_gunpowder"]="Militarized Gunpowder",["mk_west_military_modular_shipbuilding"]="Modular Shipbuilding Assembly Line",["mk_west_military_plate_armour"]="Plate Armour",["mk_west_military_professional_armies"]="Professional Armies",["mk_west_military_stone_castles"]="Stone Castles"}
++SOTR_EST_TECH_NAMES = {["mk_barb_civil_baltic_timber_trade"]="Baltic Timber Trade",["mk_barb_civil_church_alliance"]="Church Alliance",["mk_barb_civil_codified_law_reforms"]="Codified Law Reforms",["mk_barb_civil_imperial_autocracy"]="Imperial Autocracy",["mk_barb_civil_monastic_estates"]="Monastic Estates",["mk_barb_civil_municipal_bureaucracy"]="Municipal Bureaucracy",["mk_barb_civil_organized_fur_supply_system"]="Organized Fur Supply System",["mk_barb_civil_professional_judicial_officials"]="Professional Judicial Officials",["mk_barb_civil_regional_centralization"]="Regional Centralization",["mk_barb_civil_regional_chronicling"]="Regional Chronicling Traditions",["mk_barb_civil_sokha"]="Sokha Plough",["mk_barb_civil_suzdalian_architecture"]="Suzdalian Architecture",["mk_barb_civil_trade_treaties"]="Trade Treaties",["mk_barb_civil_treadmill_cranes"]="Treadmill-Powered Cranes",["mk_barb_civil_urban_monasteries"]="Urban Monasteries",["mk_barb_civil_windmill"]="Windmill",["mk_barb_military_adaptive_warfare"]="Adaptive Warfare",["mk_barb_military_advanced_tactical_formations"]="Advanced Tactical Formations",["mk_barb_military_dry_compass"]="Dry Compass",["mk_barb_military_militarized_gunpowder"]="Militarized Gunpowder",["mk_barb_military_mongol_siege_engines"]="Mongol Siege Engines",["mk_barb_military_naval_gunnery"]="Naval Gunnery",["mk_barb_military_nomad_cavalry"]="Nomad Cavalry & Tactics",["mk_barb_military_plate_mail_armour"]="Plated Mail Armour",["mk_barb_military_professional_military_elite"]="Professional Military Elite",["mk_barb_military_slave_raiding"]="Slave Raiding",["mk_east_civil_bloom_and_wheel"]="Pedal-Operated Bloom & Spinning Wheel",["mk_east_civil_compiled_pharmacopeia"]="Compiled Pharmacopeia",["mk_east_civil_craftsmen_guilds"]="Craftsmen Guilds",["mk_east_civil_crankshaft_chainpump"]="Crankshaft & Chainpump",["mk_east_civil_discovery_of_coffee"]="Discovery of Coffee",["mk_east_civil_diwan_offices"]="Diwan Offices",["mk_east_civil_european_trade_rights"]="European Trade Right Grants",["mk_east_civil_girih_tiles"]="Girih Tiles",["mk_east_civil_indian_roller_gin"]="Indian Roller Gin",["mk_east_civil_kulliye_complexes"]="Külliye Complexes",["mk_east_civil_market_price_control"]="Market Price Control",["mk_east_civil_mechanical_bellows"]="Mechanical Bellows",["mk_east_civil_patronage_astronomy"]="Patronage of Astronomy",["mk_east_civil_royal_plantations"]="Royal Plantations",["mk_east_civil_taxation_in_cash"]="Taxation in Cash",["mk_east_civil_treadmill_cranes"]="Treadmill-Powered Cranes",["mk_east_civil_turko_islamic_imperial_admin"]="Turko-Islamic Imperial Administration",["mk_east_civil_windmill"]="Windmill",["mk_east_military_advanced_castle_architecture"]="Advanced Castle Architecture",["mk_east_military_annual_hunting_expeditions"]="Annual Hunting Expeditions",["mk_east_military_centralized_army_structure"]="Centralized Army Structure",["mk_east_military_dry_compass"]="Dry Compass",["mk_east_military_furusiyya_manuals"]="Furusiyya Manuals",["mk_east_military_ghazi_warfare"]="Ghazi Warfare",["mk_east_military_ghulam_training"]="Ghulam Training Doctrine",["mk_east_military_militarized_gunpowder"]="Militarized Gunpowder",["mk_east_military_modular_shipbuilding"]="Modular Shipbuilding Assembly Line",["mk_east_military_nomad_land_grants"]="Nomad Land Grants",["mk_east_military_plated_mail_armour"]="Plated Mail Armour",["mk_noma_civil_central_bureaucracy"]="Central Bureaucracy",["mk_noma_civil_chingissid_legacy"]="Chingissid Legacy",["mk_noma_civil_conscription_engineers_craftsmen"]="Conscripted Engineers and Craftsmen",["mk_noma_civil_dynastic_rule"]="Dynastic Rule",["mk_noma_civil_livestock_exports"]="Livestock Exports",["mk_noma_civil_organized_tributary_system"]="Organized Tribute Systrem",["mk_noma_civil_pagan_syncretism"]="Pagan Syncretism",["mk_noma_civil_paper_money"]="Paper Money",["mk_noma_civil_state_religion"]="State Religion",["mk_noma_civil_trade_route_infrastructure"]="Trade Route Infrastructure",["mk_noma_civil_trading_colony_treaties"]="Trading Colony Treaties",["mk_noma_civil_treadmill_cranes"]="Treadmill-Powered Cranes",["mk_noma_civil_urban_settlement"]="Urban Settlement",["mk_noma_civil_windmill"]="Windmill",["mk_noma_civil_yam_and_paiza"]="Yam and Paiza",["mk_noma_military_beklyaribek_office"]="Beklyaribek Office",["mk_noma_military_decimal_system"]="Decimal System",["mk_noma_military_dry_compass"]="Dry Compass",["mk_noma_military_foreign_naval_expertise"]="Foreign Naval Expertise",["mk_noma_military_integrate_military_culture"]="Local Military Traditions",["mk_noma_military_militarized_gunpowder"]="Militarized Gunpowder",["mk_noma_military_naval_gunnery"]="Naval Gunnery",["mk_noma_military_plated_mail_armour"]="Plated Mail Armour",["mk_noma_military_sinomongol_siege_tactics"]="Sino-Mongol Siege Tactics",["mk_noma_military_slave_raiding"]="Slave Raiding",["mk_noma_military_subject_armies"]="Subject Armies",["mk_noma_military_timurid_military_structure"]="Timurid Military Structure",["mk_orth_civil_advanced_medical_codices"]="Advanced Medical Codices",["mk_orth_civil_bureaucratic_education"]="Bureaucratic Education",["mk_orth_civil_codified_constitutional_reform"]="Codified Constitutional Reform",["mk_orth_civil_craftsmen_guilds"]="Craftsmen Guilds",["mk_orth_civil_foreign_minister_and_embassies"]="Foreign Minister & Embassies",["mk_orth_civil_hesychastic_practices"]="Hesychastic Practices",["mk_orth_civil_imperial_restoration"]="Imperial Restoration",["mk_orth_civil_literary_revival"]="Literary Revival",["mk_orth_civil_mechanical_bellows"]="Mechanical Bellows",["mk_orth_civil_municipal_officials"]="Municipal Officials",["mk_orth_civil_regional_church_designs"]="Regional Church Designs",["mk_orth_civil_renewed_glass_industry"]="Renewed Glass Mozaic Industry",["mk_orth_civil_saxon_mining_regulations"]="Saxon Mining Regulations",["mk_orth_civil_trade_right_grants"]="Trade Right Grants",["mk_orth_civil_treadmill_cranes"]="Treadmill-Powered Cranes",["mk_orth_civil_windmill"]="Windmill",["mk_orth_military_case_hardened_plates"]="Case-Hardened Plates",["mk_orth_military_dry_compass"]="Dry Compass",["mk_orth_military_imperial_traditions"]="Imperial Traditions",["mk_orth_military_imported_arms"]="Imported Arms & Armour",["mk_orth_military_militarized_gunpowder"]="Militarized Gunpowder",["mk_orth_military_military_aristocracy"]="Military Aristocracy",["mk_orth_military_modular_shipbuilding"]="Modular Shipbuilding Assembly Line",["mk_orth_military_provincial_military_administration"]="Provincial Military Administration",["mk_west_civil_banking_houses"]="Banking Houses",["mk_west_civil_blast_furnace"]="Blast Furnace",["mk_west_civil_city_charters"]="City Charters",["mk_west_civil_commercial_plantations"]="Commercial Plantations",["mk_west_civil_craftsmen_guilds"]="Craftsmen Guilds",["mk_west_civil_legal_profession"]="Legal Profession",["mk_west_civil_marine_insurance"]="Marine Insurance",["mk_west_civil_mechanical_bellows"]="Mechanical Bellows",["mk_west_civil_mendicant_orders"]="Mendicant Orders",["mk_west_civil_new_world_expeditions"]="New World Expeditions",["mk_west_civil_revived_roman_law"]="Revived Roman Legal Traditions",["mk_west_civil_scholasticism"]="Scholasticism",["mk_west_civil_treadmill_cranes"]="Treadmill-Powered Cranes",["mk_west_civil_urban_planning"]="Urban Planning",["mk_west_civil_wheelbarrow"]="Wheelbarrow",["mk_west_civil_windmill"]="Windmill",["mk_west_military_case_hardened_plates"]="Case-Hardened Plates",["mk_west_military_composite_laths"]="Composite Laths",["mk_west_military_dry_compass"]="Dry Compass",["mk_west_military_lance_units"]="Lance Units",["mk_west_military_militarized_gunpowder"]="Militarized Gunpowder",["mk_west_military_modular_shipbuilding"]="Modular Shipbuilding Assembly Line",["mk_west_military_plate_armour"]="Plate Armour",["mk_west_military_professional_armies"]="Professional Armies",["mk_west_military_stone_castles"]="Stone Castles"}
 +SOTR_EST_TREE = {["grain:1"]={"grain","cattle","sheep","pigs","horses"},["grain:2"]={"grain","flax","hemp","cotton","rice","dates"}}
 +SOTR_EST_MAIN = {
 +  ["att_bld_all_city_major_ruins"]=0,
@@ -7900,7 +7900,7 @@
 +SOTR_STAPLE_TEXT = {food = "-1 public order in every province when short; -2 public order and -1 growth with none at all", wool = "-1 public order in every province when short; -2 public order and -1 growth with none at all", timber = "-1 public order in every province when short; -2 public order and -1 growth with none at all"}
 +
 +-- 0.8.13: goods a trade node can land at the capital, and the amounts
-+SOTR_NODE_BUNDLE = {["res_sotr_gold"]=true,["res_att_salt"]=true,["res_att_slaves"]=true,["res_sotr_incense"]=true,["res_att_spices"]=true,["res_sotr_cotton"]=true,["res_rom_textiles"]=true,["res_sotr_horses"]=true,["res_rom_leather"]=true,["res_att_gems"]=true}
++SOTR_NODE_BUNDLE = {["res_sotr_gold"]=true,["res_att_salt"]=true,["res_att_slaves"]=true,["res_sotr_incense"]=true,["res_att_spices"]=true,["res_sotr_cotton"]=true,["res_rom_textiles"]=true,["res_sotr_horses"]=true,["res_rom_leather"]=true,["res_att_gems"]=true,["res_mk_sugar"]=true,["res_mk_silver"]=true}
 +SOTR_NODE_STEPS = {5,10,15,20,25,30,40,50,60}
 +
 +-- 0.8.13: each realm's leader portrait
@@ -8103,8 +8103,19 @@
 +   x = 305, y = 160, anchors = {"att_reg_phazania_garama", "att_reg_phazania_cydamus"}, goods = {res_sotr_gold = 30}},
 +  {key = "taghaza_salt", name = "Saharan salt", where = "the desert south of Marrakesh",
 +   x = 45, y = 200, anchors = {"att_reg_mauretania_tamousiga"}, goods = {res_att_salt = 30}},
-+  {key = "atlantic_gold", name = "Atlantic gold coast", where = "the Atlantic off the coast south of Marrakesh",
-+   x = 6, y = 205, anchors = {"att_reg_mauretania_tamousiga"}, goods = {res_sotr_gold = 20}},
++  -- 0.8.20: inland, on the Sahara road to Mali (was at sea off the coast south of
++  -- Marrakesh); placed 45 south of Dimmidi when the game gives its position
++  {key = "mali_gold", name = "Gold of Mali", where = "the Sahara, on the gold road to Mali",
++   x = 180, y = 185, off = {dx = 0, dy = -45}, anchors = {"att_reg_phazania_dimmidi"}, goods = {res_sotr_gold = 20}},
++  -- 0.8.20: opened only to realms with an Explorers' Guild of this tier
++  {key = "indies_silk", name = "Silk of the Indies", where = "the Arabian Sea, on the route to the Indies",
++   x = 899, y = 76, anchors = {"att_reg_makran_harmosia"}, goods = {res_rom_textiles = 25}, explorers = 2},
++  {key = "guinea_pepper", name = "Guinea coast pepper", where = "the Atlantic off the Guinea coast",
++   x = 6, y = 172, anchors = {"att_reg_mauretania_tamousiga"}, goods = {res_att_spices = 25}, explorers = 3},
++  {key = "caribbean_sugar", name = "Caribbean sugar", where = "the open Atlantic west of Lisbon, bound for the New World",
++   x = 4, y = 330, off = {dx = -45, dy = 0}, anchors = {"att_reg_lusitania_olisipo"}, goods = {res_mk_sugar = 30}, explorers = 4},
++  {key = "new_world_silver", name = "New World silver", where = "the open Atlantic west of Galicia, bound for the New World",
++   x = 4, y = 420, off = {dx = -45, dy = 0}, anchors = {"att_reg_gallaecia_brigantium"}, goods = {res_mk_silver = 30}, explorers = 4},
 +  {key = "fezzan_slaves", name = "Fezzan slave road", where = "the desert south-east of Germa",
 +   x = 350, y = 160, anchors = {"att_reg_phazania_garama"}, goods = {res_att_slaves = 30}},
 +  {key = "nubia_gold", name = "Nubian gold", where = "the Nile beyond Dongola",
@@ -8191,7 +8202,10 @@
 +  local used = {}
 +  for _, t in ipairs(tries) do
 +    local ok_all = true
++    local me = nil
++    pcall(function() me = cm:get_local_faction() end)
 +    for i, nd in ipairs(SOTR_NODES) do
++      if sotr_node_open(nd, me) then   -- 0.8.20: only the nodes the realm can trade at
 +      local kind = kinds[(i - 1) % #kinds + 1]
 +      local ok, err = pcall(t[2], "sotr_node_" .. nd.key, kind, ax * nd.x + bx, ay * nd.y + by)
 +      if not ok and kind ~= "move_to_vfx" then
@@ -8200,6 +8214,7 @@
 +      end
 +      if ok then made = made + 1; table.insert(used, nd.name .. "=" .. kind)
 +      else ok_all = false; sotr_goods_log("trade node marker via " .. t[1] .. " failed: " .. tostring(err)); break end
++      end
 +    end
 +    if ok_all then how = t[1]; break end
 +  end
@@ -8210,6 +8225,15 @@
 +    sotr_goods_log("trade node markers: " .. table.concat(used, ", "))
 +  end
 +  sotr_goods_log(string.format("trade nodes: %d marked on the map (%s)", made, how))
++end
++
++-- 0.8.20: whether a realm's merchants can trade at a node (an Explorers'
++-- Guild's nodes only for a realm with one of that tier)
++function sotr_node_open(nd, fname)
++  if not nd.explorers then return true end
++  if not fname then return false end
++  local ok, tier = pcall(sotr_chain_tier, fname, "guild_explorers")
++  return ok and (tonumber(tier) or 0) >= nd.explorers
 +end
 +
 +function sotr_node_anchors()
@@ -8231,16 +8255,22 @@
 +        sotr_goods_log(string.format("anchor %s: logical %d,%d display %s,%s", rk, x, y, tostring(dx), tostring(dy)))
 +      end
 +    end
++    -- 0.8.20: a node placed from its first town's position (kept on the map)
++    local a = pos[nd.key][1]
++    if nd.off and a then
++      nd.x = math.max(4, math.floor(a.x + (nd.off.dx or 0) + 0.5))
++      nd.y = math.max(4, math.floor(a.y + (nd.off.dy or 0) + 0.5))
++    end
 +    sotr_goods_log(string.format("trade node %s at %d,%d", nd.key, nd.x, nd.y))
 +  end
 +  SOTR_NODE_POS = pos
 +  return pos
 +end
 +
-+function sotr_node_at(x, y)
++function sotr_node_at(x, y, fname)
 +  sotr_node_anchors()
 +  for _, nd in ipairs(SOTR_NODES) do
-+    if (x - nd.x) ^ 2 + (y - nd.y) ^ 2 <= (nd.reach or SOTR_NODE_REACH) ^ 2 then return nd end
++    if sotr_node_open(nd, fname) and (x - nd.x) ^ 2 + (y - nd.y) ^ 2 <= (nd.reach or SOTR_NODE_REACH) ^ 2 then return nd end
 +  end
 +  return nil
 +end
@@ -8260,7 +8290,7 @@
 +    local c = chars:item_at(i)
 +    if c:character_type("champion") then
 +      local cqi = c:command_queue_index()
-+      local nd = sotr_node_at(c:logical_position_x(), c:logical_position_y())
++      local nd = sotr_node_at(c:logical_position_x(), c:logical_position_y(), fname)
 +      local now = nd and nd.key or false
 +      seen[cqi] = true
 +      if SOTR_NODE_AT[cqi] == nil then
@@ -8308,11 +8338,12 @@
 +  if SOTR_MARKET_OPEN then SOTR_MARKET_PENDING = "refresh"; pcall(function() cm:add_time_trigger("sotr_market_redraw", 0.05) end) end
 +end
 +
-+function sotr_node_nearest(x, y)
++function sotr_node_nearest(x, y, fname)
++  pcall(sotr_node_anchors)
 +  local best, bd = nil, nil
 +  for _, nd in ipairs(SOTR_NODES) do
 +    local dist = math.sqrt((x - nd.x) ^ 2 + (y - nd.y) ^ 2)
-+    if not bd or dist < bd then best, bd = nd.key, dist end
++    if sotr_node_open(nd, fname) and (not bd or dist < bd) then best, bd = nd.key, dist end
 +  end
 +  return best, bd
 +end
@@ -8384,10 +8415,10 @@
 +          local okp, px, py = pcall(function() return c:logical_position_x(), c:logical_position_y() end)
 +          local near0, dist0 = nil, nil
 +          if okp and px then
-+            local nd = sotr_node_at(px, py)
-+            near0, dist0 = sotr_node_nearest(px, py)
++            local nd = sotr_node_at(px, py, n)
++            near0, dist0 = sotr_node_nearest(px, py, n)
 +            if okh0 and human0 then
-+              local near, dist = sotr_node_nearest(px, py)
++              local near, dist = sotr_node_nearest(px, py, n)
 +              sotr_goods_log(string.format("merchant at %d,%d: %s (nearest trade node %s, %.0f away)", px, py,
 +                nd and nd.name or "no trade node", tostring(near), dist or -1))
 +            end
@@ -10122,7 +10153,7 @@
 +  if not ch or not ch:character_type("champion") then return nil end
 +  local px, py = ch:logical_position_x(), ch:logical_position_y()
 +  local d = SOTR_GOODS and SOTR_GOODS[me]
-+  local nd = sotr_node_at(px, py)
++  local nd = sotr_node_at(px, py, me)
 +  if nd then
 +    local parts, icon = {}, nil
 +    for good, amount in pairs(nd.goods) do
@@ -10145,7 +10176,7 @@
 +      end
 +    end
 +  end
-+  local near, dist = sotr_node_nearest(px, py)
++  local near, dist = sotr_node_nearest(px, py, me)
 +  local nn = near and SOTR_NODE_BY_KEY[near]
 +  return {text = nn and string.format("No trade here: %s is %d further", nn.name,
 +      math.max(1, math.floor((dist or 0) - (nn.reach or SOTR_NODE_REACH) + 0.5))) or "No trade here",
@@ -10463,10 +10494,12 @@
 +  return ok and SOTR_GOODS_MUSLIM ~= nil and SOTR_GOODS_MUSLIM[rel] ~= nil
 +end
 +
-+-- 0.8.19: one Banking House per realm. True when the realm already has one
-+-- (built, being built or damaged) in another of its provinces.
-+function sotr_bank_elsewhere(faction, region_name)
-+  if not SOTR_BANK or not faction then return false end
++-- 0.8.19 and 0.8.20: one Banking House and one Explorers' Guild per realm.
++-- True when the realm already has one (built, being built or damaged) in
++-- another of its provinces.
++SOTR_ONE_PER_REALM = {guild_banking = true, guild_explorers = true}
++function sotr_chain_elsewhere(faction, region_name, chain)
++  if not faction then return false end
 +  local found = false
 +  pcall(function()
 +    local regions = faction:region_list()
@@ -10474,18 +10507,21 @@
 +      local r = regions:item_at(i):name()
 +      if r ~= region_name then
 +        for _, s in pairs(SOTR_EST[r] or {}) do
-+          if s.c == SOTR_BANK.chain or s.nc == SOTR_BANK.chain then found = true end
++          if s.c == chain or s.nc == chain then found = true end
 +        end
 +      end
 +    end
 +  end)
 +  return found
 +end
++function sotr_bank_elsewhere(faction, region_name)
++  return SOTR_BANK ~= nil and sotr_chain_elsewhere(faction, region_name, SOTR_BANK.chain)
++end
 +
 +function sotr_est_allowed(key, region_name, faction, slot_type)
 +  local c = SOTR_EST_CHAINS[key]
 +  if not c or c.slot ~= slot_type then return false end
-+  if SOTR_BANK and key == SOTR_BANK.chain and sotr_bank_elsewhere(faction, region_name) then return false end   -- 0.8.19
++  if SOTR_ONE_PER_REALM[key] and sotr_chain_elsewhere(faction, region_name, key) then return false end   -- 0.8.19, 0.8.20
 +  local info = SOTR_EST_REGIONS[region_name] or {z = "W", c = 0}
 +  if c.coastal and (info.c or 0) == 0 then return false end
 +  if c.muslim ~= nil and faction and c.muslim ~= sotr_est_muslim(faction) then return false end
@@ -11400,20 +11436,28 @@
 +-- 0.8.18: the tier of a realm's best Banking House (0: none), once a turn.
 +function sotr_bank_tier(fname)
 +  if not SOTR_BANK or not fname then return 0 end
++  return sotr_chain_tier(fname, SOTR_BANK.chain)
++end
++
++-- 0.8.20: the best standing tier of one estate in a realm (0: none), once a turn.
++SOTR_CHAIN_CACHE = {}
++function sotr_chain_tier(fname, chain)
++  if not fname then return 0 end
 +  local turn = -1
 +  pcall(function() turn = cm:model():turn_number() end)
-+  local c = SOTR_BANK_CACHE[fname]
++  local key = fname .. "|" .. chain
++  local c = SOTR_CHAIN_CACHE[key]
 +  if c and c.turn == turn then return c.tier end
 +  local best = 0
 +  pcall(function()
 +    local regions = cm:model():world():faction_by_key(fname):region_list()
 +    for i = 0, regions:num_items() - 1 do
 +      for _, a in ipairs(sotr_est_active(regions:item_at(i):name())) do
-+        if a[1] == SOTR_BANK.chain and a[2] > best then best = a[2] end
++        if a[1] == chain and a[2] > best then best = a[2] end
 +      end
 +    end
 +  end)
-+  SOTR_BANK_CACHE[fname] = {turn = turn, tier = best}
++  SOTR_CHAIN_CACHE[key] = {turn = turn, tier = best}
 +  return best
 +end
 +
@@ -11432,7 +11476,8 @@
 +function sotr_bank_apply(faction)
 +  if not SOTR_BANK then return end
 +  local fname = faction:name()
-+  SOTR_BANK_CACHE[fname] = nil
++  SOTR_CHAIN_CACHE[fname .. "|" .. SOTR_BANK.chain] = nil
++  SOTR_CHAIN_CACHE[fname .. "|guild_explorers"] = nil   -- 0.8.20: a guild finished this turn opens its nodes now
 +  local tier = sotr_bank_tier(fname)
 +  local had = SOTR_BANK_APPLIED[fname]
 +  if had == tier then return end
@@ -14696,7 +14741,7 @@
  	cm:add_listener(
  		"FactionTurnStart_Global",
  		"FactionTurnStart",
-@@ -142,7 +14830,7 @@
+@@ -142,7 +14875,7 @@
  end
  
  function FactionTurnStart_Global(context)

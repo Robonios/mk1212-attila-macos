@@ -56,7 +56,8 @@ v0.1, v0.2 and the first v0.3 releases have shipped. Every release is in the [Gi
 
 | Version | Date | State | What it holds |
 | --- | --- | --- | --- |
-| 0.8.19 | 19 Dec 2026 | In testing | One Banking House per realm; includes 0.8.17 and 0.8.18 |
+| 0.8.20 | 19 Dec 2026 | In testing | The Explorers' Guild opens trade nodes (Indian Ocean, West Africa, two in the Atlantic for the New World), one per realm; Gold of Mali inland; includes 0.8.17 to 0.8.19 |
+| 0.8.19 | 19 Dec 2026 | Superseded | One Banking House per realm; includes 0.8.17 and 0.8.18 |
 | 0.8.18 | 19 Dec 2026 | Superseded | The estate review of 19 December: the Banking House (realm-wide prosperity, interest and usury's unrest from the best bank); wealth and prosperity for every Guild; Bricklayers' and Architecture Guilds leave the settlement for the Masons' Guild; Watchtowers and Lighthouses cut raiding income; farm, monastery, khanqah, fishery and road values; includes 0.8.17 |
 | 0.8.17 | 19 Dec 2026 | Superseded | From the first 0.8.16 test: the unit-card crash guarded; the town's level read by the game's own list of settlement buildings, so slots open with the town; estates' wealth and prosperity on the strip; trade-node goods on the turn of arrival; Royal Reserve tier I 5 furs |
 | 0.8.16 | 18 Dec 2026 | Superseded | From the first 0.8.15 test: rankings fixed; seven estate slots, opening with the town; Guilds capped at the town's level; customs as a percentage of the game's own trade income; trade nodes bring their whole yield; the game's own growth again; estates' wealth a turn; a message when an estate is finished; the selected merchant's plaque; the Province Effects row found and tidied |
@@ -707,27 +708,59 @@ Every faction runs the same politics today: a ruling family, rival nobles, candi
 
 Feasible on the HRE panel pattern, MK1212's best-proven template: persistent state, a custom panel, turn-end ticks, effects through bundles. The engine's family tree, loyalty and civil war stay underneath and cannot be replaced.
 
-### Governance types (indicative)
+**Revised 19 December 2026**, for discussion; nothing here is built yet.
 
-| Type | Examples | Mechanic |
+### What the game already does
+
+- **Power** combines dominion (the ruling family's share of influence) and control (intrigues and events). It has nine levels, and the engine applies one bundle per level. The lowest gives loyalty -2, tax -16%, army integrity -4, public order +4 and growth +8; the middle gives loyalty +2; the highest gives loyalty -2, tax +4%, integrity +4, public order -4 and growth -8. MK1212's six republics (Venice, Genoa, Pisa, Milan, Bologna, Schwyz) have their own reversed table: low power brings up to +25% wealth from commerce and industry.
+- **Loyalty** is per character and moves with power, offices, heirship, marriage, adoption and success in the field. At 0 the character defects, and one defection starts a civil war.
+- **MK1212** adds the Holy Roman Empire (imperial authority, decrees, reforms, elections), the Papacy (favour, the College of Cardinals, crusades), a Decisions panel and war weariness.
+- **Script can** read loyalty and influence, see a new ruler take power, apply bundles to a realm or its armies, add traits, move control through the game's own "Control: due to recent events" effect, trigger dilemmas, raise armies, hand regions to another faction, and put an elected character on the throne as the College of Cardinals does (a new character with the winner's name and age is made heir, then the old ruler and the winner's original character are removed; traits and skills are lost).
+- **Script cannot** choose the heir, set loyalty or power directly, read the power level, start a civil war directly, or move a character across the map.
+
+### Government families
+
+Each family shares one structure; each government type within it has its own decrees, and later releases can set them further apart.
+
+| Family | Types | Succession |
 | --- | --- | --- |
-| Merchant republic | Venice, Genoa, Pisa | Five merchant families compete for the Doge; family standing driven by their merchants and guilds; losing an election means no civil war |
-| Confederacy | Swiss | Cantons with their own interests; weak nobility |
-| Slave dynasty | Ghurids, Mamluks | Power held by slave soldiers and their commanders |
-| Monarchy | France, Castile | Crown against great nobles |
-| Holy order | Military orders | Grand master and order discipline |
+| Hereditary | Feudal monarchies, sultanates | The engine's own, as now |
+| Elective | Merchant republics, military orders, slave dynasties (Mamluks, Ghurids) | The nobles elect a successor from a limited pool of the realm's nobles, governors and generals, and the player sways the electors; the College of Cardinals is the template |
+| Steppe | Khanates | Every son of the khan, bastards included, is a candidate, and the nobles decide; the player can bribe them or have brothers killed. A khan who is not the nobles' choice faces his brother and that brother's backers turning disloyal |
 
-### Discontent without civil war
+Not yet placed in a family: the Swiss Confederacy.
 
-Political discontent is routed into faction-appropriate events, decisions and dilemmas instead of always rebellion: concessions, purges, exile, bribes, constitutional reforms.
+### Decrees
+
+- **Realm decrees** last until revoked; **ruler decrees** end with the ruler's life.
+- A decree costs something, not always money: gold, control, the ruler's influence, the nobles' loyalty, or a lasting limit.
+- Either the player or the nobility can revoke one. When the nobles are strong, an event demands that the ruler revoke a decree or grant a charter.
+- **Charters.** When civil war is close, the ruler can grant one, as with Magna Carta: loyalty for every noble, and a permanent realm decree that lowers how much power the dynasty can wield. Script cannot read the power level, so the charter lowers control and softens what high power gives rather than setting a hard cap. Revoking it after the granting ruler dies is possible and very costly.
+- **HRE members** get these decrees as well as the HRE's own. Later, a member's decrees that strengthen its own dynasty could weaken imperial authority.
+- **Open:** whether decrees are paid from a new authority meter (like Imperial Authority) or from the game's own control and the ruler's influence. Left for now.
+
+### Civil wars
+
+A civil war needs a share of the nobles (30% to 40%) to be disloyal together, not one. While fewer are disloyal, a realm-wide loyalty buffer keeps any single noble from reaching zero; once the share is reached, the buffer lifts and several defect at once, and the regions their governors hold go with them. Civil wars become rarer and larger. Before that point, discontent goes into faction-appropriate events, decisions and dilemmas: concessions, bribes, exile, purges and charters.
 
 ### Money sinks
 
 Late-game money stops mattering, so governance gives it uses:
 
-- **Patronage:** spend gold to buy a family's loyalty and defuse a crisis.
-- **Mercenary companies:** named standing companies hired by contract, separate from the foreigner-gated mercenary pool. `create_force` and `add_unit_to_force` support it; the technology precedent for raising pool caps exists in MK1212.
-- **Church tithe:** a religious levy, Catholic factions first.
+- **Loyalty, by government type:** a fief or iqta (a noble takes an estate's income in return for loyalty), patronage of the families in a republic, bribes to electors, gifts to the khan's nobles.
+- **Decrees:** some cost gold; others cost control, influence or loyalty.
+- **Loans from the realm's Banking House:** a Treasury section in the Market panel; one loan at a time, its size set by the bank's tier, repaid automatically over ten turns with interest that falls as the tier rises; early repayment saves interest; a missed payment costs control and the nobles' loyalty.
+- **Mercenary companies**, below.
+- Gifts to the Church are left to MK1212's College of Cardinals update.
+
+### Suggested order
+
+1. Decrees, realm and ruler, for hereditary realms first, charters included
+2. The civil war threshold
+3. Elective succession
+4. Steppe succession
+5. Money sinks and loans
+6. Mercenary companies
 
 ### Mercenary companies
 

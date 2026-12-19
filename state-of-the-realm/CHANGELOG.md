@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.8.20 — 19 December 2026
+
+- **The Explorers' Guild opens trade nodes.** One Explorers' Guild per realm, as with the Banking House. Its trade nodes are open only to the merchants of a realm with a guild of that tier; other realms' merchants find no trade there, and their map markers do not show them.
+  - Tier II: **Silk of the Indies**, 25 silk, in the Arabian Sea.
+  - Tier III: **Guinea coast pepper**, 25 spices, in the Atlantic off West Africa.
+  - Tier IV: **New World silver**, 30 silver, and **Caribbean sugar**, 30 sugar, in the open Atlantic west of Galicia and Lisbon. Tier IV needs the last research of a civic tree: New World Expeditions in the western tree, or the last civic technology of the others (Discovery of Coffee, Imperial Restoration, Imperial Autocracy, Chingissid Legacy).
+- **Gold of Mali.** The Atlantic gold node is now inland, on the Sahara gold road south of Dimmidi (20 gold), clear of the Saharan salt node south of Marrakesh.
+- A node placed from a town's position (Gold of Mali, the two Atlantic nodes) takes that town's position from the game, so it lands at the same distance from it whatever the map's numbering.
+
 ## 0.8.19 — 19 December 2026
 
 - **One Banking House per realm.** A realm with a Banking House built, being built or damaged in one of its provinces is not offered another, and the AI follows the same rule. Its realm-wide effects (prosperity in every province, interest on the treasury and usury's unrest) always apply while it stands. A realm that captures a second bank keeps it; the higher tier sets the realm's effects.

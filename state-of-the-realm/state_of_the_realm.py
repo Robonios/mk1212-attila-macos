@@ -17,7 +17,7 @@ import struct
 from dataclasses import dataclass
 
 SOTR_NAME = "State of the Realm"
-SOTR_VERSION = "0.8.19"
+SOTR_VERSION = "0.8.20"
 
 
 class PatchError(RuntimeError):
@@ -1177,7 +1177,9 @@ IVORY = "res_sotr_ivory"
 # 0.7.11: the message when a merchant reaches a trade node (kept in step with SOTR_NODES).
 NODE_MESSAGES = {
     "sudan_gold": ("Sub-Saharan gold", "30 gold"), "taghaza_salt": ("Saharan salt", "30 salt"),
-    "atlantic_gold": ("Atlantic gold coast", "20 gold"), "fezzan_slaves": ("Fezzan slave road", "30 slaves"),
+    "mali_gold": ("Gold of Mali", "20 gold"), "fezzan_slaves": ("Fezzan slave road", "30 slaves"),
+    "indies_silk": ("Silk of the Indies", "25 silk"), "guinea_pepper": ("Guinea coast pepper", "25 spices"),
+    "caribbean_sugar": ("Caribbean sugar", "30 sugar"), "new_world_silver": ("New World silver", "30 silver"),
     "nubia_gold": ("Nubian gold", "20 gold"), "abyssinia_ivory": ("Ivory of the Blue Nile", "25 ivory"),
     "zanj_ivory": ("Zanj coast ivory", "25 ivory"), "zanj_slaves": ("Zanj slaves", "25 slaves"),
     "socotra_incense": ("Socotra incense", "25 incense"), "malabar_spices": ("Malabar pepper", "30 spices"),
@@ -3957,7 +3959,7 @@ function sotr_mtag_info(cqi)
   if not ch or not ch:character_type("champion") then return nil end
   local px, py = ch:logical_position_x(), ch:logical_position_y()
   local d = SOTR_GOODS and SOTR_GOODS[me]
-  local nd = sotr_node_at(px, py)
+  local nd = sotr_node_at(px, py, me)
   if nd then
     local parts, icon = {}, nil
     for good, amount in pairs(nd.goods) do
@@ -3980,7 +3982,7 @@ function sotr_mtag_info(cqi)
       end
     end
   end
-  local near, dist = sotr_node_nearest(px, py)
+  local near, dist = sotr_node_nearest(px, py, me)
   local nn = near and SOTR_NODE_BY_KEY[near]
   return {text = nn and string.format("No trade here: %s is %d further", nn.name,
       math.max(1, math.floor((dist or 0) - (nn.reach or SOTR_NODE_REACH) + 0.5))) or "No trade here",
@@ -4299,10 +4301,12 @@ function sotr_est_muslim(faction)
   return ok and SOTR_GOODS_MUSLIM ~= nil and SOTR_GOODS_MUSLIM[rel] ~= nil
 end
 
--- 0.8.19: one Banking House per realm. True when the realm already has one
--- (built, being built or damaged) in another of its provinces.
-function sotr_bank_elsewhere(faction, region_name)
-  if not SOTR_BANK or not faction then return false end
+-- 0.8.19 and 0.8.20: one Banking House and one Explorers' Guild per realm.
+-- True when the realm already has one (built, being built or damaged) in
+-- another of its provinces.
+SOTR_ONE_PER_REALM = {guild_banking = true, guild_explorers = true}
+function sotr_chain_elsewhere(faction, region_name, chain)
+  if not faction then return false end
   local found = false
   pcall(function()
     local regions = faction:region_list()
@@ -4310,18 +4314,21 @@ function sotr_bank_elsewhere(faction, region_name)
       local r = regions:item_at(i):name()
       if r ~= region_name then
         for _, s in pairs(SOTR_EST[r] or {}) do
-          if s.c == SOTR_BANK.chain or s.nc == SOTR_BANK.chain then found = true end
+          if s.c == chain or s.nc == chain then found = true end
         end
       end
     end
   end)
   return found
 end
+function sotr_bank_elsewhere(faction, region_name)
+  return SOTR_BANK ~= nil and sotr_chain_elsewhere(faction, region_name, SOTR_BANK.chain)
+end
 
 function sotr_est_allowed(key, region_name, faction, slot_type)
   local c = SOTR_EST_CHAINS[key]
   if not c or c.slot ~= slot_type then return false end
-  if SOTR_BANK and key == SOTR_BANK.chain and sotr_bank_elsewhere(faction, region_name) then return false end   -- 0.8.19
+  if SOTR_ONE_PER_REALM[key] and sotr_chain_elsewhere(faction, region_name, key) then return false end   -- 0.8.19, 0.8.20
   local info = SOTR_EST_REGIONS[region_name] or {z = "W", c = 0}
   if c.coastal and (info.c or 0) == 0 then return false end
   if c.muslim ~= nil and faction and c.muslim ~= sotr_est_muslim(faction) then return false end
@@ -5236,20 +5243,28 @@ end
 -- 0.8.18: the tier of a realm's best Banking House (0: none), once a turn.
 function sotr_bank_tier(fname)
   if not SOTR_BANK or not fname then return 0 end
+  return sotr_chain_tier(fname, SOTR_BANK.chain)
+end
+
+-- 0.8.20: the best standing tier of one estate in a realm (0: none), once a turn.
+SOTR_CHAIN_CACHE = {}
+function sotr_chain_tier(fname, chain)
+  if not fname then return 0 end
   local turn = -1
   pcall(function() turn = cm:model():turn_number() end)
-  local c = SOTR_BANK_CACHE[fname]
+  local key = fname .. "|" .. chain
+  local c = SOTR_CHAIN_CACHE[key]
   if c and c.turn == turn then return c.tier end
   local best = 0
   pcall(function()
     local regions = cm:model():world():faction_by_key(fname):region_list()
     for i = 0, regions:num_items() - 1 do
       for _, a in ipairs(sotr_est_active(regions:item_at(i):name())) do
-        if a[1] == SOTR_BANK.chain and a[2] > best then best = a[2] end
+        if a[1] == chain and a[2] > best then best = a[2] end
       end
     end
   end)
-  SOTR_BANK_CACHE[fname] = {turn = turn, tier = best}
+  SOTR_CHAIN_CACHE[key] = {turn = turn, tier = best}
   return best
 end
 
@@ -5268,7 +5283,8 @@ end
 function sotr_bank_apply(faction)
   if not SOTR_BANK then return end
   local fname = faction:name()
-  SOTR_BANK_CACHE[fname] = nil
+  SOTR_CHAIN_CACHE[fname .. "|" .. SOTR_BANK.chain] = nil
+  SOTR_CHAIN_CACHE[fname .. "|guild_explorers"] = nil   -- 0.8.20: a guild finished this turn opens its nodes now
   local tier = sotr_bank_tier(fname)
   local had = SOTR_BANK_APPLIED[fname]
   if had == tier then return end
@@ -7944,8 +7960,19 @@ SOTR_NODES = {
    x = 305, y = 160, anchors = {"att_reg_phazania_garama", "att_reg_phazania_cydamus"}, goods = {res_sotr_gold = 30}},
   {key = "taghaza_salt", name = "Saharan salt", where = "the desert south of Marrakesh",
    x = 45, y = 200, anchors = {"att_reg_mauretania_tamousiga"}, goods = {res_att_salt = 30}},
-  {key = "atlantic_gold", name = "Atlantic gold coast", where = "the Atlantic off the coast south of Marrakesh",
-   x = 6, y = 205, anchors = {"att_reg_mauretania_tamousiga"}, goods = {res_sotr_gold = 20}},
+  -- 0.8.20: inland, on the Sahara road to Mali (was at sea off the coast south of
+  -- Marrakesh); placed 45 south of Dimmidi when the game gives its position
+  {key = "mali_gold", name = "Gold of Mali", where = "the Sahara, on the gold road to Mali",
+   x = 180, y = 185, off = {dx = 0, dy = -45}, anchors = {"att_reg_phazania_dimmidi"}, goods = {res_sotr_gold = 20}},
+  -- 0.8.20: opened only to realms with an Explorers' Guild of this tier
+  {key = "indies_silk", name = "Silk of the Indies", where = "the Arabian Sea, on the route to the Indies",
+   x = 899, y = 76, anchors = {"att_reg_makran_harmosia"}, goods = {res_rom_textiles = 25}, explorers = 2},
+  {key = "guinea_pepper", name = "Guinea coast pepper", where = "the Atlantic off the Guinea coast",
+   x = 6, y = 172, anchors = {"att_reg_mauretania_tamousiga"}, goods = {res_att_spices = 25}, explorers = 3},
+  {key = "caribbean_sugar", name = "Caribbean sugar", where = "the open Atlantic west of Lisbon, bound for the New World",
+   x = 4, y = 330, off = {dx = -45, dy = 0}, anchors = {"att_reg_lusitania_olisipo"}, goods = {res_mk_sugar = 30}, explorers = 4},
+  {key = "new_world_silver", name = "New World silver", where = "the open Atlantic west of Galicia, bound for the New World",
+   x = 4, y = 420, off = {dx = -45, dy = 0}, anchors = {"att_reg_gallaecia_brigantium"}, goods = {res_mk_silver = 30}, explorers = 4},
   {key = "fezzan_slaves", name = "Fezzan slave road", where = "the desert south-east of Germa",
    x = 350, y = 160, anchors = {"att_reg_phazania_garama"}, goods = {res_att_slaves = 30}},
   {key = "nubia_gold", name = "Nubian gold", where = "the Nile beyond Dongola",
@@ -8032,7 +8059,10 @@ function sotr_node_markers()
   local used = {}
   for _, t in ipairs(tries) do
     local ok_all = true
+    local me = nil
+    pcall(function() me = cm:get_local_faction() end)
     for i, nd in ipairs(SOTR_NODES) do
+      if sotr_node_open(nd, me) then   -- 0.8.20: only the nodes the realm can trade at
       local kind = kinds[(i - 1) % #kinds + 1]
       local ok, err = pcall(t[2], "sotr_node_" .. nd.key, kind, ax * nd.x + bx, ay * nd.y + by)
       if not ok and kind ~= "move_to_vfx" then
@@ -8041,6 +8071,7 @@ function sotr_node_markers()
       end
       if ok then made = made + 1; table.insert(used, nd.name .. "=" .. kind)
       else ok_all = false; sotr_goods_log("trade node marker via " .. t[1] .. " failed: " .. tostring(err)); break end
+      end
     end
     if ok_all then how = t[1]; break end
   end
@@ -8051,6 +8082,15 @@ function sotr_node_markers()
     sotr_goods_log("trade node markers: " .. table.concat(used, ", "))
   end
   sotr_goods_log(string.format("trade nodes: %d marked on the map (%s)", made, how))
+end
+
+-- 0.8.20: whether a realm's merchants can trade at a node (an Explorers'
+-- Guild's nodes only for a realm with one of that tier)
+function sotr_node_open(nd, fname)
+  if not nd.explorers then return true end
+  if not fname then return false end
+  local ok, tier = pcall(sotr_chain_tier, fname, "guild_explorers")
+  return ok and (tonumber(tier) or 0) >= nd.explorers
 end
 
 function sotr_node_anchors()
@@ -8072,16 +8112,22 @@ function sotr_node_anchors()
         sotr_goods_log(string.format("anchor %s: logical %d,%d display %s,%s", rk, x, y, tostring(dx), tostring(dy)))
       end
     end
+    -- 0.8.20: a node placed from its first town's position (kept on the map)
+    local a = pos[nd.key][1]
+    if nd.off and a then
+      nd.x = math.max(4, math.floor(a.x + (nd.off.dx or 0) + 0.5))
+      nd.y = math.max(4, math.floor(a.y + (nd.off.dy or 0) + 0.5))
+    end
     sotr_goods_log(string.format("trade node %s at %d,%d", nd.key, nd.x, nd.y))
   end
   SOTR_NODE_POS = pos
   return pos
 end
 
-function sotr_node_at(x, y)
+function sotr_node_at(x, y, fname)
   sotr_node_anchors()
   for _, nd in ipairs(SOTR_NODES) do
-    if (x - nd.x) ^ 2 + (y - nd.y) ^ 2 <= (nd.reach or SOTR_NODE_REACH) ^ 2 then return nd end
+    if sotr_node_open(nd, fname) and (x - nd.x) ^ 2 + (y - nd.y) ^ 2 <= (nd.reach or SOTR_NODE_REACH) ^ 2 then return nd end
   end
   return nil
 end
@@ -8101,7 +8147,7 @@ function sotr_node_arrivals()
     local c = chars:item_at(i)
     if c:character_type("champion") then
       local cqi = c:command_queue_index()
-      local nd = sotr_node_at(c:logical_position_x(), c:logical_position_y())
+      local nd = sotr_node_at(c:logical_position_x(), c:logical_position_y(), fname)
       local now = nd and nd.key or false
       seen[cqi] = true
       if SOTR_NODE_AT[cqi] == nil then
@@ -8149,11 +8195,12 @@ function sotr_node_arrivals()
   if SOTR_MARKET_OPEN then SOTR_MARKET_PENDING = "refresh"; pcall(function() cm:add_time_trigger("sotr_market_redraw", 0.05) end) end
 end
 
-function sotr_node_nearest(x, y)
+function sotr_node_nearest(x, y, fname)
+  pcall(sotr_node_anchors)
   local best, bd = nil, nil
   for _, nd in ipairs(SOTR_NODES) do
     local dist = math.sqrt((x - nd.x) ^ 2 + (y - nd.y) ^ 2)
-    if not bd or dist < bd then best, bd = nd.key, dist end
+    if sotr_node_open(nd, fname) and (not bd or dist < bd) then best, bd = nd.key, dist end
   end
   return best, bd
 end
@@ -8225,10 +8272,10 @@ function sotr_merchants_scan(factions, partners, names)
           local okp, px, py = pcall(function() return c:logical_position_x(), c:logical_position_y() end)
           local near0, dist0 = nil, nil
           if okp and px then
-            local nd = sotr_node_at(px, py)
-            near0, dist0 = sotr_node_nearest(px, py)
+            local nd = sotr_node_at(px, py, n)
+            near0, dist0 = sotr_node_nearest(px, py, n)
             if okh0 and human0 then
-              local near, dist = sotr_node_nearest(px, py)
+              local near, dist = sotr_node_nearest(px, py, n)
               sotr_goods_log(string.format("merchant at %d,%d: %s (nearest trade node %s, %.0f away)", px, py,
                 nd and nd.name or "no trade node", tostring(near), dist or -1))
             end
@@ -10425,7 +10472,7 @@ EST_GUILDS = {
                 False, "Fences, informers and cutpurses: eyes and ears for hire."),
     "explorers": ("Explorers' Guild", [("att_effect_force_army_campaign_movement_range", "province_to_army_factionwide", (2, 3, 4, 5)),
                                        ("att_effect_force_navy_campaign_movement_range", "province_to_navy_factionwide", (2, 3, 4, 5))],
-                  False, "Pilots, guides and mapmakers."),
+                  False, "Pilots, guides and mapmakers, who open sea routes to new trade. One per realm."),
     "shipwrights": ("Shipwrights' Guild", [("att_effect_force_navy_campaign_recruitment_cost_naval", "province_to_province_own", (-10, -15, -20, -25)),
                                            ("att_effect_force_navy_campaign_experience_base_ships_all", "province_to_province_own", (0, 1, 2, 3))],
                     True, "Shipwrights and ropewalks."),
@@ -10452,6 +10499,11 @@ EST_GUILD_WEALTH = {
     "banking": ((100, 200, 300, 400), "banking services", (0, 0, 0, 0)),
 }
 EST_GUILD_TIERS = {"banking": ("Money Changers", "Counting House", "Banking House", "Great Banking House")}
+# 0.8.20: tier IV of the Explorers' Guild needs the last research of a civic
+# technology tree (any one of MK1212's five; New World Expeditions in the west)
+EST_TECH_FIXED = {"guild_explorers": {4: ("mk_west_civil_new_world_expeditions", "mk_east_civil_discovery_of_coffee",
+                                          "mk_orth_civil_imperial_restoration", "mk_barb_civil_imperial_autocracy",
+                                          "mk_noma_civil_chingissid_legacy")}}
 BANK_TOWN = (2, 4, 6, 8)        # prosperity a turn in every province of the realm
 BANK_INTEREST = (1, 2, 3, 4)    # % interest on the treasury at the end of the turn
 BANK_UNREST = (-1, -2, -3, -4)  # public order, up to, from Christians and Muslims, every province
@@ -10472,6 +10524,13 @@ for _key, (_name, _extra, _coastal, _text) in EST_GUILDS.items():
                                        tiers=EST_GUILD_TIERS.get(_key, ("Chapter", "Lodge", "Guildhall", "Great Guildhall")),
                                        cost=(1500, 3000, 5000, 8000), turns=(2, 3, 4, 5), extra=_extra, coastal=_coastal,
                                        wealth=_w, wealth_from=_from, town=_town, text=_text)
+EST_CHAINS["guild_explorers"]["lines"] = [
+    [],
+    [("Opens a trade node to your merchants: Silk of the Indies (the Arabian Sea)", "resource_positive.png")],
+    [("Opens trade nodes to your merchants: Silk of the Indies (the Arabian Sea), Guinea coast pepper (off West Africa)",
+      "resource_positive.png")],
+    [("Opens trade nodes to your merchants: Silk of the Indies, Guinea coast pepper, and in the Atlantic, "
+      "New World silver and Caribbean sugar", "resource_positive.png")]]
 EST_CHAINS["guild_banking"]["lines"] = [
     [(f"Prosperity: +{BANK_TOWN[i]} a turn in every province of the realm", "wealth_positive.png"),
      (f"Income: +{BANK_INTEREST[i]}% interest on treasury at end of turn", "wealth_positive.png"),
@@ -10906,6 +10965,11 @@ def _estates(t: _Tables):
                 pat = re.compile(ref)
                 lvls |= {k for k, r in levels.items() if pat.search(k) and r[1] in avail_chains}
             techs = sorted(set().union(*(needs.get(l, set()) for l in lvls))) if lvls else []
+            if i + 1 in EST_TECH_FIXED.get(key, {}):   # 0.8.20
+                techs = sorted(EST_TECH_FIXED[key][i + 1])
+                for x in techs:
+                    if not game_loc.get(f"technologies_onscreen_name_{x}"):
+                        raise PatchError(f"{SOTR_NAME} {SOTR_VERSION}: technology {x} no longer exists in MK1212")
             if techs:
                 missing = [tree for tree in EST_TECH_TREES if not any(x.startswith(tree) for x in techs)]
                 if missing:
@@ -11568,7 +11632,8 @@ def _style_files(relative_paths, read):
 # requirements see them, as an estate's goods are. One bundle per good and
 # amount; the script picks the nearest amount to what the merchants bought.
 NODE_GOODS = ("res_sotr_gold", "res_att_salt", "res_att_slaves", "res_sotr_ivory", "res_sotr_incense", "res_att_spices",
-              "res_sotr_cotton", "res_rom_textiles", "res_sotr_horses", "res_rom_leather", "res_att_gems")
+              "res_sotr_cotton", "res_rom_textiles", "res_sotr_horses", "res_rom_leather", "res_att_gems",
+              "res_mk_sugar", "res_mk_silver")   # 0.8.20: the Explorers' Guild's New World nodes
 NODE_STEPS = (5, 10, 15, 20, 25, 30, 40, 50, 60)
 
 
