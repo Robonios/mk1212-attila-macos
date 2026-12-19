@@ -17,7 +17,7 @@ import struct
 from dataclasses import dataclass
 
 SOTR_NAME = "State of the Realm"
-SOTR_VERSION = "0.8.26"
+SOTR_VERSION = "0.8.27"
 
 
 class PatchError(RuntimeError):
@@ -3688,8 +3688,10 @@ local function sotr_market_fill_prices(panel, parchment, d)
     local own = d and ((d.prod[g] or 0) ~= 0 or (d.use[g] or 0) ~= 0)
     local label = string.format("%s%s %s  %.1f", g == good and "> " or "", SOTR_GOODS_NAMES[g] or g, own and "*" or "",
                                 SOTR_PRICE[g] or SOTR_GOODS_BASE[g])
-    sotr_plain(view, "SotR_Pick_" .. g, label, lx + col * col_w, ly + 34 + row * 24, col_w - 10, sotr_market_tooltip(g, d))
-    sotr_graph_run(view, "SotR_PickC_" .. g, sotr_good_colour(g), lx + col * col_w - 12, ly + 34 + row * 24 + 10, 8, false)   -- 0.8.24
+    -- 0.8.27: the good's icon, as in the Goods tab, then its name; its colour before them
+    pcall(sotr_shape, view, "SotR_PickI_" .. g, "sotr_res_" .. g, lx + col * col_w - 2, ly + 34 + row * 24)
+    sotr_plain(view, "SotR_Pick_" .. g, label, lx + col * col_w + 22, ly + 34 + row * 24, col_w - 32, sotr_market_tooltip(g, d))
+    sotr_graph_run(view, "SotR_PickC_" .. g, sotr_good_colour(g), lx + col * col_w - 14, ly + 34 + row * 24 + 10, 8, false)   -- 0.8.24
   end
   sotr_plain(view, "SotR_Pr_listkey", "* the realm's own goods", lx, ly + 44 + per_col * 24, col_w * 2)
 
@@ -3898,6 +3900,145 @@ function sotr_lcs_needs(context)
     or string.find(s, "_crusader") ~= nil or s == "button_replace_general" or s == "button_join_crusade"
     or s == "Unit_Cards" or s == "Check_Disbanded_Units" or s == "Update_Force_CQI" or s == "auto_merge_units"
     or s == "Character_Nickname" or string.find(s, "Crusade") ~= nil)
+end
+
+-- 0.8.27: the game clears an event's context once the event is over; a
+-- listener that reads it after another event has run in between (one listener
+-- can set off another event) reads an empty context, and the game crashes
+-- (19 December, three times: "faction" on a mission event's context). Each of
+-- these events now reaches its listeners through a stand-in that holds the
+-- mission and the faction read once, at the start of the event (MK1212's own
+-- listeners read both on every one of these events, so reading them then is
+-- no new risk); anything else is asked of the real context as before.
+SOTR_CTX_EAGER = {MissionIssued = {"mission", "faction"}, MissionSucceeded = {"mission", "faction"},
+                  MissionFailed = {"mission", "faction"}, MissionCancelled = {},
+                  FactionTurnStart = {"faction"}, FactionTurnEnd = {"faction"}}
+function sotr_ctx_proxy(ev, context)
+  local cache = {}
+  for _, k in ipairs(SOTR_CTX_EAGER[ev] or {}) do
+    local f = context[k]
+    if f then cache[k] = f(context) end
+  end
+  return setmetatable({}, {__index = function(_, k)
+    if k == "campaign_model" then return function() return cm:model() end end
+    local v = context[k]
+    if type(v) ~= "function" then return v end
+    if k == "mission" or k == "faction" then
+      return function(_, ...)
+        if select("#", ...) == 0 then
+          if cache[k] == nil then cache[k] = v(context) end
+          return cache[k]
+        end
+        return v(context, ...)
+      end
+    end
+    return function(_, ...) return v(context, ...) end
+  end}), cache
+end
+
+-- the events traced as they start and end (none of these is drawn every frame)
+SOTR_EVT_TRACE = {MissionIssued = true, MissionSucceeded = true, MissionFailed = true, MissionCancelled = true,
+  MissionNearingExpiry = true, MissionStatusEvent = true, FactionTurnStart = true, FactionTurnEnd = true,
+  FactionBeginTurnPhaseNormal = true, FactionRoundStart = true, FactionAboutToEndTurn = true,
+  DilemmaChoiceMadeEvent = true, IncidentOccuredEvent = true, DillemaOrIncidentStarted = true, DilemmaIssuedEvent = true,
+  ResearchCompleted = true, PendingBattle = true, BattleCompleted = true, CharacterBecomesFactionLeader = true,
+  FactionLeaderDeclaresWar = true, FactionLeaderSignsPeaceTreaty = true, GarrisonOccupiedEvent = true,
+  SettlementOccupied = true, ShortcutTriggered = true, TimeTrigger = true, UnitDisbanded = true,
+  CharacterPerformsOccupationDecisionOccupy = true, CharacterPerformsOccupationDecisionSack = true,
+  CharacterPerformsOccupationDecisionLoot = true, CharacterPerformsOccupationDecisionRaze = true,
+  FactionReligionConverted = true, FactionVassalized = true, FactionUnvassalized = true}
+SOTR_EVT_WRAPPED = setmetatable({}, {__mode = "k"})
+SOTR_EVT_DEPTH = 0
+SOTR_EVT_WHERE = nil
+
+-- the table the game calls each event's functions from
+function sotr_events_table()
+  local env = getfenv(1)
+  local tries = {{"_G.events", rawget(_G, "events")}, {"env.events", env.events}}
+  pcall(function() tries[#tries + 1] = {"package lua_scripts.events", package.loaded["lua_scripts.events"]} end)
+  pcall(function() tries[#tries + 1] = {"package lua_scripts/events", package.loaded["lua_scripts/events"]} end)
+  for _, t in ipairs(tries) do
+    if type(t[2]) == "table" and type(t[2].MissionIssued) == "table" and type(t[2].FactionTurnStart) == "table" then
+      return t[2], t[1]
+    end
+  end
+  return nil, nil
+end
+
+function sotr_evt_wrap(ev, f)
+  local proxy = SOTR_CTX_EAGER[ev] ~= nil
+  local mission_ev = string.sub(ev, 1, 7) == "Mission"
+  local w = function(context, ...)
+    local ctx, cache = context, nil
+    local trace = true
+    if ev == "TimeTrigger" then
+      local okn, nm = pcall(function() return context.string end)
+      trace = not (okn and type(nm) == "string" and (string.sub(nm, 1, 4) == "sotr" or string.sub(nm, 1, 4) == "SotR"))
+      if trace then pcall(SotR_Trace, "event TimeTrigger " .. tostring(okn and nm or "?")) end
+      return f(context, ...)
+    end
+    if proxy then
+      -- read before any listener runs; were this to fail, the line above it names the event
+      if mission_ev then pcall(SotR_Trace, "event " .. ev .. " reading") end
+      ctx, cache = sotr_ctx_proxy(ev, context)
+      if not mission_ev then
+        local okh, human = pcall(function() return cache.faction and cache.faction:is_human() end)
+        trace = okh and human == true
+      end
+    end
+    SOTR_EVT_DEPTH = SOTR_EVT_DEPTH + 1
+    if trace then
+      local what = ""
+      if mission_ev and cache then
+        pcall(function() what = " " .. tostring(cache.mission and cache.mission:mission_record_key()) .. " for " .. tostring(cache.faction and cache.faction:name()) end)
+      end
+      pcall(SotR_Trace, string.format("event %s in (%d)%s", ev, SOTR_EVT_DEPTH, what))
+    end
+    local ok, err = pcall(f, ctx, ...)
+    SOTR_EVT_DEPTH = SOTR_EVT_DEPTH - 1
+    if trace then pcall(SotR_Trace, "event " .. ev .. " out") end
+    if not ok then error(err, 0) end
+  end
+  SOTR_EVT_WRAPPED[w] = true
+  return w
+end
+
+-- wraps the functions the game calls for each traced event (once each); run at
+-- start-up and at each of the player's turns, for listeners attached since
+function sotr_events_guard(why)
+  local events, where = sotr_events_table()
+  SOTR_EVT_WHERE = where
+  if not events then return 0, "the game's event table not found" end
+  local n = 0
+  for ev, _ in pairs(SOTR_EVT_TRACE) do
+    local list = events[ev]
+    if type(list) == "table" then
+      for i = 1, #list do
+        local f = list[i]
+        if type(f) == "function" and not SOTR_EVT_WRAPPED[f] then
+          list[i] = sotr_evt_wrap(ev, f)
+          n = n + 1
+        end
+      end
+    end
+  end
+  -- MK1212's mission handlers, by name, so the trace says which one ran
+  local env = getfenv(1)
+  for _, name in ipairs({"MissionIssued_Crusades", "MissionIssued_HRE_Factions", "MissionIssued_England", "MissionIssued_Byzantium",
+                         "MissionSucceeded_Check_Mission", "MissionSucceeded_England", "MissionSucceeded_France",
+                         "MissionFailed_Check_Mission", "MissionFailed_Crusades", "MissionFailed_England", "MissionFailed_France",
+                         "MissionFailed_Jerusalem"}) do
+    local orig = env[name]
+    if type(orig) == "function" and not SOTR_EVT_WRAPPED[orig] then
+      local w = function(context, ...)
+        pcall(SotR_Trace, "handler " .. name)
+        return orig(context, ...)
+      end
+      SOTR_EVT_WRAPPED[w] = true
+      env[name] = w
+    end
+  end
+  return n, where
 end
 
 SOTR_LCS_ENV = nil
@@ -6661,6 +6802,9 @@ function SotR_Estates_Timer(context)
     if not okf then sotr_est_log("province effects could not be tidied: " .. tostring(errf)) end
     pcall(sotr_prosp_marker, "panel")
   elseif context.string == "sotr_init" then
+    local okg, ng, wg = pcall(sotr_events_guard, "start")   -- 0.8.27
+    sotr_est_log("events: " .. (okg and (tostring(ng) .. " of the game's event functions guarded and traced (" .. tostring(wg) .. ")")
+      or ("guard failed: " .. tostring(ng))))
     local okc, errc = pcall(sotr_est_convert_all)
     if not okc then sotr_est_log("new-campaign hand-over failed: " .. tostring(errc)) end
     local ok, err = pcall(SotR_Estates_Load)
@@ -6796,7 +6940,10 @@ function SotR_Estates_Add_Listeners()
       end
     end},
     {"MissionIssued", function(context)
-      local ok, fname, key = pcall(function() return context:faction():name(), context:mission():mission_record_key() end)
+      -- 0.8.27: the mission only; missions are the player's (the event's faction is not read)
+      pcall(SotR_Trace, "handler SotR mission issued")
+      local ok, key = pcall(function() return context:mission():mission_record_key() end)
+      local fname = cm:get_local_faction()
       local need = ok and sotr_est_mission_need(key)
       if need then
         SOTR_EST_MISSIONS[fname] = SOTR_EST_MISSIONS[fname] or {}
@@ -6806,13 +6953,13 @@ function SotR_Estates_Add_Listeners()
       end
     end},
     {"MissionSucceeded", function(context)
-      pcall(function() local l = SOTR_EST_MISSIONS[context:faction():name()]; if l then l[context:mission():mission_record_key()] = nil end end)
+      pcall(function() local l = SOTR_EST_MISSIONS[cm:get_local_faction()]; if l then l[context:mission():mission_record_key()] = nil end end)   -- 0.8.27
     end},
     {"MissionFailed", function(context)
-      pcall(function() local l = SOTR_EST_MISSIONS[context:faction():name()]; if l then l[context:mission():mission_record_key()] = nil end end)
+      pcall(function() local l = SOTR_EST_MISSIONS[cm:get_local_faction()]; if l then l[context:mission():mission_record_key()] = nil end end)   -- 0.8.27
     end},
     {"MissionCancelled", function(context)
-      pcall(function() local l = SOTR_EST_MISSIONS[context:faction():name()]; if l then l[context:mission():mission_record_key()] = nil end end)
+      pcall(function() local l = SOTR_EST_MISSIONS[cm:get_local_faction()]; if l then l[context:mission():mission_record_key()] = nil end end)   -- 0.8.27
     end},
     {"FactionTurnEnd", function(context)
       -- 0.8.12: every realm's building moves on at the end of its turn
@@ -7362,6 +7509,7 @@ function SotR_Rank_Add_Listeners()
     {"FactionTurnStart", function(context)
       local ok, human = pcall(function() return context:faction():is_human() end)
       if ok and human then
+        pcall(sotr_events_guard, "turn")   -- 0.8.27: listeners attached since start-up
         local oks, err = pcall(sotr_rank_sample)
         if not oks then sotr_rank_log("sample failed: " .. tostring(err)) end
         pcall(function() cm:add_time_trigger("sotr_rank_button", 1.0) end)

@@ -56,7 +56,8 @@ v0.1, v0.2 and the first v0.3 releases have shipped. Every release is in the [Gi
 
 | Version | Date | State | What it holds |
 | --- | --- | --- | --- |
-| 0.8.26 | 19 Dec 2026 | In testing | Raiders damage the Lighthouse & Coastal Watch second last, the Watchtowers last; includes 0.8.17 to 0.8.25 |
+| 0.8.27 | 19 Dec 2026 | In testing | The crash ten seconds into a turn: a mission event's context read after the game had cleared it; events reach listeners through a stand-in read once at the start; an event trace; the Prices list's icons; includes 0.8.17 to 0.8.26 |
+| 0.8.26 | 19 Dec 2026 | Superseded | Raiders damage the Lighthouse & Coastal Watch second last, the Watchtowers last; includes 0.8.17 to 0.8.25 |
 | 0.8.25 | 19 Dec 2026 | Superseded | Raiders damage the Watchtowers last; includes 0.8.17 to 0.8.24 |
 | 0.8.24 | 19 Dec 2026 | Superseded | Raiding income worded as the raiders'; Gold of Mali and the Explorers' Guild's sea nodes within a merchant's reach; rankings and market charts as coloured lines; the occupy, sack and raze hooks run; includes 0.8.17 to 0.8.23 |
 | 0.8.23 | 19 Dec 2026 | Superseded | The crash at the start of a turn: MK1212's kept selected character fetched again before it is read (0.8.17's guard never ran); includes 0.8.17 to 0.8.22 |
@@ -689,6 +690,13 @@ One world price per good, from world supply against world demand. It sets what a
 2. An effect that pays a set amount each turn shows in the forecast.
 3. MK1212's population by class can be read for every province, and every realm's land tax setting.
 4. The prosperity icon can sit beside public order on the province panel.
+
+## Requests to schedule (19 December 2026)
+
+- **Goods shared evenly among trading partners.** Today a realm's exports go to its partners first come, first served. By default each partner should get its share (in proportion to what it wants), which also makes a merchant's mission to a foreign capital worth more.
+- **Diagonal chart lines.** The rankings and the market's price history draw each change as a step; they should run diagonally from one turn's point to the next.
+- **The West African node's goods.** It brings salt; when the goods menu grows (ivory, pearls, coral and the like), it should bring one of those instead.
+- **Prosperity on the map (looked into).** The map's overviews (wealth, fertility, food, religion) are drawn by the game from its own data, and a script cannot add one. Prosperity stays on the Province strip and in the rankings.
 
 ## v0.9 — Class taxation and revolts
 

@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.8.27 — 19 December 2026
+
+After the test of 0.8.26 (a crash ten seconds into round 7):
+
+- **The crash ten seconds into a turn, found.** It is the same crash as 19 December 00:25 and 19:03, all ten seconds or so into round 6 or 7. Read against the game program itself (the same build as the crash reports), the call that fails is the Lua method "faction" on a mission event's context ("mission, mission manager, faction of mission manager, campaign model"), while the game's campaign director is launching a mission. The context's own object is empty: the game clears an event's context once that event is over, and one listener can set off another event, so a listener after it can be handed a context the game has already cleared. 0.8.17 and 0.8.23 guarded the wrong thing (MK1212's kept selected character): 0.8.23's guard was in place and cleared nothing, and the crash came back the same.
+- **The fix.** State of the Realm's own mission handlers no longer read the event's faction; they read only the mission (missions are the player's). Every mission event, and every turn start and end, now reaches its listeners, MK1212's and ours, through a stand-in context that holds the mission and the faction read once, at the start of the event, before any listener can set off another. A listener that reads them later gets those, never a cleared context. Anything else is asked of the real context as before.
+- **A trace of events.** `sotr_trace.txt` now records each mission event, each of the player's turn starts and ends, dilemmas, incidents, battles, research and MK1212's timers as they start and end, and MK1212's mission handlers by name, so if the game crashes again its last lines name the event and the handler.
+- **Market:** the Prices list shows each good's icon again, beside its colour.
+
 ## 0.8.26 — 19 December 2026
 
 - **Raiders damage the Lighthouse & Coastal Watch second last.** Raiders now damage every other estate first, then the Lighthouse & Coastal Watch, then the Watchtowers. Where a province has no Watchtowers, the Lighthouse & Coastal Watch goes last. Its description and the Raided tooltip say so.
