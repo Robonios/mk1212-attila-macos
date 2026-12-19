@@ -1,5 +1,43 @@
 # Changelog
 
+## 0.8.18 — 19 December 2026
+
+The estate changes from the review sheet of 19 December, the Banking House, and the settlement's Bricklayers' and Architecture Guilds handed to the Masons' Guild. 0.8.17 has not been tested in game yet; this release includes it.
+
+- **Banking House, a new Guild.** Tiers: Money Changers, Counting House, Banking House and Great Banking House. Wealth 100, 200, 300 and 400 from banking services. The realm's best Banking House also gives:
+  - +2, +4, +6 or +8 prosperity a turn in every province of the realm;
+  - +1%, +2%, +3% or +4% interest on the treasury at the end of the turn;
+  - up to -1, -2, -3 or -4 public order in every province from the presence of Christians and Muslims (Catholic, Orthodox, Eastern, Bogomilist and Cathar Christianity; Sunni, Shia and Ibadi Islam). Jews, pagans and Zoroastrians are unaffected.
+
+  These three come from one bundle on the realm, set by its best Banking House, so several banks do not stack them. Research follows the Merchants' Guild.
+- **Bricklayers' and Architecture Guilds leave the settlement.** The settlement's civic branch no longer offers them (no building upgrades into them, for every culture). The Masons' Guild estate does their work. One standing at a new campaign's start is handed to the province as a Masons' Guild of the same tier (1 to 3).
+- **Guilds.** Every Guild gives prosperity: +1 to +4 a turn by tier (the Merchants' Guild +2 to +8). Every Guild gives wealth:
+  - Merchants: 100 to 400 from commerce;
+  - Masons, Engineers, Armourers and Woodsmen: 25 to 100 from industry;
+  - Horse Breeders: 25 to 100 from animal husbandry;
+  - Scholars and Theologians: 25 to 100 from culture;
+  - Thieves: 50 to 200 from other sources;
+  - Explorers: 50 to 200 from maritime commerce;
+  - Shipwrights: 25 to 100 from maritime commerce.
+
+  Other changes by Guild:
+  - **Merchants:** +1, +1, +1, +2 active merchants and +0 to +2 recruit experience for merchants. These were the Thieves' Guild's.
+  - **Masons:** construction cost -10% to -40% in the province and -2% to -15% in adjacent provinces (it was -1% to -4% across the whole realm).
+  - **Scholars:** research rate +3% to +12%.
+  - **Theologians:** +1 to +4 religious influence of the state religion.
+  - **Thieves:** +1 active spy at every tier, in place of the merchant effects.
+  - **Shipwrights:** +1 to +3 experience for ship recruits from tier II.
+- **Farms.** Royal Reserve 5, 10, 15, 20 furs. Rice Paddies 10, 20, 30, 40 rice. Date Groves 10, 20, 30, 40 dates, with wealth 100 at tier III and 200 at tier IV (was 250 and 350).
+- **Monastery:** 10, 15, 20, 25 honey and 5, 10, 15 wax from tier II; prosperity +2 at tier I. **Khanqah:** prosperity +1 to +4; tier IV is the Dargah (Ribat is MK1212's garrison building).
+- **Infrastructure.**
+  - **Roads & Tolls:** prosperity +1, +2, +3, +4. The sheet said +2 for Toll Houses, which is what it already gave; taken as +4.
+  - **Dikes & Drainage:** +1 fertility at tiers III and IV.
+  - **Watchtowers:** raiding income -10%, -20%, -25%, -30% for enemy armies raiding the province; replenishment and public order only at tiers III (+1) and IV (+2).
+- **Coast.**
+  - **Fishery:** food from fishing 20, 40, 60, 80, and 5, 10, 15, 20 in adjacent provinces; no public order loss at tier I; prosperity +1 at tier I; 10 salt at tiers III and IV; wealth 300 and 400 at tiers III and IV.
+  - **Lighthouse & Coastal Watch:** maritime commerce +2% to +8%; raiding income -5% to -20% for enemy armies raiding the province; no public order at tier II.
+- **Text.** An estate's wealth reads as the game words a building's ("Wealth: 200 from industry"), not "a turn". Mulberry Groves make silk ("Resource production: 20 silk"; the game's own text said textiles).
+
 ## 0.8.17 — 19 December 2026
 
 Fixes and changes from the first test of 0.8.16 (Sicily, seven turns, 19 December).

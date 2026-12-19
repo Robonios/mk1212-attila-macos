@@ -56,7 +56,8 @@ v0.1, v0.2 and the first v0.3 releases have shipped. Every release is in the [Gi
 
 | Version | Date | State | What it holds |
 | --- | --- | --- | --- |
-| 0.8.17 | 19 Dec 2026 | In testing | From the first 0.8.16 test: the unit-card crash guarded; the town's level read by the game's own list of settlement buildings, so slots open with the town; estates' wealth and prosperity on the strip; trade-node goods on the turn of arrival; Royal Reserve tier I 5 furs |
+| 0.8.18 | 19 Dec 2026 | In testing | The estate review of 19 December: the Banking House (realm-wide prosperity, interest and usury's unrest from the best bank); wealth and prosperity for every Guild; Bricklayers' and Architecture Guilds leave the settlement for the Masons' Guild; Watchtowers and Lighthouses cut raiding income; farm, monastery, khanqah, fishery and road values; includes 0.8.17 |
+| 0.8.17 | 19 Dec 2026 | Superseded | From the first 0.8.16 test: the unit-card crash guarded; the town's level read by the game's own list of settlement buildings, so slots open with the town; estates' wealth and prosperity on the strip; trade-node goods on the turn of arrival; Royal Reserve tier I 5 furs |
 | 0.8.16 | 18 Dec 2026 | Superseded | From the first 0.8.15 test: rankings fixed; seven estate slots, opening with the town; Guilds capped at the town's level; customs as a percentage of the game's own trade income; trade nodes bring their whole yield; the game's own growth again; estates' wealth a turn; a message when an estate is finished; the selected merchant's plaque; the Province Effects row found and tidied |
 | 0.8.15 | 18 Dec 2026 | Superseded | Trade and prosperity as agreed: prosperity in six levels replaces town wealth; demand by class from the first turn; Fulfilled, Partial and No access; customs at both borders (four settings) paid as the game's own trade income; the merchants' share to prosperity; estates' wealth as the region's own; coinage and payments by script gone; the Market as a ledger |
 | 0.8.14 | 18 Dec 2026 | Superseded | Province strip and building box drawn whole (pieces built as the settlement panel builds them); empty slots outlined in their kind's colour; the game's damage look; slots 9 and 10 open at town levels II and III; religious estates meet the Pope's building missions; Province Effects and Rankings searched for and logged; no "too costly" |
@@ -682,6 +683,8 @@ One world price per good, from world supply against world demand. It sets what a
 4. The prosperity icon can sit beside public order on the province panel.
 
 ## v0.9 — Class taxation and revolts
+
+**On hold (19 December 2026).** The game taxes a province's wealth, not its classes, so per-class rates and per-class revolts would mean rewiring how the game raises tax, and would take State of the Realm further from MK1212 than the core submod should go. The next work is v1.0, governance.
 
 Separate tax rates per population class, after Empire Total War, set through the panel framework. Feasible: per-class growth already exists in MK1212's tables, so tax rates become another growth factor plus an income bundle.
 

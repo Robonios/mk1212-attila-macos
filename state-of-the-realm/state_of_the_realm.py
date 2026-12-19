@@ -17,7 +17,7 @@ import struct
 from dataclasses import dataclass
 
 SOTR_NAME = "State of the Realm"
-SOTR_VERSION = "0.8.17"
+SOTR_VERSION = "0.8.18"
 
 
 class PatchError(RuntimeError):
@@ -540,6 +540,9 @@ LOC_OVERRIDES = {
     },
     "text/db/resources.loc": {
         f"resources_onscreen_text_{OLD_GOLD}": "Gold Dust",
+    },
+    "text/db/effects.loc": {   # 0.8.18: the Mulberry Groves make silk (MK1212's good), not "textiles"
+        "effects_description_att_effect_region_resource_silk_production": "Resource production: %n silk",
     },
     "text/db/building_chains.loc": {
         "building_chains_encyclopedia_name_mk_bch_resources_silver": "Mint",
@@ -4269,6 +4272,8 @@ ESTATES_LUA = r'''
 SOTR_EST = SOTR_EST or {}         -- region -> slot -> {c = chain, t = tier built, b = tier building, n = turns left, p = paid}
 SOTR_EST_ON = SOTR_EST_ON or {}   -- region -> "bundle,bundle" applied (saved)
 SOTR_EST_INCOME = {}              -- faction -> {wealth} last turn (not saved)
+SOTR_BANK_CACHE = {}              -- 0.8.18: faction -> {turn, tier} of its best Banking House
+SOTR_BANK_APPLIED = {}            -- 0.8.18: faction -> the realm bundle's tier this session (not saved)
 SOTR_EST_OPEN = false
 SOTR_EST_REGION = nil             -- the province shown in the panel
 SOTR_EST_SEL = nil                -- the slot selected in the panel
@@ -4834,6 +4839,8 @@ function SotR_Estates_Turn(faction)
     if okw and pct and pct > 0 then table.insert(shares, string.format("%s %d (+%d%% of %d)", sotr_region_title(rname), here, pct, base)) end
   end
   SOTR_EST_INCOME[fname] = {wealth = wealth}
+  local okb, berr = pcall(sotr_bank_apply, faction)   -- 0.8.18
+  if not okb then sotr_est_log("Banking House check failed for " .. fname .. ": " .. tostring(berr)) end
   if human then
     sotr_est_log(string.format("%s: estates make %d wealth, added to their regions' wealth%s%s%s", fname, wealth,
       #shares > 0 and (": " .. table.concat(shares, ", ")) or "", #done > 0 and ("; finished: " .. table.concat(done, ", ")) or "",
@@ -5201,7 +5208,62 @@ function SotR_Estates_Town(region_name)
     local c = SOTR_EST_CHAINS[a[1]]
     g = g + ((c and c.town and c.town[a[2]]) or 0)
   end
+  local okb, b = pcall(sotr_bank_town, region_name)   -- 0.8.18: the realm's best Banking House
+  if okb and tonumber(b) then g = g + b end
   return g
+end
+
+-- 0.8.18: the tier of a realm's best Banking House (0: none), once a turn.
+function sotr_bank_tier(fname)
+  if not SOTR_BANK or not fname then return 0 end
+  local turn = -1
+  pcall(function() turn = cm:model():turn_number() end)
+  local c = SOTR_BANK_CACHE[fname]
+  if c and c.turn == turn then return c.tier end
+  local best = 0
+  pcall(function()
+    local regions = cm:model():world():faction_by_key(fname):region_list()
+    for i = 0, regions:num_items() - 1 do
+      for _, a in ipairs(sotr_est_active(regions:item_at(i):name())) do
+        if a[1] == SOTR_BANK.chain and a[2] > best then best = a[2] end
+      end
+    end
+  end)
+  SOTR_BANK_CACHE[fname] = {turn = turn, tier = best}
+  return best
+end
+
+-- The prosperity a turn the realm's best Banking House adds to one of its provinces.
+function sotr_bank_town(region_name)
+  if not SOTR_BANK then return 0 end
+  local owner = nil
+  pcall(function() owner = cm:model():world():region_manager():region_by_key(region_name):owning_faction():name() end)
+  if not owner or owner == "rebels" then return 0 end
+  local tier = sotr_bank_tier(owner)
+  return (tier > 0 and SOTR_BANK.town[tier]) or 0
+end
+
+-- The realm's bundle for its best Banking House: interest on the treasury and
+-- usury's unrest in every province (one bundle, whatever the number of banks).
+function sotr_bank_apply(faction)
+  if not SOTR_BANK then return end
+  local fname = faction:name()
+  SOTR_BANK_CACHE[fname] = nil
+  local tier = sotr_bank_tier(fname)
+  local had = SOTR_BANK_APPLIED[fname]
+  if had == tier then return end
+  for n, key in ipairs(SOTR_BANK.bundles) do
+    if n == tier then
+      pcall(function() cm:apply_effect_bundle(key, fname, 0) end)
+    elseif had == nil or had == n then
+      pcall(function() cm:remove_effect_bundle(key, fname) end)
+    end
+  end
+  SOTR_BANK_APPLIED[fname] = tier
+  local okh, human = pcall(function() return faction:is_human() end)
+  if okh and human then
+    sotr_est_log(string.format("%s: Banking House %s", fname, tier > 0 and ("tier " .. tier .. " sets the realm's interest, prosperity and usury") or "none"))
+  end
 end
 
 -- 0.8.1 to 0.8.6: the province's slots and choices are picture cards: small
@@ -5800,6 +5862,10 @@ function sotr_est_draw()
         if p > 0 then table.insert(bits, string.format("prosperity +%d a turn", p)) end
         table.insert(parts, string.format("%s %s: %s", sotr_est_cname(c, a[2]), SOTR_EST_ROMAN[a[2]], table.concat(bits, ", ")))
       end
+    end
+    local okbt, bt = pcall(sotr_bank_town, rname)   -- 0.8.18
+    if okbt and tonumber(bt) and bt > 0 then
+      table.insert(parts, string.format("The realm's Banking House: prosperity +%d a turn", bt))
     end
     local tip = string.format("Estates||This province's estates add %d to its wealth%s, counted with the rest of its wealth: taxed at your tax rate and shown in your income each turn. They also add %d to its prosperity each turn.%s%s",
       here, SOTR_EST_RAIDED[rname] and " (half, while raiders are in the province)" or "", math.floor(pros + 0.5),
@@ -10176,7 +10242,7 @@ EST_CHAINS = {
                    src=_est_res("wood"), zones="NWMIPSL", text="Timber for building, ships and fuel."),
     "royal": dict(name="Royal Reserve", slot="farm", tiers=("Hunting Grounds", "Chase", "Royal Forest", "Royal Reserve"),
                   src=_est_res("furs"), scale=(0.5, 0.5, 0.5, 0.5), zones="NWMIPS",
-                  goods={"res_rom_leather": (5, 20, 30, 40)},   # 0.8.17: tier I 5 furs (was 10)
+                  goods={"res_rom_leather": (5, 10, 15, 20)},   # 0.8.18: 5, 10, 15, 20 furs
                   extra=[("att_effect_public_order_base", "province_to_province_own", (1, 1, 2, 3))],
                   text="Woods kept for the hunt of the crown and its nobles; game, furs and loyalty."),
     "flax": dict(name="Flax Fields", slot="farm", tiers=("Flax Plots", "Flax Fields", "Flax Farm", "Great Flax Farm"),
@@ -10194,11 +10260,12 @@ EST_CHAINS = {
     "rice": dict(name="Rice Paddies", slot="farm", tiers=("Rice Plots", "Rice Paddies", "Irrigated Paddies", "Great Rice Fields"),
                  src=(EST_FARM1, _est_wes("grain", 2), "sotr_bld_arakingdoms_agriculture_rice_3",
                       "sotr_bld_arakingdoms_agriculture_rice_4"),
-                 goods={"res_sotr_rice": (5, 10, 15, 20)}, zones="ILP", text="Rice, grown in flooded, irrigated fields."),
+                 goods={"res_sotr_rice": (10, 20, 30, 40)}, zones="ILP", text="Rice, grown in flooded, irrigated fields."),
     "dates": dict(name="Date Groves", slot="farm", tiers=("Oasis Gardens", "Date Grove", "Palm Groves", "Great Date Groves"),
                   src=(EST_FARM1, _est_wes("grain", 2), "sotr_bld_arakingdoms_agriculture_dates_3",
                        "sotr_bld_arakingdoms_agriculture_dates_4"),
-                  goods={"res_sotr_dates": (5, 10, 15, 20)}, zones="ADL", text="Dates, food of the oasis and the caravan."),
+                  goods={"res_sotr_dates": (10, 20, 30, 40)}, wealth=(30, 45, 100, 200), wealth_from="agriculture",
+                  zones="ADL", text="Dates, food of the oasis and the caravan."),
     # --- special resource -------------------------------------------------------
     "iron": dict(name="Iron Mine", slot="special", tiers=("Bog Iron Pits", "Iron Mine", "Deep Iron Mine", "Iron Mines & Forges"),
                  src=("att_bld_all_resources_iron_1",) + tuple(f"att_bld_all_resources_iron_blacksmith_{n}" for n in (2, 3, 4)),
@@ -10250,20 +10317,22 @@ EST_CHAINS = {
     "monastery": dict(name="Monastery", slot="religious", tiers=("Hermitage", "Priory", "Abbey", "Great Abbey"),
                       src=("att_bld_religion_catholic_major_monestary_2", "att_bld_religion_catholic_major_monestary_2",
                            "att_bld_religion_catholic_major_monestary_3", "att_bld_religion_catholic_major_monestary_4"),
-                      scale=(0.5, 1, 1, 1), muslim=False,
+                      scale=(0.5, 1, 1, 1), muslim=False, town=(2, 4, 6, 8),
+                      goods={"res_sotr_honey": (10, 15, 20, 25), "res_att_gems": (0, 5, 10, 15)},
                       extra=[("att_effect_religion_conversion_state", "region_to_region_own", (2, 2, 2, 2)),
                              ("att_effect_public_order_base", "province_to_province_own", (0, 1, 1, 2))],
                       text="Monks and nuns at prayer and at work: fields, bees, books and the poor."),
-    "khanqah": dict(name="Khanqah", slot="religious", tiers=("Zawiya", "Khanqah", "Great Khanqah", "Ribat"),
+    "khanqah": dict(name="Khanqah", slot="religious", tiers=("Zawiya", "Khanqah", "Great Khanqah", "Dargah"),
                     src=("mk_bld_religion_sunni_major_khanqah_2", "mk_bld_religion_sunni_major_khanqah_2",
                          "mk_bld_religion_sunni_major_khanqah_3", "mk_bld_religion_sunni_major_khanqah_4"),
-                    scale=(0.5, 1, 1, 1), muslim=True,
+                    scale=(0.5, 1, 1, 1), muslim=True, town=(1, 2, 3, 4),
                     extra=[("att_effect_religion_conversion_state", "region_to_region_own", (2, 2, 2, 3)),
                            ("att_effect_public_order_base", "province_to_province_own", (0, 1, 1, 2))],
                     text="A Sufi lodge in the countryside: teaching, alms and shelter for travellers."),
     # --- infrastructure ---------------------------------------------------------
     "roads": dict(name="Roads & Tolls", slot="infra", tiers=("Tracks", "Paved Roads", "Bridges & Ferries", "Toll Houses"),
-                  cost=(800, 1600, 3000, 4500), turns=(1, 2, 3, 4), wealth=(25, 50, 100, 200), town=(1, 1, 2, 2),
+                  cost=(800, 1600, 3000, 4500), turns=(1, 2, 3, 4), wealth=(25, 50, 100, 200), wealth_from="commerce",
+                  town=(1, 2, 3, 4),
                   extra=[("att_effect_building_road", "region_to_region_own", (10, 20, 30, 40)),
                          ("att_effect_economy_gdp_mod_commerce_land", "province_to_region_own", (3, 6, 9, 12))],
                   text="Roads, bridges and ferries; the tolls pay for them."),
@@ -10271,12 +10340,14 @@ EST_CHAINS = {
                   cost=(800, 1600, 3000, 4500), turns=(1, 2, 3, 4),
                   extra=[("att_effect_food_production_fertility", "region_to_region_own", (5, 10, 15, 20)),
                          ("att_effect_sanitation_buildings", "region_to_region_own", (1, 1, 2, 2)),
-                         ("att_effect_economy_gdp_mod_agriculture_farming", "province_to_region_own", (5, 10, 15, 20))],
+                         ("att_effect_economy_gdp_mod_agriculture_farming", "province_to_region_own", (5, 10, 15, 20)),
+                         ("att_effect_province_fertility_buildings", "region_to_region_own", (0, 0, 1, 1))],
                   text="Ditches, channels and dikes: more land, better harvests."),
     "watch": dict(name="Watchtowers", slot="infra", tiers=("Beacons", "Watchtowers", "Outposts", "Border Forts"),
                   cost=(800, 1600, 3000, 4500), turns=(1, 2, 3, 4),
-                  extra=[("att_effect_public_order_base", "province_to_province_own", (1, 2, 3, 4)),
-                         ("att_effect_force_all_campaign_replenishment_rate", "province_to_army_own", (1, 2, 3, 4))],
+                  extra=[("att_effect_force_all_campaign_raid_income", "province_to_force_enemy", (-10, -20, -25, -30)),
+                         ("att_effect_public_order_base", "province_to_province_own", (0, 0, 1, 2)),
+                         ("att_effect_force_all_campaign_replenishment_rate", "province_to_army_own", (0, 0, 1, 2))],
                   text="Towers and outposts that watch the roads and the borders."),
     # --- coastal ----------------------------------------------------------------
     # 0.8.8: the settlement's Fishing Docks, copied (food, wealth from maritime
@@ -10285,24 +10356,33 @@ EST_CHAINS = {
                     src=("att_bld_all_resources_port_fish_2", "att_bld_all_resources_port_fish_2",
                          "att_bld_all_resources_port_fish_3", "att_bld_all_resources_port_fish_4"),
                     scale=(0.5, 1, 1, 1), cost=(700, 1400, 2800, 4200), turns=(1, 2, 3, 4),
-                    goods={"res_att_salt": (5, 5, 5, 5)},
+                    goods={"res_att_salt": (5, 5, 10, 10)}, town=(1, 2, 3, 4),
+                    wealth=(100, 200, 300, 400), wealth_from="maritime commerce",
+                    set={"att_effect_food_production_fishing": (20, 40, 60, 80),
+                         "mk_effect_food_production_fishing_adjacent": (5, 10, 15, 20),
+                         "att_effect_public_order_sanitation": (0, -1, -2, -3)},
                     text="Boats, nets and drying racks; salt pans beside them."),
     "lighthouse": dict(name="Lighthouse & Coastal Watch", slot="coastal",
                        tiers=("Coastal Watch", "Beacon Tower", "Lighthouse", "Great Lighthouse"),
                        cost=(800, 1600, 3000, 4500), turns=(1, 2, 3, 4), goods={"res_att_salt": (5, 5, 5, 5)},
                        town=(1, 1, 2, 2),
-                       extra=[("att_effect_economy_gdp_mod_commerce_sea", "province_to_region_own", (5, 10, 15, 20)),
-                              ("att_effect_public_order_base", "province_to_province_own", (0, 1, 1, 2))],
+                       extra=[("att_effect_economy_gdp_mod_commerce_sea", "province_to_region_own", (2, 4, 6, 8)),
+                              ("att_effect_force_all_campaign_raid_income", "province_to_force_enemy", (-5, -10, -15, -20)),
+                              ("att_effect_public_order_base", "province_to_province_own", (0, 0, 1, 2))],
                        text="A light for ships at night and a watch against raiders; salt pans beside it."),
 }
 EST_GUILDS = {
-    # key: (name, extras, coastal only)
+    # key: (name, extras, coastal only, text); 0.8.18: wealth, its source and
+    # prosperity per guild in EST_GUILD_WEALTH below
     "merchants": ("Merchants' Guild", [("att_effect_economy_gdp_mod_commerce_all", "province_to_region_own", (5, 10, 15, 20)),
-                                       ("att_effect_economy_trade_tariff_mod", "province_to_faction", (1, 2, 3, 4))], False,
-                  "Merchants who trade from the province, and push for lower tariffs."),
-    "masons": ("Masons' Guild", [("att_effect_building_construction_cost_mod", "province_to_province_own", (-5, -10, -15, -20)),
-                                 ("att_effect_building_construction_cost_mod", "province_to_region_own_factionwide", (-1, -2, -3, -4))],
-               False, "Master masons for walls, churches and bridges."),
+                                       ("att_effect_economy_trade_tariff_mod", "province_to_faction", (1, 2, 3, 4)),
+                                       ("att_effect_agent_recruitment_cap_champion", "province_to_faction", (1, 1, 1, 2)),
+                                       ("att_effect_agent_recruitment_xp_champion", "province_to_province_own", (0, 1, 2, 2))], False,
+                  "Merchants who trade from the province, push for lower tariffs and send out their own factors."),
+    "masons": ("Masons' Guild", [("att_effect_building_construction_cost_mod", "province_to_province_own", (-10, -20, -30, -40)),
+                                 ("mk_effect_building_construction_cost_mod_adjacent", "province_to_regions_own_in_adjacent_province",
+                                  (-2, -5, -10, -15))],
+               False, "Master masons and bricklayers for walls, churches and bridges."),
     "engineers": ("Engineers' Guild", [("att_effect_force_army_campaign_recruitment_cost_artillery", "province_to_province_own", (-10, -15, -20, -25)),
                                        ("att_effect_force_army_campaign_movement_range", "province_to_army_factionwide", (1, 2, 3, 4))],
                   False, "Builders of engines, roads and bridges."),
@@ -10315,24 +10395,68 @@ EST_GUILDS = {
     "woodsmen": ("Woodsmen's Guild", [("att_effect_force_army_campaign_recruitment_cost_ranged_infantry", "province_to_province_own", (-5, -10, -15, -20)),
                                       ("att_effect_force_army_battle_bow_unit_missile_range", "province_to_force_factionwide", (0, 2, 4, 5))],
                  False, "Foresters, bowyers and archers."),
-    "scholars": ("Scholars' Guild", [("att_effect_technology_research_points_mod", "province_to_faction", (1, 2, 3, 5))],
+    "scholars": ("Scholars' Guild", [("att_effect_technology_research_points_mod", "province_to_faction", (3, 6, 9, 12))],
                  False, "Masters and students: law, medicine and the arts."),
     "theologians": ("Theologians' Guild", [("att_effect_agent_recruitment_xp_dignitary", "province_to_province_own", (1, 1, 2, 2)),
-                                           ("att_effect_agent_recruitment_cap_dignitary", "province_to_faction", (0, 1, 1, 2))],
-                    False, "Doctors of divinity who train the clergy."),
-    "thieves": ("Thieves' Guild", [("att_effect_agent_recruitment_xp_champion", "province_to_province_own", (1, 1, 2, 2)),
-                                   ("att_effect_agent_recruitment_cap_champion", "province_to_faction", (0, 1, 1, 2))],
-                False, "Fences, informers and cutpurses, for hire."),
+                                           ("att_effect_agent_recruitment_cap_dignitary", "province_to_faction", (0, 1, 1, 2)),
+                                           ("att_effect_religion_conversion_state", "region_to_region_own", (1, 2, 3, 4))],
+                    False, "Doctors of divinity who train the clergy and preach the faith."),
+    "thieves": ("Thieves' Guild", [("att_effect_agent_recruitment_cap_spy", "province_to_faction", (1, 1, 1, 1))],
+                False, "Fences, informers and cutpurses: eyes and ears for hire."),
     "explorers": ("Explorers' Guild", [("att_effect_force_army_campaign_movement_range", "province_to_army_factionwide", (2, 3, 4, 5)),
                                        ("att_effect_force_navy_campaign_movement_range", "province_to_navy_factionwide", (2, 3, 4, 5))],
                   False, "Pilots, guides and mapmakers."),
-    "shipwrights": ("Shipwrights' Guild", [("att_effect_force_navy_campaign_recruitment_cost_naval", "province_to_province_own", (-10, -15, -20, -25))],
+    "shipwrights": ("Shipwrights' Guild", [("att_effect_force_navy_campaign_recruitment_cost_naval", "province_to_province_own", (-10, -15, -20, -25)),
+                                           ("att_effect_force_navy_campaign_experience_base_ships_all", "province_to_province_own", (0, 1, 2, 3))],
                     True, "Shipwrights and ropewalks."),
+    # 0.8.18: the realm-wide part (prosperity in every province, interest on
+    # the treasury, unrest among Christians and Muslims) comes from the
+    # realm's best Banking House only, by script (BANK_* below)
+    "banking": ("Banking House", [], False,
+                "Money changers, moneylenders and bills of exchange: credit for the crown and for trade, and resentment at usury."),
 }
+# 0.8.18: each guild's wealth (and where it comes from) and prosperity a turn
+EST_GUILD_WEALTH = {
+    "merchants": ((100, 200, 300, 400), "commerce", (2, 4, 6, 8)),
+    "masons": ((25, 50, 75, 100), "industry", (1, 2, 3, 4)),
+    "engineers": ((25, 50, 75, 100), "industry", (1, 2, 3, 4)),
+    "armourers": ((25, 50, 75, 100), "industry", (1, 2, 3, 4)),
+    "horsebreeders": ((25, 50, 75, 100), "animal husbandry", (1, 2, 3, 4)),
+    "woodsmen": ((25, 50, 75, 100), "industry", (1, 2, 3, 4)),
+    "scholars": ((25, 50, 75, 100), "culture", (1, 2, 3, 4)),
+    "theologians": ((25, 50, 75, 100), "culture", (1, 2, 3, 4)),
+    "thieves": ((50, 100, 150, 200), "other sources", (1, 2, 3, 4)),
+    "explorers": ((50, 100, 150, 200), "maritime commerce", (1, 2, 3, 4)),
+    "shipwrights": ((25, 50, 75, 100), "maritime commerce", (1, 2, 3, 4)),
+    "banking": ((100, 200, 300, 400), "banking services", (0, 0, 0, 0)),
+}
+EST_GUILD_TIERS = {"banking": ("Money Changers", "Counting House", "Banking House", "Great Banking House")}
+BANK_TOWN = (2, 4, 6, 8)        # prosperity a turn in every province of the realm
+BANK_INTEREST = (1, 2, 3, 4)    # % interest on the treasury at the end of the turn
+BANK_UNREST = (-1, -2, -3, -4)  # public order, up to, from Christians and Muslims, every province
+BANK_INTEREST_EFFECT = "mk_effect_jewish_income_from_interest"
+BANK_RELIGIONS = (  # religion, our effect's suffix, its name
+    ("att_rel_chr_catholic", "catholic", "Catholic Christianity"),
+    ("att_rel_chr_orthodox", "orthodox", "Orthodox Christianity"),
+    ("att_rel_church_east", "church_east", "Eastern Christianity"),
+    ("mk_rel_chr_bogomilist", "bogomilist", "Bogomilist Christianity"),
+    ("mk_rel_chr_cathar", "cathar", "Cathar Christianity"),
+    ("att_rel_semitic_paganism", "sunni", "Sunni Islam"),
+    ("mk_rel_shia_islam", "shia", "Shia Islam"),
+    ("mk_rel_ibadi_islam", "ibadi", "Ibadi Islam"),
+)
 for _key, (_name, _extra, _coastal, _text) in EST_GUILDS.items():
-    EST_CHAINS["guild_" + _key] = dict(name=_name, slot="guild", tiers=("Chapter", "Lodge", "Guildhall", "Great Guildhall"),
+    _w, _from, _town = EST_GUILD_WEALTH[_key]
+    EST_CHAINS["guild_" + _key] = dict(name=_name, slot="guild",
+                                       tiers=EST_GUILD_TIERS.get(_key, ("Chapter", "Lodge", "Guildhall", "Great Guildhall")),
                                        cost=(1500, 3000, 5000, 8000), turns=(2, 3, 4, 5), extra=_extra, coastal=_coastal,
-                                       wealth=(25, 50, 75, 100) if _key == "merchants" else (0, 0, 0, 0), text=_text)
+                                       wealth=_w, wealth_from=_from, town=_town, text=_text)
+EST_CHAINS["guild_banking"]["lines"] = [
+    [(f"Prosperity: +{BANK_TOWN[i]} a turn in every province of the realm", "wealth_positive.png"),
+     (f"Income: +{BANK_INTEREST[i]}% interest on treasury at end of turn", "wealth_positive.png"),
+     (f"Public order: up to {BANK_UNREST[i]} from the presence of Christians and Muslims, in every province", "public_order_negative.png"),
+     ("The realm's best Banking House sets these three for the whole realm.", "wealth_positive.png")]
+    for i in range(4)]
 EST_ICONS = {  # estate: icon per tier (ui/buildings/icons, MK1212's own art)
     "grain": ('mk_bld_weskingdoms_agriculture_generic_1', 'mk_bld_weskingdoms_agriculture_grain_2', 'mk_bld_weskingdoms_agriculture_grain_3', 'mk_bld_weskingdoms_agriculture_grain_4'),
     "cattle": ('mk_bld_weskingdoms_agriculture_generic_1', 'mk_bld_weskingdoms_agriculture_cattle_2', 'mk_bld_weskingdoms_agriculture_cattle_3', 'mk_bld_weskingdoms_agriculture_cattle_4'),
@@ -10380,6 +10504,7 @@ EST_ICONS = {  # estate: icon per tier (ui/buildings/icons, MK1212's own art)
     "guild_thieves": ('mk_bld_weskingdoms_civic_tavern_1', 'mk_bld_weskingdoms_civic_tavern_2', 'mk_bld_weskingdoms_civic_tavern_3', 'mk_bld_weskingdoms_civic_tavern_3'),
     "guild_explorers": ('mk_bld_westkingdoms_port_generic', 'mk_bld_westkingdoms_port_generic', 'mk_bld_westkingdoms_port_generic', 'mk_bld_westkingdoms_port_generic'),
     "guild_shipwrights": ('mk_bld_westkingdoms_port_military_1', 'mk_bld_westkingdoms_port_military_2', 'mk_bld_westkingdoms_port_military_3', 'mk_bld_westkingdoms_port_military_3'),
+    "guild_banking": ('mk_bld_crukingdoms_civic_bank_1', 'mk_bld_crukingdoms_civic_bank_1', 'mk_bld_crukingdoms_civic_bank_2', 'mk_bld_crukingdoms_civic_bank_3'),
 }
 EST_CARD, EST_BIG = (120, 84), (216, 152)   # picture sizes on the Province panel
 # 0.8.4: short names for the cards (the full name is in the tooltip)
@@ -10392,7 +10517,7 @@ EST_SHORT = {"grain": "Grain", "cattle": "Cattle", "sheep": "Sheep", "pigs": "Pi
              "lighthouse": "Lighthouse", "guild_merchants": "Merchants", "guild_masons": "Masons", "guild_engineers": "Engineers",
              "guild_armourers": "Armourers", "guild_horsebreeders": "Horse Breeders", "guild_woodsmen": "Woodsmen",
              "guild_scholars": "Scholars", "guild_theologians": "Theologians", "guild_thieves": "Thieves",
-             "guild_explorers": "Explorers", "guild_shipwrights": "Shipwrights"}
+             "guild_explorers": "Explorers", "guild_shipwrights": "Shipwrights", "guild_banking": "Bank"}
 EST_PRODUCTION_SCOPE = "region_to_region_own"
 EST_COPIES = {"farm": 5, "coastal": 3, "infra": 2}   # bundles for up to this many of one estate in a province
 EST_DEFAULT_COST, EST_DEFAULT_TURNS = (1000, 2000, 3500, 5000), (1, 2, 3, 4)
@@ -10427,7 +10552,12 @@ EST_TECH_REFS = {
     "guild_thieves": (None, r"_civic_major_tavern_1$", r"_civic_major_tavern_2$", r"_civic_major_tavern_3$"),
     "guild_explorers": (None, r"_resources_port_trade_2$", r"_resources_port_trade_3$", r"_resources_port_trade_4$"),
     "guild_shipwrights": (None, r"_resources_port_military_2$", r"_resources_port_military_3$", r"_resources_port_military_4$"),
+    "guild_banking": (None, r"_civic_major_market_1$", r"_civic_major_market_2$", r"_civic_major_market_3$"),
 }
+# 0.8.18: the settlement's Bricklayers' and Architecture Guilds leave the build
+# menu; the Masons' Guild estate does their work. One standing at a new
+# campaign's start is handed to the province as a Masons' Guild.
+EST_MASON_LEVELS = re.compile(r"_civic_(major|minor)_(architect|bricklayer)_\d(_arm)?$")
 EST_TECH_TREES = ("mk_west_", "mk_east_", "mk_orth_", "mk_barb_", "mk_noma_")
 # 0.8.10: farmland grows as MK1212's agriculture chain does. A Farm (tier I)
 # branches at tier II into grain, cattle, sheep, pigs or horses, and the
@@ -10524,6 +10654,7 @@ def _estates(t: _Tables):
     effects = {r[0] for r in t.get("effects")}
     scopes = {r[2] for r in t.get("effect_bundles_to_effects_junctions")} | set(EST_SCOPES.values())
     scopes |= {r[2] for r in t.get("building_effects_junction")}
+    scopes.add("province_to_force_enemy")   # 0.8.18: raiding armies in the province (the game's own scope)
     # the chains MK1212's realms can build (read before 0.8.6 takes the moved ones out)
     avail_chains = {r[0] for r in t.get("building_chain_availability_sets")}
     # 0.8.8: the game's own words for each effect ("Food: +60 from fishing")
@@ -10533,6 +10664,7 @@ def _estates(t: _Tables):
         if path in t.paths:
             try:
                 game_loc.update(read_loc(t.read(path)))
+                game_loc.update(LOC_OVERRIDES.get(path, {}))   # 0.8.18: our own renamed texts (silk)
             except Exception as exc:  # the words only; the effects stand without them
                 t.note("effect_bundles", f"[estates] {path} not read: {exc}")
 
@@ -10593,6 +10725,10 @@ def _estates(t: _Tables):
                         effect = "att_effect_religion_conversion_state"
                     scope = EST_SCOPES.get(scope, scope)
                     effects_here[(effect, scope)] = effects_here.get((effect, scope), 0) + value * f
+            # 0.8.18: a source's effect set to another value per tier (0: none)
+            for (effect, scope) in list(effects_here):
+                if effect in spec.get("set", {}):
+                    effects_here[(effect, scope)] = spec["set"][effect][i]
             for effect, scope, values in spec.get("extra", ()):
                 if values[i]:
                     effects_here[(effect, scope)] = effects_here.get((effect, scope), 0) + values[i]
@@ -10600,7 +10736,8 @@ def _estates(t: _Tables):
                 made = {g: v[i] for g, v in spec["goods"].items() if v[i]}
             if "wealth" in spec:
                 rich = spec["wealth"][i]
-                rich_lines = [f"Wealth: {int(rich)} a turn"] if rich else []
+                # 0.8.18: as the game words a building's wealth ("Wealth: 200 from industry")
+                rich_lines = ([f"Wealth: {int(rich)} from {spec['wealth_from']}"] if spec.get("wealth_from") else [f"Wealth: {int(rich)}"]) if rich else []
                 rich_icons = ["wealth_positive.png"] if rich else []
             grow = int(spec["town"][i]) if "town" in spec else (int(TOWN_GROWTH.get(src[i], 0)) if src else 0)
             bundle = _est_bundle(key, tier)
@@ -10632,6 +10769,9 @@ def _estates(t: _Tables):
                 icons.append(fx_icon(effect, value))
             parts.extend(growth_lines)
             icons.extend(growth_icons)
+            for line, icon in spec.get("lines", [[]] * EST_TIERS)[i]:   # 0.8.18: realm-wide effects, in words
+                parts.append(line)
+                icons.append(icon)
             for good, amount in sorted(made.items()):
                 if good_effect.get(good) and round(amount) > 0:
                     for n in range(1, EST_COPIES.get(spec["slot"], 1) + 1):
@@ -10698,7 +10838,8 @@ def _estates(t: _Tables):
         if key in resources:
             regions[key]["r"] = resources[key]
     moved = sorted(k for k, r in levels.items() if r[1] in EST_MOVED_CHAINS
-                   or (("monast" in k or "monest" in k or "khanqah" in k) and "religion" in k and not k.startswith(("bel_", "cha_"))))
+                   or (("monast" in k or "monest" in k or "khanqah" in k) and "religion" in k and not k.startswith(("bel_", "cha_")))
+                   or EST_MASON_LEVELS.search(k))
     # 0.8.2: settlement buildings handed over to the province at a new
     # campaign's start: level -> (estate, tier)
     convert = {}
@@ -10712,6 +10853,8 @@ def _estates(t: _Tables):
             estate = EST_CONVERT_BRANCHES.get(m.group(1), m.group(1))
         elif chain in EST_CONVERT_CHAINS:
             estate = EST_CONVERT_CHAINS[chain]
+        elif EST_MASON_LEVELS.search(k):
+            estate, tier = "guild_masons", max(1, min(EST_TIERS, int(r[2])))   # 0.8.18: the branch's tiers 1 to 3
         elif "khanqah" in k:
             estate = "khanqah"
         elif "monast" in k or "monest" in k:
@@ -11637,6 +11780,43 @@ def _lua_num(v):
     return str(v)
 
 
+def _banking(t: _Tables):
+    """0.8.18: the realm's best Banking House: interest on the treasury and unrest
+    among Christians and Muslims in every province, as a bundle on the realm
+    (the script applies the one for that tier); prosperity by script."""
+    global GOODS_LUA_DATA
+    known = {r[0] for r in t.get("effects")}
+    if BANK_INTEREST_EFFECT not in known:
+        raise PatchError(f"{SOTR_NAME} {SOTR_VERSION}: effect {BANK_INTEREST_EFFECT} no longer exists in MK1212")
+    faiths = {r[2] for r in t.get("effect_bonus_value_religion_junction")}
+    for rel, _, _ in BANK_RELIGIONS:
+        if rel not in faiths:
+            raise PatchError(f"{SOTR_NAME} {SOTR_VERSION}: religion {rel} no longer exists in MK1212")
+    effects = [(f"sotr_effect_bank_unrest_{suffix}", rel, name) for rel, suffix, name in BANK_RELIGIONS]
+    t.append("effects", [[e, "public_order_positive.png", 101, "public_order_negative.png"] for e, _, _ in effects], label="banking")
+    t.append("effect_bonus_value_religion_junction", [[e, "public_order", rel] for e, rel, _ in effects], (0, 1, 2), "banking")
+    for e, _, name in effects:
+        LOCALISATION[f"effects_description_{e}"] = f"Usury: up to %+n public order from the presence of {name}"
+    bundles, rows = [], []
+    tiers = EST_GUILD_TIERS["banking"]
+    for i in range(EST_TIERS):
+        key = f"sotr_bundle_bank_realm_{i + 1}"
+        title = f"Banking House: {tiers[i]}"
+        text = (f"The realm's best Banking House ({tiers[i]}): {BANK_INTEREST[i]}% interest on the treasury each turn, "
+                f"{BANK_TOWN[i]} prosperity a turn in every province, and Christians and Muslims who resent usury.")
+        bundles.append([key, text, title, "wealth_positive.png", "faction"])
+        rows.append([key, BANK_INTEREST_EFFECT, "faction_to_faction_own", float(BANK_INTEREST[i]), "start_turn_completed"])
+        for e, _, _ in effects:
+            rows.append([key, e, F_PROVINCE, float(BANK_UNREST[i]), "start_turn_completed"])
+        LOCALISATION[f"effect_bundles_localised_title_{key}"] = title
+        LOCALISATION[f"effect_bundles_localised_description_{key}"] = text
+    t.append("effect_bundles", bundles, (0,), "banking")
+    t.append("effect_bundles_to_effects_junctions", rows, (0, 1, 2), "banking")
+    lua = ("SOTR_BANK = {chain = \"guild_banking\", town = " + _est_lua(list(BANK_TOWN))
+           + ", bundles = " + _est_lua([f"sotr_bundle_bank_realm_{i + 1}" for i in range(EST_TIERS)]) + "}\n")
+    GOODS_LUA_DATA = GOODS_LUA_DATA + lua.encode()
+
+
 def _trade_prosperity(t: _Tables):
     global GOODS_LUA_DATA
     known = {r[0] for r in t.get("effects")}
@@ -11860,6 +12040,7 @@ def pack_changes(relative_paths: set[str], read, extra_file=None, stock_read=Non
     _sanitation_growth(t)
     _goods_data(t)
     _estates(t)
+    _banking(t)
     _trade_prosperity(t)
     _node_bundles(t)
     _rank_data(t)
