@@ -17,7 +17,7 @@ import struct
 from dataclasses import dataclass
 
 SOTR_NAME = "State of the Realm"
-SOTR_VERSION = "0.8.24"
+SOTR_VERSION = "0.8.25"
 
 
 class PatchError(RuntimeError):
@@ -4444,6 +4444,7 @@ end
 SOTR_EST_RAIDED = {}        -- region -> raiding faction, this round (not saved)
 SOTR_EST_RAID_ROUND = -1
 SOTR_EST_RAID_DAMAGE = 2
+SOTR_EST_RAID_LAST = {watch = true}   -- 0.8.25: damaged only when nothing else standing is left
 SOTR_EST_RAID_OUTPUT = 0.5
 
 SOTR_EST_RAID_FORCES = {}
@@ -4898,12 +4899,17 @@ function SotR_Estates_Turn(faction)
     local rname = regions:item_at(i):name()
     if SOTR_EST_RAIDED[rname] then
       table.insert(raided, sotr_region_title(rname) .. " (by " .. tostring(SOTR_EST_RAIDED[rname]) .. ")")
-      local intact = {}
+      local intact, last = {}, {}
       for idx, s in pairs(SOTR_EST[rname] or {}) do
-        if (s.t or 0) > 0 and (s.x or 0) == 0 then table.insert(intact, idx) end
+        if (s.t or 0) > 0 and (s.x or 0) == 0 then
+          if SOTR_EST_RAID_LAST[s.c] then table.insert(last, idx) else table.insert(intact, idx) end
+        end
       end
-      for k = 1, math.min(SOTR_EST_RAID_DAMAGE, #intact) do
-        local pick = table.remove(intact, sotr_est_random(#intact))
+      table.sort(intact); table.sort(last)
+      for k = 1, math.min(SOTR_EST_RAID_DAMAGE, #intact + #last) do
+        local pick
+        if #intact > 0 then pick = table.remove(intact, sotr_est_random(#intact))
+        else pick = table.remove(last, sotr_est_random(#last)) end
         local s = SOTR_EST[rname][pick]
         s.x = 1
         local c = SOTR_EST_CHAINS[s.c]
@@ -5967,7 +5973,7 @@ function sotr_est_draw()
   local kind_text = (info.c or 0) >= 3 and "Island province" or ((info.c or 0) > 0 and "Coastal province" or "Inland province")
   if SOTR_EST_RAIDED[rname] then kind_text = kind_text .. ", raided" end
   sotr_est_text(skin, sotr_est_id("SotR_Est_kind"), "light", kind_text, X + 28, Y + 30, 226,
-    SOTR_EST_RAIDED[rname] and "Raided||The estates make half while raiders stay in the province, and are damaged each turn."
+    SOTR_EST_RAIDED[rname] and "Raided||The estates make half while raiders stay in the province, and two are damaged each turn (the Watchtowers last)."
       or "The province's estates||Farms, mines, crops, guilds, roads, the coast and the province's monastery: ten estates of four tiers each, beside the settlement's own buildings.")
   if mine then
     -- 0.8.15: the estates' wealth joins the region's, as a share of it
@@ -10429,7 +10435,7 @@ EST_CHAINS = {
                   extra=[("att_effect_force_all_campaign_raid_income", "province_to_force_enemy", (-10, -20, -25, -30)),
                          ("att_effect_public_order_base", "province_to_province_own", (0, 0, 1, 2)),
                          ("att_effect_force_all_campaign_replenishment_rate", "province_to_army_own", (0, 0, 1, 2))],
-                  text="Towers and outposts that watch the roads and the borders."),
+                  text="Towers and outposts that watch the roads and the borders. Raiders damage them last."),
     # --- coastal ----------------------------------------------------------------
     # 0.8.8: the settlement's Fishing Docks, copied (food, wealth from maritime
     # commerce, town wealth, peasantry growth, squalor and public order)

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.25 — 19 December 2026
+
+- **Raiders damage the Watchtowers last.** Each turn raiders stay in a province, two of its standing estates are damaged at random; the Watchtowers are now damaged only once nothing else standing is left. The Watchtowers' description and the Raided tooltip say so.
+
 ## 0.8.24 — 19 December 2026
 
 From the test of 0.8.22:
