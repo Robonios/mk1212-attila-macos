@@ -1,6 +1,6 @@
 --- a/campaigns/main_attila/common/mk1212_common.lua
 +++ b/campaigns/main_attila/common/mk1212_common.lua
-@@ -40,7 +40,14629 @@
+@@ -40,7 +40,14667 @@
  	end
  end
  
@@ -11872,11 +11872,47 @@
 +  if o.convert then sotr_ui_art(layer, sotr_est_id("SotR_Est_C" .. id), "sotr_k_convsm", x + 74, y + 8) end
 +end
 +
-+-- 0.8.16: a province opens with seven estate slots; the eighth opens at
-+-- level II of its settlement, the ninth at level III, the tenth at level IV
-+-- (0.8.14: the ninth at II, the tenth at III). An estate already standing in
-+-- a shut slot is never taken away.
-+SOTR_EST_LOCKS = {[8] = 2, [9] = 3, [10] = 4}
++-- 0.8.16: a province opens with seven estate slots; three more open as its
++-- settlement grows. An estate already standing in a shut slot is never taken
++-- away. 0.8.22: by kind (0.8.16 to 0.8.21 shut the eighth, ninth and tenth
++-- slots, whatever their kind): level II opens a farmland slot, level III a
++-- coastal slot (inland, a farmland slot), level IV an infrastructure slot.
++-- Slots keep their kinds, so the ones that wait are the last farmland slot,
++-- the last coastal slot (inland, the farmland slot before the last) and the
++-- second infrastructure slot. They are drawn last, in the order they open.
++SOTR_EST_LOCKS_BY = {}   -- region -> {slot = level that opens it}
++function sotr_est_locks(region_name)
++  local l = SOTR_EST_LOCKS_BY[region_name]
++  if l then return l end
++  local farms, coast, infra = {}, {}, {}
++  for i, k in ipairs(sotr_est_layout(region_name)) do
++    if k == "farm" then farms[#farms + 1] = i
++    elseif k == "coastal" then coast[#coast + 1] = i
++    elseif k == "infra" then infra[#infra + 1] = i end
++  end
++  l = {}
++  if #farms > 0 then l[farms[#farms]] = 2 end
++  if #coast > 0 then l[coast[#coast]] = 3 elseif #farms > 1 then l[farms[#farms - 1]] = 3 end
++  if #infra > 1 then l[infra[#infra]] = 4 end
++  SOTR_EST_LOCKS_BY[region_name] = l
++  return l
++end
++
++-- Where each slot is drawn on the strip (1 to 10): the slots open from the
++-- start in their order, then the ones that open with the town, II, III, IV.
++function sotr_est_places(region_name)
++  local locks, layout = sotr_est_locks(region_name), sotr_est_layout(region_name)
++  local place, n = {}, 0
++  for i = 1, #layout do
++    if not locks[i] then n = n + 1; place[i] = n end
++  end
++  for lvl = 2, 4 do
++    for i = 1, #layout do
++      if locks[i] == lvl then n = n + 1; place[i] = n end
++    end
++  end
++  return place
++end
 +
 +-- 0.8.16: a Guild estate is never of a higher tier than the settlement's main
 +-- building (nil level: not known, so no cap). An estate above it already
@@ -11968,7 +12004,7 @@
 +
 +-- The level that opens a slot, if the slot is still shut (nil: open).
 +function sotr_est_slot_shut(region_name, idx)
-+  local need = SOTR_EST_LOCKS[idx]
++  local need = sotr_est_locks(region_name)[idx]
 +  if not need then return nil end
 +  if SOTR_EST[region_name] and SOTR_EST[region_name][idx] then return nil end
 +  local lvl = sotr_est_town_level(region_name)
@@ -12089,8 +12125,10 @@
 +  -- the ten estates
 +  local cx0, cy0 = X + math.floor((SOTR_EST_W - (5 * SOTR_EST_PITCH_X - 4)) / 2), PY + 16
 +  local cards = {}
++  local place = sotr_est_places(rname)   -- 0.8.22
 +  for idx, kind in ipairs(layout) do
-+    local col, row = (idx - 1) % 5, math.floor((idx - 1) / 5)
++    local p = (place[idx] or idx) - 1
++    local col, row = p % 5, math.floor(p / 5)
 +    local x, y = cx0 + col * SOTR_EST_PITCH_X, cy0 + row * SOTR_EST_PITCH_Y
 +    cards[idx] = {x = x, y = y}
 +    local s = slots[idx]
@@ -12100,7 +12138,7 @@
 +      local shut = sotr_est_slot_shut(rname, idx)
 +      if shut then
 +        tip = SOTR_EST_SLOT_NAMES[kind] .. " slot||Opens when " .. sotr_region_title(rname) .. " grows to level "
-+          .. (SOTR_EST_ROMAN[shut] or tostring(shut)) .. ". A province's last two slots open with its town."
++          .. (SOTR_EST_ROMAN[shut] or tostring(shut)) .. ". Three slots open as the town grows: farmland at level II, a coastal slot (farmland inland) at level III and infrastructure at level IV."
 +      end
 +      sotr_est_draw_card(side, tostring(idx), x, y, {empty = true, kind = kind, shut = shut, tip = tip, selected = sel == idx})
 +    else
@@ -14630,7 +14668,7 @@
  	cm:add_listener(
  		"FactionTurnStart_Global",
  		"FactionTurnStart",
-@@ -142,7 +14764,7 @@
+@@ -142,7 +14802,7 @@
  end
  
  function FactionTurnStart_Global(context)

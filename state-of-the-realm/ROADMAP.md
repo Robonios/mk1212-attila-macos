@@ -56,7 +56,8 @@ v0.1, v0.2 and the first v0.3 releases have shipped. Every release is in the [Gi
 
 | Version | Date | State | What it holds |
 | --- | --- | --- | --- |
-| 0.8.21 | 19 Dec 2026 | In testing | The crash of 0.8.20's first test: no walks through the game's interface (Province Effects row, merchant plaque); includes 0.8.17 to 0.8.20 |
+| 0.8.22 | 19 Dec 2026 | In testing | The slots that open with the town, by kind: farmland at level II, coastal (farmland inland) at III, infrastructure at IV; includes 0.8.17 to 0.8.21 |
+| 0.8.21 | 19 Dec 2026 | Superseded | The crash of 0.8.20's first test: no walks through the game's interface (Province Effects row, merchant plaque); includes 0.8.17 to 0.8.20 |
 | 0.8.20 | 19 Dec 2026 | Superseded | The Explorers' Guild opens trade nodes (Indian Ocean, West Africa, two in the Atlantic for the New World), one per realm; Gold of Mali inland; includes 0.8.17 to 0.8.19 |
 | 0.8.19 | 19 Dec 2026 | Superseded | One Banking House per realm; includes 0.8.17 and 0.8.18 |
 | 0.8.18 | 19 Dec 2026 | Superseded | The estate review of 19 December: the Banking House (realm-wide prosperity, interest and usury's unrest from the best bank); wealth and prosperity for every Guild; Bricklayers' and Architecture Guilds leave the settlement for the Masons' Guild; Watchtowers and Lighthouses cut raiding income; farm, monastery, khanqah, fishery and road values; includes 0.8.17 |

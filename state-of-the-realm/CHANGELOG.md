@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.22 — 19 December 2026
+
+- **The slots that open with the town, by kind.** Level II opens a farmland slot in every province; level III a coastal slot on a coast or an island, a farmland slot inland; level IV an infrastructure slot in every province. 0.8.16 to 0.8.21 shut the eighth, ninth and tenth slots whatever their kind, which in most provinces meant three farmland slots. A province still has ten slots of the same kinds as before: the ones that wait are its last farmland slot, its last coastal slot (inland, the farmland slot before the last) and its second infrastructure slot. They are drawn last on the strip, in the order they open. Every slot keeps its kind, so a campaign under way carries on: an estate already standing in one of these slots stays, and its card moves to the end of the strip.
+
 ## 0.8.21 — 19 December 2026
 
 After the first test of 0.8.20 (a crash on turn 1 of a new campaign, about 15 seconds after the first settlement was selected):
