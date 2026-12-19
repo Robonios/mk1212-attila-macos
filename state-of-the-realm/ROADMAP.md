@@ -56,7 +56,8 @@ v0.1, v0.2 and the first v0.3 releases have shipped. Every release is in the [Gi
 
 | Version | Date | State | What it holds |
 | --- | --- | --- | --- |
-| 0.8.29 | 19 Dec 2026 | In testing | The crashes found: the game's own string.find (no fourth value) and string.sub (no negative start); the mission check and the build menu's names no longer call them so; includes 0.8.17 to 0.8.28 |
+| 0.8.30 | 20 Dec 2026 | In testing | Trade as the game trades: every node 30, each merchant's own yield shown, two nodes of a good add up in the game's trade; Caravan Master I to III (+10% to +30% at nodes); needs in whole units; the whole surplus sold in equal shares; node slaves half kept, half sold; includes 0.8.17 to 0.8.29 |
+| 0.8.29 | 19 Dec 2026 | Superseded (played to round 15, no crash) | The crashes found: the game's own string.find (no fourth value) and string.sub (no negative start); the mission check and the build menu's names no longer call them so; includes 0.8.17 to 0.8.28 |
 | 0.8.28 | 19 Dec 2026 | Superseded | The crash ten seconds into a turn read again: a value of the wrong type breaks the game's script reader for the session and the next event that asks for its faction crashes; calls checked before they reach the game (MK1212's too); the reader watched after each listener, listeners skipped if it breaks; exports shared evenly; diagonal chart lines; includes 0.8.17 to 0.8.27 |
 | 0.8.27 | 19 Dec 2026 | Superseded | The crash ten seconds into a turn: a mission event's context read after the game had cleared it; events reach listeners through a stand-in read once at the start; an event trace; the Prices list's icons; includes 0.8.17 to 0.8.26 |
 | 0.8.26 | 19 Dec 2026 | Superseded | Raiders damage the Lighthouse & Coastal Watch second last, the Watchtowers last; includes 0.8.17 to 0.8.25 |
@@ -696,6 +697,7 @@ One world price per good, from world supply against world demand. It sets what a
 ## Requests to schedule (19 December 2026)
 
 - **The West African node's goods.** It brings salt; when the goods menu grows (ivory, pearls, coral and the like), it should bring one of those instead.
+- **Caravan Master as a character trait.** 0.8.30's title is the script's own, shown in the Market panel. A trait on the merchant's own character sheet would need new trait tables and their levels; worth doing once the title has been played with.
 - **Prosperity on the map (looked into).** The map's overviews (wealth, fertility, food, religion) are drawn by the game from its own data, and a script cannot add one. Prosperity stays on the Province strip and in the rankings.
 
 ## v0.9 — Class taxation and revolts

@@ -17,7 +17,7 @@ import struct
 from dataclasses import dataclass
 
 SOTR_NAME = "State of the Realm"
-SOTR_VERSION = "0.8.29"
+SOTR_VERSION = "0.8.30"
 
 
 class PatchError(RuntimeError):
@@ -1175,26 +1175,35 @@ EXTRA_FILES["ui/campaign ui/pips/resource_fine_clothing.png"] = "resource_fine_c
 EXTRA_FILES["ui/campaign ui/pips/resource_ivory.png"] = "resource_ivory.png"
 IVORY = "res_sotr_ivory"
 # 0.7.11: the message when a merchant reaches a trade node (kept in step with SOTR_NODES).
-NODE_MESSAGES = {
+NODE_MESSAGES = {   # 0.8.30: 30 at every node
     "sudan_gold": ("Sub-Saharan gold", "30 gold"), "taghaza_salt": ("Saharan salt", "30 salt"),
-    "mali_gold": ("Gold of Mali", "20 gold"), "fezzan_slaves": ("Fezzan slave road", "30 slaves"),
-    "indies_silk": ("Silk of the Indies", "25 silk"), "guinea_pepper": ("Guinea coast pepper", "25 spices"),
+    "mali_gold": ("Gold of Mali", "30 gold"), "fezzan_slaves": ("Fezzan slave road", "30 slaves"),
+    "indies_silk": ("Silk of the Indies", "30 silk"), "guinea_pepper": ("Guinea coast pepper", "30 spices"),
     "caribbean_sugar": ("Caribbean sugar", "30 sugar"), "new_world_silver": ("New World silver", "30 silver"),
-    "nubia_gold": ("Nubian gold", "20 gold"), "abyssinia_ivory": ("Ivory of the Blue Nile", "25 ivory"),
-    "zanj_ivory": ("Zanj coast ivory", "25 ivory"), "zanj_slaves": ("Zanj slaves", "25 slaves"),
-    "socotra_incense": ("Socotra incense", "25 incense"), "malabar_spices": ("Malabar pepper", "30 spices"),
-    "gujarat_cotton": ("Gujarat cotton", "25 cotton"), "silk_road": ("Silk Road", "30 silk"),
-    "steppe_horses": ("Steppe horses", "25 horses"), "fur_road": ("Fur road", "30 furs"),
-    "volga_wax": ("Volga wax and honey", "20 beeswax"),
+    "nubia_gold": ("Nubian gold", "30 gold"), "abyssinia_ivory": ("Ivory of the Blue Nile", "30 ivory"),
+    "zanj_ivory": ("Zanj coast ivory", "30 ivory"), "zanj_slaves": ("Zanj slaves", "30 slaves"),
+    "socotra_incense": ("Socotra incense", "30 incense"), "malabar_spices": ("Malabar pepper", "30 spices"),
+    "gujarat_cotton": ("Gujarat cotton", "30 cotton"), "silk_road": ("Silk Road", "30 silk"),
+    "steppe_horses": ("Steppe horses", "30 horses"), "fur_road": ("Fur road", "30 furs"),
+    "volga_wax": ("Volga wax and honey", "30 beeswax"),
 }
 LOCALISATION["message_event_text_text_sotr_node_title"] = "Trade node reached"
 for _k, (_name, _goods) in NODE_MESSAGES.items():
     LOCALISATION[f"message_event_text_text_sotr_node_{_k}"] = _name
     LOCALISATION[f"message_event_text_text_sotr_node_{_k}_secondary"] = (
         f"Your merchant has reached {_name}. While he stays, the realm takes in {_goods} a turn (shared with any "
-        "other of your merchants at the node). The goods land at your capital as your own, so they count in the game's "
-        "own trade and for your buildings; what the realm does not use is sold to your trading partners. "
-        "Slaves join your realm's slaves.")
+        "other merchant at the node), and more once he is a Caravan Master. The goods land at your capital as your own, "
+        "so they count in the game's own trade and for your buildings; what the realm does not use is sold to your "
+        "trading partners. Of the slaves your buildings do not need, half join your realm's slaves and half are sold.")
+# 0.8.30: Caravan Master, after 3, 6 and 10 turns at trade nodes
+LOCALISATION["message_event_text_text_sotr_caravan_title"] = "Caravan Master"
+for _lvl, (_cname, _turns, _pct) in enumerate((("Caravan Master I", 3, 10), ("Caravan Master II", 6, 20),
+                                               ("Caravan Master III", 10, 30)), 1):
+    LOCALISATION[f"message_event_text_text_sotr_caravan_{_lvl}"] = _cname
+    LOCALISATION[f"message_event_text_text_sotr_caravan_{_lvl}_secondary"] = (
+        f"One of your merchants has spent {_turns} turns at trade nodes and is now {_cname}: at a node he brings "
+        f"{_pct}% more of its goods each turn. The turns need not run together or be at one node, and he keeps "
+        "the title wherever he goes. The Market panel's merchant list shows each merchant's title.")
 
 
 def _ivory(t: _Tables):
@@ -1920,10 +1929,15 @@ function sotr_node_trade(factions, visits, partners)
       d.node_cap = d.node_cap or {}
       local cap_region = nil
       pcall(function() cap_region = d.obj:home_region():name() end)
+      -- 0.8.30: a Caravan Master brings 10%, 20% or 30% more of his share
+      local lvl = sotr_caravan_level(v.info and v.info.cqi)
+      local more = 1 + SOTR_CARAVAN_BONUS * lvl
+      local own = {}
       for good, amount in pairs(v.node.goods) do
         if SOTR_GOODS_BASE[good] then
-          local cap = amount / per[v.node.key]
+          local cap = amount / per[v.node.key] * more
           local take = cap   -- shared without rounding, so two merchants take the node's yield exactly
+          own[good] = take
           d.node_cap[good] = (d.node_cap[good] or 0) + cap
           if take > 0 then
             sotr_addv(d.node_imp, good, take)
@@ -1932,6 +1946,7 @@ function sotr_node_trade(factions, visits, partners)
           end
         end
       end
+      if v.info then v.info.yield = own end
     end
   end
 end
@@ -1944,6 +1959,7 @@ end
 -- ---------------------------------------------------------------------------
 function sotr_trade_allocate(factions, names, partners, missions)
   local spare, want = {}, {}
+  local SL = "res_att_slaves"
   for _, n in ipairs(names) do
     local d = factions[n]
     spare[n], want[n] = {}, {}
@@ -1952,12 +1968,20 @@ function sotr_trade_allocate(factions, names, partners, missions)
       d.bal[good] = b
       if b > 0.01 then spare[n][good] = b elseif b < -0.01 then want[n][good] = -b end
     end
+    -- 0.8.30: of the slaves a trade node brings that the realm's buildings do
+    -- not need, half join the realm's slaves and half are sold
+    d.slaves_kept, d.slaves_node_out = 0, 0
+    local from_node = math.min(spare[n][SL] or 0, (d.node_imp or {})[SL] or 0)
+    if from_node > 0 then
+      d.slaves_kept = from_node / 2
+      spare[n][SL] = spare[n][SL] - d.slaves_kept
+    end
   end
   local merged = {}
   local function flow(s, b, good, q)
     if q <= 1e-6 then return end
     spare[s][good] = spare[s][good] - q
-    want[b][good] = want[b][good] - q
+    if want[b][good] then want[b][good] = math.max(0, want[b][good] - q) end
     sotr_addv(factions[s].exp, good, q)
     sotr_addv(factions[b].imp, good, q)
     local k = s .. "|" .. b .. "|" .. good
@@ -1968,60 +1992,23 @@ function sotr_trade_allocate(factions, names, partners, missions)
       table.insert(factions[b].flows_in, {s, good, 0, k})
     end
   end
-  -- 0.8.28: shared evenly. Each seller offers a good it has to spare in equal
-  -- shares to the partners that want it (one wanting less than its share
-  -- takes what it wants, and the rest is shared among the others). A buyer
-  -- offered more than it wants takes from each seller in proportion, a little
-  -- more from those with lower customs; what is left goes round again.
-  -- Trade missions come first: the same sharing among the realms holding one
-  -- in the seller's capital.
-  local function share_out(links_of)
-    for _ = 1, 6 do
-      local offers = {}
-      for _, sname in ipairs(names) do
-        local takers_base = links_of(sname)
-        if #takers_base > 0 then
-          for good, sp in pairs(spare[sname]) do
-            if sp > 0.01 then
-              local takers = {}
-              for _, b in ipairs(takers_base) do
-                local w = want[b] and want[b][good] or 0
-                if w > 0.01 then table.insert(takers, {b, w}) end
-              end
-              if #takers > 0 then
-                table.sort(takers, function(x, y) if x[2] ~= y[2] then return x[2] < y[2] end return x[1] < y[1] end)
-                local left, k = sp, #takers
-                for i, t in ipairs(takers) do
-                  local q = math.min(t[2], left / (k - i + 1))
-                  left = left - q
-                  offers[t[1]] = offers[t[1]] or {}
-                  offers[t[1]][good] = offers[t[1]][good] or {}
-                  table.insert(offers[t[1]][good], {sname, q})
-                end
-              end
-            end
-          end
-        end
+  -- 0.8.30: a realm sells its whole surplus, as the game's own trade does.
+  -- Trade missions in its capital have first call, up to what their realms
+  -- lack (shared evenly among them); the rest goes in equal shares to every
+  -- trading partner that does not make a surplus of the good itself. 0.8.28
+  -- sold only what partners lacked, so a realm making 50 gold and needing 2
+  -- sold 6.5 while the game's screen showed all 50 exported.
+  local function takers_of(sname, good)
+    local out, seen = {}, {}
+    for _, b in ipairs(partners[sname] or {}) do
+      local db = factions[b]
+      if b ~= sname and db and not seen[b] and (db.bal[good] or 0) <= 0.01 then
+        seen[b] = true
+        table.insert(out, b)
       end
-      local moved = false
-      for _, b in ipairs(names) do
-        for good, list in pairs(offers[b] or {}) do
-          local tot, wsum = 0, 0
-          for _, o in ipairs(list) do
-            tot = tot + o[2]
-            o[3] = o[2] * (1 - sotr_customs_rate(o[1]) / 2)
-            wsum = wsum + o[3]
-          end
-          local w = want[b][good] or 0
-          for _, o in ipairs(list) do
-            local q = o[2]
-            if tot > w and wsum > 0 then q = math.min(o[2], w * o[3] / wsum) end
-            if q > 1e-6 then flow(o[1], b, good, q); moved = true end
-          end
-        end
-      end
-      if not moved then break end
     end
+    table.sort(out)
+    return out
   end
   local mission_buyers = {}
   for _, n in ipairs(names) do
@@ -2032,11 +2019,52 @@ function sotr_trade_allocate(factions, names, partners, missions)
       end
     end
   end
-  share_out(function(sname) return mission_buyers[sname] or {} end)
-  share_out(function(sname) return partners[sname] or {} end)
+  for _, sname in ipairs(names) do
+    local holders = mission_buyers[sname]
+    if holders then
+      for good, sp in pairs(spare[sname]) do
+        if sp > 0.01 then
+          local open = {}
+          for _, b in ipairs(takers_of(sname, good)) do open[b] = true end
+          local list, seen = {}, {}
+          for _, b in ipairs(holders) do
+            local w = want[b] and want[b][good] or 0
+            if open[b] and not seen[b] and w > 0.01 then seen[b] = true; table.insert(list, {b, w}) end
+          end
+          table.sort(list, function(x, y) if x[2] ~= y[2] then return x[2] < y[2] end return x[1] < y[1] end)
+          local left, k = sp, #list
+          for i, t in ipairs(list) do
+            local q = math.min(t[2], left / (k - i + 1))
+            left = left - q
+            flow(sname, t[1], good, q)
+          end
+        end
+      end
+    end
+  end
+  for _, sname in ipairs(names) do
+    for good, sp in pairs(spare[sname]) do
+      if sp > 1e-6 then
+        local takers = takers_of(sname, good)
+        if #takers > 0 then
+          local each = sp / #takers
+          for _, b in ipairs(takers) do flow(sname, b, good, each) end
+        end
+      end
+    end
+  end
   -- the buyer's side of each merged flow, its amount final
   for _, n in ipairs(names) do
     for _, fl in ipairs(factions[n].flows_in) do fl[3] = merged[fl[4]][3] end
+  end
+  -- 0.8.30: the node's slaves among those sold (the realm's own sold first)
+  for _, n in ipairs(names) do
+    local d = factions[n]
+    local ni = (d.node_imp or {})[SL] or 0
+    if ni > 0 then
+      local own = math.max(0, (d.prod[SL] or 0) - ni - (d.need[SL] or 0))
+      d.slaves_node_out = math.max(0, math.min(ni, (d.exp[SL] or 0) - own))
+    end
   end
 end
 
@@ -2071,11 +2099,15 @@ function sotr_trade_money(factions, names)
             if (rp[good] or 0) > 0 then sotr_addv(ds.merch_r, r, half * rp[good] / made) end
           end
         end
-        local need = db.need[good] or 0
-        if need > 0 then
+        local need = ((db.need_raw or db.need)[good]) or 0   -- 0.8.30: the provinces' own need, not the whole units
+        if need > 1e-9 then
           for r, rn in pairs(db.rneed) do
             if (rn[good] or 0) > 0 then sotr_addv(db.merch_r, r, half * rn[good] / need) end
           end
+        elseif #(db.regions or {}) > 0 then
+          -- 0.8.30: a good bought though not needed (each partner takes an
+          -- equal share): over the buyer's provinces evenly
+          for _, r in ipairs(db.regions) do sotr_addv(db.merch_r, r, half / #db.regions) end
         end
       end
     end
@@ -2095,9 +2127,11 @@ function sotr_goods_states(n, d)
   local was = SOTR_FULFILLED[n] or {}
   local now = {}
   d.state, d.staple = {}, {}
-  local function judge(need, have, key)
+  local function judge(need, have, key, made)
     if need <= 0.01 then
-      if have > 0.01 then now[key] = true; return "fulfilled" end
+      -- 0.8.30: partners now send their surplus whether or not it is needed;
+      -- a good the realm does not need is Fulfilled only if made at home
+      if (made or have) > 0.01 then now[key] = true; return "fulfilled" end
       return nil
     end
     local ratio = have / need
@@ -2106,15 +2140,16 @@ function sotr_goods_states(n, d)
     return "none"
   end
   for good, _ in pairs(SOTR_GOODS_BASE) do
-    d.state[good] = judge(d.need[good] or 0, (d.prod[good] or 0) + (d.imp[good] or 0), good)
+    d.state[good] = judge(d.need[good] or 0, (d.prod[good] or 0) + (d.imp[good] or 0), good, d.prod[good] or 0)
   end
   for key, spec in pairs(SOTR_STAPLES) do
-    local need, have = 0, 0
+    local need, have, made = 0, 0, 0
     for _, good in ipairs(spec.goods) do
       need = need + (d.need[good] or 0)
       have = have + (d.prod[good] or 0) + (d.imp[good] or 0)
+      made = made + (d.prod[good] or 0)
     end
-    d.staple[key] = judge(need, have, "staple:" .. key)
+    d.staple[key] = judge(need, have, "staple:" .. key, made)
   end
   SOTR_FULFILLED[n] = now
 end
@@ -2220,7 +2255,11 @@ function sotr_goods_world(hold_prices)
       end
     end
   end
+  -- 0.8.30: merchants' turns at trade nodes count in the round's own pass
+  SOTR_CARAVAN_COUNTING = not hold_prices
+  pcall(function() SOTR_CARAVAN_TURN = cm:model():turn_number() end)
   local okm, missions, visits = pcall(sotr_merchants_scan, factions, partners, names)
+  SOTR_CARAVAN_COUNTING = false
   if not okm then sotr_goods_log("merchants failed: " .. tostring(missions)); missions, visits = {}, {} end
   local okn, node_err = pcall(sotr_node_trade, factions, visits or {}, partners)
   if not okn then sotr_goods_log("frontier trade failed: " .. tostring(node_err)) end
@@ -2265,6 +2304,17 @@ function sotr_goods_world(hold_prices)
       end
     end
   end
+  -- 0.8.30: a realm's need of a good in whole units, rounded up (the least
+  -- of a good is one unit); the world's demand, for prices, stays what the
+  -- people and buildings want
+  for _, n in ipairs(names) do
+    local d = factions[n]
+    d.need_raw = {}
+    for good, q in pairs(d.need) do
+      d.need_raw[good] = q
+      d.need[good] = q > 1e-6 and math.ceil(q - 1e-6) or 0
+    end
+  end
   local oka, aerr = pcall(sotr_trade_allocate, factions, names, partners, missions)
   if not oka then sotr_goods_log("trade failed: " .. tostring(aerr)) end
   local okc2, cerr = pcall(sotr_money_calibrate, factions, names)
@@ -2276,7 +2326,7 @@ function sotr_goods_world(hold_prices)
   -- (an isolated realm's wants do not raise them)
   for _, n in ipairs(names) do
     local d = factions[n]
-    for good, q in pairs(d.need) do if d.access[good] then sotr_addv(demand, good, q) end end
+    for good, q in pairs(d.need_raw or d.need) do if d.access[good] then sotr_addv(demand, good, q) end end
   end
   for good, base in pairs(SOTR_GOODS_BASE) do
     local s, dm = supply[good] or 0, demand[good] or 0
@@ -2644,6 +2694,7 @@ function SotR_Goods_Turn(faction)
   if not okg then sotr_goods_log("growth failed for " .. fname .. ": " .. tostring(growth_total)) end
   if not oks then sotr_goods_log("slaves failed for " .. fname .. ": " .. tostring(slaves_info)) end
   if not human then return end
+  pcall(sotr_caravan_news, fname)   -- 0.8.30
   pcall(sotr_block, fname, "goods", {}, true)   -- 0.8.14 and before could hide buildings for deficits
   sotr_goods_log(string.format("round %s %s: %s", tostring(round), fname, tostring(bonus_text)))
   if line then
@@ -2718,10 +2769,10 @@ function sotr_goods_ledger2(fname, d, round)
   local lines = {string.format("Round %s, %s: %d trading partners; customs %s; exports %d, imports %d florins; merchants' share %d",
       tostring(round), fname, d.partners or 0, SOTR_CUSTOMS_NAMES[sotr_trade_level(fname)], math.floor(d.vexp or 0),
       math.floor(d.vimp or 0), math.floor((d.merch_exp or 0) + (d.merch_imp or 0))),
-    string.format("%-18s %7s %7s %7s %7s %7s %10s %6s %6s", "good", "made", "people", "build", "import", "export", "state", "price", "base")}
+    string.format("%-18s %7s %7s %7s %7s %7s %7s %10s %6s %6s", "good", "made", "people", "build", "need", "import", "export", "state", "price", "base")}
   for _, good in ipairs(goods) do
-    table.insert(lines, string.format("%-18s %7.1f %7.1f %7.1f %7.1f %7.1f %10s %6.1f %6.1f", good, d.prod[good] or 0, d.people[good] or 0,
-      d.use[good] or 0, d.imp[good] or 0, d.exp[good] or 0, tostring(d.state and d.state[good] or "-"), sotr_price(good),
+    table.insert(lines, string.format("%-18s %7.1f %7.1f %7.1f %7.1f %7.1f %7.1f %10s %6.1f %6.1f", good, d.prod[good] or 0, d.people[good] or 0,
+      d.use[good] or 0, d.need[good] or 0, d.imp[good] or 0, d.exp[good] or 0, tostring(d.state and d.state[good] or "-"), sotr_price(good),
       SOTR_GOODS_BASE[good] or 0))
   end
   table.insert(lines, "")
@@ -2778,6 +2829,16 @@ cm:register_saving_game_callback(
     cm:save_value("SOTR_PROSP", SOTR_PACK(sotr_pack_numbers(SOTR_PROSP, 1)), context)
     cm:save_value("SOTR_RATE", SOTR_PACK(sotr_pack_numbers(SOTR_RATE, 6)), context)
     if SOTR_MONEY_SCALE then cm:save_value("SOTR_MONEY_SCALE", tostring(SOTR_MONEY_SCALE), context) end
+    cm:save_value("SOTR_MONEY_BASIS", "0.8.30", context)
+    -- 0.8.30: merchants' turns at trade nodes (those not seen for 20 rounds dropped)
+    local cv, turn = {}, nil
+    pcall(function() turn = cm:model():turn_number() end)
+    for cqi, rec in pairs(SOTR_CARAVAN or {}) do
+      if not turn or (rec.s or rec.t or 0) >= turn - 20 then
+        table.insert(cv, string.format("%d=%d:%d:%d", cqi, rec.n or 0, rec.t or -1, rec.s or rec.t or -1))
+      end
+    end
+    cm:save_value("SOTR_CARAVAN", table.concat(cv, ";"), context)
     cm:save_value("SOTR_CUSTOMS", SOTR_PACK(SOTR_CUSTOMS), context)
     cm:save_value("SOTR_FULFILLED", SOTR_PACK(sotr_set_list(SOTR_FULFILLED)), context)
     cm:save_value("SOTR_TMOD", SOTR_PACK(SOTR_TMOD), context)
@@ -2803,7 +2864,18 @@ cm:register_loading_game_callback(
     SOTR_UNPACK(cm:load_value("SOTR_PROSP", "", context), SOTR_PROSP, true)
     SOTR_UNPACK(cm:load_value("SOTR_RATE", "", context), SOTR_RATE, true)
     local ms = tonumber(cm:load_value("SOTR_MONEY_SCALE", "", context))
-    if ms then SOTR_MONEY_SCALE = ms end
+    -- 0.8.30: realms sell their whole surplus now, so a campaign from before
+    -- has its florins set again from the game's own trade income
+    if ms and cm:load_value("SOTR_MONEY_BASIS", "", context) == "0.8.30" then SOTR_MONEY_SCALE = ms
+    else
+      SOTR_MONEY_SCALE, SOTR_MONEY_TRIES = nil, 0
+      if ms then sotr_goods_log("florins: set again for 0.8.30's trade (were " .. tostring(ms) .. " a unit)") end
+    end
+    SOTR_CARAVAN = {}
+    for entry in string.gmatch(cm:load_value("SOTR_CARAVAN", "", context) or "", "[^;]+") do
+      local q, cn, ct, cs = string.match(entry, "^(%d+)=(%d+):(%-?%d+):(%-?%d+)$")
+      if q then SOTR_CARAVAN[tonumber(q)] = {n = tonumber(cn), t = tonumber(ct), s = tonumber(cs)} end
+    end
     SOTR_UNPACK(cm:load_value("SOTR_CUSTOMS", "", context), SOTR_CUSTOMS, true)
     local fl = {}
     SOTR_UNPACK(cm:load_value("SOTR_FULFILLED", "", context), fl, false)
@@ -3212,7 +3284,8 @@ function sotr_market_tooltip(good, d)
   if d then
     local cls = SOTR_PEOPLE_GOODS[good]
     local who = cls and SOTR_PEOPLE_CLASS_NAMES[cls] or "Wanted by buildings only"
-    table.insert(lines, string.format("%s. Your people need %.0f, your buildings %.0f", who, d.people[good] or 0, d.use[good] or 0))
+    table.insert(lines, string.format("%s. Your people need %s, your buildings %s: %d in whole units", who, sotr_qty(d.people[good]),
+      sotr_qty(d.use[good]), math.floor((d.need[good] or 0) + 0.5)))   -- 0.8.30
     if (d.imp[good] or 0) > 0 then table.insert(lines, string.format("Imported %.0f from your trading partners", d.imp[good]))
     elseif (d.exp[good] or 0) > 0 then table.insert(lines, string.format("Exported %.0f to your trading partners", d.exp[good])) end
     if (d.node_imp[good] or 0) > 0 then table.insert(lines, string.format("%.0f of what you make came from a trade node", d.node_imp[good])) end
@@ -3338,10 +3411,13 @@ local function sotr_market_fill_goods(panel, parchment, faction_name, d)
       local imp, exp = d.imp[good] or 0, d.exp[good] or 0
       local trade = "-"
       if imp >= 0.05 then trade = sotr_qty(imp) .. " in" elseif exp >= 0.05 then trade = sotr_qty(exp) .. " out" end
+      -- 0.8.30: the slaves a trade node brings that the realm keeps count as
+      -- needed here, so that made less needed is what is sold
+      local kept = good == "res_att_slaves" and (d.slaves_kept or 0) or 0
       local cells = {
         good = SOTR_GOODS_NAMES[good] or good,
         made = sotr_qty(d.prod[good]),
-        needed = (d.need[good] or 0) > 0 and sotr_qty(d.need[good]) or "-",
+        needed = ((d.need[good] or 0) + kept) > 0.01 and sotr_qty((d.need[good] or 0) + kept) or "-",
         trade = trade,
         state = st and SOTR_STATE_NAMES[st] or "-",
         price = string.format("%.1f", price),
@@ -3351,8 +3427,12 @@ local function sotr_market_fill_goods(panel, parchment, faction_name, d)
         local tip = nil
         if col[1] == "good" then tip = sotr_market_tooltip(good, d)
         elseif col[1] == "state" then tip = sotr_market_state_tip(good, st, d)
+        elseif col[1] == "needed" and kept > 0.01 then
+          tip = string.format("Your buildings need %s of the slaves; of those your trade nodes bring beyond that, half join your realm's slaves (%s) and half are sold.",
+            sotr_qty(d.need[good]), sotr_qty(kept))
         elseif col[1] == "needed" and (d.need[good] or 0) > 0 then
-          tip = string.format("Your people need %s, your buildings %s.", sotr_qty(d.people[good]), sotr_qty(d.use[good]))
+          tip = string.format("Your people need %s, your buildings %s: %d in whole units (the least of a good is one).", sotr_qty(d.people[good]),
+            sotr_qty(d.use[good]), math.floor(d.need[good] + 0.5))
         end
         local inset = (col[1] == "good" and 18 or 0) + ((col[1] == "state" and st) and 27 or 0)
         local text = cells[col[1]]
@@ -3482,10 +3562,28 @@ local function sotr_market_fill_goods(panel, parchment, faction_name, d)
   local trade_lines = {}
   local ne, we = goods_list(d.exp)
   local ni, wi = goods_list(d.imp)
+  -- 0.8.30: what goes to each partner, and what comes from each
+  local function by_partner(flows)
+    local by = {}
+    for _, fl in ipairs(flows or {}) do
+      if (fl[3] or 0) >= 0.05 then
+        by[fl[1]] = by[fl[1]] or {}
+        by[fl[1]][fl[2]] = (by[fl[1]][fl[2]] or 0) + fl[3]
+      end
+    end
+    local out = {}
+    for p, map in pairs(by) do
+      local _, words = goods_list(map)
+      table.insert(out, sotr_faction_title(p) .. ": " .. words)
+    end
+    table.sort(out)
+    return #out > 0 and (string.char(10) .. string.char(10) .. table.concat(out, string.char(10))) or ""
+  end
   table.insert(trade_lines, {ne > 0 and string.format("Exports: %d good%s", ne, ne == 1 and "" or "s") or "Exports: none",
-    ne > 0 and ("Sold to your trading partners this turn: " .. we .. ".") or "Nothing sold to your trading partners this turn."})
+    ne > 0 and ("Sold to your trading partners this turn: " .. we .. ". The whole surplus is sold: trade missions in your capital first, up to what their realms lack, then equal shares to every partner that does not make a surplus of the good itself." .. by_partner(d.flows_out))
+      or "Nothing sold to your trading partners this turn."})
   table.insert(trade_lines, {ni > 0 and string.format("Imports: %d good%s", ni, ni == 1 and "" or "s") or "Imports: none",
-    ni > 0 and ("Bought from your trading partners this turn: " .. wi .. ".") or "Nothing bought from your trading partners this turn."})
+    ni > 0 and ("Bought from your trading partners this turn: " .. wi .. "." .. by_partner(d.flows_in)) or "Nothing bought from your trading partners this turn."})
   table.insert(trade_lines, {string.format("%d trading partner%s", d.partners or 0, (d.partners or 0) == 1 and "" or "s"),
     "Realms you have a trade agreement with (and caravan contracts your merchants hold)."})
   section("Trade this turn", trade_lines)
@@ -3534,16 +3632,17 @@ local function sotr_market_fill_goods(panel, parchment, faction_name, d)
       sl.traded >= 0 and "+" or "", math.floor(sl.traded)), slave_tip}})
   end
   if d.merchants and #d.merchants > 0 then
-    local merchant_tip = "Merchants are your champions, recruited at markets, bazaars and trade ports. A merchant set to Trade Mission in a trading partner's capital holds a trade mission: your realm has first call on that partner's spare goods, shared evenly with any other realm holding one there (a realm's spare goods otherwise go in equal shares to the partners that want them). A merchant in the capital of a realm you do not trade with opens a caravan contract through a partner you both trade with. At war, or with no partner in common, he does nothing. Trade nodes, marked on the map at its edges, each trade one good from the lands beyond: a merchant who reaches one brings in the node's goods every turn while he stays (shared with any other merchant there); they land at the capital as the realm's own, and what the realm does not use is sold to its trading partners. Slaves join the realm's slaves. A merchant elsewhere shows how far he is from the nearest node."
+    local merchant_tip = "Merchants are your champions, recruited at markets, bazaars and trade ports. A merchant set to Trade Mission in a trading partner's capital holds a trade mission: your realm has first call on that partner's surplus, up to what it lacks, shared evenly with any other realm holding one there (the rest of a realm's surplus goes in equal shares to its partners that do not make a surplus of the good). A merchant in the capital of a realm you do not trade with opens a caravan contract through a partner you both trade with. At war, or with no partner in common, he does nothing. Trade nodes, marked on the map at its edges, each trade 30 of one good a turn from the lands beyond, shared among the merchants there; the goods land at the capital as the realm's own, and what the realm does not use is sold to its trading partners. Of the slaves the realm's buildings do not need, half join the realm's slaves and half are sold. After 3, 6 and 10 turns at trade nodes a merchant is Caravan Master I, II and III and brings 10%, 20% and 30% more. A merchant elsewhere shows how far he is from the nearest node."
     local lines = {}
     for _, m in ipairs(d.merchants) do
       local where = m.target and (sotr_region_title(m.region) .. " (" .. sotr_faction_title(m.target) .. ")") or nil
       local text
       if m.kind == "node" then
+        -- 0.8.30: what this merchant brings (0.8.29 showed the realm's total of the good)
         local nd = SOTR_NODE_BY_KEY[m.node]
         local got = {}
-        for good, _ in pairs(nd and nd.goods or {}) do
-          local k = math.floor(((d.node_imp or {})[good] or 0) + 0.5)
+        for good, amount in pairs(nd and nd.goods or {}) do
+          local k = math.floor(((m.yield or {})[good] or amount) + 0.5)
           table.insert(got, string.format("%s %d a turn", SOTR_GOODS_NAMES[good] or good, k))
         end
         table.sort(got)
@@ -3562,7 +3661,9 @@ local function sotr_market_fill_goods(panel, parchment, faction_name, d)
         text = here .. (nd and string.format(": no trade; %s is %d further", nd.name,
           math.max(1, math.floor((m.dist or 0) - (nd.reach or SOTR_NODE_REACH) + 0.5))) or ": no trade")
       end
-      table.insert(lines, {text, merchant_tip})
+      -- 0.8.30: his title, and his turns at nodes in his own tooltip
+      if (m.caravan or 0) > 0 then text = text .. " (" .. SOTR_CARAVAN_NAMES[m.caravan] .. ")" end
+      table.insert(lines, {text, merchant_tip .. string.char(10) .. string.char(10) .. "This merchant: " .. sotr_caravan_words(m.caravan, m.caravan_turns)})
     end
     section(string.format("Merchants (%d)", #d.merchants), lines, merchant_tip)
   end
@@ -4406,15 +4507,20 @@ function sotr_mtag_info(cqi)
   local d = SOTR_GOODS and SOTR_GOODS[me]
   local nd = sotr_node_at(px, py, me)
   if nd then
+    -- 0.8.30: what he brings himself, with his title (0.8.29 showed the realm's total of the good)
+    local mine = nil
+    for _, m in ipairs(d and d.merchants or {}) do if m.cqi == cqi and m.kind == "node" and m.node == nd.key then mine = m end end
+    local lvl, turns = sotr_caravan_level(cqi)
     local parts, icon = {}, nil
     for good, amount in pairs(nd.goods) do
       icon = icon or good
-      local got = d and d.node_imp and d.node_imp[good]
-      table.insert(parts, string.format("%s %d a turn", SOTR_GOODS_NAMES[good] or good, math.floor(((got and got > 0) and got or amount) + 0.5)))
+      local got = mine and mine.yield and mine.yield[good] or amount * (1 + SOTR_CARAVAN_BONUS * lvl)
+      table.insert(parts, string.format("%s %d a turn", SOTR_GOODS_NAMES[good] or good, math.floor(got + 0.5)))
     end
     table.sort(parts)
     return {icon = icon, text = nd.name .. ": " .. table.concat(parts, ", "),
-      tip = nd.name .. "||While he stays here, the realm takes in the node's goods every turn (shared with any other of your merchants here). They land at your capital as your own; what the realm does not use is sold to your trading partners. Slaves join the realm's slaves."}
+      tip = nd.name .. "||While he stays here, the realm takes in the node's goods every turn (30 a turn, shared with any other merchant here). They land at your capital as your own; what the realm does not use is sold to your trading partners. Of the slaves your buildings do not need, half join the realm's slaves and half are sold."
+        .. string.char(10) .. string.char(10) .. sotr_caravan_words(lvl, turns)}
   end
   for _, m in ipairs(d and d.merchants or {}) do
     if m.cqi == cqi and m.target then
@@ -8383,6 +8489,7 @@ SOTR_NODES = {
   -- 0.7.8: one good per node, as in Empire, at the edges of the map. x, y are
   -- the game's logical map positions (y grows northward); anchors are nearby
   -- towns, used to place the map markers.
+  -- 0.8.30: every node yields 30 of its good a turn (20 to 30 before)
   {key = "sudan_gold", name = "Sub-Saharan gold", where = "the Sahara south of Ghadames and Germa",
    x = 305, y = 160, anchors = {"att_reg_phazania_garama", "att_reg_phazania_cydamus"}, goods = {res_sotr_gold = 30}},
   {key = "taghaza_salt", name = "Saharan salt", where = "the desert south of Marrakesh",
@@ -8390,15 +8497,15 @@ SOTR_NODES = {
   -- 0.8.20: inland, on the Sahara road to Mali (was at sea off the coast south of
   -- Marrakesh). 0.8.24: 25 south of Dimmidi (45 was out of every merchant's reach)
   {key = "mali_gold", name = "Gold of Mali", where = "the Sahara, on the gold road to Mali",
-   x = 188, y = 206, off = {dx = 0, dy = -25}, anchors = {"att_reg_phazania_dimmidi"}, goods = {res_sotr_gold = 20}},
+   x = 188, y = 206, off = {dx = 0, dy = -25}, anchors = {"att_reg_phazania_dimmidi"}, goods = {res_sotr_gold = 30}},
   -- 0.8.20: opened only to realms with an Explorers' Guild of this tier
   -- 0.8.24: the sea nodes lie 12 to 15 off their port, so a merchant in the
   -- port is within reach (a merchant cannot go to sea; 0.8.20 put them 45 to
   -- 100 out)
   {key = "indies_silk", name = "Silk of the Indies", where = "the sea off Hormuz, on the route to the Indies",
-   x = 859, y = 164, off = {dx = 0, dy = -12}, anchors = {"att_reg_makran_harmosia"}, goods = {res_rom_textiles = 25}, explorers = 2},
+   x = 859, y = 164, off = {dx = 0, dy = -12}, anchors = {"att_reg_makran_harmosia"}, goods = {res_rom_textiles = 30}, explorers = 2},
   {key = "guinea_pepper", name = "Guinea coast pepper", where = "the Atlantic off Mogador, on the route to the Guinea coast",
-   x = 10, y = 208, off = {dx = -12, dy = -8}, anchors = {"att_reg_mauretania_tamousiga"}, goods = {res_att_spices = 25}, explorers = 3},
+   x = 10, y = 208, off = {dx = -12, dy = -8}, anchors = {"att_reg_mauretania_tamousiga"}, goods = {res_att_spices = 30}, explorers = 3},
   {key = "caribbean_sugar", name = "Caribbean sugar", where = "the Atlantic off Lisbon, bound for the New World",
    x = 15, y = 320, off = {dx = -12, dy = 0}, anchors = {"att_reg_lusitania_olisipo"}, goods = {res_mk_sugar = 30}, explorers = 4},
   {key = "new_world_silver", name = "New World silver", where = "the Atlantic off Galicia, bound for the New World",
@@ -8406,32 +8513,95 @@ SOTR_NODES = {
   {key = "fezzan_slaves", name = "Fezzan slave road", where = "the desert south-east of Germa",
    x = 350, y = 160, anchors = {"att_reg_phazania_garama"}, goods = {res_att_slaves = 30}},
   {key = "nubia_gold", name = "Nubian gold", where = "the Nile beyond Dongola",
-   x = 560, y = 90, anchors = {"att_reg_aethiopia_pachoras"}, goods = {res_sotr_gold = 20}},
+   x = 560, y = 90, anchors = {"att_reg_aethiopia_pachoras"}, goods = {res_sotr_gold = 30}},
   {key = "abyssinia_ivory", name = "Ivory of the Blue Nile", where = "the Nile at the southern edge of the map",
-   x = 610, y = 35, anchors = {"att_reg_aethiopia_aksum"}, goods = {res_sotr_ivory = 25}},
+   x = 610, y = 35, anchors = {"att_reg_aethiopia_aksum"}, goods = {res_sotr_ivory = 30}},
   {key = "zanj_ivory", name = "Zanj coast ivory", where = "the sea beyond the tip of the Horn of Africa",
-   x = 825, y = 32, anchors = {"att_reg_arabia_felix_eudaemon"}, goods = {res_sotr_ivory = 25}},
+   x = 825, y = 32, anchors = {"att_reg_arabia_felix_eudaemon"}, goods = {res_sotr_ivory = 30}},
   {key = "zanj_slaves", name = "Zanj slaves", where = "the Gulf of Aden off the Horn of Africa",
-   x = 760, y = 38, anchors = {"att_reg_arabia_felix_eudaemon"}, goods = {res_att_slaves = 25}},
+   x = 760, y = 38, anchors = {"att_reg_arabia_felix_eudaemon"}, goods = {res_att_slaves = 30}},
   {key = "socotra_incense", name = "Socotra incense", where = "the sea east of Aden",
-   x = 800, y = 55, anchors = {"att_reg_arabia_felix_eudaemon"}, goods = {res_sotr_incense = 25}},
+   x = 800, y = 55, anchors = {"att_reg_arabia_felix_eudaemon"}, goods = {res_sotr_incense = 30}},
   {key = "malabar_spices", name = "Malabar pepper", where = "the Arabian Sea at the eastern edge",
    x = 915, y = 110, anchors = {"att_reg_makran_harmosia"}, goods = {res_att_spices = 30}},
   {key = "gujarat_cotton", name = "Gujarat cotton", where = "the sea off Makran at the eastern edge",
-   x = 920, y = 160, anchors = {"att_reg_makran_harmosia"}, goods = {res_sotr_cotton = 25}},
+   x = 920, y = 160, anchors = {"att_reg_makran_harmosia"}, goods = {res_sotr_cotton = 30}},
   {key = "silk_road", name = "Silk Road", where = "the eastern edge beyond Merv",
    x = 926, y = 338, anchors = {"att_reg_khwarasan_merv", "att_reg_khwarasan_harey"}, goods = {res_rom_textiles = 30}},
   {key = "steppe_horses", name = "Steppe horses", where = "the eastern steppe beyond the Volga",
-   x = 898, y = 475, anchors = {"att_reg_scythia_ra"}, goods = {res_sotr_horses = 25}},
+   x = 898, y = 475, anchors = {"att_reg_scythia_ra"}, goods = {res_sotr_horses = 30}},
   -- 0.8.12: moved west out of the Urals (860,625 was in the mountains), with a wider reach
   {key = "fur_road", name = "Fur road", where = "the Kama east of Bilyar, below the Urals",
    x = 838, y = 610, reach = 32, anchors = {"att_reg_scythia_bolghar"}, goods = {res_rom_leather = 30}},
   {key = "volga_wax", name = "Volga wax and honey", where = "the foot of the Urals south-east of Bilyar",
-   x = 855, y = 590, anchors = {"att_reg_scythia_bolghar"}, goods = {res_att_gems = 20}},
+   x = 855, y = 590, anchors = {"att_reg_scythia_bolghar"}, goods = {res_att_gems = 30}},
 }
 SOTR_NODE_REACH, SOTR_NODE_DISCOUNT = 20, 0.5
 SOTR_NODE_BY_KEY = {}
 for _, nd in ipairs(SOTR_NODES) do SOTR_NODE_BY_KEY[nd.key] = nd end
+
+-- 0.8.30: Caravan Master. Each merchant's turns at trade nodes are counted
+-- (saved, by command queue index), once a round. After 3, 6 and 10 he is
+-- Caravan Master I, II and III and brings 10%, 20% and 30% more of a node's
+-- goods. The turns need not run together or be at one node, and he keeps the
+-- title wherever he goes. The game gives scripts no way to give a merchant
+-- experience, so the title is the script's own.
+SOTR_CARAVAN = SOTR_CARAVAN or {}       -- cqi -> {n = turns at nodes, t = last round counted, s = last round seen}
+SOTR_CARAVAN_NEWS = SOTR_CARAVAN_NEWS or {}   -- faction -> titles reached, for the player's turn
+SOTR_CARAVAN_LEVELS = {3, 6, 10}
+SOTR_CARAVAN_BONUS = 0.1
+SOTR_CARAVAN_NAMES = {"Caravan Master I", "Caravan Master II", "Caravan Master III"}
+function sotr_caravan_level(cqi)
+  local rec = cqi and SOTR_CARAVAN[cqi]
+  local n = (rec and rec.n) or 0
+  local lvl = 0
+  for i, need in ipairs(SOTR_CARAVAN_LEVELS) do if n >= need then lvl = i end end
+  return lvl, n
+end
+
+function sotr_caravan_count(info, fname, human)
+  local cqi = info.cqi
+  local turn = SOTR_CARAVAN_TURN
+  if not cqi or not turn then return end
+  local rec = SOTR_CARAVAN[cqi]
+  if info.kind == "node" and SOTR_CARAVAN_COUNTING then
+    local before = sotr_caravan_level(cqi)
+    rec = rec or {n = 0, t = -1, s = turn}
+    if rec.t ~= turn then rec.n = rec.n + 1; rec.t = turn end
+    SOTR_CARAVAN[cqi] = rec
+    local after = sotr_caravan_level(cqi)
+    if human and after > before then
+      SOTR_CARAVAN_NEWS[fname] = SOTR_CARAVAN_NEWS[fname] or {}
+      table.insert(SOTR_CARAVAN_NEWS[fname], after)
+      sotr_goods_log(string.format("merchant %s: %s after %d turns at trade nodes", tostring(cqi), SOTR_CARAVAN_NAMES[after], rec.n))
+    end
+  end
+  if rec then rec.s = turn end
+  info.caravan, info.caravan_turns = sotr_caravan_level(cqi)
+end
+
+-- The title's words for a merchant's tooltip.
+function sotr_caravan_words(lvl, n)
+  lvl, n = lvl or 0, n or 0
+  local nxt = SOTR_CARAVAN_LEVELS[lvl + 1]
+  local now = lvl > 0 and string.format("%s: %d%% more of a node's goods.", SOTR_CARAVAN_NAMES[lvl], math.floor(lvl * SOTR_CARAVAN_BONUS * 100 + 0.5))
+    or "Not yet a Caravan Master."
+  local later = nxt and string.format(" %d more turn%s at trade nodes for %s.", nxt - n, nxt - n == 1 and "" or "s", SOTR_CARAVAN_NAMES[lvl + 1]) or ""
+  return string.format("Turns at trade nodes: %d. %s%s", n, now, later)
+end
+
+-- The player's merchants' new titles, at the player's turn.
+function sotr_caravan_news(fname)
+  local list = SOTR_CARAVAN_NEWS[fname]
+  if not list then return end
+  SOTR_CARAVAN_NEWS[fname] = nil
+  for _, lvl in ipairs(list) do
+    pcall(function()
+      cm:show_message_event(fname, "message_event_text_text_sotr_caravan_title", "message_event_text_text_sotr_caravan_" .. lvl,
+        "message_event_text_text_sotr_caravan_" .. lvl .. "_secondary", true, 936)
+    end)
+  end
+end
 
 -- Marks the nodes on the map (not kept in a save, so done each session).
 -- 0.7.9: the markers show only while one of the player's merchants is
@@ -8599,13 +8769,13 @@ function sotr_node_arrivals()
   end
   -- work the market out again now (prices held), and the trade income with it
   local d0 = SOTR_GOODS and SOTR_GOODS[fname]
-  local slaves0 = (d0 and d0.node_imp and d0.node_imp["res_att_slaves"]) or 0
+  local slaves0 = d0 and sotr_node_slaves_kept(d0) or 0   -- 0.8.30: the node's slaves not sold
   local ok, err = pcall(sotr_goods_world, true)
   if not ok then sotr_goods_log("recount after arrival failed: " .. tostring(err)); return end
   local d = SOTR_GOODS and SOTR_GOODS[fname]
   -- 0.8.17: a node's slaves join the realm's slaves on the turn he arrives
   -- (once a turn: leaving and coming back brings no more)
-  local slaves1 = (d and d.node_imp and d.node_imp["res_att_slaves"]) or 0
+  local slaves1 = d and sotr_node_slaves_kept(d) or 0
   if slaves1 > slaves0 then
     local turn = -1
     pcall(function() turn = cm:model():turn_number() end)
@@ -8639,12 +8809,25 @@ end
 -- game's own production, so its Trade & Finance screen and its buildings'
 -- requirements see them (one bundle per good, at the nearest amount).
 SOTR_NODE_ON = SOTR_NODE_ON or {}   -- faction -> "region|bundle,bundle" applied (saved)
-function sotr_node_step(n)
-  local best = nil
-  for _, v in ipairs(SOTR_NODE_STEPS or {}) do
-    if not best or math.abs(v - n) < math.abs(best - n) then best = v end
-  end
-  return best
+-- 0.8.30: an amount as the bundles that make it up: its tens (to 120) and its
+-- ones (0.8.29 took the nearest of 5 to 60, so two nodes' 50 landed as 50 and
+-- 66 as 60)
+function sotr_node_parts(n)
+  n = math.floor((n or 0) + 0.5)
+  local have = {}
+  for _, v in ipairs(SOTR_NODE_STEPS or {}) do have[v] = true end
+  local tens = math.min(120, math.floor(n / 10) * 10)
+  local ones = math.min(9, n - tens)
+  local parts = {}
+  if tens > 0 and have[tens] then table.insert(parts, tens) end
+  if ones > 0 and have[ones] then table.insert(parts, ones) end
+  return parts
+end
+
+-- 0.8.30: slaves from trade nodes that stay in the realm (not sold)
+function sotr_node_slaves_kept(d)
+  local ni = (d and d.node_imp and d.node_imp["res_att_slaves"]) or 0
+  return math.max(0, ni - ((d and d.slaves_node_out) or 0))
 end
 
 function sotr_node_apply(faction_name, d)
@@ -8655,8 +8838,10 @@ function sotr_node_apply(faction_name, d)
   local want = {}
   if cap then
     for good, n in pairs((d and d.node_imp) or {}) do
-      if n >= 2.5 and SOTR_NODE_BUNDLE and SOTR_NODE_BUNDLE[good] and sotr_node_step(n) then
-        want["sotr_bundle_node_" .. good .. "_" .. sotr_node_step(n)] = true
+      -- 0.8.30: of a node's slaves, the game's own trade sees those sold
+      if good == "res_att_slaves" then n = (d and d.slaves_node_out) or 0 end
+      if SOTR_NODE_BUNDLE and SOTR_NODE_BUNDLE[good] then
+        for _, p in ipairs(sotr_node_parts(n)) do want["sotr_bundle_node_" .. good .. "_" .. p] = true end
       end
     end
   end
@@ -8710,8 +8895,9 @@ function sotr_merchants_scan(factions, partners, names)
                 nd and nd.name or "no trade node", tostring(near), dist or -1))
             end
             if nd then
-              table.insert(visits, {faction = n, node = nd})
-              return {node = nd.key, kind = "node"}
+              local entry = {node = nd.key, kind = "node"}
+              table.insert(visits, {faction = n, node = nd, info = entry})   -- 0.8.30: his own yield and title on the entry
+              return entry
             end
           end
           if not c:has_region() then
@@ -8753,6 +8939,8 @@ function sotr_merchants_scan(factions, partners, names)
         end)
         if ok and info then
           pcall(function() info.cqi = c:command_queue_index() end)   -- 0.8.16: for the merchant's plaque
+          local okcv, cverr = pcall(sotr_caravan_count, info, n, okh0 and human0)
+          if not okcv then sotr_goods_log("caravan count failed: " .. tostring(cverr)) end
           table.insert(d.merchants, info)
           count[info.kind] = (count[info.kind] or 0) + 1
         end
@@ -8930,7 +9118,7 @@ function sotr_slaves_turn(faction, d)
     -- 0.8.17: what a node brings at the start of the turn counts against an arrival later this turn
     pcall(function()
       SOTR_NODE_SLAVES_GIVEN[faction:name()] = {turn = cm:model():turn_number(),
-        n = ((d.node_imp or {})["res_att_slaves"] or 0) * SOTR_SLAVES_PER_GOOD}
+        n = sotr_node_slaves_kept(d) * SOTR_SLAVES_PER_GOOD}   -- 0.8.30: those not sold
     end)
   end
   local each = (inflow + traded) / n
@@ -12071,7 +12259,9 @@ def _style_files(relative_paths, read):
 NODE_GOODS = ("res_sotr_gold", "res_att_salt", "res_att_slaves", "res_sotr_ivory", "res_sotr_incense", "res_att_spices",
               "res_sotr_cotton", "res_rom_textiles", "res_sotr_horses", "res_rom_leather", "res_att_gems",
               "res_mk_sugar", "res_mk_silver")   # 0.8.20: the Explorers' Guild's New World nodes
-NODE_STEPS = (5, 10, 15, 20, 25, 30, 40, 50, 60)
+# 0.8.30: in tens and ones, so that any amount to 129 is landed exactly (two
+# nodes of one good add up); 15 and 25 are kept so that 0.8.29's come off
+NODE_STEPS = tuple(range(1, 10)) + tuple(range(10, 121, 10)) + (15, 25)
 
 
 def _node_bundles(t: _Tables):

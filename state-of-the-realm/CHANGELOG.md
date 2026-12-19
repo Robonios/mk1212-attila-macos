@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.8.30 — 20 December 2026
+
+Trade as the game trades, and Caravan Masters, after the test of 0.8.29 (no crash to round 15):
+
+- **Trade nodes.** Every node yields 30 of its good a turn (some yielded 20 or 25). The merchant list and the merchant's plaque show what that merchant brings; 0.8.29 showed the realm's total of the good on every node, so two gold nodes giving 20 and 30 each read "Gold 50 a turn".
+- **Two nodes of one good add up in the game's own trade.** The goods a node lands at the capital are set in tens (10 to 120) and ones (1 to 9), so the game's Trade & Finance screen sees the exact amount up to 129. 0.8.29 took the nearest of nine fixed amounts (5 to 60).
+- **Caravan Master.** Each merchant's turns at trade nodes are counted and saved. After 3, 6 and 10 turns he is Caravan Master I, II and III, and brings 10%, 20% and 30% more of a node's goods. The turns need not run together or be at one node, and he keeps the title wherever he goes. The player gets a message when one of his merchants reaches a title; the merchant list shows each title, and each merchant's tooltip shows his turns and what the next title needs. The game gives scripts no way to give a merchant experience, so the title is State of the Realm's own.
+- **Needs in whole units.** A realm's need of each good is rounded up to a whole unit (1.6 becomes 2). Prices still follow what the people and buildings want.
+- **The whole surplus is sold.** A realm sells everything it makes beyond its need, as the game's own trade does: trade missions in its capital have first call, up to what their realms lack, and the rest goes in equal shares to every trading partner that does not make a surplus of the good itself. 0.8.28 sold only what partners lacked, so a realm making 50 gold and needing 2 sold 6.5 while the game's screen showed all 50 exported. The Exports and Imports lines' tooltips list what goes to and comes from each partner. A good the realm does not need counts as Fulfilled only if made at home, not because partners send it.
+- **Florins set again.** Trade is larger now, so a campaign from before 0.8.30 has its florins set again from the game's own trade income on its first turn (logged as "florins: set again").
+- **Slaves from trade nodes.** What the realm's buildings need is kept; of the rest, half join the realm's slaves and half are sold. The game's own trade sees the half that is sold, so both screens agree. The Market panel counts the kept half as Needed, so made less needed is what is sold.
+- **The ledger** (`sotr_goods_ledger.txt`) has a column for the need in whole units.
+
 ## 0.8.29 — 19 December 2026
 
 The crashes found, after the test of 0.8.28 (a crash in the build menu, 22:48):
