@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.8.17 — 19 December 2026
+
+Fixes and changes from the first test of 0.8.16 (Sicily, seven turns, 19 December).
+
+- **The crash on hovering a unit card.** Both crash reports (18 and 19 December) stop in the same place: MK1212's population panel reading its last selected character after the game had emptied it. MK1212 keeps that character (`LAST_CHARACTER_SELECTED`) and reads it when the pointer passes over a unit card or the recruitment list, on some timers and shortcuts, and in the crusade panel. Before those handlers run, the character is now found again by its number; if it is gone, the handler is skipped. The log records each time this happens.
+- **Seven estate slots: the town's level read three ways.** 0.8.16 still read no town level in play, so no slot was shut; the reason is not yet known (the same reading works in the tests and in the new-campaign hand-over). The settlement's main building is now known by the game's own list of settlement buildings (352 of them, every culture's, read from MK1212's tables), then by its name; the slots are read from the region, then from the settlement, then from the region's owner's list; if none shows a main building, each is asked for by name. The level is read once a turn per province. If it still cannot be read, the log says which buildings it saw and any error.
+- **Estates on the Province strip** read "Estates: +200 wealth" over "+4 prosperity a turn". Wealth is the buildings' wealth, as the game shows a building's; the prosperity they add each turn is on its own line. The tooltip lists each estate's wealth and prosperity.
+- **Goods from a trade node on the turn your merchant arrives.** The game sends no event when a character stops moving, so 0.8.16 saw an arrival only when the merchant was deselected, and the Market showed the goods a turn late. While one of your merchants is selected, his position is read each second; when he reaches a node, the Market is worked out again at once and the node's slaves join the realm's slaves that turn.
+- **Royal Reserve:** tier I makes 5 furs (was 10).
+- **The Province Effects row.** If the row is not found, the log now records what stands under the "Province Effects" heading, for the next fix.
+
 ## 0.8.16 — 18 December 2026
 
 Fixes and changes from the first test of 0.8.15 (Sicily, six turns, 18 December).

@@ -17,7 +17,7 @@ import struct
 from dataclasses import dataclass
 
 SOTR_NAME = "State of the Realm"
-SOTR_VERSION = "0.8.16"
+SOTR_VERSION = "0.8.17"
 
 
 class PatchError(RuntimeError):
@@ -3801,6 +3801,93 @@ end
 -- top edge. Nothing is shown if neither is found (the log says what was seen).
 SOTR_MTAG_CQI = nil
 SOTR_MTAG_LOGGED = 0
+SOTR_MPOLL_ARMED = false   -- 0.8.17: the selected merchant's position is checked each second
+SOTR_MPOLL_POS = nil
+SOTR_LAST_CHAR_CQI = nil   -- 0.8.17: the last selected character's number (see below)
+SOTR_LAST_CHAR_LOGGED = 0
+
+-- 0.8.17: MK1212 keeps the last selected character (LAST_CHARACTER_SELECTED)
+-- and its population and crusade panels read it when the pointer passes over
+-- a unit card or the recruitment list, and on some timers and shortcuts. The
+-- game can empty a kept character (a general who died, a force merged or
+-- disbanded), and reading one crashed the game (18 and 19 December: the same
+-- place in both crash reports). The character is found again by its number
+-- before those handlers read it; if it is gone, they are skipped.
+function SotR_Fresh_Last_Character()
+  local c = LAST_CHARACTER_SELECTED
+  if c == nil then return end
+  local ok, isnull = pcall(function() return c:is_null_interface() end)
+  if ok and isnull == false then return end
+  local fresh = nil
+  if SOTR_LAST_CHAR_CQI then
+    pcall(function()
+      local f = cm:model():character_for_command_queue_index(SOTR_LAST_CHAR_CQI)
+      if f and not f:is_null_interface() then fresh = f end
+    end)
+  end
+  LAST_CHARACTER_SELECTED = fresh
+  if SOTR_LAST_CHAR_LOGGED < 5 then
+    SOTR_LAST_CHAR_LOGGED = SOTR_LAST_CHAR_LOGGED + 1
+    pcall(sotr_market_log, "the kept selected character was gone: " .. (fresh and "found again by its number" or "cleared, its unit card handler skipped"))
+  end
+end
+
+function sotr_last_char_guard()
+  if SOTR_LAST_CHAR_GUARDED then return 0 end
+  SOTR_LAST_CHAR_GUARDED = true
+  local n = 0
+  -- the components, timers and shortcuts on which those handlers read it
+  local function needs(s)
+    return type(s) == "string" and (string.find(s, "LandUnit") ~= nil or string.find(s, "_recruitable") ~= nil
+      or string.find(s, "_crusader") ~= nil or s == "button_replace_general" or s == "button_join_crusade"
+      or s == "Unit_Cards" or s == "Check_Disbanded_Units" or s == "Update_Force_CQI" or s == "auto_merge_units")
+  end
+  for _, name in ipairs({"OnComponentMouseOn_Population_UI", "OnComponentLClickUp_Population_UI", "TimeTrigger_Population_UI",
+                         "ShortcutTriggered_Population_UI", "OnComponentMouseOn_Pope_UI", "OnComponentLClickUp_Pope_UI"}) do
+    local orig = _G[name]
+    if type(orig) == "function" then
+      _G[name] = function(context)
+        if needs(context.string) then
+          pcall(SotR_Fresh_Last_Character)
+          if LAST_CHARACTER_SELECTED == nil then return end
+        end
+        return orig(context)
+      end
+      n = n + 1
+    end
+  end
+  return n
+end
+
+-- 0.8.17: the game sends no event when a character stops moving, so a
+-- merchant's arrival at a trade node was seen only when he was deselected
+-- (the goods seemed to come a turn late). While one of your merchants is
+-- selected, his position is read each second.
+function sotr_mpoll_arm()
+  if SOTR_MPOLL_ARMED then return end
+  SOTR_MPOLL_ARMED = true
+  pcall(function() cm:add_time_trigger("SotRMPoll", 1.0) end)
+end
+
+function sotr_mpoll()
+  SOTR_MPOLL_ARMED = false
+  local cqi = SOTR_MTAG_CQI
+  if not cqi then SOTR_MPOLL_POS = nil return end
+  local pos = nil
+  pcall(function()
+    local c = cm:model():character_for_command_queue_index(cqi)
+    if c and not c:is_null_interface() then pos = c:logical_position_x() .. "," .. c:logical_position_y() end
+  end)
+  if not pos then return end
+  if SOTR_MPOLL_POS and pos ~= SOTR_MPOLL_POS then
+    SOTR_MPOLL_POS = pos
+    local ok, err = pcall(sotr_node_arrivals)
+    if not ok then pcall(sotr_market_log, "node check failed: " .. tostring(err)) end
+    pcall(sotr_mtag_draw)
+  end
+  SOTR_MPOLL_POS = pos
+  sotr_mpoll_arm()
+end
 SOTR_MTAG_NAMES = {"CharacterInfoPopup", "character_info_panel", "character_details_panel", "info_panel_holder"}
 
 function sotr_mtag_hide()
@@ -3938,11 +4025,14 @@ end
 function SotR_Merch_Tag_Add_Listeners()
   local events = {
     {"CharacterSelected", function(context)
+      pcall(function() SOTR_LAST_CHAR_CQI = context:character():command_queue_index() end)
       pcall(function()
         local c = context:character()
         if c:character_type("champion") and c:faction():name() == cm:get_local_faction() then
           SOTR_MTAG_CQI = c:command_queue_index()
+          SOTR_MPOLL_POS = nil
           cm:add_time_trigger("sotr_mtag", 0.4)
+          sotr_mpoll_arm()
         else
           sotr_mtag_hide()
         end
@@ -3964,6 +4054,7 @@ function SotR_Merch_Tag_Add_Listeners()
     end},
     {"FactionTurnEnd", function(context) pcall(sotr_mtag_hide) end},
     {"TimeTrigger", function(context)
+      if context.string == "SotRMPoll" then pcall(sotr_mpoll) return end
       if context.string == "sotr_mtag" or (context.string == "sotr_node_check" and SOTR_MTAG_CQI) then
         local ok, err = pcall(sotr_mtag_draw)
         if not ok then pcall(sotr_market_log, "merchant plaque failed: " .. tostring(err)) end
@@ -5531,43 +5622,82 @@ function sotr_est_town_ok(region_name, key, tier)
   return not lvl or tier <= lvl
 end
 SOTR_EST_LEVEL_LOGGED = {}
+SOTR_EST_LEVEL_CACHE = {}   -- 0.8.17: region -> {turn, level}
 
--- The level of the province's settlement: its main building's tier (MK1212
--- names them ..._castle_2, ..._town_3, ..._city_walled_1, ..._churchland_2).
--- nil when it cannot be read (then nothing is locked).
+-- The level of the province's settlement: its main building's tier. 0.8.17:
+-- the main building is known by the game's own list of settlement buildings
+-- (SOTR_EST_MAIN, every culture's, read from its tables), then by its name's
+-- ending; if the region's slots show none, each main building is asked for
+-- by name. 0.8.14 to 0.8.16 read only the name's ending and found no level
+-- in play, so no slot was ever shut. nil when it cannot be read (then nothing
+-- is locked). Read once a turn per province.
 function sotr_est_town_level(region_name)
-  local ok, lvl = pcall(function()
-    local region = cm:model():world():region_manager():region_by_key(region_name)
-    -- 0.8.16: the region's own slot list first, as the hand-over reads it
-    -- (0.8.14 and 0.8.15 asked the settlement for it, got nothing, and so
-    -- locked no slot)
-    local okl, list = pcall(function() return region:slot_list() end)
-    if not okl or not list then list = region:settlement():slot_list() end
-    local best = nil
+  local turn = -1
+  pcall(function() turn = cm:model():turn_number() end)
+  local cached = SOTR_EST_LEVEL_CACHE[region_name]
+  if cached and cached.turn == turn then return cached.lvl end
+  local seen, errs, how, best = {}, {}, nil, nil
+  local function note_err(where, e) if #errs < 3 then errs[#errs + 1] = where .. ": " .. tostring(e) end end
+  local function level_of(name)
+    local n = SOTR_EST_MAIN and SOTR_EST_MAIN[name]
+    if n == nil and (string.find(name, "_castle_%d+$") or string.find(name, "_town_%d+$") or string.find(name, "_city_walled_%d+$")
+        or string.find(name, "churchland_%d+$") or string.find(name, "_city_major_%d+$") or string.find(name, "_city_minor_generic_%d+$")) then
+      n = tonumber(string.match(name, "_(%d+)$"))
+    end
+    if n == nil and string.find(name, "_ruins?$") and (string.find(name, "castle") or string.find(name, "town") or string.find(name, "city")) then n = 0 end
+    return n
+  end
+  -- the region, as the hand-over finds it (by key, else in its owner's list)
+  local regions = {}
+  local okr, r1 = pcall(function() return cm:model():world():region_manager():region_by_key(region_name) end)
+  if okr and r1 then table.insert(regions, {"by key", r1}) else note_err("region", r1) end
+  pcall(function()
+    local owner = r1:owning_faction()
+    local list = owner:region_list()
     for i = 0, list:num_items() - 1 do
-      local slot = list:item_at(i)
-      local name = sotr_est_slot_building(slot)
-      if name then
-        local main = string.find(name, "_castle_%d+$") or string.find(name, "_town_%d+$") or string.find(name, "_city_walled_%d+$")
-          or string.find(name, "churchland_%d+$") or string.find(name, "_city_major_%d+$") or string.find(name, "_city_minor_generic_%d+$")
-        if main then
-          local n = tonumber(string.match(name, "_(%d+)$"))
-          if n and (i == 0 or not best) then best = n end
-          if i == 0 then break end
-        elseif i == 0 and (string.find(name, "_ruins?$")) then
-          best = 0
-          break
+      local r = list:item_at(i)
+      if r:name() == region_name then table.insert(regions, {"in its owner's list", r}) break end
+    end
+  end)
+  for _, rr in ipairs(regions) do
+    if best then break end
+    local region = rr[2]
+    local lists = {}
+    local okl, l1 = pcall(function() return region:slot_list() end)
+    if okl and l1 then table.insert(lists, {"slots", l1}) else note_err("slot_list", l1) end
+    local oks, l2 = pcall(function() return region:settlement():slot_list() end)
+    if oks and l2 then table.insert(lists, {"settlement slots", l2}) end
+    for _, ll in ipairs(lists) do
+      if best then break end
+      local okn, n = pcall(function() return ll[2]:num_items() end)
+      if not okn then note_err("num_items", n) n = 0 end
+      for i = 0, (tonumber(n) or 0) - 1 do
+        local oki, slot = pcall(function() return ll[2]:item_at(i) end)
+        local name = oki and sotr_est_slot_building(slot) or nil
+        if not oki then note_err("item_at", slot) end
+        if name then
+          if #seen < 4 then seen[#seen + 1] = name end
+          local lvl = level_of(name)
+          if lvl and (not best or lvl > best) then best = lvl; how = rr[1] .. ", " .. ll[1] end
         end
       end
     end
-    return best
-  end)
-  local lvl2 = ok and lvl or nil
-  if SOTR_EST_LEVEL_LOGGED[region_name] ~= tostring(lvl2) then
-    SOTR_EST_LEVEL_LOGGED[region_name] = tostring(lvl2)
-    sotr_est_log(string.format("%s: the town is at level %s", tostring(region_name), tostring(lvl2)))
+    if best == nil and SOTR_EST_MAIN then
+      for key, n in pairs(SOTR_EST_MAIN) do
+        local oke, yes = pcall(function() return region:building_exists(key) end)
+        if oke and yes == true and (not best or n > best) then best = n; how = "building_exists(" .. key .. ")" end
+      end
+    end
   end
-  return lvl2
+  SOTR_EST_LEVEL_CACHE[region_name] = {turn = turn, lvl = best}
+  if SOTR_EST_LEVEL_LOGGED[region_name] ~= tostring(best) then
+    SOTR_EST_LEVEL_LOGGED[region_name] = tostring(best)
+    sotr_est_log(string.format("%s: the town is at level %s%s%s", tostring(region_name), tostring(best),
+      how and (", read from " .. how) or "",
+      best == nil and ("; buildings seen: " .. (#seen > 0 and table.concat(seen, ", ") or "none")
+        .. (#errs > 0 and ("; errors: " .. table.concat(errs, "; ")) or "")) or ""))
+  end
+  return best
 end
 
 -- The level that opens a slot, if the slot is still shut (nil: open).
@@ -5654,20 +5784,35 @@ function sotr_est_draw()
   if mine then
     -- 0.8.15: the estates' wealth joins the region's, as a share of it
     -- 0.8.16: as wealth a turn ("Estates: +135% wealth" said little to a new player)
+    -- 0.8.17: their wealth (a building's wealth, not "a turn") and the
+    -- prosperity they add each turn, on two lines
     local here = sotr_est_region_wealth(rname)
+    local okp, pros = pcall(SotR_Estates_Town, rname)
+    pros = (okp and tonumber(pros)) or 0
     local parts = {}
     for _, a in ipairs(sotr_est_active(rname)) do
       local c = SOTR_EST_CHAINS[a[1]]
       local w = (c and c.wealth and c.wealth[a[2]]) or 0
-      if w > 0 then table.insert(parts, string.format("%s %s: %d", sotr_est_cname(c, a[2]), SOTR_EST_ROMAN[a[2]], w)) end
+      local p = (c and c.town and c.town[a[2]]) or 0
+      if w > 0 or p > 0 then
+        local bits = {}
+        if w > 0 then table.insert(bits, string.format("wealth +%d", w)) end
+        if p > 0 then table.insert(bits, string.format("prosperity +%d a turn", p)) end
+        table.insert(parts, string.format("%s %s: %s", sotr_est_cname(c, a[2]), SOTR_EST_ROMAN[a[2]], table.concat(bits, ", ")))
+      end
     end
-    local label = here > 0 and string.format("Estates: +%d wealth a turn", here) or "Estates: no wealth yet"
-    if sotr_ui_width("light", label) > 224 then label = here > 0 and string.format("Estates: +%d a turn", here) or "Estates: none" end
-    sotr_est_text(skin, sotr_est_id("SotR_Est_pay"), "light", label, X + 612, Y + 30, 224,
-      string.format("Estates||This province's estates add %d to its wealth each turn%s. The game counts it with the rest of the province's wealth: it is taxed at your tax rate and shows in your income. It also adds to the province's prosperity, a little each turn.%s%s",
-        here, SOTR_EST_RAIDED[rname] and " (half, while raiders are in the province)" or "",
-        #parts > 0 and ("\n\n" .. table.concat(parts, "\n")) or "",
-        inc and string.format("\n\nAll your estates: %d wealth a turn.", inc.wealth or 0) or ""), "right")
+    local tip = string.format("Estates||This province's estates add %d to its wealth%s, counted with the rest of its wealth: taxed at your tax rate and shown in your income each turn. They also add %d to its prosperity each turn.%s%s",
+      here, SOTR_EST_RAIDED[rname] and " (half, while raiders are in the province)" or "", math.floor(pros + 0.5),
+      #parts > 0 and ("\n\n" .. table.concat(parts, "\n")) or "",
+      inc and string.format("\n\nAll your estates: wealth +%d.", inc.wealth or 0) or "")
+    local line1 = here > 0 and string.format("Estates: +%d wealth", here) or "Estates: no wealth yet"
+    local line2 = pros > 0 and string.format("+%d prosperity a turn", math.floor(pros + 0.5)) or nil
+    if line2 then
+      sotr_est_text(skin, sotr_est_id("SotR_Est_pay"), "light", line1, X + 612, Y + 21, 224, tip, "right")
+      sotr_est_text(skin, sotr_est_id("SotR_Est_pay2"), "light", line2, X + 612, Y + 39, 224, tip, "right")
+    else
+      sotr_est_text(skin, sotr_est_id("SotR_Est_pay"), "light", line1, X + 612, Y + 30, 224, tip, "right")
+    end
   elseif not mine then
     sotr_est_text(skin, sotr_est_id("SotR_Est_pay"), "light", "Held by " .. sotr_faction_title(oname), X + 612, Y + 30, 224, nil, "right")
   end
@@ -5917,6 +6062,7 @@ SOTR_FX_PROBES = 0
 -- icons stay, set closer together if they would not fit.
 SOTR_FX_PATH = nil      -- names from the root down to the row, this session
 SOTR_FX_SAMPLED = false
+SOTR_FX_HEADING = nil   -- 0.8.17: the walk's index of the "Province Effects" heading
 
 function sotr_fx_keep(id)
   return string.sub(id, 1, 23) == "sotr_bundle_prosperity_" or string.sub(id, 1, 22) == "sotr_bundle_estwealth_"
@@ -5940,6 +6086,7 @@ end
 
 -- The walk: breadth first, at most 6000 components and 14 levels deep.
 function sotr_fx_walk(root)
+  SOTR_FX_HEADING = nil
   local nodes = {{c = root, p = 0, d = 0, id = ""}}
   local head, sample = 1, {}
   while head <= #nodes and #nodes < 6000 do
@@ -5958,6 +6105,13 @@ function sotr_fx_walk(root)
               while k > 1 do table.insert(path, 1, nodes[k].id); k = nodes[k].p end
               return e.c, path, #nodes, sample
             end
+            -- 0.8.17: the "Province Effects" heading, to show what stands under it
+            if not SOTR_FX_SAMPLED and not SOTR_FX_HEADING then
+              local okt, tx = pcall(function() return ch:GetStateText() end)
+              if okt and type(tx) == "string" and string.find(string.lower(tx), "province effects", 1, true) then
+                SOTR_FX_HEADING = #nodes
+              end
+            end
             if not SOTR_FX_SAMPLED and #sample < 14 then
               local x, y, w, h = sotr_fx_rect(ch)
               local okv, vis = pcall(function() return ch:Visible() end)
@@ -5970,6 +6124,34 @@ function sotr_fx_walk(root)
       end
     end
     head = head + 1
+  end
+  -- 0.8.17: nothing of ours found: what stands around the heading, for the log
+  if not SOTR_FX_SAMPLED and SOTR_FX_HEADING and nodes[SOTR_FX_HEADING] then
+    local hp = nodes[nodes[SOTR_FX_HEADING].p]
+    local hp2 = hp and hp.p and nodes[hp.p] or hp
+    local q, out = {{c = hp2.c, d = 0, id = hp2.id}}, {}
+    local k = 1
+    while k <= #q and #out < 70 do
+      local e = q[k]
+      local x, y, w, h = sotr_fx_rect(e.c)
+      local okn, n = pcall(function() return e.c:ChildCount() end)
+      local okt, tip = pcall(function() return e.c:GetTooltipText() end)
+      local okv, vis = pcall(function() return e.c:Visible() end)
+      table.insert(out, string.format("%s%s[%s,%s %sx%s%s kids %s]%s", string.rep(".", e.d), e.id, tostring(x), tostring(y),
+        tostring(w), tostring(h), (okv and vis == false) and " hidden" or "", tostring(okn and n or "?"),
+        (okt and type(tip) == "string" and tip ~= "") and (" '" .. string.sub(tip, 1, 40) .. "'") or ""))
+      if okn and type(n) == "number" and e.d < 6 then
+        for i = 0, n - 1 do
+          local okc, ch = pcall(function() return UIComponent(e.c:Find(i)) end)
+          if okc and ch then
+            local okid, id = pcall(function() return ch:Id() end)
+            table.insert(q, {c = ch, d = e.d + 1, id = okid and tostring(id) or "?"})
+          end
+        end
+      end
+      k = k + 1
+    end
+    table.insert(sample, "under the Province Effects heading: " .. table.concat(out, " "))
   end
   return nil, nil, #nodes, sample
 end
@@ -7854,9 +8036,25 @@ function sotr_node_arrivals()
     end)
   end
   -- work the market out again now (prices held), and the trade income with it
+  local d0 = SOTR_GOODS and SOTR_GOODS[fname]
+  local slaves0 = (d0 and d0.node_imp and d0.node_imp["res_att_slaves"]) or 0
   local ok, err = pcall(sotr_goods_world, true)
   if not ok then sotr_goods_log("recount after arrival failed: " .. tostring(err)); return end
   local d = SOTR_GOODS and SOTR_GOODS[fname]
+  -- 0.8.17: a node's slaves join the realm's slaves on the turn he arrives
+  -- (once a turn: leaving and coming back brings no more)
+  local slaves1 = (d and d.node_imp and d.node_imp["res_att_slaves"]) or 0
+  if slaves1 > slaves0 then
+    local turn = -1
+    pcall(function() turn = cm:model():turn_number() end)
+    local g = SOTR_NODE_SLAVES_GIVEN[fname]
+    if not g or g.turn ~= turn then g = {turn = turn, n = 0}; SOTR_NODE_SLAVES_GIVEN[fname] = g end
+    local want = slaves1 * SOTR_SLAVES_PER_GOOD
+    if want > g.n then
+      pcall(sotr_slaves_add_now, fname, want - g.n)
+      g.n = want
+    end
+  end
   if d then
     pcall(sotr_trade_line, fname, d, true)
     pcall(sotr_goods_apply_bundles, fname, d)
@@ -8166,6 +8364,11 @@ function sotr_slaves_turn(faction, d)
     -- 0.8.16: slaves from a trade node join the realm's slaves too
     traded = (((d.imp or {})["res_att_slaves"] or 0) + ((d.node_imp or {})["res_att_slaves"] or 0)
       - ((d.exp or {})["res_att_slaves"] or 0)) * SOTR_SLAVES_PER_GOOD
+    -- 0.8.17: what a node brings at the start of the turn counts against an arrival later this turn
+    pcall(function()
+      SOTR_NODE_SLAVES_GIVEN[faction:name()] = {turn = cm:model():turn_number(),
+        n = ((d.node_imp or {})["res_att_slaves"] or 0) * SOTR_SLAVES_PER_GOOD}
+    end)
   end
   local each = (inflow + traded) / n
   local fname = faction:name()
@@ -8188,6 +8391,31 @@ function sotr_slaves_turn(faction, d)
   end
   pcall(function() Update_Faction_Total_Population(faction) end)
   return SOTR_SLAVES_LAST[faction:name()]
+end
+
+SOTR_NODE_SLAVES_GIVEN = {}   -- 0.8.17: faction -> {turn, slaves given from nodes on arrival this turn}
+
+-- 0.8.17: slaves added at once (a merchant's first load from a trade node),
+-- spread evenly over the realm's regions as at the start of a turn.
+function sotr_slaves_add_now(fname, amount)
+  if not amount or amount <= 0 then return end
+  local faction = cm:model():world():faction_by_key(fname)
+  local regions = faction:region_list()
+  local n = regions:num_items()
+  if n == 0 then return end
+  local each = amount / n
+  for i = 0, n - 1 do
+    local rname = regions:item_at(i):name()
+    SOTR_SLAVES[rname] = (SOTR_SLAVES[rname] or 0) + each
+    pcall(sotr_slaves_effects, rname)
+  end
+  local last = SOTR_SLAVES_LAST[fname]
+  if last then
+    last.traded = (last.traded or 0) + amount
+    last.total = (last.total or 0) + amount
+  end
+  pcall(function() Update_Faction_Total_Population(faction) end)
+  sotr_goods_log(string.format("slaves: %d from a trade node join the realm's slaves this turn", math.floor(amount + 0.5)))
 end
 
 -- Slave soldiers (0.5.1): ghulams and mamluks are recruited from the realm's
@@ -8362,6 +8590,10 @@ function sotr_slaves_hook()
   end
   pcall(sotr_slaves_seed_all)
   pcall(function() sotr_slave_units_gate(cm:get_local_faction()) end)
+  -- 0.8.17: MK1212's population panel reads its last selected character only
+  -- after it is found again (the crashes of 18 and 19 December)
+  local okg, guarded = pcall(sotr_last_char_guard)
+  sotr_goods_log("selected character: " .. tostring(okg and guarded or 0) .. " of MK1212's population and crusade panel handlers guarded")
   sotr_goods_log(string.format("slaves: hooked into MK1212's population totals, tooltip, occupation handlers and replenishment; %d slave-soldier units recruited from slaves", units))
 end
 
@@ -9944,6 +10176,7 @@ EST_CHAINS = {
                    src=_est_res("wood"), zones="NWMIPSL", text="Timber for building, ships and fuel."),
     "royal": dict(name="Royal Reserve", slot="farm", tiers=("Hunting Grounds", "Chase", "Royal Forest", "Royal Reserve"),
                   src=_est_res("furs"), scale=(0.5, 0.5, 0.5, 0.5), zones="NWMIPS",
+                  goods={"res_rom_leather": (5, 20, 30, 40)},   # 0.8.17: tier I 5 furs (was 10)
                   extra=[("att_effect_public_order_base", "province_to_province_own", (1, 1, 2, 3))],
                   text="Woods kept for the hunt of the crown and its nobles; game, furs and loyalty."),
     "flax": dict(name="Flax Fields", slot="farm", tiers=("Flax Plots", "Flax Fields", "Flax Farm", "Great Flax Farm"),
@@ -10546,6 +10779,12 @@ def _estates(t: _Tables):
            + "SOTR_EST_MOVED = {\n" + ",\n".join(f'  ["{k}"]=true' for k in moved) + "\n}\n"
            + "SOTR_EST_TECH_NAMES = " + _est_lua(tech_names) + "\n"
            + "SOTR_EST_TREE = " + _est_lua({f"{k}:{t}": list(v) for (k, t), v in EST_TREE.items()}) + "\n")
+    _sup = {"att_sch_settlement_major", "att_sch_settlement_minor", "att_sch_nomad_settlement", "att_sch_barbmigs_settlement"}
+    _mchains = {r[0] for r in t.get("building_chains") if r[4] in _sup}
+    _main = {k: int(r[2]) for k, r in levels.items() if r[1] in _mchains}
+    if len(_main) < 100:
+        raise PatchError(f"{SOTR_NAME} {SOTR_VERSION}: only {len(_main)} settlement main buildings found")
+    lua += "SOTR_EST_MAIN = {\n" + ",\n".join(f'  ["{k}"]={v}' for k, v in sorted(_main.items())) + "\n}\n"
     GOODS_LUA_DATA = GOODS_LUA_DATA + lua.encode()
     EST_SUMMARY.update(converted=len(convert), chains=len(chains_lua), bundles=len(bundles), effects=len(rows), regions=len(regions),
                        resources=len(resources), moved=len(moved))

@@ -1,6 +1,6 @@
 --- a/campaigns/main_attila/common/mk1212_common.lua
 +++ b/campaigns/main_attila/common/mk1212_common.lua
-@@ -40,7 +40,13909 @@
+@@ -40,7 +40,14495 @@
  	end
  end
  
@@ -6152,7 +6152,7 @@
 +  ["pigs"]={["bo"]=true,["cost"]={1500,3000,4500,6000},["fx"]={"Resource production: 5 grain; Additional wealth: +10 from agriculture per local fertility level; Prosperity: +2 a turn; Food: +15 from agriculture; Additional food: +9 per local fertility level; Peasantry Growth: +0.1%","Wealth: 100 from animal husbandry; Additional wealth: +10 from animal husbandry per local fertility level; Prosperity: +2 a turn; Food: +60 from animal husbandry; Additional food: +5 per local fertility level; Public order: -1; Religious influence: -1 Judaism; Religious influence: -1 Sunni Islam; Squalor: +1; Religious influence: -1 Ibadi Islam; Religious influence: -1 Shia Islam; Peasantry Growth: +0.2%","Wealth: 150 from animal husbandry; Additional wealth: +15 from animal husbandry per local fertility level; Prosperity: +3 a turn; Food: +75 from animal husbandry; Additional food: +8 per local fertility level; Public order: -3; Religious influence: -1 Judaism; Religious influence: -1 Sunni Islam; Squalor: +2; Religious influence: -1 Ibadi Islam; Religious influence: -1 Shia Islam; Peasantry Growth: +0.35%","Wealth: 200 from animal husbandry; Additional wealth: +20 from animal husbandry per local fertility level; Prosperity: +4 a turn; Food: +90 from animal husbandry; Additional food: +10 per local fertility level; Public order: -5; Religious influence: -1 Judaism; Religious influence: -1 Sunni Islam; Squalor: +3; Religious influence: -1 Ibadi Islam; Religious influence: -1 Shia Islam; Peasantry Growth: +0.5%"},["fxi"]={"resource_positive.png;wealth_positive.png;wealth_positive.png;food_positive.png;food_positive.png;growth_positive.png","wealth_positive.png;wealth_positive.png;wealth_positive.png;food_positive.png;food_positive.png;public_order_negative.png;religion_negative.png;religion_cha_islam_negative.png;sanitation_negative.png;wealth_negative.png;religion_cha_islam_negative.png;growth_positive.png","wealth_positive.png;wealth_positive.png;wealth_positive.png;food_positive.png;food_positive.png;public_order_negative.png;religion_negative.png;religion_cha_islam_negative.png;sanitation_negative.png;wealth_negative.png;religion_cha_islam_negative.png;growth_positive.png","wealth_positive.png;wealth_positive.png;wealth_positive.png;food_positive.png;food_positive.png;public_order_negative.png;religion_negative.png;religion_cha_islam_negative.png;sanitation_negative.png;wealth_negative.png;religion_cha_islam_negative.png;growth_positive.png"},["goods"]={{["res_mk_grain"]=5},{},{},{}},["muslim"]=false,["name"]="Pig Farm",["short"]="Pigs",["slot"]="farm",["src"]={"mk_bld_weskingdoms_agriculture_generic_1","mk_bld_weskingdoms_agriculture_pigs_2","mk_bld_weskingdoms_agriculture_pigs_3","mk_bld_weskingdoms_agriculture_pigs_4"},["tech"]={{},{},{"mk_barb_civil_sokha","mk_orth_civil_windmill","mk_west_civil_wheelbarrow"},{"mk_barb_civil_monastic_estates","mk_orth_civil_codified_constitutional_reform","mk_west_civil_commercial_plantations"}},["text"]="Pigs fattened on acorns in the woods.",["tiers"]={"Pannage","Pig Farm","Piggery","Great Piggery"},["town"]={2,2,3,4},["turns"]={1,2,3,4},["wealth"]={30,130,195,260}},
 +  ["horses"]={["bo"]=true,["cost"]={1500,3000,4500,6000},["fx"]={"Resource production: 10 horses; Additional wealth: +10 from agriculture per local fertility level; Prosperity: +2 a turn; Food: +15 from agriculture; Additional food: +9 per local fertility level; Peasantry Growth: +0.1%","Resource production: 20 horses; Additional wealth: +15 from agriculture per local fertility level; Prosperity: +4 a turn; Food: +20 from animal husbandry; Additional food: +3 per local fertility level; Public order: -1; Squalor: +1; Horse breeding I: +5% battle speed for cavalry unit recruits; Peasantry Growth: +0.2%","Resource production: 30 horses; Additional wealth: +20 from agriculture per local fertility level; Prosperity: +6 a turn; Food: +22.5 from animal husbandry; Additional food: +4 per local fertility level; Public order: -3; Squalor: +2; Horse breeding II: +10% battle speed for cavalry unit recruits; Peasantry Growth: +0.35%","Resource production: 40 horses; Additional wealth: +25 from agriculture per local fertility level; Prosperity: +8 a turn; Food: +25 from animal husbandry; Additional food: +5 per local fertility level; Public order: -5; Squalor: +3; Horse breeding III: +15% battle speed for cavalry unit recruits; Peasantry Growth: +0.5%"},["fxi"]={"resource_positive.png;wealth_positive.png;wealth_positive.png;food_positive.png;food_positive.png;growth_positive.png","resource_positive.png;wealth_positive.png;wealth_positive.png;food_positive.png;food_positive.png;public_order_negative.png;sanitation_negative.png;battle_movement_positive.png;growth_positive.png","resource_positive.png;wealth_positive.png;wealth_positive.png;food_positive.png;food_positive.png;public_order_negative.png;sanitation_negative.png;battle_movement_positive.png;growth_positive.png","resource_positive.png;wealth_positive.png;wealth_positive.png;food_positive.png;food_positive.png;public_order_negative.png;sanitation_negative.png;battle_movement_positive.png;growth_positive.png"},["goods"]={{["res_sotr_horses"]=10},{["res_sotr_horses"]=20},{["res_sotr_horses"]=30},{["res_sotr_horses"]=40}},["name"]="Stud Farm",["short"]="Stud",["slot"]="farm",["src"]={"mk_bld_weskingdoms_agriculture_generic_1","sotr_bld_weskingdoms_agriculture_horses_2","sotr_bld_weskingdoms_agriculture_horses_3","sotr_bld_weskingdoms_agriculture_horses_4"},["tech"]={{},{},{"mk_barb_civil_sokha","mk_east_civil_crankshaft_chainpump","mk_east_civil_windmill","mk_noma_civil_organized_tributary_system","mk_orth_civil_windmill","mk_west_civil_wheelbarrow"},{"mk_barb_civil_monastic_estates","mk_east_civil_royal_plantations","mk_noma_civil_livestock_exports","mk_orth_civil_codified_constitutional_reform","mk_west_civil_commercial_plantations"}},["text"]="Horses bred for war and for the road.",["tiers"]={"Paddock","Stud Farm","Great Stud","Royal Stud"},["town"]={2,4,6,8},["turns"]={1,2,3,4},["wealth"]={30,45,60,75}},
 +  ["timber"]={["cost"]={2500,5000,7500,10000},["fx"]={"Resource production: 20 timber; Wealth: 150 from industry; Prosperity: +2 a turn; Recruitment cost: -20% for naval units; Peasantry Growth: +0.1%","Resource production: 40 timber; Wealth: 300 from industry; Prosperity: +4 a turn; Recruitment cost: -30% for naval units; Public order: -2; Squalor: +2; Peasantry Growth: +0.2%","Resource production: 60 timber; Wealth: 450 from industry; Prosperity: +6 a turn; Recruitment cost: -40% for naval units; Public order: -4; Squalor: +4; Peasantry Growth: +0.35%","Resource production: 80 timber; Wealth: 600 from industry; Prosperity: +8 a turn; Recruitment cost: -50% for naval units; Public order: -6; Squalor: +6; Peasantry Growth: +0.5%"},["fxi"]={"resource_positive.png;wealth_positive.png;wealth_positive.png;navy_positive.png;growth_positive.png","resource_positive.png;wealth_positive.png;wealth_positive.png;navy_positive.png;public_order_negative.png;sanitation_negative.png;growth_positive.png","resource_positive.png;wealth_positive.png;wealth_positive.png;navy_positive.png;public_order_negative.png;sanitation_negative.png;growth_positive.png","resource_positive.png;wealth_positive.png;wealth_positive.png;navy_positive.png;public_order_negative.png;sanitation_negative.png;growth_positive.png"},["goods"]={{["res_rom_timber"]=20},{["res_rom_timber"]=40},{["res_rom_timber"]=60},{["res_rom_timber"]=80}},["name"]="Woodland",["short"]="Woodland",["slot"]="farm",["src"]={"att_bld_all_resources_wood_1","att_bld_all_resources_wood_2","att_bld_all_resources_wood_3","att_bld_all_resources_wood_4"},["tech"]={{},{},{"mk_barb_civil_sokha","mk_east_civil_bloom_and_wheel","mk_noma_civil_conscription_engineers_craftsmen","mk_orth_civil_renewed_glass_industry","mk_west_civil_wheelbarrow"},{"mk_barb_civil_baltic_timber_trade","mk_east_civil_indian_roller_gin","mk_noma_civil_central_bureaucracy","mk_orth_civil_saxon_mining_regulations","mk_west_civil_blast_furnace"}},["text"]="Timber for building, ships and fuel.",["tiers"]={"Coppice","Logging Camp","Timber Yards","Managed Forest"},["town"]={2,4,6,8},["turns"]={2,3,4,5},["wealth"]={150,300,450,600},["zones"]={["I"]=1,["L"]=1,["M"]=1,["N"]=1,["P"]=1,["S"]=1,["W"]=1}},
-+  ["royal"]={["cost"]={1250,2500,3750,5000},["fx"]={"Resource production: 10 furs; Wealth: 25 from industry; Prosperity: +2 a turn; Food: +7.5 from animal husbandry; Public order: +1; Peasantry and Tribesmen Growth: +0.1%","Resource production: 20 furs; Wealth: 50 from industry; Prosperity: +4 a turn; Food: +15 from animal husbandry; Public order: +1; Squalor: +1; Peasantry and Tribesmen Growth: +0.2%","Resource production: 30 furs; Wealth: 75 from industry; Prosperity: +6 a turn; Food: +22.5 from animal husbandry; Public order: +2; Squalor: +2; Peasantry and Tribesmen Growth: +0.3%","Resource production: 40 furs; Wealth: 100 from industry; Prosperity: +8 a turn; Food: +30 from animal husbandry; Public order: +3; Squalor: +3; Peasantry and Tribesmen Growth: +0.4%"},["fxi"]={"resource_positive.png;wealth_positive.png;wealth_positive.png;food_positive.png;public_order_positive.png;growth_positive.png","resource_positive.png;wealth_positive.png;wealth_positive.png;food_positive.png;public_order_positive.png;sanitation_negative.png;growth_positive.png","resource_positive.png;wealth_positive.png;wealth_positive.png;food_positive.png;public_order_positive.png;sanitation_negative.png;growth_positive.png","resource_positive.png;wealth_positive.png;wealth_positive.png;food_positive.png;public_order_positive.png;sanitation_negative.png;growth_positive.png"},["goods"]={{["res_rom_leather"]=10},{["res_rom_leather"]=20},{["res_rom_leather"]=30},{["res_rom_leather"]=40}},["name"]="Royal Reserve",["short"]="Royal Reserve",["slot"]="farm",["src"]={"att_bld_all_resources_furs_1","att_bld_all_resources_furs_2","att_bld_all_resources_furs_3","att_bld_all_resources_furs_4"},["tech"]={{},{},{"mk_barb_civil_sokha","mk_east_civil_windmill","mk_noma_civil_paper_money","mk_orth_civil_craftsmen_guilds","mk_west_civil_wheelbarrow"},{"mk_barb_civil_organized_fur_supply_system","mk_east_civil_royal_plantations","mk_noma_civil_livestock_exports","mk_orth_civil_municipal_officials","mk_west_civil_commercial_plantations"}},["text"]="Woods kept for the hunt of the crown and its nobles; game, furs and loyalty.",["tiers"]={"Hunting Grounds","Chase","Royal Forest","Royal Reserve"},["town"]={2,4,6,8},["turns"]={2,3,4,5},["wealth"]={25,50,75,100},["zones"]={["I"]=1,["M"]=1,["N"]=1,["P"]=1,["S"]=1,["W"]=1}},
++  ["royal"]={["cost"]={1250,2500,3750,5000},["fx"]={"Resource production: 5 furs; Wealth: 25 from industry; Prosperity: +2 a turn; Food: +7.5 from animal husbandry; Public order: +1; Peasantry and Tribesmen Growth: +0.1%","Resource production: 20 furs; Wealth: 50 from industry; Prosperity: +4 a turn; Food: +15 from animal husbandry; Public order: +1; Squalor: +1; Peasantry and Tribesmen Growth: +0.2%","Resource production: 30 furs; Wealth: 75 from industry; Prosperity: +6 a turn; Food: +22.5 from animal husbandry; Public order: +2; Squalor: +2; Peasantry and Tribesmen Growth: +0.3%","Resource production: 40 furs; Wealth: 100 from industry; Prosperity: +8 a turn; Food: +30 from animal husbandry; Public order: +3; Squalor: +3; Peasantry and Tribesmen Growth: +0.4%"},["fxi"]={"resource_positive.png;wealth_positive.png;wealth_positive.png;food_positive.png;public_order_positive.png;growth_positive.png","resource_positive.png;wealth_positive.png;wealth_positive.png;food_positive.png;public_order_positive.png;sanitation_negative.png;growth_positive.png","resource_positive.png;wealth_positive.png;wealth_positive.png;food_positive.png;public_order_positive.png;sanitation_negative.png;growth_positive.png","resource_positive.png;wealth_positive.png;wealth_positive.png;food_positive.png;public_order_positive.png;sanitation_negative.png;growth_positive.png"},["goods"]={{["res_rom_leather"]=5},{["res_rom_leather"]=20},{["res_rom_leather"]=30},{["res_rom_leather"]=40}},["name"]="Royal Reserve",["short"]="Royal Reserve",["slot"]="farm",["src"]={"att_bld_all_resources_furs_1","att_bld_all_resources_furs_2","att_bld_all_resources_furs_3","att_bld_all_resources_furs_4"},["tech"]={{},{},{"mk_barb_civil_sokha","mk_east_civil_windmill","mk_noma_civil_paper_money","mk_orth_civil_craftsmen_guilds","mk_west_civil_wheelbarrow"},{"mk_barb_civil_organized_fur_supply_system","mk_east_civil_royal_plantations","mk_noma_civil_livestock_exports","mk_orth_civil_municipal_officials","mk_west_civil_commercial_plantations"}},["text"]="Woods kept for the hunt of the crown and its nobles; game, furs and loyalty.",["tiers"]={"Hunting Grounds","Chase","Royal Forest","Royal Reserve"},["town"]={2,4,6,8},["turns"]={2,3,4,5},["wealth"]={25,50,75,100},["zones"]={["I"]=1,["M"]=1,["N"]=1,["P"]=1,["S"]=1,["W"]=1}},
 +  ["flax"]={["bo"]=true,["cost"]={1500,3000,4500,6000},["fx"]={"Resource production: 10 flax; Additional wealth: +10 from agriculture per local fertility level; Prosperity: +2 a turn; Food: +15 from agriculture; Additional food: +9 per local fertility level; Peasantry Growth: +0.1%","Resource production: 20 flax; Additional wealth: +15 from agriculture per local fertility level; Prosperity: +4 a turn; Food: +25 from agriculture; Additional food: +20 per local fertility level; Public order: -1; Squalor: +1; Peasantry Growth: +0.2%","Resource production: 30 flax; Additional wealth: +30 from agriculture per local fertility level; Prosperity: +6 a turn; Food: +12 from agriculture; Additional food: +9 per local fertility level; Public order: -3; Squalor: +2; Peasantry Growth: +0.35%","Resource production: 40 flax; Additional wealth: +38 from agriculture per local fertility level; Prosperity: +8 a turn; Food: +15 from agriculture; Additional food: +11 per local fertility level; Public order: -5; Squalor: +3; Peasantry Growth: +0.5%"},["fxi"]={"resource_positive.png;wealth_positive.png;wealth_positive.png;food_positive.png;food_positive.png;growth_positive.png","resource_positive.png;wealth_positive.png;wealth_positive.png;food_positive.png;food_positive.png;public_order_negative.png;sanitation_negative.png;growth_positive.png","resource_positive.png;wealth_positive.png;wealth_positive.png;food_positive.png;food_positive.png;public_order_negative.png;sanitation_negative.png;growth_positive.png","resource_positive.png;wealth_positive.png;wealth_positive.png;food_positive.png;food_positive.png;public_order_negative.png;sanitation_negative.png;growth_positive.png"},["goods"]={{["res_sotr_flax"]=10},{["res_sotr_flax"]=20},{["res_sotr_flax"]=30},{["res_sotr_flax"]=40}},["name"]="Flax Fields",["short"]="Flax",["slot"]="farm",["src"]={"mk_bld_weskingdoms_agriculture_generic_1","mk_bld_weskingdoms_agriculture_grain_2","sotr_bld_weskingdoms_agriculture_flax_3","sotr_bld_weskingdoms_agriculture_flax_4"},["tech"]={{},{},{"mk_barb_civil_windmill","mk_east_civil_windmill","mk_noma_civil_windmill","mk_west_civil_windmill"},{"mk_barb_civil_monastic_estates","mk_east_civil_royal_plantations","mk_noma_civil_livestock_exports","mk_west_civil_commercial_plantations"}},["text"]="Flax, retted and spun into linen.",["tiers"]={"Flax Plots","Flax Fields","Flax Farm","Great Flax Farm"},["town"]={2,4,6,8},["turns"]={1,2,3,4},["wealth"]={30,45,90,114},["zones"]={["I"]=1,["L"]=1,["M"]=1,["N"]=1,["W"]=1}},
 +  ["hemp"]={["bo"]=true,["cost"]={1500,3000,4500,6000},["fx"]={"Resource production: 10 hemp; Additional wealth: +10 from agriculture per local fertility level; Prosperity: +2 a turn; Food: +15 from agriculture; Additional food: +9 per local fertility level; Peasantry Growth: +0.1%","Resource production: 20 hemp; Additional wealth: +15 from agriculture per local fertility level; Prosperity: +4 a turn; Food: +25 from agriculture; Additional food: +20 per local fertility level; Public order: -1; Squalor: +1; Peasantry Growth: +0.2%","Resource production: 30 hemp; Additional wealth: +30 from agriculture per local fertility level; Prosperity: +6 a turn; Food: +12 from agriculture; Additional food: +9 per local fertility level; Public order: -3; Squalor: +2; Peasantry Growth: +0.35%","Resource production: 40 hemp; Additional wealth: +38 from agriculture per local fertility level; Prosperity: +8 a turn; Food: +15 from agriculture; Additional food: +11 per local fertility level; Public order: -5; Squalor: +3; Peasantry Growth: +0.5%"},["fxi"]={"resource_positive.png;wealth_positive.png;wealth_positive.png;food_positive.png;food_positive.png;growth_positive.png","resource_positive.png;wealth_positive.png;wealth_positive.png;food_positive.png;food_positive.png;public_order_negative.png;sanitation_negative.png;growth_positive.png","resource_positive.png;wealth_positive.png;wealth_positive.png;food_positive.png;food_positive.png;public_order_negative.png;sanitation_negative.png;growth_positive.png","resource_positive.png;wealth_positive.png;wealth_positive.png;food_positive.png;food_positive.png;public_order_negative.png;sanitation_negative.png;growth_positive.png"},["goods"]={{["res_sotr_hemp"]=10},{["res_sotr_hemp"]=20},{["res_sotr_hemp"]=30},{["res_sotr_hemp"]=40}},["name"]="Hemp Fields",["short"]="Hemp",["slot"]="farm",["src"]={"mk_bld_weskingdoms_agriculture_generic_1","mk_bld_weskingdoms_agriculture_grain_2","sotr_bld_weskingdoms_agriculture_hemp_3","sotr_bld_weskingdoms_agriculture_hemp_4"},["tech"]={{},{},{"mk_barb_civil_windmill","mk_west_civil_windmill"},{"mk_barb_civil_monastic_estates","mk_west_civil_commercial_plantations"}},["text"]="Hemp for rope, sailcloth and sacking.",["tiers"]={"Hemp Plots","Hemp Fields","Hemp Farm","Great Hemp Farm"},["town"]={2,4,6,8},["turns"]={1,2,3,4},["wealth"]={30,45,90,114},["zones"]={["M"]=1,["N"]=1,["W"]=1}},
 +  ["cotton"]={["bo"]=true,["cost"]={1500,3000,4500,6000},["fx"]={"Resource production: 10 cotton; Additional wealth: +10 from agriculture per local fertility level; Prosperity: +2 a turn; Food: +15 from agriculture; Additional food: +9 per local fertility level; Peasantry Growth: +0.1%","Resource production: 20 cotton; Additional wealth: +15 from agriculture per local fertility level; Prosperity: +4 a turn; Food: +25 from agriculture; Additional food: +20 per local fertility level; Public order: -1; Squalor: +1; Peasantry Growth: +0.2%","Resource production: 30 cotton; Additional wealth: +30 from agriculture per local fertility level; Prosperity: +6 a turn; Food: +6 from agriculture; Additional food: +4 per local fertility level; Public order: -3; Squalor: +2; Peasantry Growth: +0.35%","Resource production: 40 cotton; Additional wealth: +38 from agriculture per local fertility level; Prosperity: +8 a turn; Food: +8 from agriculture; Additional food: +6 per local fertility level; Public order: -5; Squalor: +3; Peasantry Growth: +0.5%"},["fxi"]={"resource_positive.png;wealth_positive.png;wealth_positive.png;food_positive.png;food_positive.png;growth_positive.png","resource_positive.png;wealth_positive.png;wealth_positive.png;food_positive.png;food_positive.png;public_order_negative.png;sanitation_negative.png;growth_positive.png","resource_positive.png;wealth_positive.png;wealth_positive.png;food_positive.png;food_positive.png;public_order_negative.png;sanitation_negative.png;growth_positive.png","resource_positive.png;wealth_positive.png;wealth_positive.png;food_positive.png;food_positive.png;public_order_negative.png;sanitation_negative.png;growth_positive.png"},["goods"]={{["res_sotr_cotton"]=10},{["res_sotr_cotton"]=20},{["res_sotr_cotton"]=30},{["res_sotr_cotton"]=40}},["name"]="Cotton Fields",["short"]="Cotton",["slot"]="farm",["src"]={"mk_bld_weskingdoms_agriculture_generic_1","mk_bld_weskingdoms_agriculture_grain_2","sotr_bld_arakingdoms_agriculture_cotton_3","sotr_bld_arakingdoms_agriculture_cotton_4"},["tech"]={{},{},{"mk_east_civil_windmill","mk_noma_civil_windmill","mk_orth_civil_windmill","mk_west_civil_windmill"},{"mk_east_civil_royal_plantations","mk_noma_civil_livestock_exports","mk_orth_civil_codified_constitutional_reform","mk_west_civil_commercial_plantations"}},["text"]="Cotton, picked and ginned for the weavers.",["tiers"]={"Cotton Plots","Cotton Fields","Cotton Farm","Cotton Plantation"},["town"]={2,4,6,8},["turns"]={1,2,3,4},["wealth"]={30,45,90,114},["zones"]={["A"]=1,["I"]=1,["L"]=1,["P"]=1}},
@@ -7393,6 +7393,360 @@
 +}
 +SOTR_EST_TECH_NAMES = {["mk_barb_civil_baltic_timber_trade"]="Baltic Timber Trade",["mk_barb_civil_church_alliance"]="Church Alliance",["mk_barb_civil_codified_law_reforms"]="Codified Law Reforms",["mk_barb_civil_monastic_estates"]="Monastic Estates",["mk_barb_civil_municipal_bureaucracy"]="Municipal Bureaucracy",["mk_barb_civil_organized_fur_supply_system"]="Organized Fur Supply System",["mk_barb_civil_professional_judicial_officials"]="Professional Judicial Officials",["mk_barb_civil_regional_centralization"]="Regional Centralization",["mk_barb_civil_regional_chronicling"]="Regional Chronicling Traditions",["mk_barb_civil_sokha"]="Sokha Plough",["mk_barb_civil_suzdalian_architecture"]="Suzdalian Architecture",["mk_barb_civil_trade_treaties"]="Trade Treaties",["mk_barb_civil_treadmill_cranes"]="Treadmill-Powered Cranes",["mk_barb_civil_urban_monasteries"]="Urban Monasteries",["mk_barb_civil_windmill"]="Windmill",["mk_barb_military_adaptive_warfare"]="Adaptive Warfare",["mk_barb_military_advanced_tactical_formations"]="Advanced Tactical Formations",["mk_barb_military_dry_compass"]="Dry Compass",["mk_barb_military_militarized_gunpowder"]="Militarized Gunpowder",["mk_barb_military_mongol_siege_engines"]="Mongol Siege Engines",["mk_barb_military_naval_gunnery"]="Naval Gunnery",["mk_barb_military_nomad_cavalry"]="Nomad Cavalry & Tactics",["mk_barb_military_plate_mail_armour"]="Plated Mail Armour",["mk_barb_military_professional_military_elite"]="Professional Military Elite",["mk_barb_military_slave_raiding"]="Slave Raiding",["mk_east_civil_bloom_and_wheel"]="Pedal-Operated Bloom & Spinning Wheel",["mk_east_civil_compiled_pharmacopeia"]="Compiled Pharmacopeia",["mk_east_civil_craftsmen_guilds"]="Craftsmen Guilds",["mk_east_civil_crankshaft_chainpump"]="Crankshaft & Chainpump",["mk_east_civil_diwan_offices"]="Diwan Offices",["mk_east_civil_european_trade_rights"]="European Trade Right Grants",["mk_east_civil_girih_tiles"]="Girih Tiles",["mk_east_civil_indian_roller_gin"]="Indian Roller Gin",["mk_east_civil_kulliye_complexes"]="Külliye Complexes",["mk_east_civil_market_price_control"]="Market Price Control",["mk_east_civil_mechanical_bellows"]="Mechanical Bellows",["mk_east_civil_patronage_astronomy"]="Patronage of Astronomy",["mk_east_civil_royal_plantations"]="Royal Plantations",["mk_east_civil_taxation_in_cash"]="Taxation in Cash",["mk_east_civil_treadmill_cranes"]="Treadmill-Powered Cranes",["mk_east_civil_turko_islamic_imperial_admin"]="Turko-Islamic Imperial Administration",["mk_east_civil_windmill"]="Windmill",["mk_east_military_advanced_castle_architecture"]="Advanced Castle Architecture",["mk_east_military_annual_hunting_expeditions"]="Annual Hunting Expeditions",["mk_east_military_centralized_army_structure"]="Centralized Army Structure",["mk_east_military_dry_compass"]="Dry Compass",["mk_east_military_furusiyya_manuals"]="Furusiyya Manuals",["mk_east_military_ghazi_warfare"]="Ghazi Warfare",["mk_east_military_ghulam_training"]="Ghulam Training Doctrine",["mk_east_military_militarized_gunpowder"]="Militarized Gunpowder",["mk_east_military_modular_shipbuilding"]="Modular Shipbuilding Assembly Line",["mk_east_military_nomad_land_grants"]="Nomad Land Grants",["mk_east_military_plated_mail_armour"]="Plated Mail Armour",["mk_noma_civil_central_bureaucracy"]="Central Bureaucracy",["mk_noma_civil_conscription_engineers_craftsmen"]="Conscripted Engineers and Craftsmen",["mk_noma_civil_dynastic_rule"]="Dynastic Rule",["mk_noma_civil_livestock_exports"]="Livestock Exports",["mk_noma_civil_organized_tributary_system"]="Organized Tribute Systrem",["mk_noma_civil_pagan_syncretism"]="Pagan Syncretism",["mk_noma_civil_paper_money"]="Paper Money",["mk_noma_civil_state_religion"]="State Religion",["mk_noma_civil_trade_route_infrastructure"]="Trade Route Infrastructure",["mk_noma_civil_trading_colony_treaties"]="Trading Colony Treaties",["mk_noma_civil_treadmill_cranes"]="Treadmill-Powered Cranes",["mk_noma_civil_urban_settlement"]="Urban Settlement",["mk_noma_civil_windmill"]="Windmill",["mk_noma_civil_yam_and_paiza"]="Yam and Paiza",["mk_noma_military_beklyaribek_office"]="Beklyaribek Office",["mk_noma_military_decimal_system"]="Decimal System",["mk_noma_military_dry_compass"]="Dry Compass",["mk_noma_military_foreign_naval_expertise"]="Foreign Naval Expertise",["mk_noma_military_integrate_military_culture"]="Local Military Traditions",["mk_noma_military_militarized_gunpowder"]="Militarized Gunpowder",["mk_noma_military_naval_gunnery"]="Naval Gunnery",["mk_noma_military_plated_mail_armour"]="Plated Mail Armour",["mk_noma_military_sinomongol_siege_tactics"]="Sino-Mongol Siege Tactics",["mk_noma_military_slave_raiding"]="Slave Raiding",["mk_noma_military_subject_armies"]="Subject Armies",["mk_noma_military_timurid_military_structure"]="Timurid Military Structure",["mk_orth_civil_advanced_medical_codices"]="Advanced Medical Codices",["mk_orth_civil_bureaucratic_education"]="Bureaucratic Education",["mk_orth_civil_codified_constitutional_reform"]="Codified Constitutional Reform",["mk_orth_civil_craftsmen_guilds"]="Craftsmen Guilds",["mk_orth_civil_foreign_minister_and_embassies"]="Foreign Minister & Embassies",["mk_orth_civil_hesychastic_practices"]="Hesychastic Practices",["mk_orth_civil_literary_revival"]="Literary Revival",["mk_orth_civil_mechanical_bellows"]="Mechanical Bellows",["mk_orth_civil_municipal_officials"]="Municipal Officials",["mk_orth_civil_regional_church_designs"]="Regional Church Designs",["mk_orth_civil_renewed_glass_industry"]="Renewed Glass Mozaic Industry",["mk_orth_civil_saxon_mining_regulations"]="Saxon Mining Regulations",["mk_orth_civil_trade_right_grants"]="Trade Right Grants",["mk_orth_civil_treadmill_cranes"]="Treadmill-Powered Cranes",["mk_orth_civil_windmill"]="Windmill",["mk_orth_military_case_hardened_plates"]="Case-Hardened Plates",["mk_orth_military_dry_compass"]="Dry Compass",["mk_orth_military_imperial_traditions"]="Imperial Traditions",["mk_orth_military_imported_arms"]="Imported Arms & Armour",["mk_orth_military_militarized_gunpowder"]="Militarized Gunpowder",["mk_orth_military_military_aristocracy"]="Military Aristocracy",["mk_orth_military_modular_shipbuilding"]="Modular Shipbuilding Assembly Line",["mk_orth_military_provincial_military_administration"]="Provincial Military Administration",["mk_west_civil_banking_houses"]="Banking Houses",["mk_west_civil_blast_furnace"]="Blast Furnace",["mk_west_civil_city_charters"]="City Charters",["mk_west_civil_commercial_plantations"]="Commercial Plantations",["mk_west_civil_craftsmen_guilds"]="Craftsmen Guilds",["mk_west_civil_legal_profession"]="Legal Profession",["mk_west_civil_marine_insurance"]="Marine Insurance",["mk_west_civil_mechanical_bellows"]="Mechanical Bellows",["mk_west_civil_mendicant_orders"]="Mendicant Orders",["mk_west_civil_revived_roman_law"]="Revived Roman Legal Traditions",["mk_west_civil_scholasticism"]="Scholasticism",["mk_west_civil_treadmill_cranes"]="Treadmill-Powered Cranes",["mk_west_civil_urban_planning"]="Urban Planning",["mk_west_civil_wheelbarrow"]="Wheelbarrow",["mk_west_civil_windmill"]="Windmill",["mk_west_military_case_hardened_plates"]="Case-Hardened Plates",["mk_west_military_composite_laths"]="Composite Laths",["mk_west_military_dry_compass"]="Dry Compass",["mk_west_military_lance_units"]="Lance Units",["mk_west_military_militarized_gunpowder"]="Militarized Gunpowder",["mk_west_military_modular_shipbuilding"]="Modular Shipbuilding Assembly Line",["mk_west_military_plate_armour"]="Plate Armour",["mk_west_military_professional_armies"]="Professional Armies",["mk_west_military_stone_castles"]="Stone Castles"}
 +SOTR_EST_TREE = {["grain:1"]={"grain","cattle","sheep","pigs","horses"},["grain:2"]={"grain","flax","hemp","cotton","rice","dates"}}
++SOTR_EST_MAIN = {
++  ["att_bld_all_city_major_ruins"]=0,
++  ["att_bld_all_city_minor_ruins"]=0,
++  ["att_bld_barbarian_city_major_1"]=1,
++  ["att_bld_barbarian_city_major_2"]=2,
++  ["att_bld_barbarian_city_major_3"]=3,
++  ["att_bld_barbarian_city_major_4"]=4,
++  ["att_bld_barbarian_city_major_ruin"]=0,
++  ["att_bld_barbarian_city_minor_generic_1"]=1,
++  ["att_bld_barbarian_city_minor_generic_2"]=2,
++  ["att_bld_barbarian_city_minor_generic_3"]=3,
++  ["att_bld_barbarian_city_minor_generic_4"]=4,
++  ["att_bld_barbarian_city_minor_generic_ruin"]=0,
++  ["att_bld_barbmigs_city_1"]=0,
++  ["att_bld_barbmigs_city_2"]=1,
++  ["att_bld_barbmigs_city_3"]=2,
++  ["att_bld_barbmigs_city_4"]=3,
++  ["att_bld_eastern_sassanid_city_major_1"]=1,
++  ["att_bld_eastern_sassanid_city_major_2"]=2,
++  ["att_bld_eastern_sassanid_city_major_3"]=3,
++  ["att_bld_eastern_sassanid_city_major_4"]=4,
++  ["att_bld_eastern_sassanid_city_major_ruin"]=0,
++  ["att_bld_eastern_sassanid_city_minor_generic_1"]=1,
++  ["att_bld_eastern_sassanid_city_minor_generic_2"]=2,
++  ["att_bld_eastern_sassanid_city_minor_generic_3"]=3,
++  ["att_bld_eastern_sassanid_city_minor_generic_4"]=4,
++  ["att_bld_eastern_sassanid_city_minor_generic_ruin"]=0,
++  ["att_bld_nomad_city_0"]=0,
++  ["att_bld_nomad_city_1"]=1,
++  ["att_bld_nomad_city_2"]=2,
++  ["att_bld_nomad_city_3"]=3,
++  ["att_bld_roman_east_city_major_1"]=1,
++  ["att_bld_roman_east_city_major_2"]=2,
++  ["att_bld_roman_east_city_major_3"]=3,
++  ["att_bld_roman_east_city_major_4"]=4,
++  ["att_bld_roman_east_city_major_ruin"]=0,
++  ["att_bld_roman_east_city_minor_generic_1"]=1,
++  ["att_bld_roman_east_city_minor_generic_2"]=2,
++  ["att_bld_roman_east_city_minor_generic_3"]=3,
++  ["att_bld_roman_east_city_minor_generic_4"]=4,
++  ["att_bld_roman_east_city_minor_generic_ruin"]=0,
++  ["att_bld_roman_west_city_major_1"]=1,
++  ["att_bld_roman_west_city_major_2"]=2,
++  ["att_bld_roman_west_city_major_3"]=3,
++  ["att_bld_roman_west_city_major_4"]=4,
++  ["att_bld_roman_west_city_major_ruin"]=0,
++  ["att_bld_roman_west_city_minor_generic_1"]=1,
++  ["att_bld_roman_west_city_minor_generic_2"]=2,
++  ["att_bld_roman_west_city_minor_generic_3"]=3,
++  ["att_bld_roman_west_city_minor_generic_4"]=4,
++  ["att_bld_roman_west_city_minor_generic_ruin"]=0,
++  ["bel_bld_roman_city_major_1"]=1,
++  ["bel_bld_roman_city_major_2"]=2,
++  ["bel_bld_roman_city_major_3"]=3,
++  ["bel_bld_roman_city_major_4"]=4,
++  ["bel_bld_roman_city_major_ruin"]=0,
++  ["bel_bld_roman_city_minor_1"]=1,
++  ["bel_bld_roman_city_minor_2"]=2,
++  ["bel_bld_roman_city_minor_3"]=3,
++  ["bel_bld_roman_city_minor_4"]=4,
++  ["bel_bld_roman_city_minor_ruin"]=0,
++  ["cha_bld_alcazar_1"]=1,
++  ["cha_bld_alcazar_2"]=2,
++  ["cha_bld_alcazar_3"]=3,
++  ["cha_bld_church_1"]=1,
++  ["cha_bld_church_2"]=2,
++  ["cha_bld_church_3"]=3,
++  ["cha_bld_city_1"]=1,
++  ["cha_bld_city_2"]=2,
++  ["cha_bld_city_3"]=3,
++  ["cha_bld_city_ruin"]=0,
++  ["cha_bld_court_1"]=1,
++  ["cha_bld_court_2"]=2,
++  ["cha_bld_court_3"]=3,
++  ["cha_bld_estate_1"]=1,
++  ["cha_bld_estate_2"]=2,
++  ["cha_bld_estate_3"]=3,
++  ["cha_bld_long_hall_1"]=1,
++  ["cha_bld_long_hall_2"]=2,
++  ["cha_bld_long_hall_3"]=3,
++  ["cha_bld_manor_1"]=1,
++  ["cha_bld_manor_2"]=2,
++  ["cha_bld_manor_3"]=3,
++  ["cha_bld_market_town_1"]=1,
++  ["cha_bld_market_town_2"]=2,
++  ["cha_bld_market_town_3"]=3,
++  ["cha_bld_market_town_mus_1"]=1,
++  ["cha_bld_market_town_mus_2"]=2,
++  ["cha_bld_market_town_mus_3"]=3,
++  ["cha_bld_medina_1"]=1,
++  ["cha_bld_medina_2"]=2,
++  ["cha_bld_medina_3"]=3,
++  ["cha_bld_minor_ruin"]=0,
++  ["mk_bld_afrkingdoms_castle_1"]=1,
++  ["mk_bld_afrkingdoms_castle_2"]=2,
++  ["mk_bld_afrkingdoms_castle_3"]=3,
++  ["mk_bld_afrkingdoms_castle_4"]=4,
++  ["mk_bld_afrkingdoms_castle_ruins"]=0,
++  ["mk_bld_afrkingdoms_city_walled_1"]=1,
++  ["mk_bld_afrkingdoms_city_walled_2"]=2,
++  ["mk_bld_afrkingdoms_city_walled_3"]=3,
++  ["mk_bld_afrkingdoms_city_walled_4"]=4,
++  ["mk_bld_afrkingdoms_minor_castle_1"]=1,
++  ["mk_bld_afrkingdoms_minor_castle_2"]=2,
++  ["mk_bld_afrkingdoms_minor_castle_3"]=3,
++  ["mk_bld_afrkingdoms_minor_castle_4"]=4,
++  ["mk_bld_afrkingdoms_town_1"]=1,
++  ["mk_bld_afrkingdoms_town_2"]=2,
++  ["mk_bld_afrkingdoms_town_3"]=3,
++  ["mk_bld_afrkingdoms_town_4"]=4,
++  ["mk_bld_afrkingdoms_town_ruins"]=0,
++  ["mk_bld_arakingdoms_castle_1"]=1,
++  ["mk_bld_arakingdoms_castle_2"]=2,
++  ["mk_bld_arakingdoms_castle_3"]=3,
++  ["mk_bld_arakingdoms_castle_4"]=4,
++  ["mk_bld_arakingdoms_castle_ruins"]=0,
++  ["mk_bld_arakingdoms_city_walled_1"]=1,
++  ["mk_bld_arakingdoms_city_walled_2"]=2,
++  ["mk_bld_arakingdoms_city_walled_3"]=3,
++  ["mk_bld_arakingdoms_city_walled_4"]=4,
++  ["mk_bld_arakingdoms_minor_castle_1"]=1,
++  ["mk_bld_arakingdoms_minor_castle_2"]=2,
++  ["mk_bld_arakingdoms_minor_castle_3"]=3,
++  ["mk_bld_arakingdoms_minor_castle_4"]=4,
++  ["mk_bld_arakingdoms_town_1"]=1,
++  ["mk_bld_arakingdoms_town_2"]=2,
++  ["mk_bld_arakingdoms_town_3"]=3,
++  ["mk_bld_arakingdoms_town_4"]=4,
++  ["mk_bld_arakingdoms_town_ruins"]=0,
++  ["mk_bld_cenkingdoms_castle_1"]=1,
++  ["mk_bld_cenkingdoms_castle_2"]=2,
++  ["mk_bld_cenkingdoms_castle_3"]=3,
++  ["mk_bld_cenkingdoms_castle_4"]=4,
++  ["mk_bld_cenkingdoms_castle_ruins"]=0,
++  ["mk_bld_cenkingdoms_city_walled_1"]=1,
++  ["mk_bld_cenkingdoms_city_walled_2"]=2,
++  ["mk_bld_cenkingdoms_city_walled_3"]=3,
++  ["mk_bld_cenkingdoms_city_walled_4"]=4,
++  ["mk_bld_cenkingdoms_major_churchland_1"]=1,
++  ["mk_bld_cenkingdoms_major_churchland_2"]=2,
++  ["mk_bld_cenkingdoms_major_churchland_3"]=3,
++  ["mk_bld_cenkingdoms_major_churchland_4"]=4,
++  ["mk_bld_cenkingdoms_minor_castle_1"]=1,
++  ["mk_bld_cenkingdoms_minor_castle_2"]=2,
++  ["mk_bld_cenkingdoms_minor_castle_3"]=3,
++  ["mk_bld_cenkingdoms_minor_castle_4"]=4,
++  ["mk_bld_cenkingdoms_minor_churchland_1"]=1,
++  ["mk_bld_cenkingdoms_minor_churchland_2"]=2,
++  ["mk_bld_cenkingdoms_minor_churchland_3"]=3,
++  ["mk_bld_cenkingdoms_minor_churchland_4"]=4,
++  ["mk_bld_cenkingdoms_town_1"]=1,
++  ["mk_bld_cenkingdoms_town_2"]=2,
++  ["mk_bld_cenkingdoms_town_3"]=3,
++  ["mk_bld_cenkingdoms_town_4"]=4,
++  ["mk_bld_cenkingdoms_town_ruins"]=0,
++  ["mk_bld_cenmigs_main_1"]=0,
++  ["mk_bld_cenmigs_main_2"]=1,
++  ["mk_bld_cenmigs_main_3"]=2,
++  ["mk_bld_cenmigs_main_4"]=3,
++  ["mk_bld_crukingdoms_castle_1"]=1,
++  ["mk_bld_crukingdoms_castle_2"]=2,
++  ["mk_bld_crukingdoms_castle_3"]=3,
++  ["mk_bld_crukingdoms_castle_4"]=4,
++  ["mk_bld_crukingdoms_castle_ruins"]=0,
++  ["mk_bld_crukingdoms_city_walled_1"]=1,
++  ["mk_bld_crukingdoms_city_walled_2"]=2,
++  ["mk_bld_crukingdoms_city_walled_3"]=3,
++  ["mk_bld_crukingdoms_city_walled_4"]=4,
++  ["mk_bld_crukingdoms_minor_castle_1"]=1,
++  ["mk_bld_crukingdoms_minor_castle_2"]=2,
++  ["mk_bld_crukingdoms_minor_castle_3"]=3,
++  ["mk_bld_crukingdoms_minor_castle_4"]=4,
++  ["mk_bld_crukingdoms_town_1"]=1,
++  ["mk_bld_crukingdoms_town_2"]=2,
++  ["mk_bld_crukingdoms_town_3"]=3,
++  ["mk_bld_crukingdoms_town_4"]=4,
++  ["mk_bld_crukingdoms_town_ruins"]=0,
++  ["mk_bld_easkingdoms_castle_1"]=1,
++  ["mk_bld_easkingdoms_castle_2"]=2,
++  ["mk_bld_easkingdoms_castle_3"]=3,
++  ["mk_bld_easkingdoms_castle_4"]=4,
++  ["mk_bld_easkingdoms_castle_ruins"]=0,
++  ["mk_bld_easkingdoms_city_walled_1"]=1,
++  ["mk_bld_easkingdoms_city_walled_2"]=2,
++  ["mk_bld_easkingdoms_city_walled_3"]=3,
++  ["mk_bld_easkingdoms_city_walled_4"]=4,
++  ["mk_bld_easkingdoms_minor_castle_1"]=1,
++  ["mk_bld_easkingdoms_minor_castle_2"]=2,
++  ["mk_bld_easkingdoms_minor_castle_3"]=3,
++  ["mk_bld_easkingdoms_minor_castle_4"]=4,
++  ["mk_bld_easkingdoms_town_1"]=1,
++  ["mk_bld_easkingdoms_town_2"]=2,
++  ["mk_bld_easkingdoms_town_3"]=3,
++  ["mk_bld_easkingdoms_town_4"]=4,
++  ["mk_bld_easkingdoms_town_ruins"]=0,
++  ["mk_bld_ibekingdoms_castle_1"]=1,
++  ["mk_bld_ibekingdoms_castle_2"]=2,
++  ["mk_bld_ibekingdoms_castle_3"]=3,
++  ["mk_bld_ibekingdoms_castle_4"]=4,
++  ["mk_bld_ibekingdoms_castle_ruins"]=0,
++  ["mk_bld_ibekingdoms_city_walled_1"]=1,
++  ["mk_bld_ibekingdoms_city_walled_2"]=2,
++  ["mk_bld_ibekingdoms_city_walled_3"]=3,
++  ["mk_bld_ibekingdoms_city_walled_4"]=4,
++  ["mk_bld_ibekingdoms_major_churchland_1"]=1,
++  ["mk_bld_ibekingdoms_major_churchland_2"]=2,
++  ["mk_bld_ibekingdoms_major_churchland_3"]=3,
++  ["mk_bld_ibekingdoms_major_churchland_4"]=4,
++  ["mk_bld_ibekingdoms_minor_castle_1"]=1,
++  ["mk_bld_ibekingdoms_minor_castle_2"]=2,
++  ["mk_bld_ibekingdoms_minor_castle_3"]=3,
++  ["mk_bld_ibekingdoms_minor_castle_4"]=4,
++  ["mk_bld_ibekingdoms_minor_churchland_1"]=1,
++  ["mk_bld_ibekingdoms_minor_churchland_2"]=2,
++  ["mk_bld_ibekingdoms_minor_churchland_3"]=3,
++  ["mk_bld_ibekingdoms_minor_churchland_4"]=4,
++  ["mk_bld_ibekingdoms_town_1"]=1,
++  ["mk_bld_ibekingdoms_town_2"]=2,
++  ["mk_bld_ibekingdoms_town_3"]=3,
++  ["mk_bld_ibekingdoms_town_4"]=4,
++  ["mk_bld_ibekingdoms_town_ruins"]=0,
++  ["mk_bld_itakingdoms_castle_1"]=1,
++  ["mk_bld_itakingdoms_castle_2"]=2,
++  ["mk_bld_itakingdoms_castle_3"]=3,
++  ["mk_bld_itakingdoms_castle_4"]=4,
++  ["mk_bld_itakingdoms_castle_ruins"]=0,
++  ["mk_bld_itakingdoms_city_walled_1"]=1,
++  ["mk_bld_itakingdoms_city_walled_2"]=2,
++  ["mk_bld_itakingdoms_city_walled_3"]=3,
++  ["mk_bld_itakingdoms_city_walled_4"]=4,
++  ["mk_bld_itakingdoms_major_churchland_1"]=1,
++  ["mk_bld_itakingdoms_major_churchland_2"]=2,
++  ["mk_bld_itakingdoms_major_churchland_3"]=3,
++  ["mk_bld_itakingdoms_major_churchland_4"]=4,
++  ["mk_bld_itakingdoms_minor_castle_1"]=1,
++  ["mk_bld_itakingdoms_minor_castle_2"]=2,
++  ["mk_bld_itakingdoms_minor_castle_3"]=3,
++  ["mk_bld_itakingdoms_minor_castle_4"]=4,
++  ["mk_bld_itakingdoms_minor_churchland_1"]=1,
++  ["mk_bld_itakingdoms_minor_churchland_2"]=2,
++  ["mk_bld_itakingdoms_minor_churchland_3"]=3,
++  ["mk_bld_itakingdoms_minor_churchland_4"]=4,
++  ["mk_bld_itakingdoms_town_1"]=1,
++  ["mk_bld_itakingdoms_town_2"]=2,
++  ["mk_bld_itakingdoms_town_3"]=3,
++  ["mk_bld_itakingdoms_town_4"]=4,
++  ["mk_bld_itakingdoms_town_ruins"]=0,
++  ["mk_bld_mookingdoms_castle_1"]=1,
++  ["mk_bld_mookingdoms_castle_2"]=2,
++  ["mk_bld_mookingdoms_castle_3"]=3,
++  ["mk_bld_mookingdoms_castle_4"]=4,
++  ["mk_bld_mookingdoms_castle_ruins"]=0,
++  ["mk_bld_mookingdoms_city_walled_1"]=1,
++  ["mk_bld_mookingdoms_city_walled_2"]=2,
++  ["mk_bld_mookingdoms_city_walled_3"]=3,
++  ["mk_bld_mookingdoms_city_walled_4"]=4,
++  ["mk_bld_mookingdoms_minor_castle_1"]=1,
++  ["mk_bld_mookingdoms_minor_castle_2"]=2,
++  ["mk_bld_mookingdoms_minor_castle_3"]=3,
++  ["mk_bld_mookingdoms_minor_castle_4"]=4,
++  ["mk_bld_mookingdoms_town_1"]=1,
++  ["mk_bld_mookingdoms_town_2"]=2,
++  ["mk_bld_mookingdoms_town_3"]=3,
++  ["mk_bld_mookingdoms_town_4"]=4,
++  ["mk_bld_mookingdoms_town_ruins"]=0,
++  ["mk_bld_moomigs_main_1"]=0,
++  ["mk_bld_moomigs_main_2"]=1,
++  ["mk_bld_moomigs_main_3"]=2,
++  ["mk_bld_moomigs_main_4"]=3,
++  ["mk_bld_nomkingdoms_castle_1"]=1,
++  ["mk_bld_nomkingdoms_castle_2"]=2,
++  ["mk_bld_nomkingdoms_castle_3"]=3,
++  ["mk_bld_nomkingdoms_castle_4"]=4,
++  ["mk_bld_nomkingdoms_castle_ruins"]=0,
++  ["mk_bld_nomkingdoms_city_walled_1"]=1,
++  ["mk_bld_nomkingdoms_city_walled_2"]=2,
++  ["mk_bld_nomkingdoms_city_walled_3"]=3,
++  ["mk_bld_nomkingdoms_city_walled_4"]=4,
++  ["mk_bld_nomkingdoms_minor_castle_1"]=1,
++  ["mk_bld_nomkingdoms_minor_castle_2"]=2,
++  ["mk_bld_nomkingdoms_minor_castle_3"]=3,
++  ["mk_bld_nomkingdoms_minor_castle_4"]=4,
++  ["mk_bld_nomkingdoms_town_1"]=1,
++  ["mk_bld_nomkingdoms_town_2"]=2,
++  ["mk_bld_nomkingdoms_town_3"]=3,
++  ["mk_bld_nomkingdoms_town_4"]=4,
++  ["mk_bld_nomkingdoms_town_ruins"]=0,
++  ["mk_bld_nommigs_main_1"]=0,
++  ["mk_bld_nommigs_main_2"]=1,
++  ["mk_bld_nommigs_main_3"]=2,
++  ["mk_bld_nommigs_main_4"]=3,
++  ["mk_bld_ortkingdoms_castle_1"]=1,
++  ["mk_bld_ortkingdoms_castle_2"]=2,
++  ["mk_bld_ortkingdoms_castle_3"]=3,
++  ["mk_bld_ortkingdoms_castle_4"]=4,
++  ["mk_bld_ortkingdoms_castle_ruins"]=0,
++  ["mk_bld_ortkingdoms_city_walled_1"]=1,
++  ["mk_bld_ortkingdoms_city_walled_2"]=2,
++  ["mk_bld_ortkingdoms_city_walled_3"]=3,
++  ["mk_bld_ortkingdoms_city_walled_4"]=4,
++  ["mk_bld_ortkingdoms_minor_castle_1"]=1,
++  ["mk_bld_ortkingdoms_minor_castle_2"]=2,
++  ["mk_bld_ortkingdoms_minor_castle_3"]=3,
++  ["mk_bld_ortkingdoms_minor_castle_4"]=4,
++  ["mk_bld_ortkingdoms_minor_town_1"]=1,
++  ["mk_bld_ortkingdoms_minor_town_2"]=2,
++  ["mk_bld_ortkingdoms_minor_town_3"]=3,
++  ["mk_bld_ortkingdoms_minor_town_4"]=4,
++  ["mk_bld_ortkingdoms_minor_town_ruins"]=0,
++  ["mk_bld_slakingdoms_castle_1"]=1,
++  ["mk_bld_slakingdoms_castle_2"]=2,
++  ["mk_bld_slakingdoms_castle_3"]=3,
++  ["mk_bld_slakingdoms_castle_4"]=4,
++  ["mk_bld_slakingdoms_castle_ruins"]=0,
++  ["mk_bld_slakingdoms_city_walled_1"]=1,
++  ["mk_bld_slakingdoms_city_walled_2"]=2,
++  ["mk_bld_slakingdoms_city_walled_3"]=3,
++  ["mk_bld_slakingdoms_city_walled_4"]=4,
++  ["mk_bld_slakingdoms_minor_castle_1"]=1,
++  ["mk_bld_slakingdoms_minor_castle_2"]=2,
++  ["mk_bld_slakingdoms_minor_castle_3"]=3,
++  ["mk_bld_slakingdoms_minor_castle_4"]=4,
++  ["mk_bld_slakingdoms_town_1"]=1,
++  ["mk_bld_slakingdoms_town_2"]=2,
++  ["mk_bld_slakingdoms_town_3"]=3,
++  ["mk_bld_slakingdoms_town_4"]=4,
++  ["mk_bld_slakingdoms_town_ruins"]=0,
++  ["mk_bld_weskingdoms_castle_1"]=1,
++  ["mk_bld_weskingdoms_castle_2"]=2,
++  ["mk_bld_weskingdoms_castle_3"]=3,
++  ["mk_bld_weskingdoms_castle_4"]=4,
++  ["mk_bld_weskingdoms_castle_ruins"]=0,
++  ["mk_bld_weskingdoms_city_walled_1"]=1,
++  ["mk_bld_weskingdoms_city_walled_2"]=2,
++  ["mk_bld_weskingdoms_city_walled_3"]=3,
++  ["mk_bld_weskingdoms_city_walled_4"]=4,
++  ["mk_bld_weskingdoms_major_churchland_1"]=1,
++  ["mk_bld_weskingdoms_major_churchland_2"]=2,
++  ["mk_bld_weskingdoms_major_churchland_3"]=3,
++  ["mk_bld_weskingdoms_major_churchland_4"]=4,
++  ["mk_bld_weskingdoms_minor_castle_1"]=1,
++  ["mk_bld_weskingdoms_minor_castle_2"]=2,
++  ["mk_bld_weskingdoms_minor_castle_3"]=3,
++  ["mk_bld_weskingdoms_minor_castle_4"]=4,
++  ["mk_bld_weskingdoms_minor_churchland_1"]=1,
++  ["mk_bld_weskingdoms_minor_churchland_2"]=2,
++  ["mk_bld_weskingdoms_minor_churchland_3"]=3,
++  ["mk_bld_weskingdoms_minor_churchland_4"]=4,
++  ["mk_bld_weskingdoms_town_1"]=1,
++  ["mk_bld_weskingdoms_town_2"]=2,
++  ["mk_bld_weskingdoms_town_3"]=3,
++  ["mk_bld_weskingdoms_town_4"]=4,
++  ["mk_bld_weskingdoms_town_ruins"]=0
++}
 +-- 0.8.15: trade and prosperity (generated by State of the Realm)
 +SOTR_PROSP_LEVELS = {{key = "destitute", name = "Destitute", from = 0, mult = 0.5, wealth = -10, growth = -2, bundle = "sotr_bundle_prosperity_destitute"}, {key = "poor", name = "Poor", from = 50, mult = 1.0, wealth = 0, growth = 0}, {key = "modest", name = "Modest", from = 200, mult = 1.25, wealth = 5, growth = 0, bundle = "sotr_bundle_prosperity_modest"}, {key = "prosperous", name = "Prosperous", from = 600, mult = 1.5, wealth = 10, growth = 1, bundle = "sotr_bundle_prosperity_prosperous"}, {key = "rich", name = "Rich", from = 1200, mult = 1.75, wealth = 20, growth = 2, bundle = "sotr_bundle_prosperity_rich"}, {key = "opulent", name = "Opulent", from = 2400, mult = 2.0, wealth = 30, growth = 3, bundle = "sotr_bundle_prosperity_opulent"}}
 +SOTR_PROSP_START = {["att_reg_lugdunensis_turonum"]=300,["att_reg_britannia_superior_londinium"]=300,["att_reg_belgica_colonia_agrippina"]=300,["att_reg_belgica_durocorterum"]=300,["att_reg_liguria_mediolanum"]=300,["att_reg_italia_fiorentia"]=300,["att_reg_thracia_constantinopolis"]=300,["att_reg_mauretania_tamousiga"]=300,["att_reg_baetica_corduba"]=300,["att_reg_africa_carthago"]=300,["att_reg_transcaspia_kath"]=300,["att_reg_venetia_aquileia"]=800,["att_reg_liguria_genua"]=800,["att_reg_italia_roma"]=800,["att_reg_magna_graecia_syracusae"]=800,["att_reg_baetica_hispalis"]=800,["att_reg_asorstan_ctesiphon"]=1500,["att_reg_aegyptus_oxyrhynchus"]=1500,["att_reg_aegyptus_alexandria"]=1500,["att_reg_palaestinea_nova_trajana_bostra"]=1500}
@@ -7810,9 +8164,25 @@
 +    end)
 +  end
 +  -- work the market out again now (prices held), and the trade income with it
++  local d0 = SOTR_GOODS and SOTR_GOODS[fname]
++  local slaves0 = (d0 and d0.node_imp and d0.node_imp["res_att_slaves"]) or 0
 +  local ok, err = pcall(sotr_goods_world, true)
 +  if not ok then sotr_goods_log("recount after arrival failed: " .. tostring(err)); return end
 +  local d = SOTR_GOODS and SOTR_GOODS[fname]
++  -- 0.8.17: a node's slaves join the realm's slaves on the turn he arrives
++  -- (once a turn: leaving and coming back brings no more)
++  local slaves1 = (d and d.node_imp and d.node_imp["res_att_slaves"]) or 0
++  if slaves1 > slaves0 then
++    local turn = -1
++    pcall(function() turn = cm:model():turn_number() end)
++    local g = SOTR_NODE_SLAVES_GIVEN[fname]
++    if not g or g.turn ~= turn then g = {turn = turn, n = 0}; SOTR_NODE_SLAVES_GIVEN[fname] = g end
++    local want = slaves1 * SOTR_SLAVES_PER_GOOD
++    if want > g.n then
++      pcall(sotr_slaves_add_now, fname, want - g.n)
++      g.n = want
++    end
++  end
 +  if d then
 +    pcall(sotr_trade_line, fname, d, true)
 +    pcall(sotr_goods_apply_bundles, fname, d)
@@ -8122,6 +8492,11 @@
 +    -- 0.8.16: slaves from a trade node join the realm's slaves too
 +    traded = (((d.imp or {})["res_att_slaves"] or 0) + ((d.node_imp or {})["res_att_slaves"] or 0)
 +      - ((d.exp or {})["res_att_slaves"] or 0)) * SOTR_SLAVES_PER_GOOD
++    -- 0.8.17: what a node brings at the start of the turn counts against an arrival later this turn
++    pcall(function()
++      SOTR_NODE_SLAVES_GIVEN[faction:name()] = {turn = cm:model():turn_number(),
++        n = ((d.node_imp or {})["res_att_slaves"] or 0) * SOTR_SLAVES_PER_GOOD}
++    end)
 +  end
 +  local each = (inflow + traded) / n
 +  local fname = faction:name()
@@ -8144,6 +8519,31 @@
 +  end
 +  pcall(function() Update_Faction_Total_Population(faction) end)
 +  return SOTR_SLAVES_LAST[faction:name()]
++end
++
++SOTR_NODE_SLAVES_GIVEN = {}   -- 0.8.17: faction -> {turn, slaves given from nodes on arrival this turn}
++
++-- 0.8.17: slaves added at once (a merchant's first load from a trade node),
++-- spread evenly over the realm's regions as at the start of a turn.
++function sotr_slaves_add_now(fname, amount)
++  if not amount or amount <= 0 then return end
++  local faction = cm:model():world():faction_by_key(fname)
++  local regions = faction:region_list()
++  local n = regions:num_items()
++  if n == 0 then return end
++  local each = amount / n
++  for i = 0, n - 1 do
++    local rname = regions:item_at(i):name()
++    SOTR_SLAVES[rname] = (SOTR_SLAVES[rname] or 0) + each
++    pcall(sotr_slaves_effects, rname)
++  end
++  local last = SOTR_SLAVES_LAST[fname]
++  if last then
++    last.traded = (last.traded or 0) + amount
++    last.total = (last.total or 0) + amount
++  end
++  pcall(function() Update_Faction_Total_Population(faction) end)
++  sotr_goods_log(string.format("slaves: %d from a trade node join the realm's slaves this turn", math.floor(amount + 0.5)))
 +end
 +
 +-- Slave soldiers (0.5.1): ghulams and mamluks are recruited from the realm's
@@ -8318,6 +8718,10 @@
 +  end
 +  pcall(sotr_slaves_seed_all)
 +  pcall(function() sotr_slave_units_gate(cm:get_local_faction()) end)
++  -- 0.8.17: MK1212's population panel reads its last selected character only
++  -- after it is found again (the crashes of 18 and 19 December)
++  local okg, guarded = pcall(sotr_last_char_guard)
++  sotr_goods_log("selected character: " .. tostring(okg and guarded or 0) .. " of MK1212's population and crusade panel handlers guarded")
 +  sotr_goods_log(string.format("slaves: hooked into MK1212's population totals, tooltip, occupation handlers and replenishment; %d slave-soldier units recruited from slaves", units))
 +end
 +
@@ -9448,6 +9852,93 @@
 +-- top edge. Nothing is shown if neither is found (the log says what was seen).
 +SOTR_MTAG_CQI = nil
 +SOTR_MTAG_LOGGED = 0
++SOTR_MPOLL_ARMED = false   -- 0.8.17: the selected merchant's position is checked each second
++SOTR_MPOLL_POS = nil
++SOTR_LAST_CHAR_CQI = nil   -- 0.8.17: the last selected character's number (see below)
++SOTR_LAST_CHAR_LOGGED = 0
++
++-- 0.8.17: MK1212 keeps the last selected character (LAST_CHARACTER_SELECTED)
++-- and its population and crusade panels read it when the pointer passes over
++-- a unit card or the recruitment list, and on some timers and shortcuts. The
++-- game can empty a kept character (a general who died, a force merged or
++-- disbanded), and reading one crashed the game (18 and 19 December: the same
++-- place in both crash reports). The character is found again by its number
++-- before those handlers read it; if it is gone, they are skipped.
++function SotR_Fresh_Last_Character()
++  local c = LAST_CHARACTER_SELECTED
++  if c == nil then return end
++  local ok, isnull = pcall(function() return c:is_null_interface() end)
++  if ok and isnull == false then return end
++  local fresh = nil
++  if SOTR_LAST_CHAR_CQI then
++    pcall(function()
++      local f = cm:model():character_for_command_queue_index(SOTR_LAST_CHAR_CQI)
++      if f and not f:is_null_interface() then fresh = f end
++    end)
++  end
++  LAST_CHARACTER_SELECTED = fresh
++  if SOTR_LAST_CHAR_LOGGED < 5 then
++    SOTR_LAST_CHAR_LOGGED = SOTR_LAST_CHAR_LOGGED + 1
++    pcall(sotr_market_log, "the kept selected character was gone: " .. (fresh and "found again by its number" or "cleared, its unit card handler skipped"))
++  end
++end
++
++function sotr_last_char_guard()
++  if SOTR_LAST_CHAR_GUARDED then return 0 end
++  SOTR_LAST_CHAR_GUARDED = true
++  local n = 0
++  -- the components, timers and shortcuts on which those handlers read it
++  local function needs(s)
++    return type(s) == "string" and (string.find(s, "LandUnit") ~= nil or string.find(s, "_recruitable") ~= nil
++      or string.find(s, "_crusader") ~= nil or s == "button_replace_general" or s == "button_join_crusade"
++      or s == "Unit_Cards" or s == "Check_Disbanded_Units" or s == "Update_Force_CQI" or s == "auto_merge_units")
++  end
++  for _, name in ipairs({"OnComponentMouseOn_Population_UI", "OnComponentLClickUp_Population_UI", "TimeTrigger_Population_UI",
++                         "ShortcutTriggered_Population_UI", "OnComponentMouseOn_Pope_UI", "OnComponentLClickUp_Pope_UI"}) do
++    local orig = _G[name]
++    if type(orig) == "function" then
++      _G[name] = function(context)
++        if needs(context.string) then
++          pcall(SotR_Fresh_Last_Character)
++          if LAST_CHARACTER_SELECTED == nil then return end
++        end
++        return orig(context)
++      end
++      n = n + 1
++    end
++  end
++  return n
++end
++
++-- 0.8.17: the game sends no event when a character stops moving, so a
++-- merchant's arrival at a trade node was seen only when he was deselected
++-- (the goods seemed to come a turn late). While one of your merchants is
++-- selected, his position is read each second.
++function sotr_mpoll_arm()
++  if SOTR_MPOLL_ARMED then return end
++  SOTR_MPOLL_ARMED = true
++  pcall(function() cm:add_time_trigger("SotRMPoll", 1.0) end)
++end
++
++function sotr_mpoll()
++  SOTR_MPOLL_ARMED = false
++  local cqi = SOTR_MTAG_CQI
++  if not cqi then SOTR_MPOLL_POS = nil return end
++  local pos = nil
++  pcall(function()
++    local c = cm:model():character_for_command_queue_index(cqi)
++    if c and not c:is_null_interface() then pos = c:logical_position_x() .. "," .. c:logical_position_y() end
++  end)
++  if not pos then return end
++  if SOTR_MPOLL_POS and pos ~= SOTR_MPOLL_POS then
++    SOTR_MPOLL_POS = pos
++    local ok, err = pcall(sotr_node_arrivals)
++    if not ok then pcall(sotr_market_log, "node check failed: " .. tostring(err)) end
++    pcall(sotr_mtag_draw)
++  end
++  SOTR_MPOLL_POS = pos
++  sotr_mpoll_arm()
++end
 +SOTR_MTAG_NAMES = {"CharacterInfoPopup", "character_info_panel", "character_details_panel", "info_panel_holder"}
 +
 +function sotr_mtag_hide()
@@ -9585,11 +10076,14 @@
 +function SotR_Merch_Tag_Add_Listeners()
 +  local events = {
 +    {"CharacterSelected", function(context)
++      pcall(function() SOTR_LAST_CHAR_CQI = context:character():command_queue_index() end)
 +      pcall(function()
 +        local c = context:character()
 +        if c:character_type("champion") and c:faction():name() == cm:get_local_faction() then
 +          SOTR_MTAG_CQI = c:command_queue_index()
++          SOTR_MPOLL_POS = nil
 +          cm:add_time_trigger("sotr_mtag", 0.4)
++          sotr_mpoll_arm()
 +        else
 +          sotr_mtag_hide()
 +        end
@@ -9611,6 +10105,7 @@
 +    end},
 +    {"FactionTurnEnd", function(context) pcall(sotr_mtag_hide) end},
 +    {"TimeTrigger", function(context)
++      if context.string == "SotRMPoll" then pcall(sotr_mpoll) return end
 +      if context.string == "sotr_mtag" or (context.string == "sotr_node_check" and SOTR_MTAG_CQI) then
 +        local ok, err = pcall(sotr_mtag_draw)
 +        if not ok then pcall(sotr_market_log, "merchant plaque failed: " .. tostring(err)) end
@@ -11177,43 +11672,82 @@
 +  return not lvl or tier <= lvl
 +end
 +SOTR_EST_LEVEL_LOGGED = {}
++SOTR_EST_LEVEL_CACHE = {}   -- 0.8.17: region -> {turn, level}
 +
-+-- The level of the province's settlement: its main building's tier (MK1212
-+-- names them ..._castle_2, ..._town_3, ..._city_walled_1, ..._churchland_2).
-+-- nil when it cannot be read (then nothing is locked).
++-- The level of the province's settlement: its main building's tier. 0.8.17:
++-- the main building is known by the game's own list of settlement buildings
++-- (SOTR_EST_MAIN, every culture's, read from its tables), then by its name's
++-- ending; if the region's slots show none, each main building is asked for
++-- by name. 0.8.14 to 0.8.16 read only the name's ending and found no level
++-- in play, so no slot was ever shut. nil when it cannot be read (then nothing
++-- is locked). Read once a turn per province.
 +function sotr_est_town_level(region_name)
-+  local ok, lvl = pcall(function()
-+    local region = cm:model():world():region_manager():region_by_key(region_name)
-+    -- 0.8.16: the region's own slot list first, as the hand-over reads it
-+    -- (0.8.14 and 0.8.15 asked the settlement for it, got nothing, and so
-+    -- locked no slot)
-+    local okl, list = pcall(function() return region:slot_list() end)
-+    if not okl or not list then list = region:settlement():slot_list() end
-+    local best = nil
++  local turn = -1
++  pcall(function() turn = cm:model():turn_number() end)
++  local cached = SOTR_EST_LEVEL_CACHE[region_name]
++  if cached and cached.turn == turn then return cached.lvl end
++  local seen, errs, how, best = {}, {}, nil, nil
++  local function note_err(where, e) if #errs < 3 then errs[#errs + 1] = where .. ": " .. tostring(e) end end
++  local function level_of(name)
++    local n = SOTR_EST_MAIN and SOTR_EST_MAIN[name]
++    if n == nil and (string.find(name, "_castle_%d+$") or string.find(name, "_town_%d+$") or string.find(name, "_city_walled_%d+$")
++        or string.find(name, "churchland_%d+$") or string.find(name, "_city_major_%d+$") or string.find(name, "_city_minor_generic_%d+$")) then
++      n = tonumber(string.match(name, "_(%d+)$"))
++    end
++    if n == nil and string.find(name, "_ruins?$") and (string.find(name, "castle") or string.find(name, "town") or string.find(name, "city")) then n = 0 end
++    return n
++  end
++  -- the region, as the hand-over finds it (by key, else in its owner's list)
++  local regions = {}
++  local okr, r1 = pcall(function() return cm:model():world():region_manager():region_by_key(region_name) end)
++  if okr and r1 then table.insert(regions, {"by key", r1}) else note_err("region", r1) end
++  pcall(function()
++    local owner = r1:owning_faction()
++    local list = owner:region_list()
 +    for i = 0, list:num_items() - 1 do
-+      local slot = list:item_at(i)
-+      local name = sotr_est_slot_building(slot)
-+      if name then
-+        local main = string.find(name, "_castle_%d+$") or string.find(name, "_town_%d+$") or string.find(name, "_city_walled_%d+$")
-+          or string.find(name, "churchland_%d+$") or string.find(name, "_city_major_%d+$") or string.find(name, "_city_minor_generic_%d+$")
-+        if main then
-+          local n = tonumber(string.match(name, "_(%d+)$"))
-+          if n and (i == 0 or not best) then best = n end
-+          if i == 0 then break end
-+        elseif i == 0 and (string.find(name, "_ruins?$")) then
-+          best = 0
-+          break
++      local r = list:item_at(i)
++      if r:name() == region_name then table.insert(regions, {"in its owner's list", r}) break end
++    end
++  end)
++  for _, rr in ipairs(regions) do
++    if best then break end
++    local region = rr[2]
++    local lists = {}
++    local okl, l1 = pcall(function() return region:slot_list() end)
++    if okl and l1 then table.insert(lists, {"slots", l1}) else note_err("slot_list", l1) end
++    local oks, l2 = pcall(function() return region:settlement():slot_list() end)
++    if oks and l2 then table.insert(lists, {"settlement slots", l2}) end
++    for _, ll in ipairs(lists) do
++      if best then break end
++      local okn, n = pcall(function() return ll[2]:num_items() end)
++      if not okn then note_err("num_items", n) n = 0 end
++      for i = 0, (tonumber(n) or 0) - 1 do
++        local oki, slot = pcall(function() return ll[2]:item_at(i) end)
++        local name = oki and sotr_est_slot_building(slot) or nil
++        if not oki then note_err("item_at", slot) end
++        if name then
++          if #seen < 4 then seen[#seen + 1] = name end
++          local lvl = level_of(name)
++          if lvl and (not best or lvl > best) then best = lvl; how = rr[1] .. ", " .. ll[1] end
 +        end
 +      end
 +    end
-+    return best
-+  end)
-+  local lvl2 = ok and lvl or nil
-+  if SOTR_EST_LEVEL_LOGGED[region_name] ~= tostring(lvl2) then
-+    SOTR_EST_LEVEL_LOGGED[region_name] = tostring(lvl2)
-+    sotr_est_log(string.format("%s: the town is at level %s", tostring(region_name), tostring(lvl2)))
++    if best == nil and SOTR_EST_MAIN then
++      for key, n in pairs(SOTR_EST_MAIN) do
++        local oke, yes = pcall(function() return region:building_exists(key) end)
++        if oke and yes == true and (not best or n > best) then best = n; how = "building_exists(" .. key .. ")" end
++      end
++    end
 +  end
-+  return lvl2
++  SOTR_EST_LEVEL_CACHE[region_name] = {turn = turn, lvl = best}
++  if SOTR_EST_LEVEL_LOGGED[region_name] ~= tostring(best) then
++    SOTR_EST_LEVEL_LOGGED[region_name] = tostring(best)
++    sotr_est_log(string.format("%s: the town is at level %s%s%s", tostring(region_name), tostring(best),
++      how and (", read from " .. how) or "",
++      best == nil and ("; buildings seen: " .. (#seen > 0 and table.concat(seen, ", ") or "none")
++        .. (#errs > 0 and ("; errors: " .. table.concat(errs, "; ")) or "")) or ""))
++  end
++  return best
 +end
 +
 +-- The level that opens a slot, if the slot is still shut (nil: open).
@@ -11300,20 +11834,35 @@
 +  if mine then
 +    -- 0.8.15: the estates' wealth joins the region's, as a share of it
 +    -- 0.8.16: as wealth a turn ("Estates: +135% wealth" said little to a new player)
++    -- 0.8.17: their wealth (a building's wealth, not "a turn") and the
++    -- prosperity they add each turn, on two lines
 +    local here = sotr_est_region_wealth(rname)
++    local okp, pros = pcall(SotR_Estates_Town, rname)
++    pros = (okp and tonumber(pros)) or 0
 +    local parts = {}
 +    for _, a in ipairs(sotr_est_active(rname)) do
 +      local c = SOTR_EST_CHAINS[a[1]]
 +      local w = (c and c.wealth and c.wealth[a[2]]) or 0
-+      if w > 0 then table.insert(parts, string.format("%s %s: %d", sotr_est_cname(c, a[2]), SOTR_EST_ROMAN[a[2]], w)) end
++      local p = (c and c.town and c.town[a[2]]) or 0
++      if w > 0 or p > 0 then
++        local bits = {}
++        if w > 0 then table.insert(bits, string.format("wealth +%d", w)) end
++        if p > 0 then table.insert(bits, string.format("prosperity +%d a turn", p)) end
++        table.insert(parts, string.format("%s %s: %s", sotr_est_cname(c, a[2]), SOTR_EST_ROMAN[a[2]], table.concat(bits, ", ")))
++      end
 +    end
-+    local label = here > 0 and string.format("Estates: +%d wealth a turn", here) or "Estates: no wealth yet"
-+    if sotr_ui_width("light", label) > 224 then label = here > 0 and string.format("Estates: +%d a turn", here) or "Estates: none" end
-+    sotr_est_text(skin, sotr_est_id("SotR_Est_pay"), "light", label, X + 612, Y + 30, 224,
-+      string.format("Estates||This province's estates add %d to its wealth each turn%s. The game counts it with the rest of the province's wealth: it is taxed at your tax rate and shows in your income. It also adds to the province's prosperity, a little each turn.%s%s",
-+        here, SOTR_EST_RAIDED[rname] and " (half, while raiders are in the province)" or "",
-+        #parts > 0 and ("\n\n" .. table.concat(parts, "\n")) or "",
-+        inc and string.format("\n\nAll your estates: %d wealth a turn.", inc.wealth or 0) or ""), "right")
++    local tip = string.format("Estates||This province's estates add %d to its wealth%s, counted with the rest of its wealth: taxed at your tax rate and shown in your income each turn. They also add %d to its prosperity each turn.%s%s",
++      here, SOTR_EST_RAIDED[rname] and " (half, while raiders are in the province)" or "", math.floor(pros + 0.5),
++      #parts > 0 and ("\n\n" .. table.concat(parts, "\n")) or "",
++      inc and string.format("\n\nAll your estates: wealth +%d.", inc.wealth or 0) or "")
++    local line1 = here > 0 and string.format("Estates: +%d wealth", here) or "Estates: no wealth yet"
++    local line2 = pros > 0 and string.format("+%d prosperity a turn", math.floor(pros + 0.5)) or nil
++    if line2 then
++      sotr_est_text(skin, sotr_est_id("SotR_Est_pay"), "light", line1, X + 612, Y + 21, 224, tip, "right")
++      sotr_est_text(skin, sotr_est_id("SotR_Est_pay2"), "light", line2, X + 612, Y + 39, 224, tip, "right")
++    else
++      sotr_est_text(skin, sotr_est_id("SotR_Est_pay"), "light", line1, X + 612, Y + 30, 224, tip, "right")
++    end
 +  elseif not mine then
 +    sotr_est_text(skin, sotr_est_id("SotR_Est_pay"), "light", "Held by " .. sotr_faction_title(oname), X + 612, Y + 30, 224, nil, "right")
 +  end
@@ -11563,6 +12112,7 @@
 +-- icons stay, set closer together if they would not fit.
 +SOTR_FX_PATH = nil      -- names from the root down to the row, this session
 +SOTR_FX_SAMPLED = false
++SOTR_FX_HEADING = nil   -- 0.8.17: the walk's index of the "Province Effects" heading
 +
 +function sotr_fx_keep(id)
 +  return string.sub(id, 1, 23) == "sotr_bundle_prosperity_" or string.sub(id, 1, 22) == "sotr_bundle_estwealth_"
@@ -11586,6 +12136,7 @@
 +
 +-- The walk: breadth first, at most 6000 components and 14 levels deep.
 +function sotr_fx_walk(root)
++  SOTR_FX_HEADING = nil
 +  local nodes = {{c = root, p = 0, d = 0, id = ""}}
 +  local head, sample = 1, {}
 +  while head <= #nodes and #nodes < 6000 do
@@ -11604,6 +12155,13 @@
 +              while k > 1 do table.insert(path, 1, nodes[k].id); k = nodes[k].p end
 +              return e.c, path, #nodes, sample
 +            end
++            -- 0.8.17: the "Province Effects" heading, to show what stands under it
++            if not SOTR_FX_SAMPLED and not SOTR_FX_HEADING then
++              local okt, tx = pcall(function() return ch:GetStateText() end)
++              if okt and type(tx) == "string" and string.find(string.lower(tx), "province effects", 1, true) then
++                SOTR_FX_HEADING = #nodes
++              end
++            end
 +            if not SOTR_FX_SAMPLED and #sample < 14 then
 +              local x, y, w, h = sotr_fx_rect(ch)
 +              local okv, vis = pcall(function() return ch:Visible() end)
@@ -11616,6 +12174,34 @@
 +      end
 +    end
 +    head = head + 1
++  end
++  -- 0.8.17: nothing of ours found: what stands around the heading, for the log
++  if not SOTR_FX_SAMPLED and SOTR_FX_HEADING and nodes[SOTR_FX_HEADING] then
++    local hp = nodes[nodes[SOTR_FX_HEADING].p]
++    local hp2 = hp and hp.p and nodes[hp.p] or hp
++    local q, out = {{c = hp2.c, d = 0, id = hp2.id}}, {}
++    local k = 1
++    while k <= #q and #out < 70 do
++      local e = q[k]
++      local x, y, w, h = sotr_fx_rect(e.c)
++      local okn, n = pcall(function() return e.c:ChildCount() end)
++      local okt, tip = pcall(function() return e.c:GetTooltipText() end)
++      local okv, vis = pcall(function() return e.c:Visible() end)
++      table.insert(out, string.format("%s%s[%s,%s %sx%s%s kids %s]%s", string.rep(".", e.d), e.id, tostring(x), tostring(y),
++        tostring(w), tostring(h), (okv and vis == false) and " hidden" or "", tostring(okn and n or "?"),
++        (okt and type(tip) == "string" and tip ~= "") and (" '" .. string.sub(tip, 1, 40) .. "'") or ""))
++      if okn and type(n) == "number" and e.d < 6 then
++        for i = 0, n - 1 do
++          local okc, ch = pcall(function() return UIComponent(e.c:Find(i)) end)
++          if okc and ch then
++            local okid, id = pcall(function() return ch:Id() end)
++            table.insert(q, {c = ch, d = e.d + 1, id = okid and tostring(id) or "?"})
++          end
++        end
++      end
++      k = k + 1
++    end
++    table.insert(sample, "under the Province Effects heading: " .. table.concat(out, " "))
 +  end
 +  return nil, nil, #nodes, sample
 +end
@@ -13910,7 +14496,7 @@
  	cm:add_listener(
  		"FactionTurnStart_Global",
  		"FactionTurnStart",
-@@ -142,7 +14044,7 @@
+@@ -142,7 +14630,7 @@
  end
  
  function FactionTurnStart_Global(context)
