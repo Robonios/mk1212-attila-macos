@@ -17,7 +17,7 @@ import struct
 from dataclasses import dataclass
 
 SOTR_NAME = "State of the Realm"
-SOTR_VERSION = "0.8.27"
+SOTR_VERSION = "0.8.28"
 
 
 class PatchError(RuntimeError):
@@ -1968,51 +1968,72 @@ function sotr_trade_allocate(factions, names, partners, missions)
       table.insert(factions[b].flows_in, {s, good, 0, k})
     end
   end
+  -- 0.8.28: shared evenly. Each seller offers a good it has to spare in equal
+  -- shares to the partners that want it (one wanting less than its share
+  -- takes what it wants, and the rest is shared among the others). A buyer
+  -- offered more than it wants takes from each seller in proportion, a little
+  -- more from those with lower customs; what is left goes round again.
+  -- Trade missions come first: the same sharing among the realms holding one
+  -- in the seller's capital.
+  local function share_out(links_of)
+    for _ = 1, 6 do
+      local offers = {}
+      for _, sname in ipairs(names) do
+        local takers_base = links_of(sname)
+        if #takers_base > 0 then
+          for good, sp in pairs(spare[sname]) do
+            if sp > 0.01 then
+              local takers = {}
+              for _, b in ipairs(takers_base) do
+                local w = want[b] and want[b][good] or 0
+                if w > 0.01 then table.insert(takers, {b, w}) end
+              end
+              if #takers > 0 then
+                table.sort(takers, function(x, y) if x[2] ~= y[2] then return x[2] < y[2] end return x[1] < y[1] end)
+                local left, k = sp, #takers
+                for i, t in ipairs(takers) do
+                  local q = math.min(t[2], left / (k - i + 1))
+                  left = left - q
+                  offers[t[1]] = offers[t[1]] or {}
+                  offers[t[1]][good] = offers[t[1]][good] or {}
+                  table.insert(offers[t[1]][good], {sname, q})
+                end
+              end
+            end
+          end
+        end
+      end
+      local moved = false
+      for _, b in ipairs(names) do
+        for good, list in pairs(offers[b] or {}) do
+          local tot, wsum = 0, 0
+          for _, o in ipairs(list) do
+            tot = tot + o[2]
+            o[3] = o[2] * (1 - sotr_customs_rate(o[1]) / 2)
+            wsum = wsum + o[3]
+          end
+          local w = want[b][good] or 0
+          for _, o in ipairs(list) do
+            local q = o[2]
+            if tot > w and wsum > 0 then q = math.min(o[2], w * o[3] / wsum) end
+            if q > 1e-6 then flow(o[1], b, good, q); moved = true end
+          end
+        end
+      end
+      if not moved then break end
+    end
+  end
+  local mission_buyers = {}
   for _, n in ipairs(names) do
     for _, p in ipairs((missions or {})[n] or {}) do
       if spare[p] then
-        for good, w in pairs(want[n]) do
-          local s = spare[p][good] or 0
-          if w > 0.01 and s > 0.01 then flow(p, n, good, math.min(w, s)) end
-        end
+        mission_buyers[p] = mission_buyers[p] or {}
+        table.insert(mission_buyers[p], n)
       end
     end
   end
-  for _ = 1, 4 do
-    local req = {}
-    for _, n in ipairs(names) do
-      for good, w in pairs(want[n]) do
-        if w > 0.01 then
-          local tot, offers = 0, {}
-          for _, p in ipairs(partners[n] or {}) do
-            local s = spare[p] and spare[p][good] or 0
-            if s > 0.01 then
-              local wt = s * (1 - sotr_customs_rate(p) / 2)
-              tot = tot + wt
-              table.insert(offers, {p, wt})
-            end
-          end
-          for _, o in ipairs(offers) do
-            req[o[1]] = req[o[1]] or {}
-            req[o[1]][good] = req[o[1]][good] or {}
-            table.insert(req[o[1]][good], {n, w * o[2] / tot})
-          end
-        end
-      end
-    end
-    local moved = false
-    for s, goods in pairs(req) do
-      for good, list in pairs(goods) do
-        local total = 0
-        for _, e in ipairs(list) do total = total + e[2] end
-        local share = total > 0 and math.min(1, (spare[s][good] or 0) / total) or 0
-        for _, e in ipairs(list) do
-          if e[2] * share > 1e-6 then flow(s, e[1], good, e[2] * share); moved = true end
-        end
-      end
-    end
-    if not moved then break end
-  end
+  share_out(function(sname) return mission_buyers[sname] or {} end)
+  share_out(function(sname) return partners[sname] or {} end)
   -- the buyer's side of each merged flow, its amount final
   for _, n in ipairs(names) do
     for _, fl in ipairs(factions[n].flows_in) do fl[3] = merged[fl[4]][3] end
@@ -3513,7 +3534,7 @@ local function sotr_market_fill_goods(panel, parchment, faction_name, d)
       sl.traded >= 0 and "+" or "", math.floor(sl.traded)), slave_tip}})
   end
   if d.merchants and #d.merchants > 0 then
-    local merchant_tip = "Merchants are your champions, recruited at markets, bazaars and trade ports. A merchant set to Trade Mission in a trading partner's capital holds a trade mission: your realm buys that partner's spare goods before anyone else. A merchant in the capital of a realm you do not trade with opens a caravan contract through a partner you both trade with. At war, or with no partner in common, he does nothing. Trade nodes, marked on the map at its edges, each trade one good from the lands beyond: a merchant who reaches one brings in the node's goods every turn while he stays (shared with any other merchant there); they land at the capital as the realm's own, and what the realm does not use is sold to its trading partners. Slaves join the realm's slaves. A merchant elsewhere shows how far he is from the nearest node."
+    local merchant_tip = "Merchants are your champions, recruited at markets, bazaars and trade ports. A merchant set to Trade Mission in a trading partner's capital holds a trade mission: your realm has first call on that partner's spare goods, shared evenly with any other realm holding one there (a realm's spare goods otherwise go in equal shares to the partners that want them). A merchant in the capital of a realm you do not trade with opens a caravan contract through a partner you both trade with. At war, or with no partner in common, he does nothing. Trade nodes, marked on the map at its edges, each trade one good from the lands beyond: a merchant who reaches one brings in the node's goods every turn while he stays (shared with any other merchant there); they land at the capital as the realm's own, and what the realm does not use is sold to its trading partners. Slaves join the realm's slaves. A merchant elsewhere shows how far he is from the nearest node."
     local lines = {}
     for _, m in ipairs(d.merchants) do
       local where = m.target and (sotr_region_title(m.region) .. " (" .. sotr_faction_title(m.target) .. ")") or nil
@@ -3621,16 +3642,29 @@ function sotr_graph_run(parent, idbase, colour, x, y, len, vertical)
   end
 end
 
+-- 0.8.28: from one point to the next, a line that runs diagonally: a fine
+-- staircase, a step for each three pixels it climbs or falls (at most maxn
+-- steps), each step a short run across and a short run up or down
+function sotr_graph_seg(parent, idbase, colour, x0, y0, x1, y1, maxn)
+  local dx, dy = x1 - x0, y1 - y0
+  local n = math.floor(math.min(math.abs(dx), math.abs(dy)) / 3)
+  maxn = maxn or 10
+  if n < 1 then n = 1 elseif n > maxn then n = maxn end
+  local px, py = x0, y0
+  for i = 1, n do
+    local nx = x0 + math.floor(dx * i / n + 0.5)
+    local ny = y0 + math.floor(dy * i / n + 0.5)
+    if nx > px then sotr_graph_run(parent, idbase .. "h" .. i, colour, px, py - 1, nx - px, false) end
+    if ny ~= py then sotr_graph_run(parent, idbase .. "v" .. i, colour, nx - 1, math.min(ny, py) - 1, math.abs(ny - py) + 3, true) end
+    px, py = nx, ny
+  end
+end
+
 -- 0.8.24: a line through a chart's points, each point a small mark with its tooltip
 function sotr_graph_line(parent, idbase, colour, points)
   local prev_x, prev_y = nil, nil
   for k, p in ipairs(points) do
-    if prev_x then
-      sotr_graph_run(parent, idbase .. "h" .. k, colour, prev_x, prev_y - 1, p.x - prev_x, false)
-      if p.y ~= prev_y then
-        sotr_graph_run(parent, idbase .. "v" .. k, colour, p.x - 1, math.min(p.y, prev_y) - 1, math.abs(p.y - prev_y) + 3, true)
-      end
-    end
+    if prev_x then sotr_graph_seg(parent, idbase .. "s" .. k, colour, prev_x, prev_y, p.x, p.y, 10) end   -- 0.8.28
     prev_x, prev_y = p.x, p.y
   end
   for k, p in ipairs(points) do
@@ -3902,38 +3936,243 @@ function sotr_lcs_needs(context)
     or s == "Character_Nickname" or string.find(s, "Crusade") ~= nil)
 end
 
--- 0.8.27: the game clears an event's context once the event is over; a
--- listener that reads it after another event has run in between (one listener
--- can set off another event) reads an empty context, and the game crashes
--- (19 December, three times: "faction" on a mission event's context). Each of
--- these events now reaches its listeners through a stand-in that holds the
--- mission and the faction read once, at the start of the event (MK1212's own
--- listeners read both on every one of these events, so reading them then is
--- no new risk); anything else is asked of the real context as before.
-SOTR_CTX_EAGER = {MissionIssued = {"mission", "faction"}, MissionSucceeded = {"mission", "faction"},
-                  MissionFailed = {"mission", "faction"}, MissionCancelled = {},
-                  FactionTurnStart = {"faction"}, FactionTurnEnd = {"faction"}}
-function sotr_ctx_proxy(ev, context)
-  local cache = {}
-  for _, k in ipairs(SOTR_CTX_EAGER[ev] or {}) do
-    local f = context[k]
-    if f then cache[k] = f(context) end
+-- 0.8.28: the crash of 19 December, read again against the game program.
+-- The game takes every value a script hands it, and the object an event's
+-- context stands for, through one reader per script session. A value of the
+-- wrong type (nothing where text, a number or true/false is expected) does not
+-- stop the script: the game notes it and the reader stays broken for the rest
+-- of the session. Texts then arrive empty and numbers as 0, and the next time
+-- a script asks an event for its faction the game gets nothing and crashes.
+-- (0.8.27 took it for a context cleared by another event: the game reads the
+-- context afresh on every call and nothing clears it.)
+
+-- Every call to the game's script interface and to the interface's components
+-- is checked first: one given nothing, or not called on the object, is
+-- stopped and logged with where it came from.
+SOTR_GUARD = {wrapped = setmetatable({}, {__mode = "k"}), blocked = 0, sites = {}, lines = 0}
+function sotr_guard_report(what, n, i, why)
+  SOTR_GUARD.blocked = SOTR_GUARD.blocked + 1
+  local where = "?"
+  pcall(function()
+    local info = debug.getinfo(3, "Sl")
+    if info then where = tostring(info.short_src) .. ":" .. tostring(info.currentline) end
+  end)
+  local key = what .. "@" .. where
+  local seen = SOTR_GUARD.sites[key] or 0
+  SOTR_GUARD.sites[key] = seen + 1
+  if seen < 2 and SOTR_GUARD.lines < 200 then
+    SOTR_GUARD.lines = SOTR_GUARD.lines + 1
+    pcall(SotR_Trace, string.format("GUARD: stopped %s (%s; argument %d of %d) at %s", what, why, i, n, where))
   end
-  return setmetatable({}, {__index = function(_, k)
-    if k == "campaign_model" then return function() return cm:model() end end
-    local v = context[k]
-    if type(v) ~= "function" then return v end
-    if k == "mission" or k == "faction" then
-      return function(_, ...)
-        if select("#", ...) == 0 then
-          if cache[k] == nil then cache[k] = v(context) end
-          return cache[k]
+end
+
+-- the kinds of value a few calls take, where the game is strict about them
+-- (s: text or a number, n: a number, b: true or false), as MK1212 calls them
+SOTR_GUARD_SIG = {["ui:SetStateText"] = "s", ["ui:SetTooltipText"] = "s", ["ui:SetState"] = "s",
+  ["ui:CreateComponent"] = "ss", ["ui:MoveTo"] = "nn", ["ui:Resize"] = "nn", ["ui:SetOpacity"] = "n",
+  ["ui:SetVisible"] = "b", ["ui:SetInteractive"] = "b", ["ui:SetMoveable"] = "b",
+  ["game:add_time_trigger"] = "sn", ["game:show_message_event"] = "ssssbn", ["game:show_message_event_located"] = "ssssnnbn",
+  ["game:apply_effect_bundle"] = "ssn", ["game:remove_effect_bundle"] = "ss", ["game:apply_effect_bundle_to_region"] = "ssn",
+  ["game:remove_effect_bundle_from_region"] = "ss", ["game:treasury_mod"] = "sn", ["game:override_mission_succeeded_status"] = "ssb"}
+SOTR_GUARD_KIND = {s = "text", n = "a number", b = "true or false"}
+
+function sotr_guard_fn(what, f)
+  local sig = nil
+  if SOTR_GUARD_SIG[what] then
+    sig = {}
+    for i = 1, string.len(SOTR_GUARD_SIG[what]) do sig[i] = string.sub(SOTR_GUARD_SIG[what], i, i) end
+  end
+  local w = function(self, ...)
+    local n = select("#", ...)
+    if type(self) ~= "userdata" then sotr_guard_report(what, n, 0, "not called on the object"); return nil end
+    for i = 1, n do
+      if (select(i, ...)) == nil then sotr_guard_report(what, n, i, "given nothing"); return nil end
+    end
+    if sig then
+      for i, c in ipairs(sig) do
+        if i > n then sotr_guard_report(what, n, i, "too few values"); return nil end
+        local tv = type((select(i, ...)))
+        if not ((c == "s" and (tv == "string" or tv == "number")) or (c == "n" and tv == "number") or (c == "b" and tv == "boolean")) then
+          sotr_guard_report(what, n, i, "given " .. tv .. " for " .. SOTR_GUARD_KIND[c]); return nil
         end
-        return v(context, ...)
       end
     end
-    return function(_, ...) return v(context, ...) end
-  end}), cache
+    return f(self, ...)
+  end
+  SOTR_GUARD.wrapped[w] = true
+  return w
+end
+
+-- the methods of an object's kind, wrapped where they are kept (once each)
+function sotr_guard_class(obj, label)
+  if type(obj) ~= "userdata" then return 0, "not an object (" .. type(obj) .. ")" end
+  local okm, mt = pcall(getmetatable, obj)
+  if not okm or type(mt) ~= "table" then return 0, "no metatable" end
+  local t, n = rawget(mt, "__index"), 0
+  if type(t) ~= "table" then return 0, "its methods are not kept in a table (" .. type(t) .. ")" end
+  -- only the kind's own table (never a shared one: the globals, a library)
+  if t == _G or t == getfenv(1) or rawget(t, "pairs") or rawget(t, "string") or rawget(t, "print") then
+    return 0, "its methods table is a shared one"
+  end
+  local names = {}
+  for k, f in pairs(t) do
+    if type(k) == "string" and type(f) == "function" and not SOTR_GUARD.wrapped[f] then table.insert(names, k) end
+  end
+  for _, k in ipairs(names) do rawset(t, k, sotr_guard_fn(label .. ":" .. k, rawget(t, k))); n = n + 1 end
+  return n, "checked"
+end
+
+SOTR_UIC_RAW = nil
+function sotr_guard_install()
+  local env = getfenv(1)
+  local out = {}
+  local scripting_t = rawget(env, "scripting") or rawget(_G, "scripting")
+  local gi = type(scripting_t) == "table" and rawget(scripting_t, "game_interface") or nil
+  local okg, ng, wg = pcall(sotr_guard_class, gi, "game")
+  table.insert(out, "game interface " .. (okg and (ng .. " " .. tostring(wg)) or ("failed: " .. tostring(ng))))
+  local okr, root = pcall(function() return cm:ui_root() end)
+  local oku, nu, wu = pcall(sotr_guard_class, okr and root or nil, "ui")
+  table.insert(out, "interface " .. (oku and (nu .. " " .. tostring(wu)) or ("failed: " .. tostring(nu))))
+  -- UIComponent itself, given anything but a component's address, returns nothing
+  local uic = rawget(env, "UIComponent") or rawget(_G, "UIComponent")
+  if type(uic) == "function" and not SOTR_GUARD.wrapped[uic] then
+    SOTR_UIC_RAW = uic
+    local w = function(a, ...)
+      if type(a) ~= "userdata" then sotr_guard_report("UIComponent", 1, 1, a == nil and "given nothing" or ("given " .. type(a))); return nil end
+      return uic(a, ...)
+    end
+    SOTR_GUARD.wrapped[w] = true
+    if rawget(env, "UIComponent") == uic then rawset(env, "UIComponent", w) end
+    if rawget(_G, "UIComponent") == uic then rawset(_G, "UIComponent", w) end
+    table.insert(out, "UIComponent checked")
+  end
+  return table.concat(out, "; ")
+end
+
+-- A hidden text, set and read back: when the reader has broken, the text the
+-- game receives is empty and so is what comes back.
+SOTR_PROBE = {on = false, n = 0, c = nil, why = "not set up"}
+function sotr_probe_comp()
+  if SOTR_PROBE.c then return SOTR_PROBE.c end
+  local root = cm:ui_root()
+  local found = root:Find("SotR_Probe")
+  if not found then
+    root:CreateComponent("SotR_Probe", "UI/new/tx_votes")
+    found = root:Find("SotR_Probe")
+  end
+  local c = UIComponent(found)
+  c:SetVisible(false)
+  SOTR_PROBE.c = c
+  return c
+end
+
+-- true: the reader works; false: broken; nil: cannot tell
+function sotr_reader_ok()
+  if not SOTR_PROBE.on then return nil end
+  local ok, res = pcall(function()
+    local c = sotr_probe_comp()
+    c:SetStateText("p")
+    local got = c:GetStateText()
+    if got == "p" then return true end
+    if got == "" then
+      c:SetStateText("q")
+      if c:GetStateText() == "" then return false end
+    end
+    return nil
+  end)
+  if not ok then SOTR_PROBE.c = nil; return nil end
+  return res
+end
+
+function sotr_probe_setup()
+  SOTR_PROBE.on = true
+  SOTR_PROBE.c = nil
+  local a = sotr_reader_ok()
+  local b = sotr_reader_ok()
+  SOTR_PROBE.on = (a == true and b == true)
+  if SOTR_PROBE.on then SOTR_PROBE.why = "on"
+  elseif a == false and b == false then
+    SOTR_PROBE.why = "off: the reader is already broken (the test text comes back empty)"
+    pcall(SotR_Trace, "READER BROKEN at start-up: the test text comes back empty; the last listeners run: " .. sotr_recent_text())
+  else SOTR_PROBE.why = "off (the test text did not come back: " .. tostring(a) .. ", " .. tostring(b) .. ")" end
+  return SOTR_PROBE.why
+end
+
+SOTR_READER_BROKEN = nil       -- where the reader was found broken, this session
+SOTR_RECENT = {n = 0}         -- the last 40 listeners run (a ring)
+function sotr_recent_add(text)
+  local r = SOTR_RECENT
+  r.n = r.n + 1
+  r[(r.n - 1) % 40 + 1] = text
+end
+function sotr_recent_text()
+  local r, out = SOTR_RECENT, {}
+  for k = math.max(1, r.n - 39), r.n do out[#out + 1] = r[(k - 1) % 40 + 1] end
+  return table.concat(out, " | ")
+end
+
+function sotr_reader_check(when, what)
+  if SOTR_READER_BROKEN then return false end
+  if sotr_reader_ok() ~= false then return true end
+  local where = tostring(when) .. " " .. tostring(what)
+  SOTR_READER_BROKEN = where
+  pcall(SotR_Trace, "READER BROKEN " .. where .. ": the game's script reader no longer reads what scripts give it. Listeners are skipped from now on so the game does not crash; load your last save.")
+  pcall(SotR_Trace, "READER BROKEN: the last listeners run, oldest first: " .. sotr_recent_text())
+  pcall(sotr_goods_log, "THE GAME'S SCRIPT READER BROKE " .. where .. "; listeners skipped from now on (see sotr_trace.txt); load your last save")
+  return false
+end
+
+-- the listeners MK1212's event handler keeps: each checked after it runs (not
+-- the mouse's events, which come many a second)
+SOTR_LW = setmetatable({}, {__mode = "k"})
+SOTR_LW_ERRORS = 0
+function sotr_listener_wrap(cb, name, ev)
+  if type(cb) ~= "function" or SOTR_LW[cb] then return cb end
+  local label = tostring(ev) .. ": " .. tostring(name)
+  local each = string.sub(tostring(ev), 1, 9) ~= "Component"
+  local w = function(context, ...)
+    if SOTR_READER_BROKEN then return end
+    sotr_recent_add(label)
+    local ok, err = pcall(cb, context, ...)
+    if each and SOTR_PROBE.on then sotr_reader_check("after the listener", label) end
+    if not ok then
+      if SOTR_LW_ERRORS < 40 then
+        SOTR_LW_ERRORS = SOTR_LW_ERRORS + 1
+        pcall(SotR_Trace, "listener error, " .. label .. ": " .. tostring(err))
+      end
+      error(err, 0)
+    end
+  end
+  SOTR_LW[w] = true
+  return w
+end
+
+function sotr_listeners_guard()
+  local env = getfenv(1)
+  local eh = rawget(env, "__event_handler") or rawget(_G, "__event_handler")
+  local cls = rawget(env, "event_handler") or rawget(_G, "event_handler")
+  local n, hooked = 0, false
+  if type(eh) == "table" and type(eh.listeners) == "table" then
+    for _, l in ipairs(eh.listeners) do
+      if type(l) == "table" and type(l.callback) == "function" and not SOTR_LW[l.callback] then
+        l.callback = sotr_listener_wrap(l.callback, l.name, l.event)
+        n = n + 1
+      end
+    end
+  end
+  if type(cls) == "table" and type(rawget(cls, "add_listener")) == "function" then
+    local orig = rawget(cls, "add_listener")
+    if SOTR_LW[orig] then hooked = true
+    else
+      local hook = function(self, name, ev, cond, cb, persistent)
+        return orig(self, name, ev, cond, sotr_listener_wrap(cb, name, ev), persistent)
+      end
+      SOTR_LW[hook] = true
+      rawset(cls, "add_listener", hook)
+      hooked = true
+    end
+  end
+  return n, hooked
 end
 
 -- the events traced as they start and end (none of these is drawn every frame)
@@ -3950,6 +4189,7 @@ SOTR_EVT_TRACE = {MissionIssued = true, MissionSucceeded = true, MissionFailed =
 SOTR_EVT_WRAPPED = setmetatable({}, {__mode = "k"})
 SOTR_EVT_DEPTH = 0
 SOTR_EVT_WHERE = nil
+SOTR_EVT_TT_LINES = 0
 
 -- the table the game calls each event's functions from
 function sotr_events_table()
@@ -3965,54 +4205,63 @@ function sotr_events_table()
   return nil, nil
 end
 
+-- 0.8.28: every function the game calls for an event: skipped once the
+-- reader has broken, the reader checked before and after (not for the mouse's
+-- events), and the traced events written as they start and end
 function sotr_evt_wrap(ev, f)
-  local proxy = SOTR_CTX_EAGER[ev] ~= nil
+  local traced = SOTR_EVT_TRACE[ev] == true
   local mission_ev = string.sub(ev, 1, 7) == "Mission"
+  local each = string.sub(ev, 1, 9) ~= "Component"
   local w = function(context, ...)
-    local ctx, cache = context, nil
-    local trace = true
+    if SOTR_READER_BROKEN then return end
+    if each and SOTR_PROBE.on and not sotr_reader_check("before the event", ev) then return end
+    if each then sotr_recent_add("event " .. ev) end
+    local trace = traced
     if ev == "TimeTrigger" then
       local okn, nm = pcall(function() return context.string end)
       trace = not (okn and type(nm) == "string" and (string.sub(nm, 1, 4) == "sotr" or string.sub(nm, 1, 4) == "SotR"))
-      if trace then pcall(SotR_Trace, "event TimeTrigger " .. tostring(okn and nm or "?")) end
-      return f(context, ...)
-    end
-    if proxy then
-      -- read before any listener runs; were this to fail, the line above it names the event
-      if mission_ev then pcall(SotR_Trace, "event " .. ev .. " reading") end
-      ctx, cache = sotr_ctx_proxy(ev, context)
-      if not mission_ev then
-        local okh, human = pcall(function() return cache.faction and cache.faction:is_human() end)
-        trace = okh and human == true
+      if trace and SOTR_EVT_TT_LINES < 300 then
+        SOTR_EVT_TT_LINES = SOTR_EVT_TT_LINES + 1
+        pcall(SotR_Trace, "event TimeTrigger " .. tostring(okn and nm or "?"))
       end
+      trace = false
+    elseif traced and not mission_ev then
+      local okh, human = pcall(function() return context:faction():is_human() end)
+      trace = okh and human == true
     end
     SOTR_EVT_DEPTH = SOTR_EVT_DEPTH + 1
     if trace then
       local what = ""
-      if mission_ev and cache then
-        pcall(function() what = " " .. tostring(cache.mission and cache.mission:mission_record_key()) .. " for " .. tostring(cache.faction and cache.faction:name()) end)
+      if mission_ev then
+        pcall(function() what = " " .. tostring(context:mission():mission_record_key()) end)
       end
       pcall(SotR_Trace, string.format("event %s in (%d)%s", ev, SOTR_EVT_DEPTH, what))
     end
-    local ok, err = pcall(f, ctx, ...)
+    local ok, err = pcall(f, context, ...)
     SOTR_EVT_DEPTH = SOTR_EVT_DEPTH - 1
     if trace then pcall(SotR_Trace, "event " .. ev .. " out") end
-    if not ok then error(err, 0) end
+    if each and SOTR_PROBE.on then sotr_reader_check("after the event", ev) end
+    if not ok then
+      if SOTR_LW_ERRORS < 40 then
+        SOTR_LW_ERRORS = SOTR_LW_ERRORS + 1
+        pcall(SotR_Trace, "event error, " .. ev .. ": " .. tostring(err))
+      end
+      error(err, 0)
+    end
   end
   SOTR_EVT_WRAPPED[w] = true
   return w
 end
 
--- wraps the functions the game calls for each traced event (once each); run at
+-- wraps the functions the game calls for every event (once each); run at
 -- start-up and at each of the player's turns, for listeners attached since
 function sotr_events_guard(why)
   local events, where = sotr_events_table()
   SOTR_EVT_WHERE = where
   if not events then return 0, "the game's event table not found" end
   local n = 0
-  for ev, _ in pairs(SOTR_EVT_TRACE) do
-    local list = events[ev]
-    if type(list) == "table" then
+  for ev, list in pairs(events) do
+    if type(ev) == "string" and type(list) == "table" and list ~= events then
       for i = 1, #list do
         local f = list[i]
         if type(f) == "function" and not SOTR_EVT_WRAPPED[f] then
@@ -6802,9 +7051,17 @@ function SotR_Estates_Timer(context)
     if not okf then sotr_est_log("province effects could not be tidied: " .. tostring(errf)) end
     pcall(sotr_prosp_marker, "panel")
   elseif context.string == "sotr_init" then
-    local okg, ng, wg = pcall(sotr_events_guard, "start")   -- 0.8.27
-    sotr_est_log("events: " .. (okg and (tostring(ng) .. " of the game's event functions guarded and traced (" .. tostring(wg) .. ")")
-      or ("guard failed: " .. tostring(ng))))
+    -- 0.8.28: calls checked, the reader watched, listeners and events wrapped
+    local okc0, gtext = pcall(sotr_guard_install)
+    local okp0, ptext = pcall(sotr_probe_setup)
+    local okl0, nl0, hk0 = pcall(sotr_listeners_guard)
+    local okg, ng, wg = pcall(sotr_events_guard, "start")
+    local line = "reader guard: " .. (okc0 and tostring(gtext) or ("failed: " .. tostring(gtext)))
+      .. "; the reader check " .. (okp0 and tostring(ptext) or ("failed: " .. tostring(ptext)))
+      .. "; " .. (okl0 and (tostring(nl0) .. " listeners wrapped" .. (hk0 and ", new ones too" or ", new ones not")) or ("listeners failed: " .. tostring(nl0)))
+      .. "; " .. (okg and (tostring(ng) .. " of the game's event functions wrapped (" .. tostring(wg) .. ")") or ("events failed: " .. tostring(ng)))
+    sotr_est_log(line)
+    pcall(SotR_Trace, line)
     local okc, errc = pcall(sotr_est_convert_all)
     if not okc then sotr_est_log("new-campaign hand-over failed: " .. tostring(errc)) end
     local ok, err = pcall(SotR_Estates_Load)
@@ -7384,11 +7641,8 @@ function sotr_rank_draw()
     local prev_x, prev_y = nil, nil
     for i, at in ipairs(pts) do
       local x, y = px_of(i), py_of(list[at] or 0)
-      if prev_x then
-        sotr_rank_run(body, id("h" .. s .. "_" .. i), s, prev_x, prev_y - 1, x - prev_x, false)
-        if y ~= prev_y then
-          sotr_rank_run(body, id("v" .. s .. "_" .. i), s, x - 1, math.min(y, prev_y) - 1, math.abs(y - prev_y) + 3, true)
-        end
+      if prev_x then   -- 0.8.28: diagonally
+        sotr_graph_seg(body, id("g" .. s .. "_" .. i), s, prev_x, prev_y, x, y, (#(SOTR_RANK_SEL or {}) > 6) and 4 or 6)
       end
       prev_x, prev_y = x, y
     end
@@ -7510,6 +7764,8 @@ function SotR_Rank_Add_Listeners()
       local ok, human = pcall(function() return context:faction():is_human() end)
       if ok and human then
         pcall(sotr_events_guard, "turn")   -- 0.8.27: listeners attached since start-up
+        pcall(sotr_listeners_guard)        -- 0.8.28
+        pcall(sotr_guard_install)
         local oks, err = pcall(sotr_rank_sample)
         if not oks then sotr_rank_log("sample failed: " .. tostring(err)) end
         pcall(function() cm:add_time_trigger("sotr_rank_button", 1.0) end)

@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.8.28 — 19 December 2026
+
+After checking 0.8.27's crash fix again:
+
+- **The crash ten seconds into a turn, read again.** 0.8.27's explanation was wrong. Read against the game program, the game takes every value a script hands it, and the object an event's context stands for, through one reader per script session. A value of the wrong type (nothing where a text, a number or true/false is expected) does not stop the script: the game notes it and the reader stays broken for the rest of the session. From then on texts arrive empty and numbers as 0, and the next time any script asks an event for its faction the game gets nothing and crashes. The crash comes late, at the first such question after the bad call: here, the mission the game issued ten seconds into the turn. Nothing clears an event's context, so 0.8.27's stand-in contexts are removed.
+- **Calls checked before they reach the game.** Every call to the game's script interface and to the interface's components is checked first. A call given nothing, or a value of the wrong kind where the game is strict (true or false for showing and hiding, numbers for places and sizes, text for texts, and the effect, timer, message, treasury and mission calls), is stopped and written to `sotr_trace.txt` as a `GUARD:` line with the file and line it came from. This covers MK1212's calls as well as ours.
+- **The reader watched.** After each listener (except the mouse's events), a hidden text is set and read back. If it comes back empty, the reader has broken: the trace names the listener that ran last (`READER BROKEN after the listener ...`) and the 40 before it, and every listener is skipped from then on, so the game does not crash. The Market, Rankings and Province buttons then stop responding; load your last save.
+- **Exports shared evenly.** A realm's spare goods go in equal shares to the trading partners that want them; a partner wanting less than its share takes what it wants and the rest is shared among the others. A buyer offered more than it wants takes a little more from sellers with lower customs. Trade missions still have first call, shared evenly when several realms hold one in the same capital (before, the first realm in alphabetical order took everything).
+- **Charts:** the price history and the rankings run diagonally from one turn's point to the next.
+
 ## 0.8.27 — 19 December 2026
 
 After the test of 0.8.26 (a crash ten seconds into round 7):
