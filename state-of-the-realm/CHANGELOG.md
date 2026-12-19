@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.8.24 — 19 December 2026
+
+From the test of 0.8.22:
+
+- **Raiding income, whose.** The Watchtowers' and Lighthouses' cut now reads "Raiding income of enemy armies in this province: -5%", where it read "Raiding income: -5%" as if it were the owner's.
+- **Gold of Mali within reach.** It stood 45 south of Dimmidi, in desert no merchant could cross: one got no closer than 26, and a merchant trades within 20. It now stands 25 south of Dimmidi, 14 from where that merchant stopped.
+- **The Explorers' Guild's sea nodes within reach.** A merchant cannot go to sea, and 0.8.20 put these nodes 45 to 100 out. Each now lies 12 to 15 off its port, so a merchant in the port reaches it: Silk of the Indies off Hormuz, Guinea coast pepper off Mogador, Caribbean sugar off Lisbon and New World silver off A Coruña.
+- **Rankings: lines, not dots.** Each realm's line ends in a small mark (its tooltip gives the value) in place of the large dot, and the key shows a short line in the realm's colour. With a single turn sampled, each realm's value is a level line across the chart.
+- **Market charts in colour.** Each good has a colour, shown as a short line beside its name in the list. Its price and the world's supply are drawn as lines in that colour, the world's demand as a grey line, each turn a small mark with its tooltip, in place of the bullet points, dotted joins and o and x marks. The palette has eleven colours, so goods far apart in the list share one; one good's chart is shown at a time.
+- **Occupy, sack and raze.** The hooks that take slaves and prosperity from a province when it is occupied, sacked or razed looked for MK1212's handlers among Lua's globals, as 0.8.17's guard did, and never ran. They now find them in MK1212's own script environment.
+
 ## 0.8.23 — 19 December 2026
 
 After the test of 0.8.22 (a crash at the start of round 6, nine seconds into the player's turn):

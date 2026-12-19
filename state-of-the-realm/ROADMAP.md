@@ -56,7 +56,8 @@ v0.1, v0.2 and the first v0.3 releases have shipped. Every release is in the [Gi
 
 | Version | Date | State | What it holds |
 | --- | --- | --- | --- |
-| 0.8.23 | 19 Dec 2026 | In testing | The crash at the start of a turn: MK1212's kept selected character fetched again before it is read (0.8.17's guard never ran); includes 0.8.17 to 0.8.22 |
+| 0.8.24 | 19 Dec 2026 | In testing | Raiding income worded as the raiders'; Gold of Mali and the Explorers' Guild's sea nodes within a merchant's reach; rankings and market charts as coloured lines; the occupy, sack and raze hooks run; includes 0.8.17 to 0.8.23 |
+| 0.8.23 | 19 Dec 2026 | Superseded | The crash at the start of a turn: MK1212's kept selected character fetched again before it is read (0.8.17's guard never ran); includes 0.8.17 to 0.8.22 |
 | 0.8.22 | 19 Dec 2026 | Superseded | The slots that open with the town, by kind: farmland at level II, coastal (farmland inland) at III, infrastructure at IV; includes 0.8.17 to 0.8.21 |
 | 0.8.21 | 19 Dec 2026 | Superseded | The crash of 0.8.20's first test: no walks through the game's interface (Province Effects row, merchant plaque); includes 0.8.17 to 0.8.20 |
 | 0.8.20 | 19 Dec 2026 | Superseded | The Explorers' Guild opens trade nodes (Indian Ocean, West Africa, two in the Atlantic for the New World), one per realm; Gold of Mali inland; includes 0.8.17 to 0.8.19 |

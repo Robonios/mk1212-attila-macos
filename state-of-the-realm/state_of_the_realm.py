@@ -17,7 +17,7 @@ import struct
 from dataclasses import dataclass
 
 SOTR_NAME = "State of the Realm"
-SOTR_VERSION = "0.8.23"
+SOTR_VERSION = "0.8.24"
 
 
 class PatchError(RuntimeError):
@@ -1626,7 +1626,9 @@ SHAPE_PIECES = {  # our own plain colours (a small image of our own, stretched):
     "emptybig": (232, 222, 196, 110), "band": (135, 111, 69, 60), "axis": (73, 31, 24, 220), "grid": (73, 31, 24, 70),
 }
 GRAPH_COLOURS = ((214, 52, 40, 255), (40, 96, 200, 255), (232, 176, 32, 255), (40, 150, 70, 255),
-                 (140, 60, 170, 255), (30, 160, 170, 255), (210, 110, 30, 255), (90, 90, 90, 255))
+                 (140, 60, 170, 255), (30, 160, 170, 255), (210, 110, 30, 255), (90, 90, 90, 255),
+                 # 0.8.24: four more, so the market's goods have eleven colours (grey is demand's)
+                 (120, 70, 40, 255), (200, 60, 140, 255), (110, 150, 30, 255), (20, 60, 120, 255))
 for _k, _rgba in enumerate(GRAPH_COLOURS):
     SHAPE_PIECES[f"seg{_k + 1}"] = _rgba
 GRAPH_RUNS = (512, 256, 128, 64, 32, 16, 8, 4, 2, 1)
@@ -3600,9 +3602,61 @@ function sotr_market_state_tip(good, st, d)
   return table.concat(lines, "\n")
 end
 
+-- 0.8.24: a run of a chart's line, horizontal or vertical, from the pieces of
+-- its colour (as the rankings draw theirs)
+SOTR_GRAPH_RUNS = {512, 256, 128, 64, 32, 16, 8, 4, 2, 1}
+function sotr_graph_run(parent, idbase, colour, x, y, len, vertical)
+  local k, at = 0, 0
+  len = math.floor(len + 0.5)
+  for _, p in ipairs(SOTR_GRAPH_RUNS) do
+    while len - at >= p do
+      k = k + 1
+      if vertical then
+        sotr_ui_art(parent, idbase .. "_" .. k, "sotr_z_seg" .. colour .. "_3x" .. p, x, y + at)
+      else
+        sotr_ui_art(parent, idbase .. "_" .. k, "sotr_z_seg" .. colour .. "_" .. p .. "x3", x + at, y)
+      end
+      at = at + p
+    end
+  end
+end
+
+-- 0.8.24: a line through a chart's points, each point a small mark with its tooltip
+function sotr_graph_line(parent, idbase, colour, points)
+  local prev_x, prev_y = nil, nil
+  for k, p in ipairs(points) do
+    if prev_x then
+      sotr_graph_run(parent, idbase .. "h" .. k, colour, prev_x, prev_y - 1, p.x - prev_x, false)
+      if p.y ~= prev_y then
+        sotr_graph_run(parent, idbase .. "v" .. k, colour, p.x - 1, math.min(p.y, prev_y) - 1, math.abs(p.y - prev_y) + 3, true)
+      end
+    end
+    prev_x, prev_y = p.x, p.y
+  end
+  for k, p in ipairs(points) do
+    sotr_ui_art(parent, idbase .. "p" .. k, "sotr_k_pip" .. colour, p.x - 2, p.y - 2, p.tip)
+  end
+end
+
+-- 0.8.24: each good's colour on the market's charts: the goods in the order of
+-- the market's list, through eleven colours (grey is kept for demand)
+SOTR_GOOD_PALETTE = {1, 2, 3, 4, 5, 6, 7, 9, 10, 11, 12}
+SOTR_GOOD_COLOUR = nil
+function sotr_good_colour(good)
+  if not SOTR_GOOD_COLOUR then
+    SOTR_GOOD_COLOUR = {}
+    local goods = {}
+    for g, _ in pairs(SOTR_GOODS_BASE or {}) do table.insert(goods, g) end
+    table.sort(goods, function(a, b) return (SOTR_GOODS_NAMES[a] or a) < (SOTR_GOODS_NAMES[b] or b) end)
+    for i, g in ipairs(goods) do SOTR_GOOD_COLOUR[g] = SOTR_GOOD_PALETTE[(i - 1) % #SOTR_GOOD_PALETTE + 1] end
+  end
+  return SOTR_GOOD_COLOUR[good] or 1
+end
+
 -- Prices tab, like Rome's faction overview: a chart over time for one good,
--- chosen from the list on the right. Price on top (dots, base value marked),
--- world supply and demand below (o and x), then the main producers.
+-- chosen from the list on the right. Price on top (the good's colour, base
+-- value marked), world supply (the good's colour) and demand (grey) below,
+-- then the main producers.
 local function sotr_market_fill_prices(panel, parchment, d)
   local view = UIComponent(panel:Find("SotR_Market_Prices"))
   view:DestroyChildren()
@@ -3635,6 +3689,7 @@ local function sotr_market_fill_prices(panel, parchment, d)
     local label = string.format("%s%s %s  %.1f", g == good and "> " or "", SOTR_GOODS_NAMES[g] or g, own and "*" or "",
                                 SOTR_PRICE[g] or SOTR_GOODS_BASE[g])
     sotr_plain(view, "SotR_Pick_" .. g, label, lx + col * col_w, ly + 34 + row * 24, col_w - 10, sotr_market_tooltip(g, d))
+    sotr_graph_run(view, "SotR_PickC_" .. g, sotr_good_colour(g), lx + col * col_w - 12, ly + 34 + row * 24 + 10, 8, false)   -- 0.8.24
   end
   sotr_plain(view, "SotR_Pr_listkey", "* the realm's own goods", lx, ly + 44 + per_col * 24, col_w * 2)
 
@@ -3664,15 +3719,10 @@ local function sotr_market_fill_prices(panel, parchment, d)
   if n == 0 then
     sotr_plain(view, "SotR_Pr_none", "No price history yet: it builds up turn by turn.", x0, top1 + h1 / 2 - 30, w)
   end
-  for k, v in ipairs(hist) do
-    sotr_dot(view, "SotR_Pr_p" .. k, xat(k), yp(v), string.format("%d turns ago: %.1f", n - k, v))
-    if k > 1 then
-      local x1, y1, x2, y2 = xat(k - 1), yp(hist[k - 1]), xat(k), yp(v)
-      for j = 1, 2 do
-        sotr_plain(view, "SotR_Pr_j" .. k .. "_" .. j, ".", math.floor(x1 + (x2 - x1) * j / 3) - 3, math.floor(y1 + (y2 - y1) * j / 3) - 16, 10)
-      end
-    end
-  end
+  local colour = sotr_good_colour(good)   -- 0.8.24: a line in the good's colour
+  local pts = {}
+  for k, v in ipairs(hist) do pts[k] = {x = xat(k), y = yp(v), tip = string.format("%d turns ago: %.1f", n - k, v)} end
+  sotr_graph_line(view, "SotR_Pr_", colour, pts)
 
   -- supply and demand chart
   local sup, dem = sotr_hist(SOTR_SUPPLY_HIST, good), sotr_hist(SOTR_DEMAND_HIST, good)
@@ -3681,19 +3731,20 @@ local function sotr_market_fill_prices(panel, parchment, d)
   for _, v in ipairs(sup) do if v > most then most = v end end
   for _, v in ipairs(dem) do if v > most then most = v end end
   local function yq(v) return math.floor(top2 + h2 - v / most * h2 + 0.5) end
-  sotr_plain(view, "SotR_Pr_sdhead", string.format("World supply (o) and demand (x): now %d and %d",
+  sotr_plain(view, "SotR_Pr_sdhead", string.format("World supply (coloured) and demand (grey): now %d and %d",
     (SOTR_GOODS_SUPPLY or {})[good] or 0, (SOTR_GOODS_DEMAND or {})[good] or 0), px + 100, top2 - 40, w + 50)
   sotr_plain(view, "SotR_Pr_q1", tostring(most), px + 90, yq(most) - 11, 55)
   sotr_plain(view, "SotR_Pr_q2", "0", px + 90, yq(0) - 11, 55)
   local ns, nd = #sup, #dem
+  local spts, dpts = {}, {}   -- 0.8.24: lines, supply in the good's colour, demand grey
   for k, v in ipairs(sup) do
-    sotr_plain(view, "SotR_Pr_s" .. k, "o", math.floor(x0 + (SOTR_HIST_LEN - ns + k - 1) * step) - 5, yq(v) - 12, 14,
-      string.format("%d turns ago: supply %d", ns - k, v))
+    spts[k] = {x = math.floor(x0 + (SOTR_HIST_LEN - ns + k - 1) * step + 0.5), y = yq(v), tip = string.format("%d turns ago: supply %d", ns - k, v)}
   end
   for k, v in ipairs(dem) do
-    sotr_plain(view, "SotR_Pr_d" .. k, "x", math.floor(x0 + (SOTR_HIST_LEN - nd + k - 1) * step) - 5, yq(v) - 12, 14,
-      string.format("%d turns ago: demand %d", nd - k, v))
+    dpts[k] = {x = math.floor(x0 + (SOTR_HIST_LEN - nd + k - 1) * step + 0.5), y = yq(v), tip = string.format("%d turns ago: demand %d", nd - k, v)}
   end
+  sotr_graph_line(view, "SotR_Pr_d", 8, dpts)
+  sotr_graph_line(view, "SotR_Pr_s", colour, spts)
   sotr_plain(view, "SotR_Pr_axis", string.rep("_", math.floor(w / 9)), x0 - 4, top2 + h2 - 6, w + 20)
   for t = 0, SOTR_HIST_LEN - 1, 5 do
     local label = t == 0 and "now" or (t .. " turns ago")
@@ -7184,15 +7235,17 @@ function sotr_rank_draw()
       end
       prev_x, prev_y = x, y
     end
+    -- 0.8.24: one sample: a level line across the chart; a small mark at the end
+    if #pts == 1 and prev_x then sotr_rank_run(body, id("f" .. s), s, gx, prev_y - 1, gw, false) end
     if prev_x then
-      sotr_ui_art(body, id("e" .. s), "sotr_k_dot" .. s, prev_x - 4, prev_y - 4,
+      sotr_ui_art(body, id("e" .. s), "sotr_k_pip" .. s, prev_x - 2, prev_y - 2,
         sotr_faction_title(name) .. "||" .. stat_def.name .. ": " .. sotr_rank_fmt(list[#list] or 0))
     end
   end
   -- the key: one line per realm on the graph
   local kx, ky = gx + gw + 24, gy
   for s, name in ipairs(SOTR_RANK_SEL or {}) do
-    sotr_ui_art(body, id("ld" .. s), "sotr_k_dot" .. s, kx, ky + 5)
+    sotr_rank_run(body, id("ld" .. s), s, kx - 4, ky + 9, 14, false)   -- 0.8.24: a line, as on the chart
     local label = sotr_faction_title(name) .. (sotr_rank_alive(name) and "" or " (fallen)")
     sotr_ui_text(body, "SotR_Rank_L_" .. name .. "#" .. gen, nil, label, kx + 16, ky, rx + rw - 16 - (kx + 16),
       nil, "Click to show this realm on the left.")
@@ -7916,18 +7969,21 @@ SOTR_NODES = {
   {key = "taghaza_salt", name = "Saharan salt", where = "the desert south of Marrakesh",
    x = 45, y = 200, anchors = {"att_reg_mauretania_tamousiga"}, goods = {res_att_salt = 30}},
   -- 0.8.20: inland, on the Sahara road to Mali (was at sea off the coast south of
-  -- Marrakesh); placed 45 south of Dimmidi when the game gives its position
+  -- Marrakesh). 0.8.24: 25 south of Dimmidi (45 was out of every merchant's reach)
   {key = "mali_gold", name = "Gold of Mali", where = "the Sahara, on the gold road to Mali",
-   x = 180, y = 185, off = {dx = 0, dy = -45}, anchors = {"att_reg_phazania_dimmidi"}, goods = {res_sotr_gold = 20}},
+   x = 188, y = 206, off = {dx = 0, dy = -25}, anchors = {"att_reg_phazania_dimmidi"}, goods = {res_sotr_gold = 20}},
   -- 0.8.20: opened only to realms with an Explorers' Guild of this tier
-  {key = "indies_silk", name = "Silk of the Indies", where = "the Arabian Sea, on the route to the Indies",
-   x = 899, y = 76, anchors = {"att_reg_makran_harmosia"}, goods = {res_rom_textiles = 25}, explorers = 2},
-  {key = "guinea_pepper", name = "Guinea coast pepper", where = "the Atlantic off the Guinea coast",
-   x = 6, y = 172, anchors = {"att_reg_mauretania_tamousiga"}, goods = {res_att_spices = 25}, explorers = 3},
-  {key = "caribbean_sugar", name = "Caribbean sugar", where = "the open Atlantic west of Lisbon, bound for the New World",
-   x = 4, y = 330, off = {dx = -45, dy = 0}, anchors = {"att_reg_lusitania_olisipo"}, goods = {res_mk_sugar = 30}, explorers = 4},
-  {key = "new_world_silver", name = "New World silver", where = "the open Atlantic west of Galicia, bound for the New World",
-   x = 4, y = 420, off = {dx = -45, dy = 0}, anchors = {"att_reg_gallaecia_brigantium"}, goods = {res_mk_silver = 30}, explorers = 4},
+  -- 0.8.24: the sea nodes lie 12 to 15 off their port, so a merchant in the
+  -- port is within reach (a merchant cannot go to sea; 0.8.20 put them 45 to
+  -- 100 out)
+  {key = "indies_silk", name = "Silk of the Indies", where = "the sea off Hormuz, on the route to the Indies",
+   x = 859, y = 164, off = {dx = 0, dy = -12}, anchors = {"att_reg_makran_harmosia"}, goods = {res_rom_textiles = 25}, explorers = 2},
+  {key = "guinea_pepper", name = "Guinea coast pepper", where = "the Atlantic off Mogador, on the route to the Guinea coast",
+   x = 10, y = 208, off = {dx = -12, dy = -8}, anchors = {"att_reg_mauretania_tamousiga"}, goods = {res_att_spices = 25}, explorers = 3},
+  {key = "caribbean_sugar", name = "Caribbean sugar", where = "the Atlantic off Lisbon, bound for the New World",
+   x = 15, y = 320, off = {dx = -12, dy = 0}, anchors = {"att_reg_lusitania_olisipo"}, goods = {res_mk_sugar = 30}, explorers = 4},
+  {key = "new_world_silver", name = "New World silver", where = "the Atlantic off Galicia, bound for the New World",
+   x = 37, y = 398, off = {dx = -12, dy = 0}, anchors = {"att_reg_gallaecia_brigantium"}, goods = {res_mk_silver = 30}, explorers = 4},
   {key = "fezzan_slaves", name = "Fezzan slave road", where = "the desert south-east of Germa",
    x = 350, y = 160, anchors = {"att_reg_phazania_garama"}, goods = {res_att_slaves = 30}},
   {key = "nubia_gold", name = "Nubian gold", where = "the Nile beyond Dongola",
@@ -8637,9 +8693,10 @@ function sotr_slaves_hook()
   for name, factor in pairs({CharacterPerformsOccupationDecisionOccupy_Population = 0.95,
                              CharacterPerformsOccupationDecisionLootSack_Population = 0.80,
                              CharacterPerformsOccupationDecisionRaze_Population = 0}) do
-    local orig = _G[name]
+    local env = getfenv(1)   -- 0.8.24: MK1212's script environment (0.8.15 to 0.8.23 looked in _G and found nothing)
+    local orig = env[name]
     if type(orig) == "function" then
-      _G[name] = function(context)
+      env[name] = function(context)
         pcall(function()
           local region = FindClosestRegion(context:character():logical_position_x(), context:character():logical_position_y(), "none")
           if region and SOTR_SLAVES[region:name()] then
@@ -10456,6 +10513,9 @@ EST_GUILD_WEALTH = {
     "banking": ((100, 200, 300, 400), "banking services", (0, 0, 0, 0)),
 }
 EST_GUILD_TIERS = {"banking": ("Money Changers", "Counting House", "Banking House", "Great Banking House")}
+# 0.8.24: an effect on someone other than the province's owner, in words that say whom
+EST_SCOPED_TEXT = {("att_effect_force_all_campaign_raid_income", "province_to_force_enemy"):
+                   "Raiding income of enemy armies in this province: {v}%"}
 # 0.8.20: tier IV of the Explorers' Guild needs the last research of a civic
 # technology tree (any one of MK1212's five; New World Expeditions in the west)
 EST_TECH_FIXED = {"guild_explorers": {4: ("mk_west_civil_new_world_expeditions", "mk_east_civil_discovery_of_coffee",
@@ -10802,7 +10862,8 @@ def _estates(t: _Tables):
                     continue
                 for n in range(1, EST_COPIES.get(spec["slot"], 1) + 1):
                     rows.append([bundle + (f"x{n}" if n > 1 else ""), effect, scope, float(value * n), "start_turn_completed"])
-                parts.append(fx_text(effect, value))
+                scoped = EST_SCOPED_TEXT.get((effect, scope))   # 0.8.24
+                parts.append(scoped.format(v=f"{value:+g}") if scoped else fx_text(effect, value))
                 icons.append(fx_icon(effect, value))
             parts.extend(growth_lines)
             icons.extend(growth_icons)
@@ -11254,8 +11315,7 @@ RANK_PORTRAITS = ("abbasids", "almohad", "antioch", "aragon", "austria", "ayyubi
                   "kiev", "latinempire", "lithuania", "lorraine", "makuria", "marinid", "milan", "navarre", "nicaea", "pisa",
                   "poland", "portugal", "schwyz", "scotland", "seljuks", "serbia", "sicily", "sweden", "teuton", "toulouse",
                   "trebizond", "trier", "venice", "volga", "wales")
-RANK_COLOURS = ((214, 52, 40, 255), (40, 96, 200, 255), (232, 176, 32, 255), (40, 150, 70, 255),
-                (140, 60, 170, 255), (30, 160, 170, 255), (210, 110, 30, 255), (90, 90, 90, 255))
+RANK_COLOURS = GRAPH_COLOURS   # 0.8.24: one palette
 UI_LAYOUTS["ui/new/sotr_k_tab2"] = ("tab_small_active.png", (150, 36), True, None)
 UI_LAYOUTS["ui/new/sotr_k_pframe"] = ("settlement_frame.png", (248, 400), True, None)
 UI_SHAPES = {   # layout: (image, size, rgba, kind, border) - drawn by us
@@ -11271,6 +11331,7 @@ UI_SHAPES = {   # layout: (image, size, rgba, kind, border) - drawn by us
 }
 for _k, _rgba in enumerate(RANK_COLOURS):
     UI_SHAPES[f"ui/new/sotr_k_dot{_k + 1}"] = (f"sotr_k_dot{_k + 1}.png", (9, 9), _rgba, "token", 0)
+    UI_SHAPES[f"ui/new/sotr_k_pip{_k + 1}"] = (f"sotr_k_pip{_k + 1}.png", (5, 5), _rgba, "fill", 0)   # 0.8.24: a chart's mark
     UI_SHAPES[f"ui/new/sotr_k_seg{_k + 1}"] = (f"sotr_k_seg{_k + 1}.png", (4, 4), _rgba, "fill", 0)
 
 
