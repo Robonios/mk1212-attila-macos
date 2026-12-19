@@ -17,7 +17,7 @@ import struct
 from dataclasses import dataclass
 
 SOTR_NAME = "State of the Realm"
-SOTR_VERSION = "0.8.28"
+SOTR_VERSION = "0.8.29"
 
 
 class PatchError(RuntimeError):
@@ -4074,10 +4074,11 @@ function sotr_reader_ok()
     c:SetStateText("p")
     local got = c:GetStateText()
     if got == "p" then return true end
-    if got == "" then
-      c:SetStateText("q")
-      if c:GetStateText() == "" then return false end
-    end
+    c:SetStateText("q")
+    local got2 = c:GetStateText()
+    if got2 == "q" then return true end
+    -- 0.8.29: a broken reader hands back whatever is at hand (not only an empty text)
+    if got ~= "p" and got2 ~= "q" then return false end
     return nil
   end)
   if not ok then SOTR_PROBE.c = nil; return nil end
@@ -5972,14 +5973,13 @@ function sotr_ui_width(style, text)
 end
 
 -- Drops the last character of a UTF-8 string.
+SOTR_UTF8_LAST = "[%z" .. string.char(1) .. "-" .. string.char(127) .. string.char(192) .. "-" .. string.char(255)
+  .. "][" .. string.char(128) .. "-" .. string.char(191) .. "]*$"   -- 0.8.29: a UTF-8 character at the end
 local function sotr_ui_chop(s)
-  local n = string.len(s)
-  while n > 1 do
-    local b = string.byte(s, n)
-    n = n - 1
-    if b < 128 or b >= 192 then break end
-  end
-  return string.sub(s, 1, n)
+  -- 0.8.29: one UTF-8 character off the end, by string.gsub (not string.sub)
+  local out = string.gsub(s, SOTR_UTF8_LAST, "")
+  if out == s or out == "" then return string.len(s) > 1 and string.gsub(s, ".$", "") or s end
+  return out
 end
 
 -- One line that fits the width, shortened with an ellipsis if need be.
@@ -6051,7 +6051,7 @@ function sotr_ui_para(parent, idbase, style, text, x, y, w, lh, maxl, align, tip
   if maxl and n > maxl then
     n = maxl
     lines[n] = sotr_ui_fit(style, lines[n] .. " " .. (lines[n + 1] or ""), w)
-    if sotr_ui_width(style, lines[n]) <= w and string.sub(lines[n], -3) ~= "..." then
+    if sotr_ui_width(style, lines[n]) <= w and not string.match(lines[n], "%.%.%.$") then   -- 0.8.29: no string.sub(s, -3)
       lines[n] = sotr_ui_fit(style, lines[n] .. " ...", w)
     end
   end
@@ -6228,11 +6228,13 @@ function sotr_est_town_level(region_name)
   local function note_err(where, e) if #errs < 3 then errs[#errs + 1] = where .. ": " .. tostring(e) end end
   local function level_of(name)
     local n = SOTR_EST_MAIN and SOTR_EST_MAIN[name]
-    if n == nil and (string.find(name, "_castle_%d+$") or string.find(name, "_town_%d+$") or string.find(name, "_city_walled_%d+$")
-        or string.find(name, "churchland_%d+$") or string.find(name, "_city_major_%d+$") or string.find(name, "_city_minor_generic_%d+$")) then
+    if type(name) ~= "string" then return n end
+    -- 0.8.29: string.match (the game's own find takes no patterns)
+    if n == nil and (string.match(name, "_castle_%d+$") or string.match(name, "_town_%d+$") or string.match(name, "_city_walled_%d+$")
+        or string.match(name, "churchland_%d+$") or string.match(name, "_city_major_%d+$") or string.match(name, "_city_minor_generic_%d+$")) then
       n = tonumber(string.match(name, "_(%d+)$"))
     end
-    if n == nil and string.find(name, "_ruins?$") and (string.find(name, "castle") or string.find(name, "town") or string.find(name, "city")) then n = 0 end
+    if n == nil and string.match(name, "_ruins?$") and (string.match(name, "castle") or string.match(name, "town") or string.match(name, "city")) then n = 0 end
     return n
   end
   -- the region, as the hand-over finds it (by key, else in its owner's list)
@@ -7077,11 +7079,14 @@ SOTR_EST_MISSIONS = SOTR_EST_MISSIONS or {}   -- faction -> {mission key = relig
 
 function sotr_est_mission_need(key)
   key = string.lower(tostring(key or ""))
-  if not string.find(key, "construct", 1, true) then return nil end
-  if not (string.find(key, "relig", 1, true) or string.find(key, "church", 1, true) or string.find(key, "temple", 1, true)
-          or string.find(key, "mosque", 1, true) or string.find(key, "monaster", 1, true)) then return nil end
-  if string.find(key, "legendary", 1, true) then return 4 end
-  if string.find(key, "major", 1, true) then return 3 end
+  -- 0.8.29: string.match, not string.find: the game's own find takes no
+  -- fourth value, and given one it broke the game's reader (the crash of
+  -- 18 and 19 December, ten seconds into round 6 or 7)
+  if not string.match(key, "construct") then return nil end
+  if not (string.match(key, "relig") or string.match(key, "church") or string.match(key, "temple")
+          or string.match(key, "mosque") or string.match(key, "monaster")) then return nil end
+  if string.match(key, "legendary") then return 4 end
+  if string.match(key, "major") then return 3 end
   return 1
 end
 

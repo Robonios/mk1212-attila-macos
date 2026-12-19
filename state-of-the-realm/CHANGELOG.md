@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.8.29 — 19 December 2026
+
+The crashes found, after the test of 0.8.28 (a crash in the build menu, 22:48):
+
+- **The game's own string functions.** The game replaces Lua's `string.find` and `string.sub` with versions of its own. Its `find` is a plain search that takes two or three values; given a fourth (Lua's "plain" flag, `true`), it reads that value as the text, which breaks the game's script reader for the rest of the session. Its `sub` takes no negative start: given one, it reads the memory before the text.
+- **The crash ten seconds into round 6 or 7.** State of the Realm's check for the Pope's building missions (0.8.14 on) called `string.find` with that fourth value on every mission issued. The reader broke, and the next question about the mission's faction crashed the game: ten seconds into round 6 or 7, when the campaign director issues its first mission. The check now reads the mission's name with `string.match`.
+- **The crash in the build menu (22:48).** A long option name cut to two lines was checked for its "..." with `string.sub(name, -3)`, and the game's `sub` read memory it may not. The check now uses `string.match`.
+- **Also:** the town's level read from a building's name uses `string.match` (the game's `find` ignored the patterns, so this fallback never worked in play); the last character of a text too long for its place is cut with `string.gsub`; the reader check counts any text not coming back as a broken reader (a broken reader hands back whatever is at hand, not an empty text, so 0.8.28's check could not see it).
+- **Checks before release** now run State of the Realm against stand-ins for the game's `find` and `sub`, which flag any call the game's versions cannot take.
+
 ## 0.8.28 — 19 December 2026
 
 After checking 0.8.27's crash fix again:

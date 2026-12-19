@@ -56,7 +56,8 @@ v0.1, v0.2 and the first v0.3 releases have shipped. Every release is in the [Gi
 
 | Version | Date | State | What it holds |
 | --- | --- | --- | --- |
-| 0.8.28 | 19 Dec 2026 | In testing | The crash ten seconds into a turn read again: a value of the wrong type breaks the game's script reader for the session and the next event that asks for its faction crashes; calls checked before they reach the game (MK1212's too); the reader watched after each listener, listeners skipped if it breaks; exports shared evenly; diagonal chart lines; includes 0.8.17 to 0.8.27 |
+| 0.8.29 | 19 Dec 2026 | In testing | The crashes found: the game's own string.find (no fourth value) and string.sub (no negative start); the mission check and the build menu's names no longer call them so; includes 0.8.17 to 0.8.28 |
+| 0.8.28 | 19 Dec 2026 | Superseded | The crash ten seconds into a turn read again: a value of the wrong type breaks the game's script reader for the session and the next event that asks for its faction crashes; calls checked before they reach the game (MK1212's too); the reader watched after each listener, listeners skipped if it breaks; exports shared evenly; diagonal chart lines; includes 0.8.17 to 0.8.27 |
 | 0.8.27 | 19 Dec 2026 | Superseded | The crash ten seconds into a turn: a mission event's context read after the game had cleared it; events reach listeners through a stand-in read once at the start; an event trace; the Prices list's icons; includes 0.8.17 to 0.8.26 |
 | 0.8.26 | 19 Dec 2026 | Superseded | Raiders damage the Lighthouse & Coastal Watch second last, the Watchtowers last; includes 0.8.17 to 0.8.25 |
 | 0.8.25 | 19 Dec 2026 | Superseded | Raiders damage the Watchtowers last; includes 0.8.17 to 0.8.24 |

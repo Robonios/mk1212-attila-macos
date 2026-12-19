@@ -8,7 +8,7 @@ It is built and tested on the Feral macOS port of ATTILA, but nothing in it is m
 
 ## Status
 
-**v0.8.28 — trade goods, building variety, great works, the goods model, slaves, population-driven growth, merchants, province estates, faction rankings, and trade and prosperity.** Builds on v0.1.
+**v0.8.29 — trade goods, building variety, great works, the goods model, slaves, population-driven growth, merchants, province estates, faction rankings, and trade and prosperity.** Builds on v0.1.
 
 | Change | Effect in game |
 | --- | --- |
