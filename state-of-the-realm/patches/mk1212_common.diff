@@ -1,6 +1,6 @@
 --- a/campaigns/main_attila/common/mk1212_common.lua
 +++ b/campaigns/main_attila/common/mk1212_common.lua
-@@ -40,7 +40,14740 @@
+@@ -40,7 +40,14629 @@
  	end
  end
  
@@ -10113,32 +10113,7 @@
 +      if okv and vis and x and x < 200 and y > 300 and w >= 150 and h >= 100 then return x, y, w, h, id end
 +    end
 +  end
-+  -- the walk: visible panels only, breadth first, at most 5000 components
-+  local nodes, head = {{c = root, d = 0}}, 1
-+  local best = nil
-+  while head <= #nodes and #nodes < 5000 do
-+    local e = nodes[head]
-+    local okn, n = pcall(function() return e.c:ChildCount() end)
-+    if okn and type(n) == "number" and e.d < 12 then
-+      for i = 0, n - 1 do
-+        local okc, ch = pcall(function() return UIComponent(e.c:Find(i)) end)
-+        if okc and ch then
-+          local okv, vis = pcall(function() return ch:Visible() end)
-+          local okid, id = pcall(function() return ch:Id() end)
-+          id = okid and tostring(id) or "?"
-+          if okv and vis and string.sub(id, 1, 5) ~= "SotR_" then
-+            table.insert(nodes, {c = ch, d = e.d + 1})
-+            local x, y, w, h = sotr_mtag_rect(ch)
-+            if x and x >= 0 and x < 120 and y > 300 and w >= 220 and w <= 520 and h >= 150 and h <= 760 then
-+              if not best or w * h > best.w * best.h then best = {x = x, y = y, w = w, h = h, id = id} end
-+            end
-+          end
-+        end
-+      end
-+    end
-+    head = head + 1
-+  end
-+  if best then return best.x, best.y, best.w, best.h, best.id end
++  return nil   -- 0.8.21: no walk through the interface
 +end
 +
 +-- What the merchant with this command queue index is doing now.
@@ -12379,77 +12354,8 @@
 +  return c
 +end
 +
-+-- The walk: breadth first, at most 6000 components and 14 levels deep.
-+function sotr_fx_walk(root)
-+  SOTR_FX_HEADING = nil
-+  local nodes = {{c = root, p = 0, d = 0, id = ""}}
-+  local head, sample = 1, {}
-+  while head <= #nodes and #nodes < 6000 do
-+    local e = nodes[head]
-+    local okn, n = pcall(function() return e.c:ChildCount() end)
-+    if okn and type(n) == "number" and e.d < 14 then
-+      for i = 0, n - 1 do
-+        local okc, ch = pcall(function() return UIComponent(e.c:Find(i)) end)
-+        if okc and ch then
-+          local okid, id = pcall(function() return ch:Id() end)
-+          id = okid and tostring(id) or "?"
-+          if string.sub(id, 1, 5) ~= "SotR_" then
-+            table.insert(nodes, {c = ch, p = head, d = e.d + 1, id = id})
-+            if string.sub(id, 1, 12) == "sotr_bundle_" and sotr_fx_at_bottom_left(ch) then
-+              local path, k = {}, head
-+              while k > 1 do table.insert(path, 1, nodes[k].id); k = nodes[k].p end
-+              return e.c, path, #nodes, sample
-+            end
-+            -- 0.8.17: the "Province Effects" heading, to show what stands under it
-+            if not SOTR_FX_SAMPLED and not SOTR_FX_HEADING then
-+              local okt, tx = pcall(function() return ch:GetStateText() end)
-+              if okt and type(tx) == "string" and string.find(string.lower(tx), "province effects", 1, true) then
-+                SOTR_FX_HEADING = #nodes
-+              end
-+            end
-+            if not SOTR_FX_SAMPLED and #sample < 14 then
-+              local x, y, w, h = sotr_fx_rect(ch)
-+              local okv, vis = pcall(function() return ch:Visible() end)
-+              if x and y > 600 and x < 700 and w >= 16 and w <= 48 and h >= 16 and h <= 48 and okv and vis then
-+                table.insert(sample, string.format("%s in %s at %d,%d", id, e.id, x, y))
-+              end
-+            end
-+          end
-+        end
-+      end
-+    end
-+    head = head + 1
-+  end
-+  -- 0.8.17: nothing of ours found: what stands around the heading, for the log
-+  if not SOTR_FX_SAMPLED and SOTR_FX_HEADING and nodes[SOTR_FX_HEADING] then
-+    local hp = nodes[nodes[SOTR_FX_HEADING].p]
-+    local hp2 = hp and hp.p and nodes[hp.p] or hp
-+    local q, out = {{c = hp2.c, d = 0, id = hp2.id}}, {}
-+    local k = 1
-+    while k <= #q and #out < 70 do
-+      local e = q[k]
-+      local x, y, w, h = sotr_fx_rect(e.c)
-+      local okn, n = pcall(function() return e.c:ChildCount() end)
-+      local okt, tip = pcall(function() return e.c:GetTooltipText() end)
-+      local okv, vis = pcall(function() return e.c:Visible() end)
-+      table.insert(out, string.format("%s%s[%s,%s %sx%s%s kids %s]%s", string.rep(".", e.d), e.id, tostring(x), tostring(y),
-+        tostring(w), tostring(h), (okv and vis == false) and " hidden" or "", tostring(okn and n or "?"),
-+        (okt and type(tip) == "string" and tip ~= "") and (" '" .. string.sub(tip, 1, 40) .. "'") or ""))
-+      if okn and type(n) == "number" and e.d < 6 then
-+        for i = 0, n - 1 do
-+          local okc, ch = pcall(function() return UIComponent(e.c:Find(i)) end)
-+          if okc and ch then
-+            local okid, id = pcall(function() return ch:Id() end)
-+            table.insert(q, {c = ch, d = e.d + 1, id = okid and tostring(id) or "?"})
-+          end
-+        end
-+      end
-+      k = k + 1
-+    end
-+    table.insert(sample, "under the Province Effects heading: " .. table.concat(out, " "))
-+  end
-+  return nil, nil, #nodes, sample
-+end
++-- 0.8.21: no walk through the interface. Walking it from Lua crashed the game
++-- (+0x214f348: September, 17 December, 19 December); only names are followed.
 +
 +function sotr_fx_list(root)
 +  local notes = {}
@@ -12458,30 +12364,13 @@
 +    if c and sotr_fx_at_bottom_left(c) then return c, "its names, kept from before", nil, notes end
 +    SOTR_FX_PATH = nil
 +  end
-+  -- after a walk that found nothing, the next two calls do not walk again
-+  if (SOTR_FX_SKIP or 0) > 0 then
-+    SOTR_FX_SKIP = SOTR_FX_SKIP - 1
-+    return nil, nil, nil, {"not looked for (the last walk found nothing)"}
-+  end
-+  local l, path, seen, sample = sotr_fx_walk(root)
-+  if l then
-+    SOTR_FX_PATH = path
-+    table.insert(notes, "the way down: " .. table.concat(path, " / "))
-+    return l, string.format("one of our icons, after a walk through %d components", seen), nil, notes
-+  end
-+  SOTR_FX_SKIP = 2
-+  table.insert(notes, string.format("none of our icons at the bottom left among %d components", seen))
-+  if not SOTR_FX_SAMPLED and #sample > 0 then
-+    SOTR_FX_SAMPLED = true
-+    table.insert(notes, "icons there: " .. table.concat(sample, "; "))
-+  end
-+  return nil, nil, nil, notes
++  return nil, nil, nil, {"not looked for (the interface is not walked)"}
 +end
 +
 +function sotr_est_tidy_effects(why)
 +  local root = cm:ui_root()
 +  local l, route, _, notes = sotr_fx_list(root)
-+  if SOTR_FX_PROBES < 6 and (route ~= "its names, kept from before" or SOTR_FX_PROBES < 2) then
++  if SOTR_FX_PROBES < 1 then
 +    SOTR_FX_PROBES = SOTR_FX_PROBES + 1
 +    sotr_est_log("province effects (" .. tostring(why) .. "): " .. (route and ("row found by " .. route) or "no row found")
 +      .. (#notes > 0 and ("; " .. table.concat(notes, "; ")) or ""))
@@ -14741,7 +14630,7 @@
  	cm:add_listener(
  		"FactionTurnStart_Global",
  		"FactionTurnStart",
-@@ -142,7 +14875,7 @@
+@@ -142,7 +14764,7 @@
  end
  
  function FactionTurnStart_Global(context)

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.8.21 — 19 December 2026
+
+After the first test of 0.8.20 (a crash on turn 1 of a new campaign, about 15 seconds after the first settlement was selected):
+
+- **The crash.** The macOS crash report matches the crash of 17 December afternoon frame for frame. Its fault (`+0x214f348`) is where the repository's README found, in September, that walking the game's interface from the mod's Lua crashes the game. 0.8.9 took those walks out and the crashes stopped. 0.8.16 brought one back to find the Province Effects row, 0.8.17 made it read the text of every component it passed, and the merchant plaque kept a second one in case the character details weren't found by name. The goods log shows the Province Effects walk running a second before the crash and seeing only 1 component, where 0.8.16's walks saw over 2,200. Both walks are gone: State of the Realm now reaches the interface only by name.
+- **What that changes.** The Province Effects row is left as the game draws it (no walk ever found it). The merchant plaque shows over the character details, found by name as in every test so far, and is not shown if they aren't found.
+
 ## 0.8.20 — 19 December 2026
 
 - **The Explorers' Guild opens trade nodes.** One Explorers' Guild per realm, as with the Banking House. Its trade nodes are open only to the merchants of a realm with a guild of that tier; other realms' merchants find no trade there, and their map markers do not show them.
