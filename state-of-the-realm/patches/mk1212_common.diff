@@ -1,6 +1,6 @@
 --- a/campaigns/main_attila/common/mk1212_common.lua
 +++ b/campaigns/main_attila/common/mk1212_common.lua
-@@ -40,7 +40,15459 @@
+@@ -40,7 +40,16036 @@
  	end
  end
  
@@ -11082,7 +11082,7 @@
 +end
 +
 +-- 0.8.13: the pieces made at launch, at the sizes they are drawn
-+SOTR_Z = {["frame_864x296"]=true,["frame_148x196"]=true,["frame_148x328"]=true,["frame_148x460"]=true,["frame_272x196"]=true,["frame_272x328"]=true,["frame_272x460"]=true,["frame_396x196"]=true,["frame_396x328"]=true,["frame_396x460"]=true,["frame_520x196"]=true,["frame_520x328"]=true,["frame_520x460"]=true,["frame_644x196"]=true,["frame_644x328"]=true,["frame_644x460"]=true,["frame_768x196"]=true,["frame_768x328"]=true,["frame_768x460"]=true,["ptile_132x144"]=true,["ptile_132x276"]=true,["ptile_132x408"]=true,["ptile_256x144"]=true,["ptile_256x276"]=true,["ptile_256x408"]=true,["ptile_380x144"]=true,["ptile_380x276"]=true,["ptile_380x408"]=true,["ptile_504x144"]=true,["ptile_504x276"]=true,["ptile_504x408"]=true,["ptile_628x144"]=true,["ptile_628x276"]=true,["ptile_628x408"]=true,["ptile_752x144"]=true,["ptile_752x276"]=true,["ptile_752x408"]=true,["ptile_288x368"]=true,["ptile_288x408"]=true,["ptile_288x448"]=true,["ptile_288x488"]=true,["ptile_288x528"]=true,["ptile_288x568"]=true,["ptile_288x608"]=true,["ptile_288x648"]=true,["ptile_288x688"]=true,["ptile_288x728"]=true,["ptile_288x768"]=true,["ptile_288x808"]=true,["ptile_300x560"]=true,["ptile_852x560"]=true,["hbar_132x19"]=true,["hbar_256x19"]=true,["hbar_380x19"]=true,["hbar_504x19"]=true,["hbar_628x19"]=true,["hbar_752x19"]=true,["hbar_1174x19"]=true,["tab_340x39"]=true,["tab_136x34"]=true,["tab_160x34"]=true,["tab_80x34"]=true,["tab_90x34"]=true,["tab_100x34"]=true,["tab_110x34"]=true,["tab_120x34"]=true,["tab_130x34"]=true,["tab_140x34"]=true,["tab_150x34"]=true,["tab_170x34"]=true,["tab_180x34"]=true,["tab2_136x34"]=true,["radar_300x380"]=true,["radar_300x420"]=true,["radar_300x460"]=true,["radar_300x500"]=true,["radar_300x540"]=true,["radar_300x580"]=true,["radar_300x620"]=true,["radar_300x660"]=true,["radar_300x700"]=true,["radar_300x740"]=true,["radar_300x780"]=true,["radar_300x820"]=true,["rule_264x19"]=true,["rule_240x19"]=true,["rule_600x19"]=true,["rule_300x19"]=true,["rule_360x19"]=true,["sframe_200x318"]=true,["sframe_94x62"]=true,["sel_38x38"]=true,["sel_124x92"]=true,["parch_848x190"]=true,["parchc_161x190"]=true,["plate2_360x50"]=true,["bframe_236x156"]=true,["dmg_92x60"]=true,["dmg_220x140"]=true,["redbar_7x30"]=true,["hbarf_7x30"]=true,["dframe_1240x840"]=true,["plate_420x50"]=true,["veil_92x60"]=true,["veil_30x30"]=true,["veil_186x297"]=true,["veil2_92x60"]=true,["veil2_220x140"]=true,["carddark_92x60"]=true,["carddark_186x297"]=true,["emptybig_220x140"]=true,["band_252x21"]=true,["band_400x21"]=true,["axis_520x2"]=true,["axis_2x260"]=true,["grid_520x1"]=true,["seg1_512x3"]=true,["seg1_256x3"]=true,["seg1_128x3"]=true,["seg1_64x3"]=true,["seg1_32x3"]=true,["seg1_16x3"]=true,["seg1_8x3"]=true,["seg1_4x3"]=true,["seg1_2x3"]=true,["seg1_1x3"]=true,["seg1_3x512"]=true,["seg1_3x256"]=true,["seg1_3x128"]=true,["seg1_3x64"]=true,["seg1_3x32"]=true,["seg1_3x16"]=true,["seg1_3x8"]=true,["seg1_3x4"]=true,["seg1_3x2"]=true,["seg1_3x1"]=true,["seg2_512x3"]=true,["seg2_256x3"]=true,["seg2_128x3"]=true,["seg2_64x3"]=true,["seg2_32x3"]=true,["seg2_16x3"]=true,["seg2_8x3"]=true,["seg2_4x3"]=true,["seg2_2x3"]=true,["seg2_1x3"]=true,["seg2_3x512"]=true,["seg2_3x256"]=true,["seg2_3x128"]=true,["seg2_3x64"]=true,["seg2_3x32"]=true,["seg2_3x16"]=true,["seg2_3x8"]=true,["seg2_3x4"]=true,["seg2_3x2"]=true,["seg2_3x1"]=true,["seg3_512x3"]=true,["seg3_256x3"]=true,["seg3_128x3"]=true,["seg3_64x3"]=true,["seg3_32x3"]=true,["seg3_16x3"]=true,["seg3_8x3"]=true,["seg3_4x3"]=true,["seg3_2x3"]=true,["seg3_1x3"]=true,["seg3_3x512"]=true,["seg3_3x256"]=true,["seg3_3x128"]=true,["seg3_3x64"]=true,["seg3_3x32"]=true,["seg3_3x16"]=true,["seg3_3x8"]=true,["seg3_3x4"]=true,["seg3_3x2"]=true,["seg3_3x1"]=true,["seg4_512x3"]=true,["seg4_256x3"]=true,["seg4_128x3"]=true,["seg4_64x3"]=true,["seg4_32x3"]=true,["seg4_16x3"]=true,["seg4_8x3"]=true,["seg4_4x3"]=true,["seg4_2x3"]=true,["seg4_1x3"]=true,["seg4_3x512"]=true,["seg4_3x256"]=true,["seg4_3x128"]=true,["seg4_3x64"]=true,["seg4_3x32"]=true,["seg4_3x16"]=true,["seg4_3x8"]=true,["seg4_3x4"]=true,["seg4_3x2"]=true,["seg4_3x1"]=true,["seg5_512x3"]=true,["seg5_256x3"]=true,["seg5_128x3"]=true,["seg5_64x3"]=true,["seg5_32x3"]=true,["seg5_16x3"]=true,["seg5_8x3"]=true,["seg5_4x3"]=true,["seg5_2x3"]=true,["seg5_1x3"]=true,["seg5_3x512"]=true,["seg5_3x256"]=true,["seg5_3x128"]=true,["seg5_3x64"]=true,["seg5_3x32"]=true,["seg5_3x16"]=true,["seg5_3x8"]=true,["seg5_3x4"]=true,["seg5_3x2"]=true,["seg5_3x1"]=true,["seg6_512x3"]=true,["seg6_256x3"]=true,["seg6_128x3"]=true,["seg6_64x3"]=true,["seg6_32x3"]=true,["seg6_16x3"]=true,["seg6_8x3"]=true,["seg6_4x3"]=true,["seg6_2x3"]=true,["seg6_1x3"]=true,["seg6_3x512"]=true,["seg6_3x256"]=true,["seg6_3x128"]=true,["seg6_3x64"]=true,["seg6_3x32"]=true,["seg6_3x16"]=true,["seg6_3x8"]=true,["seg6_3x4"]=true,["seg6_3x2"]=true,["seg6_3x1"]=true,["seg7_512x3"]=true,["seg7_256x3"]=true,["seg7_128x3"]=true,["seg7_64x3"]=true,["seg7_32x3"]=true,["seg7_16x3"]=true,["seg7_8x3"]=true,["seg7_4x3"]=true,["seg7_2x3"]=true,["seg7_1x3"]=true,["seg7_3x512"]=true,["seg7_3x256"]=true,["seg7_3x128"]=true,["seg7_3x64"]=true,["seg7_3x32"]=true,["seg7_3x16"]=true,["seg7_3x8"]=true,["seg7_3x4"]=true,["seg7_3x2"]=true,["seg7_3x1"]=true,["seg8_512x3"]=true,["seg8_256x3"]=true,["seg8_128x3"]=true,["seg8_64x3"]=true,["seg8_32x3"]=true,["seg8_16x3"]=true,["seg8_8x3"]=true,["seg8_4x3"]=true,["seg8_2x3"]=true,["seg8_1x3"]=true,["seg8_3x512"]=true,["seg8_3x256"]=true,["seg8_3x128"]=true,["seg8_3x64"]=true,["seg8_3x32"]=true,["seg8_3x16"]=true,["seg8_3x8"]=true,["seg8_3x4"]=true,["seg8_3x2"]=true,["seg8_3x1"]=true,["seg9_512x3"]=true,["seg9_256x3"]=true,["seg9_128x3"]=true,["seg9_64x3"]=true,["seg9_32x3"]=true,["seg9_16x3"]=true,["seg9_8x3"]=true,["seg9_4x3"]=true,["seg9_2x3"]=true,["seg9_1x3"]=true,["seg9_3x512"]=true,["seg9_3x256"]=true,["seg9_3x128"]=true,["seg9_3x64"]=true,["seg9_3x32"]=true,["seg9_3x16"]=true,["seg9_3x8"]=true,["seg9_3x4"]=true,["seg9_3x2"]=true,["seg9_3x1"]=true,["seg10_512x3"]=true,["seg10_256x3"]=true,["seg10_128x3"]=true,["seg10_64x3"]=true,["seg10_32x3"]=true,["seg10_16x3"]=true,["seg10_8x3"]=true,["seg10_4x3"]=true,["seg10_2x3"]=true,["seg10_1x3"]=true,["seg10_3x512"]=true,["seg10_3x256"]=true,["seg10_3x128"]=true,["seg10_3x64"]=true,["seg10_3x32"]=true,["seg10_3x16"]=true,["seg10_3x8"]=true,["seg10_3x4"]=true,["seg10_3x2"]=true,["seg10_3x1"]=true,["seg11_512x3"]=true,["seg11_256x3"]=true,["seg11_128x3"]=true,["seg11_64x3"]=true,["seg11_32x3"]=true,["seg11_16x3"]=true,["seg11_8x3"]=true,["seg11_4x3"]=true,["seg11_2x3"]=true,["seg11_1x3"]=true,["seg11_3x512"]=true,["seg11_3x256"]=true,["seg11_3x128"]=true,["seg11_3x64"]=true,["seg11_3x32"]=true,["seg11_3x16"]=true,["seg11_3x8"]=true,["seg11_3x4"]=true,["seg11_3x2"]=true,["seg11_3x1"]=true,["seg12_512x3"]=true,["seg12_256x3"]=true,["seg12_128x3"]=true,["seg12_64x3"]=true,["seg12_32x3"]=true,["seg12_16x3"]=true,["seg12_8x3"]=true,["seg12_4x3"]=true,["seg12_2x3"]=true,["seg12_1x3"]=true,["seg12_3x512"]=true,["seg12_3x256"]=true,["seg12_3x128"]=true,["seg12_3x64"]=true,["seg12_3x32"]=true,["seg12_3x16"]=true,["seg12_3x8"]=true,["seg12_3x4"]=true,["seg12_3x2"]=true,["seg12_3x1"]=true}
++SOTR_Z = {["frame_864x296"]=true,["frame_148x196"]=true,["frame_148x328"]=true,["frame_148x460"]=true,["frame_272x196"]=true,["frame_272x328"]=true,["frame_272x460"]=true,["frame_396x196"]=true,["frame_396x328"]=true,["frame_396x460"]=true,["frame_520x196"]=true,["frame_520x328"]=true,["frame_520x460"]=true,["frame_644x196"]=true,["frame_644x328"]=true,["frame_644x460"]=true,["frame_768x196"]=true,["frame_768x328"]=true,["frame_768x460"]=true,["ptile_132x144"]=true,["ptile_132x276"]=true,["ptile_132x408"]=true,["ptile_256x144"]=true,["ptile_256x276"]=true,["ptile_256x408"]=true,["ptile_380x144"]=true,["ptile_380x276"]=true,["ptile_380x408"]=true,["ptile_504x144"]=true,["ptile_504x276"]=true,["ptile_504x408"]=true,["ptile_628x144"]=true,["ptile_628x276"]=true,["ptile_628x408"]=true,["ptile_752x144"]=true,["ptile_752x276"]=true,["ptile_752x408"]=true,["ptile_288x368"]=true,["ptile_288x408"]=true,["ptile_288x448"]=true,["ptile_288x488"]=true,["ptile_288x528"]=true,["ptile_288x568"]=true,["ptile_288x608"]=true,["ptile_288x648"]=true,["ptile_288x688"]=true,["ptile_288x728"]=true,["ptile_288x768"]=true,["ptile_288x808"]=true,["ptile_300x560"]=true,["ptile_852x560"]=true,["ptile_914x630"]=true,["hbar_132x19"]=true,["hbar_256x19"]=true,["hbar_380x19"]=true,["hbar_504x19"]=true,["hbar_628x19"]=true,["hbar_752x19"]=true,["hbar_1174x19"]=true,["tab_340x39"]=true,["tab_136x34"]=true,["tab_160x34"]=true,["tab_80x34"]=true,["tab_90x34"]=true,["tab_100x34"]=true,["tab_110x34"]=true,["tab_120x34"]=true,["tab_130x34"]=true,["tab_140x34"]=true,["tab_150x34"]=true,["tab_170x34"]=true,["tab_180x34"]=true,["tab2_136x34"]=true,["radar_300x380"]=true,["radar_300x420"]=true,["radar_300x460"]=true,["radar_300x500"]=true,["radar_300x540"]=true,["radar_300x580"]=true,["radar_300x620"]=true,["radar_300x660"]=true,["radar_300x700"]=true,["radar_300x740"]=true,["radar_300x780"]=true,["radar_300x820"]=true,["rule_264x19"]=true,["rule_240x19"]=true,["rule_600x19"]=true,["rule_300x19"]=true,["rule_360x19"]=true,["rule_874x19"]=true,["sframe_200x318"]=true,["sframe_94x62"]=true,["sel_38x38"]=true,["sel_124x92"]=true,["parch_848x190"]=true,["parchc_161x190"]=true,["plate2_360x50"]=true,["bframe_236x156"]=true,["dmg_92x60"]=true,["dmg_220x140"]=true,["redbar_7x30"]=true,["hbarf_7x30"]=true,["dframe_1240x840"]=true,["dframe_980x820"]=true,["plate_420x50"]=true,["veil_92x60"]=true,["veil_30x30"]=true,["veil_186x297"]=true,["veil2_92x60"]=true,["veil2_220x140"]=true,["carddark_92x60"]=true,["carddark_186x297"]=true,["emptybig_220x140"]=true,["band_252x21"]=true,["band_400x21"]=true,["band_874x42"]=true,["axis_520x2"]=true,["axis_2x260"]=true,["grid_520x1"]=true,["seg1_512x3"]=true,["seg1_256x3"]=true,["seg1_128x3"]=true,["seg1_64x3"]=true,["seg1_32x3"]=true,["seg1_16x3"]=true,["seg1_8x3"]=true,["seg1_4x3"]=true,["seg1_2x3"]=true,["seg1_1x3"]=true,["seg1_3x512"]=true,["seg1_3x256"]=true,["seg1_3x128"]=true,["seg1_3x64"]=true,["seg1_3x32"]=true,["seg1_3x16"]=true,["seg1_3x8"]=true,["seg1_3x4"]=true,["seg1_3x2"]=true,["seg1_3x1"]=true,["seg2_512x3"]=true,["seg2_256x3"]=true,["seg2_128x3"]=true,["seg2_64x3"]=true,["seg2_32x3"]=true,["seg2_16x3"]=true,["seg2_8x3"]=true,["seg2_4x3"]=true,["seg2_2x3"]=true,["seg2_1x3"]=true,["seg2_3x512"]=true,["seg2_3x256"]=true,["seg2_3x128"]=true,["seg2_3x64"]=true,["seg2_3x32"]=true,["seg2_3x16"]=true,["seg2_3x8"]=true,["seg2_3x4"]=true,["seg2_3x2"]=true,["seg2_3x1"]=true,["seg3_512x3"]=true,["seg3_256x3"]=true,["seg3_128x3"]=true,["seg3_64x3"]=true,["seg3_32x3"]=true,["seg3_16x3"]=true,["seg3_8x3"]=true,["seg3_4x3"]=true,["seg3_2x3"]=true,["seg3_1x3"]=true,["seg3_3x512"]=true,["seg3_3x256"]=true,["seg3_3x128"]=true,["seg3_3x64"]=true,["seg3_3x32"]=true,["seg3_3x16"]=true,["seg3_3x8"]=true,["seg3_3x4"]=true,["seg3_3x2"]=true,["seg3_3x1"]=true,["seg4_512x3"]=true,["seg4_256x3"]=true,["seg4_128x3"]=true,["seg4_64x3"]=true,["seg4_32x3"]=true,["seg4_16x3"]=true,["seg4_8x3"]=true,["seg4_4x3"]=true,["seg4_2x3"]=true,["seg4_1x3"]=true,["seg4_3x512"]=true,["seg4_3x256"]=true,["seg4_3x128"]=true,["seg4_3x64"]=true,["seg4_3x32"]=true,["seg4_3x16"]=true,["seg4_3x8"]=true,["seg4_3x4"]=true,["seg4_3x2"]=true,["seg4_3x1"]=true,["seg5_512x3"]=true,["seg5_256x3"]=true,["seg5_128x3"]=true,["seg5_64x3"]=true,["seg5_32x3"]=true,["seg5_16x3"]=true,["seg5_8x3"]=true,["seg5_4x3"]=true,["seg5_2x3"]=true,["seg5_1x3"]=true,["seg5_3x512"]=true,["seg5_3x256"]=true,["seg5_3x128"]=true,["seg5_3x64"]=true,["seg5_3x32"]=true,["seg5_3x16"]=true,["seg5_3x8"]=true,["seg5_3x4"]=true,["seg5_3x2"]=true,["seg5_3x1"]=true,["seg6_512x3"]=true,["seg6_256x3"]=true,["seg6_128x3"]=true,["seg6_64x3"]=true,["seg6_32x3"]=true,["seg6_16x3"]=true,["seg6_8x3"]=true,["seg6_4x3"]=true,["seg6_2x3"]=true,["seg6_1x3"]=true,["seg6_3x512"]=true,["seg6_3x256"]=true,["seg6_3x128"]=true,["seg6_3x64"]=true,["seg6_3x32"]=true,["seg6_3x16"]=true,["seg6_3x8"]=true,["seg6_3x4"]=true,["seg6_3x2"]=true,["seg6_3x1"]=true,["seg7_512x3"]=true,["seg7_256x3"]=true,["seg7_128x3"]=true,["seg7_64x3"]=true,["seg7_32x3"]=true,["seg7_16x3"]=true,["seg7_8x3"]=true,["seg7_4x3"]=true,["seg7_2x3"]=true,["seg7_1x3"]=true,["seg7_3x512"]=true,["seg7_3x256"]=true,["seg7_3x128"]=true,["seg7_3x64"]=true,["seg7_3x32"]=true,["seg7_3x16"]=true,["seg7_3x8"]=true,["seg7_3x4"]=true,["seg7_3x2"]=true,["seg7_3x1"]=true,["seg8_512x3"]=true,["seg8_256x3"]=true,["seg8_128x3"]=true,["seg8_64x3"]=true,["seg8_32x3"]=true,["seg8_16x3"]=true,["seg8_8x3"]=true,["seg8_4x3"]=true,["seg8_2x3"]=true,["seg8_1x3"]=true,["seg8_3x512"]=true,["seg8_3x256"]=true,["seg8_3x128"]=true,["seg8_3x64"]=true,["seg8_3x32"]=true,["seg8_3x16"]=true,["seg8_3x8"]=true,["seg8_3x4"]=true,["seg8_3x2"]=true,["seg8_3x1"]=true,["seg9_512x3"]=true,["seg9_256x3"]=true,["seg9_128x3"]=true,["seg9_64x3"]=true,["seg9_32x3"]=true,["seg9_16x3"]=true,["seg9_8x3"]=true,["seg9_4x3"]=true,["seg9_2x3"]=true,["seg9_1x3"]=true,["seg9_3x512"]=true,["seg9_3x256"]=true,["seg9_3x128"]=true,["seg9_3x64"]=true,["seg9_3x32"]=true,["seg9_3x16"]=true,["seg9_3x8"]=true,["seg9_3x4"]=true,["seg9_3x2"]=true,["seg9_3x1"]=true,["seg10_512x3"]=true,["seg10_256x3"]=true,["seg10_128x3"]=true,["seg10_64x3"]=true,["seg10_32x3"]=true,["seg10_16x3"]=true,["seg10_8x3"]=true,["seg10_4x3"]=true,["seg10_2x3"]=true,["seg10_1x3"]=true,["seg10_3x512"]=true,["seg10_3x256"]=true,["seg10_3x128"]=true,["seg10_3x64"]=true,["seg10_3x32"]=true,["seg10_3x16"]=true,["seg10_3x8"]=true,["seg10_3x4"]=true,["seg10_3x2"]=true,["seg10_3x1"]=true,["seg11_512x3"]=true,["seg11_256x3"]=true,["seg11_128x3"]=true,["seg11_64x3"]=true,["seg11_32x3"]=true,["seg11_16x3"]=true,["seg11_8x3"]=true,["seg11_4x3"]=true,["seg11_2x3"]=true,["seg11_1x3"]=true,["seg11_3x512"]=true,["seg11_3x256"]=true,["seg11_3x128"]=true,["seg11_3x64"]=true,["seg11_3x32"]=true,["seg11_3x16"]=true,["seg11_3x8"]=true,["seg11_3x4"]=true,["seg11_3x2"]=true,["seg11_3x1"]=true,["seg12_512x3"]=true,["seg12_256x3"]=true,["seg12_128x3"]=true,["seg12_64x3"]=true,["seg12_32x3"]=true,["seg12_16x3"]=true,["seg12_8x3"]=true,["seg12_4x3"]=true,["seg12_2x3"]=true,["seg12_1x3"]=true,["seg12_3x512"]=true,["seg12_3x256"]=true,["seg12_3x128"]=true,["seg12_3x64"]=true,["seg12_3x32"]=true,["seg12_3x16"]=true,["seg12_3x8"]=true,["seg12_3x4"]=true,["seg12_3x2"]=true,["seg12_3x1"]=true}
 +
 +-- ---------------------------------------------------------------------------
 +-- State of the Realm 0.8.0: province estates. Each province (one settlement in
@@ -13623,7 +13623,579 @@
 +  end
 +  local okr, errr = pcall(SotR_Rank_Add_Listeners)
 +  if not okr then sotr_est_log("rankings listeners failed: " .. tostring(errr)) end
++  local okd, errd = pcall(SotR_Decrees_Add_Listeners)   -- 1.0.0
++  if not okd then sotr_est_log("decrees listeners failed: " .. tostring(errd)) end
 +end
++
++-- ===========================================================================
++-- State of the Realm 1.0.0: decrees (v1.0 Governance, step 1)
++-- ===========================================================================
++-- Hereditary realms (feudal monarchies and sultanates) issue decrees from the
++-- Faction panel's Family tab, beside the Power bar. Realm decrees last until
++-- revoked; ruler decrees end with the ruler. Up to 3 realm decrees and 1 ruler
++-- decree at once. Enacting one spends power: control (the game's own "Control:
++-- due to recent events") and the ruler's influence each turn, for 10 turns;
++-- some cost the crown's outlay too: tax -25% for 5 turns (the game ignores a
++-- script's taking gold from the treasury, so no decree costs gold outright).
++-- Revoking one costs control for 5 turns. When a
++-- quarter of the nobles are close to defecting, the ruler can grant a charter
++-- of liberties. The game lets scripts neither read the power level nor set
++-- control or influence, so every effect and cost is a bundle the game applies
++-- (its tooltips and the Power bar show them), except Market Charters'
++-- prosperity and Sumptuary Laws' needs, which are this script's own. The
++-- player's realm only, for now: the AI issues none.
++SOTR_DEC = SOTR_DEC or {}   -- faction -> {realm = {key = turn}, ruler = {key = turn}, rcqi, charter = {turn, cqi}, costs = {bundle = last turn}} (saved)
++SOTR_DEC_REALM_MAX, SOTR_DEC_RULER_MAX = 3, 1
++SOTR_DEC_COST_TURNS, SOTR_DEC_REVOKE_TURNS, SOTR_DEC_GOLD_TURNS = 10, 5, 5
++SOTR_DEC_GOLD_TAX = 25   -- the outlay: tax -25% for 5 turns
++SOTR_DEC_DISLOYAL = 3            -- a noble at this loyalty or less is close to defecting
++SOTR_DEC_CHARTER_SHARE = 0.25    -- the share of the nobles close to defecting that opens the charter
++SOTR_DEC_CHARTER_NOBLES = 4      -- and the least number of nobles for it
++SOTR_DEC_SLOTS = 6
++SOTR_DEC_W, SOTR_DEC_H = 980, 820
++SOTR_DEC_OPEN = false      -- the decrees window is open
++SOTR_DEC_CLAN = false      -- the Faction panel is open
++SOTR_DEC_GEN = 0
++SOTR_DEC_LOGGED = {}
++
++-- Not hereditary: republics, military orders, the Papacy, slave dynasties,
++-- khanates and steppe confederations (their own decrees come later).
++SOTR_DEC_OTHER = {
++  mk_fact_venice = "a republic", mk_fact_genoa = "a republic", mk_fact_pisa = "a republic", mk_fact_milan = "a republic",
++  mk_fact_bologna = "a republic", mk_fact_schwyz = "a confederation", mk_fact_novgorod = "a republic",
++  mk_fact_teutonicorder = "a military order", mk_fact_hospitaller = "a military order", mk_fact_papacy = "the Papacy",
++  mk_fact_mamluks = "a slave dynasty", mk_fact_ghurids = "a slave dynasty",
++  mk_fact_goldenhorde = "a khanate", mk_fact_goldenhordecb = "a khanate", mk_fact_ilkhanate = "a khanate",
++  mk_fact_ilkhanatecb = "a khanate", mk_fact_cumans = "a steppe confederation", mk_fact_qara_qoyunlu = "a steppe confederation",
++}
++
++SOTR_DEC_DEFS = {
++  {key = "justice", kind = "realm", name = "Royal Justice", gold = true,
++   does = "+2 public order everywhere; corruption -10%",
++   why = "The crown's judges ride circuit through the provinces, and the king's peace is kept in every one."},
++  {key = "scutage", kind = "realm", name = "Scutage",
++   does = "+8% tax; nobles -2 loyalty; replenishment -2%",
++   why = "Shield money: the nobles pay the crown instead of serving in its host. The treasury fills, the lords grumble, and fewer men answer the summons."},
++  {key = "levy", kind = "realm", name = "Feudal Levy",
++   does = "Recruitment costs -20%; -1 public order; -5% tax",
++   why = "Every lord owes the crown a quota of armed men at short notice. Armies are cheap to raise; the countryside resents the summons, and the crown forgoes some dues."},
++  {key = "charters", kind = "realm", name = "Market Charters", gold = true,
++   does = "Prosperity from trade +50% in every province; -5% tax",
++   why = "Towns hold markets and fairs by royal charter, and merchants trade under the crown's protection. Trade enriches the provinces; the crown takes less from them."},
++  {key = "sumptuary", kind = "realm", name = "Sumptuary Laws",
++   does = "Nobles' goods needed -25%; -1 public order; nobles -1 loyalty",
++   why = "Laws set what each rank may wear and eat, and keep the nobility's silks, spices and furs from the commons. The realm needs a quarter less of the nobles' goods (the Market panel's need for them); nobles and commons alike chafe."},
++  {key = "demesne", kind = "realm", name = "Royal Demesne",
++   does = "+10% wealth from farms; nobles -1 loyalty",
++   why = "The crown takes its own estates in hand, and its stewards farm them for the royal purse. The lands yield more; the lords who held them lose out."},
++  {key = "fiefs", kind = "realm", name = "Grants of Fiefs",
++   does = "Nobles +2 loyalty; -6% tax",
++   why = "The crown grants land to its nobles in return for their service. They are bound to it more closely, and the land's dues go to them."},
++  {key = "council", kind = "realm", name = "Royal Council",
++   does = "Nobles +2 loyalty; the ruler's influence -1 a turn",
++   why = "The great lords sit in the ruler's council and are heard on the affairs of the realm. They are content; the ruler shares his influence with them."},
++  {key = "progress", kind = "ruler", name = "Royal Progress", gold = true,
++   does = "Nobles +2 loyalty while the ruler lives",
++   why = "The ruler travels the realm with his court, holding audience in his nobles' halls. While he lives, they remember the honour."},
++  {key = "ironhand", kind = "ruler", name = "Iron Hand",
++   does = "+3 control; -1 public order; -4% tax",
++   why = "Informers, guards and swift punishment: the ruler keeps a tight grip on the realm. Control grows, the people fear him, and the guard is paid from the dues."},
++  {key = "largesse", kind = "ruler", name = "Largesse",
++   does = "+2 public order; nobles +1 loyalty; -6% tax",
++   why = "Feasts, tournaments and gifts: the ruler is open-handed with nobles and people alike, at the treasury's expense."},
++}
++SOTR_DEC_POWER = {   -- the power a decree spends when enacted: control, the ruler's influence a turn
++  realm = {control = 4, influence = 2}, ruler = {control = 2, influence = 1},
++}
++
++function sotr_dec_log(text) pcall(sotr_goods_log, "decrees: " .. text) end
++
++function sotr_dec_hereditary(fname)
++  if type(fname) ~= "string" or fname == "" then return false end
++  if string.match(fname, "separatist") or string.match(fname, "rebel") then return false end
++  local base = string.gsub(fname, "_lvl%d+$", "")
++  return SOTR_DEC_OTHER[base] == nil
++end
++
++function sotr_dec_state(fname)
++  local st = SOTR_DEC[fname]
++  if not st then
++    st = {realm = {}, ruler = {}, costs = {}}
++    SOTR_DEC[fname] = st
++  end
++  st.realm, st.ruler, st.costs = st.realm or {}, st.ruler or {}, st.costs or {}
++  return st
++end
++
++function sotr_dec_def(key)
++  for _, d in ipairs(SOTR_DEC_DEFS) do if d.key == key then return d end end
++  return nil
++end
++
++function sotr_dec_has(fname, key)
++  local st = SOTR_DEC[fname]
++  if not st then return false end
++  return ((st.realm or {})[key] ~= nil) or ((st.ruler or {})[key] ~= nil)
++end
++
++function sotr_dec_count(map)
++  local n = 0
++  for _ in pairs(map or {}) do n = n + 1 end
++  return n
++end
++
++function sotr_dec_turn()
++  local ok, t = pcall(function() return cm:model():turn_number() end)
++  return (ok and type(t) == "number") and t or 0
++end
++
++function sotr_dec_faction(fname)
++  local ok, f = pcall(function() return cm:model():world():faction_by_key(fname) end)
++  if ok and f then return f end
++  return nil
++end
++
++function sotr_dec_leader(fname)
++  local f = sotr_dec_faction(fname)
++  local ok, q = pcall(function() return f:faction_leader():command_queue_index() end)
++  return (ok and type(q) == "number") and q or nil
++end
++
++-- The realm's nobles (its generals and politicians, the ruler not counted), and
++-- how many of them are close to defecting.
++function sotr_dec_nobles(fname)
++  local f = sotr_dec_faction(fname)
++  local n, low = 0, 0
++  pcall(function()
++    local list = f:character_list()
++    for i = 0, list:num_items() - 1 do
++      local c = list:item_at(i)
++      local okg, gen = pcall(function() return c:character_type("general") end)
++      local okl, lead = pcall(function() return c:is_faction_leader() end)
++      if okg and gen and not (okl and lead) then
++        n = n + 1
++        local oky, loy = pcall(function() return c:loyalty() end)
++        if oky and type(loy) == "number" and loy <= SOTR_DEC_DISLOYAL then low = low + 1 end
++      end
++    end
++  end)
++  return n, low
++end
++
++function sotr_dec_charter_open(fname)
++  local n, low = sotr_dec_nobles(fname)
++  return n >= SOTR_DEC_CHARTER_NOBLES and low >= math.ceil(n * SOTR_DEC_CHARTER_SHARE), n, low
++end
++
++-- A cost bundle for some turns, in the first of its slots not still running.
++function sotr_dec_cost(fname, kind, turns)
++  local st = sotr_dec_state(fname)
++  local now = sotr_dec_turn()
++  local pick = nil
++  for i = 1, SOTR_DEC_SLOTS do
++    local b = "sotr_decree_cost_" .. kind .. "_" .. i
++    if not st.costs[b] or st.costs[b] < now then pick = b; break end
++  end
++  if not pick then
++    -- every slot running: the one ending soonest is renewed
++    local soon = nil
++    for i = 1, SOTR_DEC_SLOTS do
++      local b = "sotr_decree_cost_" .. kind .. "_" .. i
++      if not soon or st.costs[b] < st.costs[soon] then soon = b end
++    end
++    pick = soon
++  end
++  cm:apply_effect_bundle(pick, fname, turns)
++  st.costs[pick] = now + turns
++end
++
++-- Whether a decree can be enacted now, and if not why not.
++function sotr_dec_can(fname, key)
++  local d = sotr_dec_def(key)
++  if not d then return false, "No such decree." end
++  if not sotr_dec_hereditary(fname) then return false, "Only hereditary realms issue these decrees." end
++  local st = sotr_dec_state(fname)
++  if sotr_dec_has(fname, key) then return false, "Already in force." end
++  if d.kind == "realm" and sotr_dec_count(st.realm) >= SOTR_DEC_REALM_MAX then
++    return false, string.format("Up to %d realm decrees at once: revoke one first.", SOTR_DEC_REALM_MAX)
++  end
++  if d.kind == "ruler" and sotr_dec_count(st.ruler) >= SOTR_DEC_RULER_MAX then
++    return false, string.format("Up to %d ruler's decree at once: revoke it first.", SOTR_DEC_RULER_MAX)
++  end
++  if not sotr_dec_leader(fname) then return false, "The realm has no ruler." end
++  return true, nil
++end
++
++function sotr_dec_enact(fname, key)
++  local ok, why = sotr_dec_can(fname, key)
++  if not ok then sotr_dec_log(key .. " not enacted: " .. tostring(why)) return false end
++  local d = sotr_dec_def(key)
++  local st = sotr_dec_state(fname)
++  cm:apply_effect_bundle("sotr_decree_" .. key, fname, 0)
++  sotr_dec_cost(fname, d.kind, SOTR_DEC_COST_TURNS)
++  if d.gold then sotr_dec_cost(fname, "gold", SOTR_DEC_GOLD_TURNS) end
++  st[d.kind][key] = sotr_dec_turn()
++  if d.kind == "ruler" then st.rcqi = sotr_dec_leader(fname) end
++  sotr_dec_log(string.format("%s enacted on turn %d%s", d.name, st[d.kind][key], d.gold and ", with the crown's outlay" or ""))
++  return true
++end
++
++-- quiet: the decree ends by itself (the ruler died), with no cost
++function sotr_dec_revoke(fname, key, quiet)
++  local d = sotr_dec_def(key)
++  local st = sotr_dec_state(fname)
++  if not d or not sotr_dec_has(fname, key) then return false end
++  cm:remove_effect_bundle("sotr_decree_" .. key, fname)
++  st.realm[key], st.ruler[key] = nil, nil
++  if not quiet then sotr_dec_cost(fname, "revoke", SOTR_DEC_REVOKE_TURNS) end
++  sotr_dec_log(d.name .. (quiet and " ended" or " revoked"))
++  return true
++end
++
++function sotr_dec_charter_can(fname)
++  local st = sotr_dec_state(fname)
++  if st.charter then
++    local cqi = sotr_dec_leader(fname)
++    if cqi and cqi == st.charter.cqi then return false, "The ruler who granted it cannot revoke it; a successor can." end
++    return true, nil
++  end
++  if not sotr_dec_hereditary(fname) then return false, "Only hereditary realms grant one." end
++  local open, n, low = sotr_dec_charter_open(fname)
++  if not open then
++    return false, string.format("Only when a quarter of the nobles are close to defecting (loyalty %d or less): now %d of %d.", SOTR_DEC_DISLOYAL, low, n)
++  end
++  return true, nil
++end
++
++function sotr_dec_charter(fname)
++  local ok, why = sotr_dec_charter_can(fname)
++  if not ok then sotr_dec_log("charter: " .. tostring(why)) return false end
++  local st = sotr_dec_state(fname)
++  if st.charter then
++    cm:remove_effect_bundle("sotr_charter", fname)
++    cm:apply_effect_bundle("sotr_charter_revoked", fname, 10)
++    sotr_dec_log(string.format("the charter of turn %d revoked", st.charter.turn or 0))
++    st.charter = nil
++  else
++    cm:apply_effect_bundle("sotr_charter", fname, 0)
++    st.charter = {turn = sotr_dec_turn(), cqi = sotr_dec_leader(fname)}
++    sotr_dec_log("a charter granted on turn " .. st.charter.turn)
++  end
++  return true
++end
++
++-- At the start of the player's turn: the ruler's decrees end with him.
++function sotr_dec_turn_start(fname)
++  local st = SOTR_DEC[fname]
++  if not st then return end
++  local cqi = sotr_dec_leader(fname)
++  if cqi and st.rcqi and cqi ~= st.rcqi and sotr_dec_count(st.ruler) > 0 then
++    local keys = {}
++    for key, _ in pairs(st.ruler) do table.insert(keys, key) end
++    for _, key in ipairs(keys) do sotr_dec_revoke(fname, key, true) end
++    st.rcqi = nil
++    pcall(function()
++      cm:show_message_event(fname, "message_event_text_text_sotr_decree_title", "message_event_text_text_sotr_decree_ruler",
++        "message_event_text_text_sotr_decree_ruler_secondary", true, 936)
++    end)
++  end
++end
++
++-- ---------------------------------------------------------------------------
++-- the window, in the Faction panel's Family tab
++-- ---------------------------------------------------------------------------
++function sotr_dec_host()
++  local root = cm:ui_root()
++  local ok, clan = pcall(function() return root:Find("clan") end)
++  if ok and clan then return UIComponent(clan), true end
++  return root, false
++end
++
++-- true when the Family tab is the one shown, nil when that cannot be told
++function sotr_dec_family_shown(host)
++  local okf, fam = pcall(function() return host:Find("Family") end)
++  if not okf or not fam then return nil end
++  local ok, state = pcall(function() return UIComponent(fam):CurrentState() end)
++  if not ok or type(state) ~= "string" then return nil end
++  return string.match(string.lower(state), "selected") ~= nil
++end
++
++function sotr_dec_hide()
++  local root = cm:ui_root()
++  for _, idn in ipairs({"SotR_Dec_Button", "SotR_Dec_Panel"}) do
++    pcall(function()
++      local host = sotr_dec_host()
++      local c = host:Find(idn)
++      if c then UIComponent(c):SetVisible(false) end
++    end)
++  end
++  SOTR_DEC_OPEN = false
++end
++
++-- The button beside the Power bar, while the Family tab is shown.
++function sotr_dec_place()
++  local me = cm:get_local_faction()
++  if not SOTR_DEC_CLAN or not sotr_dec_hereditary(me) then sotr_dec_hide() return end
++  local root = cm:ui_root()
++  local host, in_clan = sotr_dec_host()
++  local shown = sotr_dec_family_shown(host)
++  local okp, pf = pcall(function() return host:Find("power_frame") end)
++  local x, y, w, h = nil, nil, nil, nil
++  if okp and pf then x, y, w, h = sotr_mtag_rect(UIComponent(pf)) end
++  if shown == false or not x or not in_clan then
++    sotr_dec_hide()
++    if not SOTR_DEC_LOGGED.place then
++      SOTR_DEC_LOGGED.place = true
++      sotr_dec_log(string.format("no button yet: Faction panel %s, Family tab %s, Power bar %s", tostring(in_clan), tostring(shown), x and "found" or "not found"))
++    end
++    return
++  end
++  local b = host:Find("SotR_Dec_Button")
++  if not b then
++    host:CreateComponent("SotR_Dec_Button", "UI/campaign ui/script_dummy")
++    b = host:Find("SotR_Dec_Button")
++  end
++  b = UIComponent(b)
++  local okb, sw = pcall(function() return root:Bounds() end)
++  if not okb or type(sw) ~= "number" then sw = 1920 end
++  local bx, by = x + w + 12, y + math.floor((h - 34) / 2)
++  if bx + 136 > sw - 10 then bx = x - 148 end
++  -- drawn once, and again only if the Power bar has moved (the poll runs
++  -- twice a second; a button made afresh each time would lose clicks)
++  local at = bx .. "," .. by
++  if b:ChildCount() == 0 or SOTR_DEC_BTN_AT ~= at then
++    b:DestroyChildren()
++    local tip = "Decrees||Issue and revoke the realm's decrees. Enacting one spends power: control and the ruler's influence."
++    sotr_ui_piece(b, "SotR_Dec_Open", "tab", bx, by, 136, 34, tip)
++    sotr_ui_text(b, "SotR_Dec_Open~t", "head", "Decrees", bx + 4, by + 9, 128, "center", tip)
++    SOTR_DEC_BTN_AT = at
++  end
++  b:SetVisible(true)
++  if SOTR_DEC_LOGGED.placed ~= bx .. "," .. by then
++    SOTR_DEC_LOGGED.placed = bx .. "," .. by
++    sotr_dec_log(string.format("button at %d,%d beside the Power bar (%d,%d %dx%d)", bx, by, x, y, w, h))
++  end
++  if SOTR_DEC_OPEN then
++    local p = host:Find("SotR_Dec_Panel")
++    if p then UIComponent(p):SetVisible(true) end
++  end
++end
++
++function sotr_dec_draw()
++  local me = cm:get_local_faction()
++  SOTR_DEC_GEN = SOTR_DEC_GEN + 1
++  local gen = SOTR_DEC_GEN
++  local function id(n) return "SotR_Dec_" .. n .. "#" .. gen end
++  local host = sotr_dec_host()
++  local p = host:Find("SotR_Dec_Panel")
++  if not p then
++    host:CreateComponent("SotR_Dec_Panel", "UI/campaign ui/script_dummy")
++    p = host:Find("SotR_Dec_Panel")
++  end
++  p = UIComponent(p)
++  p:DestroyChildren()
++  local root = cm:ui_root()
++  local okb, sw, sh = pcall(function() return root:Bounds() end)
++  if not okb or type(sw) ~= "number" or type(sh) ~= "number" or sw < 1200 or sw > 2600 or sh < 800 or sh > 1700 then sw, sh = 1920, 1200 end
++  local W, H = SOTR_DEC_W, SOTR_DEC_H
++  local X, Y = math.max(0, math.floor((sw - W) / 2)), math.max(40, math.floor((sh - H) / 2))
++  sotr_ui_piece(p, id("frame"), "dframe", X, Y, W, H, "")
++  sotr_ui_piece(p, id("plate"), "plate", X + math.floor(W / 2) - 210, Y - 16, 420, 50)
++  sotr_ui_text(p, id("title"), "sect", "Decrees of the Realm", X + math.floor(W / 2) - 190, Y - 2, 380, "center")
++  local st = sotr_dec_state(me)
++  local open, nobles, low = sotr_dec_charter_open(me)
++  local power_tip = string.format("Power||Enacting a realm decree spends power: control -%d, and the ruler's influence -%d a turn, for %d turns. A ruler's decree: control -%d and influence -%d a turn, for %d turns. Revoking one: control -2 for %d turns. Some cost the crown's outlay too: tax -%d%% for %d turns. The costs of several decrees add up. Raise your power before you enact.",
++    SOTR_DEC_POWER.realm.control, SOTR_DEC_POWER.realm.influence, SOTR_DEC_COST_TURNS, SOTR_DEC_POWER.ruler.control, SOTR_DEC_POWER.ruler.influence,
++    SOTR_DEC_COST_TURNS, SOTR_DEC_REVOKE_TURNS, SOTR_DEC_GOLD_TAX, SOTR_DEC_GOLD_TURNS)
++  sotr_ui_text(p, id("s1"), "light", string.format("Realm decrees in force: %d of %d.   Ruler's decree: %d of %d.",
++    sotr_dec_count(st.realm), SOTR_DEC_REALM_MAX, sotr_dec_count(st.ruler), SOTR_DEC_RULER_MAX), X + 44, Y + 68, W - 88, nil, power_tip)
++  sotr_ui_text(p, id("s2"), "light", string.format("Each decree enacted spends power for %d turns.   Nobles: %d, of whom %d %s close to defecting.",
++    SOTR_DEC_COST_TURNS, nobles, low, low == 1 and "is" or "are"), X + 44, Y + 92, W - 88, nil, power_tip)
++  local px, py, pw = X + 33, Y + 122, W - 66
++  sotr_ui_piece(p, id("parch"), "ptile", px, py, pw, 630)
++  local y, k = py + 6, 0
++  local function header(text, tip)
++    sotr_ui_text(p, id("h" .. k), "head", text, px + 24, y + 2, pw - 48, nil, tip)
++    sotr_ui_piece(p, id("hr" .. k), "rule", px + 20, y + 16, 874, 19)
++    y = y + 32
++  end
++  local function row(rid, name, does, cost, status, label, can, tip, btip)
++    k = k + 1
++    if k % 2 == 1 then sotr_ui_piece(p, id("b" .. k), "band", px + 20, y, 874, 42) end
++    sotr_ui_text(p, id("n" .. k), "head", name, px + 30, y + 4, 220, nil, tip)
++    if status then sotr_ui_text(p, id("st" .. k), "ital", status, px + 30, y + 23, 220, nil, tip) end
++    sotr_ui_text(p, id("d" .. k), nil, does, px + 258, y + 3, 476, nil, tip)
++    sotr_ui_text(p, id("c" .. k), "small", cost, px + 258, y + 24, 476, nil, tip)
++    local bx = px + pw - 20 - 146
++    sotr_ui_piece(p, "SotR_Dec_" .. rid .. "#" .. gen, can and "tab" or "tab2", bx, y + 4, 136, 34, btip)
++    sotr_ui_text(p, "SotR_Dec_" .. rid .. "~t#" .. gen, "head", label, bx + 4, y + 13, 128, "center", btip)
++    y = y + 44
++  end
++  local function cost_text(d)
++    local pw2 = SOTR_DEC_POWER[d.kind]
++    if d.gold then
++      return string.format("Control -%d, influence -%d a turn, %d turns; tax -%d%%, %d turns", pw2.control, pw2.influence, SOTR_DEC_COST_TURNS,
++        SOTR_DEC_GOLD_TAX, SOTR_DEC_GOLD_TURNS)
++    end
++    return string.format("Control -%d and the ruler's influence -%d a turn, for %d turns", pw2.control, pw2.influence, SOTR_DEC_COST_TURNS)
++  end
++  for _, kind in ipairs({"realm", "ruler"}) do
++    if kind == "realm" then
++      header(string.format("Realm decrees: in force until revoked (up to %d)", SOTR_DEC_REALM_MAX),
++        "Realm decrees||A realm decree stays in force under every ruler, until it is revoked. Revoking one costs control -2 for 5 turns.")
++    else
++      header("The ruler's decree: ends with the ruler (one at a time)",
++        "Ruler's decrees||A ruler's decree is issued in his own name and ends when he dies, at no cost. Revoking it while he lives costs control -2 for 5 turns.")
++    end
++    for _, d in ipairs(SOTR_DEC_DEFS) do
++      if d.kind == kind then
++        local since = st[kind][d.key]
++        local tip = d.name .. "||" .. d.why .. string.char(10) .. string.char(10) .. d.does .. "." .. string.char(10) .. "Enacting it costs: " .. cost_text(d) .. "."
++        if since then
++          row("R_" .. d.key, d.name, d.does, cost_text(d), kind == "realm" and ("In force since turn " .. since) or "In force while he lives",
++            "Revoke", true, tip, "Revoke||" .. d.name .. " ends at once. Revoking costs control -2 for 5 turns.")
++        else
++          local can, why = sotr_dec_can(me, d.key)
++          row("E_" .. d.key, d.name, d.does, cost_text(d), nil, "Enact", can, tip,
++            "Enact||" .. (can and (d.name .. " takes effect at once. " .. cost_text(d) .. ".") or why))
++        end
++      end
++    end
++  end
++  header("Charter of liberties", "Charter||When a quarter of the nobles are close to defecting, the ruler can grant a charter of their liberties, as King John did at Runnymede in 1215. Every noble gains loyalty; the dynasty's control is lowered for good. A later ruler can revoke it, at great cost.")
++  local ctip = "Charter of liberties||Every noble +3 loyalty; the dynasty's control -4, for good. Granting it costs nothing more. A successor can revoke it: control -6, nobles -4 loyalty and tax -20% for 10 turns."
++  local ccan, cwhy = sotr_dec_charter_can(me)
++  if st.charter then
++    row("C_charter", "The Charter", "Nobles +3 loyalty; the dynasty's control -4, for good",
++      "Revoking it: control -6, nobles -4 loyalty and tax -20% for 10 turns", "Granted on turn " .. (st.charter.turn or 0),
++      "Revoke", ccan, ctip, "Revoke||" .. (ccan and "The charter is torn up: control -6, nobles -4 loyalty and tax -20% for 10 turns." or cwhy))
++  else
++    row("C_charter", "The Charter", "Nobles +3 loyalty; the dynasty's control -4, for good",
++      string.format("Only when a quarter of the nobles are close to defecting: now %d of %d", low, nobles), nil,
++      "Grant", ccan, ctip, "Grant||" .. (ccan and "The charter is granted at once." or cwhy))
++  end
++  sotr_ui_piece(p, id("close"), "tab", X + math.floor(W / 2) - 80, Y + H - 56, 160, 34, "Close the decrees.")
++  sotr_ui_text(p, "SotR_Dec_Close~t#" .. gen, "head", "Close", X + math.floor(W / 2) - 66, Y + H - 47, 132, "center", "Close the decrees.")
++  p:SetVisible(true)
++  SOTR_DEC_OPEN = true
++  if not SOTR_DEC_LOGGED.drawn then
++    SOTR_DEC_LOGGED.drawn = true
++    sotr_dec_log(string.format("window drawn at %d,%d, %d pieces, on a screen of %dx%d", X, Y, p:ChildCount(), sw, sh))
++  end
++end
++
++function SotR_Dec_Clicked(context)
++  local s = tostring(context.string or "")
++  if string.sub(s, 1, 9) ~= "SotR_Dec_" then return end
++  s = string.gsub(s, "#%d+$", "")
++  s = string.gsub(s, "~t$", "")
++  pcall(SotR_Trace, "decrees click " .. s)
++  local me = cm:get_local_faction()
++  local acted = false
++  if s == "SotR_Dec_Open" then
++    if SOTR_DEC_OPEN then
++      local host = sotr_dec_host()
++      local p = host:Find("SotR_Dec_Panel")
++      if p then UIComponent(p):SetVisible(false) end
++      SOTR_DEC_OPEN = false
++    else
++      acted = true
++    end
++  elseif s == "SotR_Dec_close" or s == "SotR_Dec_Close" then
++    local host = sotr_dec_host()
++    local p = host:Find("SotR_Dec_Panel")
++    if p then UIComponent(p):SetVisible(false) end
++    SOTR_DEC_OPEN = false
++  elseif SOTR_DEC_OPEN then
++    local e = string.match(s, "^SotR_Dec_E_([%a_]+)$")
++    local r = string.match(s, "^SotR_Dec_R_([%a_]+)$")
++    if e then acted = sotr_dec_enact(me, e) or true
++    elseif r then acted = sotr_dec_revoke(me, r) or true
++    elseif s == "SotR_Dec_C_charter" then acted = sotr_dec_charter(me) or true end
++  end
++  if acted then pcall(function() cm:add_time_trigger("sotr_dec_redraw", 0.05) end) end
++end
++
++function SotR_Decrees_Add_Listeners()
++  local events = {
++    {"ComponentLClickUp", function(context) pcall(SotR_Dec_Clicked, context) end},
++    {"PanelOpenedCampaign", function(context)
++      if context.string == "clan" then
++        SOTR_DEC_CLAN = true
++        pcall(function() cm:add_time_trigger("sotr_dec_poll", 0.3) end)
++      end
++    end},
++    {"PanelClosedCampaign", function(context)
++      if context.string == "clan" then
++        SOTR_DEC_CLAN = false
++        pcall(sotr_dec_hide)
++      end
++    end},
++    {"TimeTrigger", function(context)
++      if context.string == "sotr_dec_poll" then
++        local ok, err = pcall(sotr_dec_place)
++        if not ok then sotr_dec_log("button failed: " .. tostring(err)) end
++        if SOTR_DEC_CLAN then pcall(function() cm:add_time_trigger("sotr_dec_poll", 0.5) end) end
++      elseif context.string == "sotr_dec_redraw" then
++        local ok, err = pcall(sotr_dec_draw)
++        if not ok then sotr_dec_log("draw failed: " .. tostring(err)) end
++      end
++    end},
++    {"FactionTurnEnd", function(context)
++      local ok, human = pcall(function() return context:faction():is_human() end)
++      if ok and human then SOTR_DEC_CLAN = false; pcall(sotr_dec_hide) end
++    end},
++  }
++  for _, e in ipairs(events) do
++    local ok, err = pcall(function() cm:add_listener("SotR_Decrees_" .. e[1], e[1], true, e[2], true) end)
++    if not ok then sotr_dec_log("listener " .. e[1] .. " failed: " .. tostring(err)) end
++  end
++end
++
++-- saved: faction~r=key:turn,...~u=key:turn~q=cqi~c=turn:cqi~k=bundle:turn,...;...
++cm:register_saving_game_callback(
++  function(context)
++    local out = {}
++    for fname, st in pairs(SOTR_DEC) do
++      local function list(map)
++        local l = {}
++        for key, v in pairs(map or {}) do table.insert(l, key .. ":" .. tostring(v)) end
++        table.sort(l)
++        return table.concat(l, ",")
++      end
++      local e = fname .. "~r=" .. list(st.realm) .. "~u=" .. list(st.ruler) .. "~k=" .. list(st.costs)
++      if st.rcqi then e = e .. "~q=" .. tostring(st.rcqi) end
++      if st.charter then e = e .. "~c=" .. tostring(st.charter.turn or 0) .. ":" .. tostring(st.charter.cqi or 0) end
++      table.insert(out, e)
++    end
++    cm:save_value("SOTR_DEC", table.concat(out, ";"), context)
++  end
++)
++cm:register_loading_game_callback(
++  function(context)
++    SOTR_DEC = {}
++    for entry in string.gmatch(cm:load_value("SOTR_DEC", "", context) or "", "[^;]+") do
++      local fname = string.match(entry, "^([^~]+)")
++      if fname then
++        local st = sotr_dec_state(fname)
++        for part in string.gmatch(entry, "~([^~]+)") do
++          local tag, body = string.match(part, "^(%a)=(.*)$")
++          if tag == "r" or tag == "u" or tag == "k" then
++            local map = tag == "r" and st.realm or (tag == "u" and st.ruler or st.costs)
++            for kv in string.gmatch(body, "[^,]+") do
++              local key, v = string.match(kv, "^([^:]+):(%-?%d+)$")
++              if key then map[key] = tonumber(v) end
++            end
++          elseif tag == "q" then st.rcqi = tonumber(body)
++          elseif tag == "c" then
++            local t, q = string.match(body, "^(%-?%d+):(%-?%d+)$")
++            if t then st.charter = {turn = tonumber(t), cqi = tonumber(q)} end
++          end
++        end
++      end
++    end
++  end
++)
 +
 +-- 0.8.9: no attempt to hide the estates' icons from the Province Effects list.
 +-- Reading the interface from the script is not safe in this engine (see the
@@ -14748,9 +15320,12 @@
 +  -- the people's need, then buildings' and people's together
 +  for _, n in ipairs(names) do
 +    local d = factions[n]
++    -- 1.0.0: Sumptuary Laws: the realm needs a quarter less of the nobles' goods
++    local sump = sotr_dec_has and sotr_dec_has(n, "sumptuary")
 +    for r, w in pairs(d.rw) do
 +      for good, k in pairs(w) do
 +        local q = k * (SOTR_RATE[good] or 0)
++        if sump and SOTR_PEOPLE_GOODS and SOTR_PEOPLE_GOODS[good] == 3 then q = q * 0.75 end
 +        if q > 0 then sotr_addv(d.people, good, q); sotr_addv(d.rneed[r], good, q) end
 +      end
 +    end
@@ -15079,6 +15654,7 @@
 +    if SOTR_SUPPLY_CUTS and SOTR_SUPPLY_CUTS[rname] then built, est = 0, 0 end
 +    local trade = ((d and d.merch_r) or {})[rname] or 0
 +    trade = trade * SOTR_PROSP_PER_FLORIN
++    if sotr_dec_has and sotr_dec_has(fname, "charters") then trade = trade * 1.5 end   -- 1.0.0: Market Charters
 +    -- the land tax takes its share, never below Poor (only sacking and raids go lower)
 +    local loss = before * rate
 +    if before - loss < SOTR_PROSP_FLOOR then loss = math.max(0, before - SOTR_PROSP_FLOOR) end
@@ -15211,6 +15787,7 @@
 +  if not oks then sotr_goods_log("slaves failed for " .. fname .. ": " .. tostring(slaves_info)) end
 +  if not human then return end
 +  pcall(sotr_caravan_news, fname)   -- 0.8.30
++  pcall(sotr_dec_turn_start, fname)  -- 1.0.0
 +  pcall(sotr_block, fname, "goods", {}, true)   -- 0.8.14 and before could hide buildings for deficits
 +  sotr_goods_log(string.format("round %s %s: %s", tostring(round), fname, tostring(bonus_text)))
 +  if line then
@@ -15460,7 +16037,7 @@
  	cm:add_listener(
  		"FactionTurnStart_Global",
  		"FactionTurnStart",
-@@ -142,7 +15594,7 @@
+@@ -142,7 +16171,7 @@
  end
  
  function FactionTurnStart_Global(context)

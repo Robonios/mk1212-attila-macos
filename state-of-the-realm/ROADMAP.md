@@ -56,7 +56,8 @@ v0.1, v0.2 and the first v0.3 releases have shipped. Every release is in the [Gi
 
 | Version | Date | State | What it holds |
 | --- | --- | --- | --- |
-| 0.8.31 | 20 Dec 2026 | In testing | The game's own trade sells what the Market panel sells: each realm's own use of a good comes off the game's count of what it makes (one unit always stays); node slaves land in full; includes 0.8.17 to 0.8.30 |
+| 1.0.0 | 20 Dec 2026 | In testing | v1.0 Governance, step 1: decrees for hereditary realms, from the Faction panel's Family tab: eight realm decrees (up to three at once), three ruler's decrees (one at a time), the Charter of Liberties; each costs power (control and the ruler's influence); includes 0.8.17 to 0.8.31 |
+| 0.8.31 | 20 Dec 2026 | Superseded | The game's own trade sells what the Market panel sells: each realm's own use of a good comes off the game's count of what it makes (one unit always stays); node slaves land in full; includes 0.8.17 to 0.8.30 |
 | 0.8.30 | 20 Dec 2026 | Superseded | Trade as the game trades: every node 30, each merchant's own yield shown, two nodes of a good add up in the game's trade; Caravan Master I to III (+10% to +30% at nodes); needs in whole units; the whole surplus sold in equal shares; node slaves half kept, half sold; includes 0.8.17 to 0.8.29 |
 | 0.8.29 | 19 Dec 2026 | Superseded (played to round 15, no crash) | The crashes found: the game's own string.find (no fourth value) and string.sub (no negative start); the mission check and the build menu's names no longer call them so; includes 0.8.17 to 0.8.28 |
 | 0.8.28 | 19 Dec 2026 | Superseded | The crash ten seconds into a turn read again: a value of the wrong type breaks the game's script reader for the session and the next event that asks for its faction crashes; calls checked before they reach the game (MK1212's too); the reader watched after each listener, listeners skipped if it breaks; exports shared evenly; diagonal chart lines; includes 0.8.17 to 0.8.27 |
@@ -725,7 +726,7 @@ Every faction runs the same politics today: a ruling family, rival nobles, candi
 
 Feasible on the HRE panel pattern, MK1212's best-proven template: persistent state, a custom panel, turn-end ticks, effects through bundles. The engine's family tree, loyalty and civil war stay underneath and cannot be replaced.
 
-**Revised 19 December 2026**, for discussion; nothing here is built yet.
+**Revised 19 December 2026.** Step 1, decrees for hereditary realms, is built in 1.0.0 (20 December 2026); the rest is not built yet.
 
 ### What the game already does
 
@@ -754,7 +755,8 @@ Not yet placed in a family: the Swiss Confederacy.
 - Either the player or the nobility can revoke one. When the nobles are strong, an event demands that the ruler revoke a decree or grant a charter.
 - **Charters.** When civil war is close, the ruler can grant one, as with Magna Carta: loyalty for every noble, and a permanent realm decree that lowers how much power the dynasty can wield. Script cannot read the power level, so the charter lowers control and softens what high power gives rather than setting a hard cap. Revoking it after the granting ruler dies is possible and very costly.
 - **HRE members** get these decrees as well as the HRE's own. Later, a member's decrees that strengthen its own dynasty could weaken imperial authority.
-- **Open:** whether decrees are paid from a new authority meter (like Imperial Authority) or from the game's own control and the ruler's influence. Left for now.
+- **Decided (20 December 2026):** decrees are paid in power. Enacting one lowers control and the ruler's influence for 10 turns, so a realm has reason to raise its power before it enacts, instead of sitting in the middle tiers. Some also cost the crown's outlay as lower tax for 5 turns: the game ignores a script's taking gold from the treasury.
+- **Where (decided 20 December 2026):** in the Faction panel's Family tab, beside the Power bar.
 
 ### Civil wars
 

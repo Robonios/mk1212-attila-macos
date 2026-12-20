@@ -17,7 +17,7 @@ import struct
 from dataclasses import dataclass
 
 SOTR_NAME = "State of the Realm"
-SOTR_VERSION = "0.8.31"
+SOTR_VERSION = "1.0.0"
 
 
 class PatchError(RuntimeError):
@@ -1646,12 +1646,12 @@ BOX_HEIGHTS = (380, 420, 460, 500, 540, 580, 620, 660, 700, 740, 780, 820)
 TAX_TAB_WIDTHS = tuple(range(80, 181, 10))
 SIZES = {
     "frame": [(864, 296)] + MENU_SIZES,
-    "ptile": [(w - 16, h - 52) for w, h in MENU_SIZES] + [(288, h - 12) for h in BOX_HEIGHTS] + [(300, 560), (852, 560)],
+    "ptile": [(w - 16, h - 52) for w, h in MENU_SIZES] + [(288, h - 12) for h in BOX_HEIGHTS] + [(300, 560), (852, 560), (914, 630)],
     "hbar": [(w - 16, 19) for w, h in MENU_SIZES] + [(1174, 19)],
     "tab": [(340, 39), (136, 34), (160, 34)] + [(w, 34) for w in TAX_TAB_WIDTHS],
     "tab2": [(136, 34)],
     "radar": [(300, h) for h in BOX_HEIGHTS],
-    "rule": [(264, 19), (240, 19), (600, 19), (300, 19), (360, 19)],
+    "rule": [(264, 19), (240, 19), (600, 19), (300, 19), (360, 19), (874, 19)],
     "sframe": [(200, 318), (94, 62)],
     "sel": [(38, 38), (124, 92)],
     "parch": [(848, 190)],
@@ -1661,13 +1661,13 @@ SIZES = {
     "dmg": [(92, 60), (220, 140)],
     "redbar": [(7, 30)],
     "hbarf": [(7, 30)],
-    "dframe": [(1240, 840)],
+    "dframe": [(1240, 840), (980, 820)],   # 1.0.0: the decrees
     "plate": [(420, 50)],
     "veil": [(92, 60), (30, 30), (186, 297)],
     "veil2": [(92, 60), (220, 140)],
     "carddark": [(92, 60), (186, 297)],
     "emptybig": [(220, 140)],
-    "band": [(252, 21), (400, 21)],
+    "band": [(252, 21), (400, 21), (874, 42)],
     "axis": [(520, 2), (2, 260)],
     "grid": [(520, 1)],
 }
@@ -2234,9 +2234,12 @@ function sotr_goods_world(hold_prices)
   -- the people's need, then buildings' and people's together
   for _, n in ipairs(names) do
     local d = factions[n]
+    -- 1.0.0: Sumptuary Laws: the realm needs a quarter less of the nobles' goods
+    local sump = sotr_dec_has and sotr_dec_has(n, "sumptuary")
     for r, w in pairs(d.rw) do
       for good, k in pairs(w) do
         local q = k * (SOTR_RATE[good] or 0)
+        if sump and SOTR_PEOPLE_GOODS and SOTR_PEOPLE_GOODS[good] == 3 then q = q * 0.75 end
         if q > 0 then sotr_addv(d.people, good, q); sotr_addv(d.rneed[r], good, q) end
       end
     end
@@ -2565,6 +2568,7 @@ function sotr_prosperity_turn(faction, d)
     if SOTR_SUPPLY_CUTS and SOTR_SUPPLY_CUTS[rname] then built, est = 0, 0 end
     local trade = ((d and d.merch_r) or {})[rname] or 0
     trade = trade * SOTR_PROSP_PER_FLORIN
+    if sotr_dec_has and sotr_dec_has(fname, "charters") then trade = trade * 1.5 end   -- 1.0.0: Market Charters
     -- the land tax takes its share, never below Poor (only sacking and raids go lower)
     local loss = before * rate
     if before - loss < SOTR_PROSP_FLOOR then loss = math.max(0, before - SOTR_PROSP_FLOOR) end
@@ -2697,6 +2701,7 @@ function SotR_Goods_Turn(faction)
   if not oks then sotr_goods_log("slaves failed for " .. fname .. ": " .. tostring(slaves_info)) end
   if not human then return end
   pcall(sotr_caravan_news, fname)   -- 0.8.30
+  pcall(sotr_dec_turn_start, fname)  -- 1.0.0
   pcall(sotr_block, fname, "goods", {}, true)   -- 0.8.14 and before could hide buildings for deficits
   sotr_goods_log(string.format("round %s %s: %s", tostring(round), fname, tostring(bonus_text)))
   if line then
@@ -7383,7 +7388,579 @@ function SotR_Estates_Add_Listeners()
   end
   local okr, errr = pcall(SotR_Rank_Add_Listeners)
   if not okr then sotr_est_log("rankings listeners failed: " .. tostring(errr)) end
+  local okd, errd = pcall(SotR_Decrees_Add_Listeners)   -- 1.0.0
+  if not okd then sotr_est_log("decrees listeners failed: " .. tostring(errd)) end
 end
+
+-- ===========================================================================
+-- State of the Realm 1.0.0: decrees (v1.0 Governance, step 1)
+-- ===========================================================================
+-- Hereditary realms (feudal monarchies and sultanates) issue decrees from the
+-- Faction panel's Family tab, beside the Power bar. Realm decrees last until
+-- revoked; ruler decrees end with the ruler. Up to 3 realm decrees and 1 ruler
+-- decree at once. Enacting one spends power: control (the game's own "Control:
+-- due to recent events") and the ruler's influence each turn, for 10 turns;
+-- some cost the crown's outlay too: tax -25% for 5 turns (the game ignores a
+-- script's taking gold from the treasury, so no decree costs gold outright).
+-- Revoking one costs control for 5 turns. When a
+-- quarter of the nobles are close to defecting, the ruler can grant a charter
+-- of liberties. The game lets scripts neither read the power level nor set
+-- control or influence, so every effect and cost is a bundle the game applies
+-- (its tooltips and the Power bar show them), except Market Charters'
+-- prosperity and Sumptuary Laws' needs, which are this script's own. The
+-- player's realm only, for now: the AI issues none.
+SOTR_DEC = SOTR_DEC or {}   -- faction -> {realm = {key = turn}, ruler = {key = turn}, rcqi, charter = {turn, cqi}, costs = {bundle = last turn}} (saved)
+SOTR_DEC_REALM_MAX, SOTR_DEC_RULER_MAX = 3, 1
+SOTR_DEC_COST_TURNS, SOTR_DEC_REVOKE_TURNS, SOTR_DEC_GOLD_TURNS = 10, 5, 5
+SOTR_DEC_GOLD_TAX = 25   -- the outlay: tax -25% for 5 turns
+SOTR_DEC_DISLOYAL = 3            -- a noble at this loyalty or less is close to defecting
+SOTR_DEC_CHARTER_SHARE = 0.25    -- the share of the nobles close to defecting that opens the charter
+SOTR_DEC_CHARTER_NOBLES = 4      -- and the least number of nobles for it
+SOTR_DEC_SLOTS = 6
+SOTR_DEC_W, SOTR_DEC_H = 980, 820
+SOTR_DEC_OPEN = false      -- the decrees window is open
+SOTR_DEC_CLAN = false      -- the Faction panel is open
+SOTR_DEC_GEN = 0
+SOTR_DEC_LOGGED = {}
+
+-- Not hereditary: republics, military orders, the Papacy, slave dynasties,
+-- khanates and steppe confederations (their own decrees come later).
+SOTR_DEC_OTHER = {
+  mk_fact_venice = "a republic", mk_fact_genoa = "a republic", mk_fact_pisa = "a republic", mk_fact_milan = "a republic",
+  mk_fact_bologna = "a republic", mk_fact_schwyz = "a confederation", mk_fact_novgorod = "a republic",
+  mk_fact_teutonicorder = "a military order", mk_fact_hospitaller = "a military order", mk_fact_papacy = "the Papacy",
+  mk_fact_mamluks = "a slave dynasty", mk_fact_ghurids = "a slave dynasty",
+  mk_fact_goldenhorde = "a khanate", mk_fact_goldenhordecb = "a khanate", mk_fact_ilkhanate = "a khanate",
+  mk_fact_ilkhanatecb = "a khanate", mk_fact_cumans = "a steppe confederation", mk_fact_qara_qoyunlu = "a steppe confederation",
+}
+
+SOTR_DEC_DEFS = {
+  {key = "justice", kind = "realm", name = "Royal Justice", gold = true,
+   does = "+2 public order everywhere; corruption -10%",
+   why = "The crown's judges ride circuit through the provinces, and the king's peace is kept in every one."},
+  {key = "scutage", kind = "realm", name = "Scutage",
+   does = "+8% tax; nobles -2 loyalty; replenishment -2%",
+   why = "Shield money: the nobles pay the crown instead of serving in its host. The treasury fills, the lords grumble, and fewer men answer the summons."},
+  {key = "levy", kind = "realm", name = "Feudal Levy",
+   does = "Recruitment costs -20%; -1 public order; -5% tax",
+   why = "Every lord owes the crown a quota of armed men at short notice. Armies are cheap to raise; the countryside resents the summons, and the crown forgoes some dues."},
+  {key = "charters", kind = "realm", name = "Market Charters", gold = true,
+   does = "Prosperity from trade +50% in every province; -5% tax",
+   why = "Towns hold markets and fairs by royal charter, and merchants trade under the crown's protection. Trade enriches the provinces; the crown takes less from them."},
+  {key = "sumptuary", kind = "realm", name = "Sumptuary Laws",
+   does = "Nobles' goods needed -25%; -1 public order; nobles -1 loyalty",
+   why = "Laws set what each rank may wear and eat, and keep the nobility's silks, spices and furs from the commons. The realm needs a quarter less of the nobles' goods (the Market panel's need for them); nobles and commons alike chafe."},
+  {key = "demesne", kind = "realm", name = "Royal Demesne",
+   does = "+10% wealth from farms; nobles -1 loyalty",
+   why = "The crown takes its own estates in hand, and its stewards farm them for the royal purse. The lands yield more; the lords who held them lose out."},
+  {key = "fiefs", kind = "realm", name = "Grants of Fiefs",
+   does = "Nobles +2 loyalty; -6% tax",
+   why = "The crown grants land to its nobles in return for their service. They are bound to it more closely, and the land's dues go to them."},
+  {key = "council", kind = "realm", name = "Royal Council",
+   does = "Nobles +2 loyalty; the ruler's influence -1 a turn",
+   why = "The great lords sit in the ruler's council and are heard on the affairs of the realm. They are content; the ruler shares his influence with them."},
+  {key = "progress", kind = "ruler", name = "Royal Progress", gold = true,
+   does = "Nobles +2 loyalty while the ruler lives",
+   why = "The ruler travels the realm with his court, holding audience in his nobles' halls. While he lives, they remember the honour."},
+  {key = "ironhand", kind = "ruler", name = "Iron Hand",
+   does = "+3 control; -1 public order; -4% tax",
+   why = "Informers, guards and swift punishment: the ruler keeps a tight grip on the realm. Control grows, the people fear him, and the guard is paid from the dues."},
+  {key = "largesse", kind = "ruler", name = "Largesse",
+   does = "+2 public order; nobles +1 loyalty; -6% tax",
+   why = "Feasts, tournaments and gifts: the ruler is open-handed with nobles and people alike, at the treasury's expense."},
+}
+SOTR_DEC_POWER = {   -- the power a decree spends when enacted: control, the ruler's influence a turn
+  realm = {control = 4, influence = 2}, ruler = {control = 2, influence = 1},
+}
+
+function sotr_dec_log(text) pcall(sotr_goods_log, "decrees: " .. text) end
+
+function sotr_dec_hereditary(fname)
+  if type(fname) ~= "string" or fname == "" then return false end
+  if string.match(fname, "separatist") or string.match(fname, "rebel") then return false end
+  local base = string.gsub(fname, "_lvl%d+$", "")
+  return SOTR_DEC_OTHER[base] == nil
+end
+
+function sotr_dec_state(fname)
+  local st = SOTR_DEC[fname]
+  if not st then
+    st = {realm = {}, ruler = {}, costs = {}}
+    SOTR_DEC[fname] = st
+  end
+  st.realm, st.ruler, st.costs = st.realm or {}, st.ruler or {}, st.costs or {}
+  return st
+end
+
+function sotr_dec_def(key)
+  for _, d in ipairs(SOTR_DEC_DEFS) do if d.key == key then return d end end
+  return nil
+end
+
+function sotr_dec_has(fname, key)
+  local st = SOTR_DEC[fname]
+  if not st then return false end
+  return ((st.realm or {})[key] ~= nil) or ((st.ruler or {})[key] ~= nil)
+end
+
+function sotr_dec_count(map)
+  local n = 0
+  for _ in pairs(map or {}) do n = n + 1 end
+  return n
+end
+
+function sotr_dec_turn()
+  local ok, t = pcall(function() return cm:model():turn_number() end)
+  return (ok and type(t) == "number") and t or 0
+end
+
+function sotr_dec_faction(fname)
+  local ok, f = pcall(function() return cm:model():world():faction_by_key(fname) end)
+  if ok and f then return f end
+  return nil
+end
+
+function sotr_dec_leader(fname)
+  local f = sotr_dec_faction(fname)
+  local ok, q = pcall(function() return f:faction_leader():command_queue_index() end)
+  return (ok and type(q) == "number") and q or nil
+end
+
+-- The realm's nobles (its generals and politicians, the ruler not counted), and
+-- how many of them are close to defecting.
+function sotr_dec_nobles(fname)
+  local f = sotr_dec_faction(fname)
+  local n, low = 0, 0
+  pcall(function()
+    local list = f:character_list()
+    for i = 0, list:num_items() - 1 do
+      local c = list:item_at(i)
+      local okg, gen = pcall(function() return c:character_type("general") end)
+      local okl, lead = pcall(function() return c:is_faction_leader() end)
+      if okg and gen and not (okl and lead) then
+        n = n + 1
+        local oky, loy = pcall(function() return c:loyalty() end)
+        if oky and type(loy) == "number" and loy <= SOTR_DEC_DISLOYAL then low = low + 1 end
+      end
+    end
+  end)
+  return n, low
+end
+
+function sotr_dec_charter_open(fname)
+  local n, low = sotr_dec_nobles(fname)
+  return n >= SOTR_DEC_CHARTER_NOBLES and low >= math.ceil(n * SOTR_DEC_CHARTER_SHARE), n, low
+end
+
+-- A cost bundle for some turns, in the first of its slots not still running.
+function sotr_dec_cost(fname, kind, turns)
+  local st = sotr_dec_state(fname)
+  local now = sotr_dec_turn()
+  local pick = nil
+  for i = 1, SOTR_DEC_SLOTS do
+    local b = "sotr_decree_cost_" .. kind .. "_" .. i
+    if not st.costs[b] or st.costs[b] < now then pick = b; break end
+  end
+  if not pick then
+    -- every slot running: the one ending soonest is renewed
+    local soon = nil
+    for i = 1, SOTR_DEC_SLOTS do
+      local b = "sotr_decree_cost_" .. kind .. "_" .. i
+      if not soon or st.costs[b] < st.costs[soon] then soon = b end
+    end
+    pick = soon
+  end
+  cm:apply_effect_bundle(pick, fname, turns)
+  st.costs[pick] = now + turns
+end
+
+-- Whether a decree can be enacted now, and if not why not.
+function sotr_dec_can(fname, key)
+  local d = sotr_dec_def(key)
+  if not d then return false, "No such decree." end
+  if not sotr_dec_hereditary(fname) then return false, "Only hereditary realms issue these decrees." end
+  local st = sotr_dec_state(fname)
+  if sotr_dec_has(fname, key) then return false, "Already in force." end
+  if d.kind == "realm" and sotr_dec_count(st.realm) >= SOTR_DEC_REALM_MAX then
+    return false, string.format("Up to %d realm decrees at once: revoke one first.", SOTR_DEC_REALM_MAX)
+  end
+  if d.kind == "ruler" and sotr_dec_count(st.ruler) >= SOTR_DEC_RULER_MAX then
+    return false, string.format("Up to %d ruler's decree at once: revoke it first.", SOTR_DEC_RULER_MAX)
+  end
+  if not sotr_dec_leader(fname) then return false, "The realm has no ruler." end
+  return true, nil
+end
+
+function sotr_dec_enact(fname, key)
+  local ok, why = sotr_dec_can(fname, key)
+  if not ok then sotr_dec_log(key .. " not enacted: " .. tostring(why)) return false end
+  local d = sotr_dec_def(key)
+  local st = sotr_dec_state(fname)
+  cm:apply_effect_bundle("sotr_decree_" .. key, fname, 0)
+  sotr_dec_cost(fname, d.kind, SOTR_DEC_COST_TURNS)
+  if d.gold then sotr_dec_cost(fname, "gold", SOTR_DEC_GOLD_TURNS) end
+  st[d.kind][key] = sotr_dec_turn()
+  if d.kind == "ruler" then st.rcqi = sotr_dec_leader(fname) end
+  sotr_dec_log(string.format("%s enacted on turn %d%s", d.name, st[d.kind][key], d.gold and ", with the crown's outlay" or ""))
+  return true
+end
+
+-- quiet: the decree ends by itself (the ruler died), with no cost
+function sotr_dec_revoke(fname, key, quiet)
+  local d = sotr_dec_def(key)
+  local st = sotr_dec_state(fname)
+  if not d or not sotr_dec_has(fname, key) then return false end
+  cm:remove_effect_bundle("sotr_decree_" .. key, fname)
+  st.realm[key], st.ruler[key] = nil, nil
+  if not quiet then sotr_dec_cost(fname, "revoke", SOTR_DEC_REVOKE_TURNS) end
+  sotr_dec_log(d.name .. (quiet and " ended" or " revoked"))
+  return true
+end
+
+function sotr_dec_charter_can(fname)
+  local st = sotr_dec_state(fname)
+  if st.charter then
+    local cqi = sotr_dec_leader(fname)
+    if cqi and cqi == st.charter.cqi then return false, "The ruler who granted it cannot revoke it; a successor can." end
+    return true, nil
+  end
+  if not sotr_dec_hereditary(fname) then return false, "Only hereditary realms grant one." end
+  local open, n, low = sotr_dec_charter_open(fname)
+  if not open then
+    return false, string.format("Only when a quarter of the nobles are close to defecting (loyalty %d or less): now %d of %d.", SOTR_DEC_DISLOYAL, low, n)
+  end
+  return true, nil
+end
+
+function sotr_dec_charter(fname)
+  local ok, why = sotr_dec_charter_can(fname)
+  if not ok then sotr_dec_log("charter: " .. tostring(why)) return false end
+  local st = sotr_dec_state(fname)
+  if st.charter then
+    cm:remove_effect_bundle("sotr_charter", fname)
+    cm:apply_effect_bundle("sotr_charter_revoked", fname, 10)
+    sotr_dec_log(string.format("the charter of turn %d revoked", st.charter.turn or 0))
+    st.charter = nil
+  else
+    cm:apply_effect_bundle("sotr_charter", fname, 0)
+    st.charter = {turn = sotr_dec_turn(), cqi = sotr_dec_leader(fname)}
+    sotr_dec_log("a charter granted on turn " .. st.charter.turn)
+  end
+  return true
+end
+
+-- At the start of the player's turn: the ruler's decrees end with him.
+function sotr_dec_turn_start(fname)
+  local st = SOTR_DEC[fname]
+  if not st then return end
+  local cqi = sotr_dec_leader(fname)
+  if cqi and st.rcqi and cqi ~= st.rcqi and sotr_dec_count(st.ruler) > 0 then
+    local keys = {}
+    for key, _ in pairs(st.ruler) do table.insert(keys, key) end
+    for _, key in ipairs(keys) do sotr_dec_revoke(fname, key, true) end
+    st.rcqi = nil
+    pcall(function()
+      cm:show_message_event(fname, "message_event_text_text_sotr_decree_title", "message_event_text_text_sotr_decree_ruler",
+        "message_event_text_text_sotr_decree_ruler_secondary", true, 936)
+    end)
+  end
+end
+
+-- ---------------------------------------------------------------------------
+-- the window, in the Faction panel's Family tab
+-- ---------------------------------------------------------------------------
+function sotr_dec_host()
+  local root = cm:ui_root()
+  local ok, clan = pcall(function() return root:Find("clan") end)
+  if ok and clan then return UIComponent(clan), true end
+  return root, false
+end
+
+-- true when the Family tab is the one shown, nil when that cannot be told
+function sotr_dec_family_shown(host)
+  local okf, fam = pcall(function() return host:Find("Family") end)
+  if not okf or not fam then return nil end
+  local ok, state = pcall(function() return UIComponent(fam):CurrentState() end)
+  if not ok or type(state) ~= "string" then return nil end
+  return string.match(string.lower(state), "selected") ~= nil
+end
+
+function sotr_dec_hide()
+  local root = cm:ui_root()
+  for _, idn in ipairs({"SotR_Dec_Button", "SotR_Dec_Panel"}) do
+    pcall(function()
+      local host = sotr_dec_host()
+      local c = host:Find(idn)
+      if c then UIComponent(c):SetVisible(false) end
+    end)
+  end
+  SOTR_DEC_OPEN = false
+end
+
+-- The button beside the Power bar, while the Family tab is shown.
+function sotr_dec_place()
+  local me = cm:get_local_faction()
+  if not SOTR_DEC_CLAN or not sotr_dec_hereditary(me) then sotr_dec_hide() return end
+  local root = cm:ui_root()
+  local host, in_clan = sotr_dec_host()
+  local shown = sotr_dec_family_shown(host)
+  local okp, pf = pcall(function() return host:Find("power_frame") end)
+  local x, y, w, h = nil, nil, nil, nil
+  if okp and pf then x, y, w, h = sotr_mtag_rect(UIComponent(pf)) end
+  if shown == false or not x or not in_clan then
+    sotr_dec_hide()
+    if not SOTR_DEC_LOGGED.place then
+      SOTR_DEC_LOGGED.place = true
+      sotr_dec_log(string.format("no button yet: Faction panel %s, Family tab %s, Power bar %s", tostring(in_clan), tostring(shown), x and "found" or "not found"))
+    end
+    return
+  end
+  local b = host:Find("SotR_Dec_Button")
+  if not b then
+    host:CreateComponent("SotR_Dec_Button", "UI/campaign ui/script_dummy")
+    b = host:Find("SotR_Dec_Button")
+  end
+  b = UIComponent(b)
+  local okb, sw = pcall(function() return root:Bounds() end)
+  if not okb or type(sw) ~= "number" then sw = 1920 end
+  local bx, by = x + w + 12, y + math.floor((h - 34) / 2)
+  if bx + 136 > sw - 10 then bx = x - 148 end
+  -- drawn once, and again only if the Power bar has moved (the poll runs
+  -- twice a second; a button made afresh each time would lose clicks)
+  local at = bx .. "," .. by
+  if b:ChildCount() == 0 or SOTR_DEC_BTN_AT ~= at then
+    b:DestroyChildren()
+    local tip = "Decrees||Issue and revoke the realm's decrees. Enacting one spends power: control and the ruler's influence."
+    sotr_ui_piece(b, "SotR_Dec_Open", "tab", bx, by, 136, 34, tip)
+    sotr_ui_text(b, "SotR_Dec_Open~t", "head", "Decrees", bx + 4, by + 9, 128, "center", tip)
+    SOTR_DEC_BTN_AT = at
+  end
+  b:SetVisible(true)
+  if SOTR_DEC_LOGGED.placed ~= bx .. "," .. by then
+    SOTR_DEC_LOGGED.placed = bx .. "," .. by
+    sotr_dec_log(string.format("button at %d,%d beside the Power bar (%d,%d %dx%d)", bx, by, x, y, w, h))
+  end
+  if SOTR_DEC_OPEN then
+    local p = host:Find("SotR_Dec_Panel")
+    if p then UIComponent(p):SetVisible(true) end
+  end
+end
+
+function sotr_dec_draw()
+  local me = cm:get_local_faction()
+  SOTR_DEC_GEN = SOTR_DEC_GEN + 1
+  local gen = SOTR_DEC_GEN
+  local function id(n) return "SotR_Dec_" .. n .. "#" .. gen end
+  local host = sotr_dec_host()
+  local p = host:Find("SotR_Dec_Panel")
+  if not p then
+    host:CreateComponent("SotR_Dec_Panel", "UI/campaign ui/script_dummy")
+    p = host:Find("SotR_Dec_Panel")
+  end
+  p = UIComponent(p)
+  p:DestroyChildren()
+  local root = cm:ui_root()
+  local okb, sw, sh = pcall(function() return root:Bounds() end)
+  if not okb or type(sw) ~= "number" or type(sh) ~= "number" or sw < 1200 or sw > 2600 or sh < 800 or sh > 1700 then sw, sh = 1920, 1200 end
+  local W, H = SOTR_DEC_W, SOTR_DEC_H
+  local X, Y = math.max(0, math.floor((sw - W) / 2)), math.max(40, math.floor((sh - H) / 2))
+  sotr_ui_piece(p, id("frame"), "dframe", X, Y, W, H, "")
+  sotr_ui_piece(p, id("plate"), "plate", X + math.floor(W / 2) - 210, Y - 16, 420, 50)
+  sotr_ui_text(p, id("title"), "sect", "Decrees of the Realm", X + math.floor(W / 2) - 190, Y - 2, 380, "center")
+  local st = sotr_dec_state(me)
+  local open, nobles, low = sotr_dec_charter_open(me)
+  local power_tip = string.format("Power||Enacting a realm decree spends power: control -%d, and the ruler's influence -%d a turn, for %d turns. A ruler's decree: control -%d and influence -%d a turn, for %d turns. Revoking one: control -2 for %d turns. Some cost the crown's outlay too: tax -%d%% for %d turns. The costs of several decrees add up. Raise your power before you enact.",
+    SOTR_DEC_POWER.realm.control, SOTR_DEC_POWER.realm.influence, SOTR_DEC_COST_TURNS, SOTR_DEC_POWER.ruler.control, SOTR_DEC_POWER.ruler.influence,
+    SOTR_DEC_COST_TURNS, SOTR_DEC_REVOKE_TURNS, SOTR_DEC_GOLD_TAX, SOTR_DEC_GOLD_TURNS)
+  sotr_ui_text(p, id("s1"), "light", string.format("Realm decrees in force: %d of %d.   Ruler's decree: %d of %d.",
+    sotr_dec_count(st.realm), SOTR_DEC_REALM_MAX, sotr_dec_count(st.ruler), SOTR_DEC_RULER_MAX), X + 44, Y + 68, W - 88, nil, power_tip)
+  sotr_ui_text(p, id("s2"), "light", string.format("Each decree enacted spends power for %d turns.   Nobles: %d, of whom %d %s close to defecting.",
+    SOTR_DEC_COST_TURNS, nobles, low, low == 1 and "is" or "are"), X + 44, Y + 92, W - 88, nil, power_tip)
+  local px, py, pw = X + 33, Y + 122, W - 66
+  sotr_ui_piece(p, id("parch"), "ptile", px, py, pw, 630)
+  local y, k = py + 6, 0
+  local function header(text, tip)
+    sotr_ui_text(p, id("h" .. k), "head", text, px + 24, y + 2, pw - 48, nil, tip)
+    sotr_ui_piece(p, id("hr" .. k), "rule", px + 20, y + 16, 874, 19)
+    y = y + 32
+  end
+  local function row(rid, name, does, cost, status, label, can, tip, btip)
+    k = k + 1
+    if k % 2 == 1 then sotr_ui_piece(p, id("b" .. k), "band", px + 20, y, 874, 42) end
+    sotr_ui_text(p, id("n" .. k), "head", name, px + 30, y + 4, 220, nil, tip)
+    if status then sotr_ui_text(p, id("st" .. k), "ital", status, px + 30, y + 23, 220, nil, tip) end
+    sotr_ui_text(p, id("d" .. k), nil, does, px + 258, y + 3, 476, nil, tip)
+    sotr_ui_text(p, id("c" .. k), "small", cost, px + 258, y + 24, 476, nil, tip)
+    local bx = px + pw - 20 - 146
+    sotr_ui_piece(p, "SotR_Dec_" .. rid .. "#" .. gen, can and "tab" or "tab2", bx, y + 4, 136, 34, btip)
+    sotr_ui_text(p, "SotR_Dec_" .. rid .. "~t#" .. gen, "head", label, bx + 4, y + 13, 128, "center", btip)
+    y = y + 44
+  end
+  local function cost_text(d)
+    local pw2 = SOTR_DEC_POWER[d.kind]
+    if d.gold then
+      return string.format("Control -%d, influence -%d a turn, %d turns; tax -%d%%, %d turns", pw2.control, pw2.influence, SOTR_DEC_COST_TURNS,
+        SOTR_DEC_GOLD_TAX, SOTR_DEC_GOLD_TURNS)
+    end
+    return string.format("Control -%d and the ruler's influence -%d a turn, for %d turns", pw2.control, pw2.influence, SOTR_DEC_COST_TURNS)
+  end
+  for _, kind in ipairs({"realm", "ruler"}) do
+    if kind == "realm" then
+      header(string.format("Realm decrees: in force until revoked (up to %d)", SOTR_DEC_REALM_MAX),
+        "Realm decrees||A realm decree stays in force under every ruler, until it is revoked. Revoking one costs control -2 for 5 turns.")
+    else
+      header("The ruler's decree: ends with the ruler (one at a time)",
+        "Ruler's decrees||A ruler's decree is issued in his own name and ends when he dies, at no cost. Revoking it while he lives costs control -2 for 5 turns.")
+    end
+    for _, d in ipairs(SOTR_DEC_DEFS) do
+      if d.kind == kind then
+        local since = st[kind][d.key]
+        local tip = d.name .. "||" .. d.why .. string.char(10) .. string.char(10) .. d.does .. "." .. string.char(10) .. "Enacting it costs: " .. cost_text(d) .. "."
+        if since then
+          row("R_" .. d.key, d.name, d.does, cost_text(d), kind == "realm" and ("In force since turn " .. since) or "In force while he lives",
+            "Revoke", true, tip, "Revoke||" .. d.name .. " ends at once. Revoking costs control -2 for 5 turns.")
+        else
+          local can, why = sotr_dec_can(me, d.key)
+          row("E_" .. d.key, d.name, d.does, cost_text(d), nil, "Enact", can, tip,
+            "Enact||" .. (can and (d.name .. " takes effect at once. " .. cost_text(d) .. ".") or why))
+        end
+      end
+    end
+  end
+  header("Charter of liberties", "Charter||When a quarter of the nobles are close to defecting, the ruler can grant a charter of their liberties, as King John did at Runnymede in 1215. Every noble gains loyalty; the dynasty's control is lowered for good. A later ruler can revoke it, at great cost.")
+  local ctip = "Charter of liberties||Every noble +3 loyalty; the dynasty's control -4, for good. Granting it costs nothing more. A successor can revoke it: control -6, nobles -4 loyalty and tax -20% for 10 turns."
+  local ccan, cwhy = sotr_dec_charter_can(me)
+  if st.charter then
+    row("C_charter", "The Charter", "Nobles +3 loyalty; the dynasty's control -4, for good",
+      "Revoking it: control -6, nobles -4 loyalty and tax -20% for 10 turns", "Granted on turn " .. (st.charter.turn or 0),
+      "Revoke", ccan, ctip, "Revoke||" .. (ccan and "The charter is torn up: control -6, nobles -4 loyalty and tax -20% for 10 turns." or cwhy))
+  else
+    row("C_charter", "The Charter", "Nobles +3 loyalty; the dynasty's control -4, for good",
+      string.format("Only when a quarter of the nobles are close to defecting: now %d of %d", low, nobles), nil,
+      "Grant", ccan, ctip, "Grant||" .. (ccan and "The charter is granted at once." or cwhy))
+  end
+  sotr_ui_piece(p, id("close"), "tab", X + math.floor(W / 2) - 80, Y + H - 56, 160, 34, "Close the decrees.")
+  sotr_ui_text(p, "SotR_Dec_Close~t#" .. gen, "head", "Close", X + math.floor(W / 2) - 66, Y + H - 47, 132, "center", "Close the decrees.")
+  p:SetVisible(true)
+  SOTR_DEC_OPEN = true
+  if not SOTR_DEC_LOGGED.drawn then
+    SOTR_DEC_LOGGED.drawn = true
+    sotr_dec_log(string.format("window drawn at %d,%d, %d pieces, on a screen of %dx%d", X, Y, p:ChildCount(), sw, sh))
+  end
+end
+
+function SotR_Dec_Clicked(context)
+  local s = tostring(context.string or "")
+  if string.sub(s, 1, 9) ~= "SotR_Dec_" then return end
+  s = string.gsub(s, "#%d+$", "")
+  s = string.gsub(s, "~t$", "")
+  pcall(SotR_Trace, "decrees click " .. s)
+  local me = cm:get_local_faction()
+  local acted = false
+  if s == "SotR_Dec_Open" then
+    if SOTR_DEC_OPEN then
+      local host = sotr_dec_host()
+      local p = host:Find("SotR_Dec_Panel")
+      if p then UIComponent(p):SetVisible(false) end
+      SOTR_DEC_OPEN = false
+    else
+      acted = true
+    end
+  elseif s == "SotR_Dec_close" or s == "SotR_Dec_Close" then
+    local host = sotr_dec_host()
+    local p = host:Find("SotR_Dec_Panel")
+    if p then UIComponent(p):SetVisible(false) end
+    SOTR_DEC_OPEN = false
+  elseif SOTR_DEC_OPEN then
+    local e = string.match(s, "^SotR_Dec_E_([%a_]+)$")
+    local r = string.match(s, "^SotR_Dec_R_([%a_]+)$")
+    if e then acted = sotr_dec_enact(me, e) or true
+    elseif r then acted = sotr_dec_revoke(me, r) or true
+    elseif s == "SotR_Dec_C_charter" then acted = sotr_dec_charter(me) or true end
+  end
+  if acted then pcall(function() cm:add_time_trigger("sotr_dec_redraw", 0.05) end) end
+end
+
+function SotR_Decrees_Add_Listeners()
+  local events = {
+    {"ComponentLClickUp", function(context) pcall(SotR_Dec_Clicked, context) end},
+    {"PanelOpenedCampaign", function(context)
+      if context.string == "clan" then
+        SOTR_DEC_CLAN = true
+        pcall(function() cm:add_time_trigger("sotr_dec_poll", 0.3) end)
+      end
+    end},
+    {"PanelClosedCampaign", function(context)
+      if context.string == "clan" then
+        SOTR_DEC_CLAN = false
+        pcall(sotr_dec_hide)
+      end
+    end},
+    {"TimeTrigger", function(context)
+      if context.string == "sotr_dec_poll" then
+        local ok, err = pcall(sotr_dec_place)
+        if not ok then sotr_dec_log("button failed: " .. tostring(err)) end
+        if SOTR_DEC_CLAN then pcall(function() cm:add_time_trigger("sotr_dec_poll", 0.5) end) end
+      elseif context.string == "sotr_dec_redraw" then
+        local ok, err = pcall(sotr_dec_draw)
+        if not ok then sotr_dec_log("draw failed: " .. tostring(err)) end
+      end
+    end},
+    {"FactionTurnEnd", function(context)
+      local ok, human = pcall(function() return context:faction():is_human() end)
+      if ok and human then SOTR_DEC_CLAN = false; pcall(sotr_dec_hide) end
+    end},
+  }
+  for _, e in ipairs(events) do
+    local ok, err = pcall(function() cm:add_listener("SotR_Decrees_" .. e[1], e[1], true, e[2], true) end)
+    if not ok then sotr_dec_log("listener " .. e[1] .. " failed: " .. tostring(err)) end
+  end
+end
+
+-- saved: faction~r=key:turn,...~u=key:turn~q=cqi~c=turn:cqi~k=bundle:turn,...;...
+cm:register_saving_game_callback(
+  function(context)
+    local out = {}
+    for fname, st in pairs(SOTR_DEC) do
+      local function list(map)
+        local l = {}
+        for key, v in pairs(map or {}) do table.insert(l, key .. ":" .. tostring(v)) end
+        table.sort(l)
+        return table.concat(l, ",")
+      end
+      local e = fname .. "~r=" .. list(st.realm) .. "~u=" .. list(st.ruler) .. "~k=" .. list(st.costs)
+      if st.rcqi then e = e .. "~q=" .. tostring(st.rcqi) end
+      if st.charter then e = e .. "~c=" .. tostring(st.charter.turn or 0) .. ":" .. tostring(st.charter.cqi or 0) end
+      table.insert(out, e)
+    end
+    cm:save_value("SOTR_DEC", table.concat(out, ";"), context)
+  end
+)
+cm:register_loading_game_callback(
+  function(context)
+    SOTR_DEC = {}
+    for entry in string.gmatch(cm:load_value("SOTR_DEC", "", context) or "", "[^;]+") do
+      local fname = string.match(entry, "^([^~]+)")
+      if fname then
+        local st = sotr_dec_state(fname)
+        for part in string.gmatch(entry, "~([^~]+)") do
+          local tag, body = string.match(part, "^(%a)=(.*)$")
+          if tag == "r" or tag == "u" or tag == "k" then
+            local map = tag == "r" and st.realm or (tag == "u" and st.ruler or st.costs)
+            for kv in string.gmatch(body, "[^,]+") do
+              local key, v = string.match(kv, "^([^:]+):(%-?%d+)$")
+              if key then map[key] = tonumber(v) end
+            end
+          elseif tag == "q" then st.rcqi = tonumber(body)
+          elseif tag == "c" then
+            local t, q = string.match(body, "^(%-?%d+):(%-?%d+)$")
+            if t then st.charter = {turn = tonumber(t), cqi = tonumber(q)} end
+          end
+        end
+      end
+    end
+  end
+)
 
 -- 0.8.9: no attempt to hide the estates' icons from the Province Effects list.
 -- Reading the interface from the script is not safe in this engine (see the
@@ -12430,6 +13007,86 @@ def _keep_bundles(t: _Tables):
     GOODS_LUA_DATA = GOODS_LUA_DATA + lua.encode()
 
 
+# 1.0.0: decrees (v1.0 Governance, step 1). Each decree is a bundle on the
+# realm; enacting one also puts on a cost bundle for 10 turns (control and the
+# ruler's influence), revoking one a smaller one for 5. Six of each cost bundle,
+# so the costs of several decrees add up. Market Charters' prosperity and
+# Sumptuary Laws' needs are the script's own.
+DEC_LOYALTY = ("att_effect_character_loyalty_mod_faction", "faction_to_general_own")
+DEC_CONTROL = ("att_effect_politics_political_power_events", "faction_to_faction_own")
+DEC_INFLUENCE = ("att_effect_character_gravitas_per_turn", "character_to_character_own_faction_leader")
+DEC_TAX = ("att_effect_economy_tax_mod", "faction_to_faction_own")
+DEC_ORDER = ("att_effect_public_order_events", "faction_to_province_own")
+DEC_CORRUPTION = ("att_effect_economy_corruption_mod", "faction_to_faction_own")
+DEC_REPLENISH = ("att_effect_force_all_campaign_replenishment_rate", "faction_to_force_own")
+DEC_RECRUIT = ("att_effect_force_all_campaign_recruitment_cost_all", "faction_to_force_own")
+DEC_FARMS = ("att_effect_economy_gdp_mod_agriculture_and_livestock", "faction_to_region_own")
+DECREES = {   # bundle: (title, description, effects)
+    "sotr_decree_justice": ("Decree: Royal Justice", "The crown's judges ride circuit through the provinces, and the king's peace is kept in every one.",
+                            [(DEC_ORDER, 2), (DEC_CORRUPTION, -10)]),
+    "sotr_decree_scutage": ("Decree: Scutage", "Shield money: the nobles pay the crown instead of serving in its host. The treasury fills, the lords grumble, and fewer men answer the summons.",
+                            [(DEC_TAX, 8), (DEC_LOYALTY, -2), (DEC_REPLENISH, -2)]),
+    "sotr_decree_levy": ("Decree: Feudal Levy", "Every lord owes the crown a quota of armed men at short notice. Armies are cheap to raise; the countryside resents the summons, and the crown forgoes some dues.",
+                         [(DEC_RECRUIT, -20), (DEC_ORDER, -1), (DEC_TAX, -5)]),
+    "sotr_decree_charters": ("Decree: Market Charters", "Towns hold markets and fairs by royal charter, and merchants trade under the crown's protection. Trade enriches the provinces; the crown takes less from them.",
+                             [(DEC_TAX, -5)]),
+    "sotr_decree_sumptuary": ("Decree: Sumptuary Laws", "Laws set what each rank may wear and eat, and keep the nobility's silks, spices and furs from the commons. The realm needs fewer luxuries; nobles and commons alike chafe.",
+                              [(DEC_ORDER, -1), (DEC_LOYALTY, -1)]),
+    "sotr_decree_demesne": ("Decree: Royal Demesne", "The crown takes its own estates in hand, and its stewards farm them for the royal purse. The lands yield more; the lords who held them lose out.",
+                            [(DEC_FARMS, 10), (DEC_LOYALTY, -1)]),
+    "sotr_decree_fiefs": ("Decree: Grants of Fiefs", "The crown grants land to its nobles in return for their service. They are bound to it more closely, and the land's dues go to them.",
+                          [(DEC_LOYALTY, 2), (DEC_TAX, -6)]),
+    "sotr_decree_council": ("Decree: Royal Council", "The great lords sit in the ruler's council and are heard on the affairs of the realm. They are content; the ruler shares his influence with them.",
+                            [(DEC_LOYALTY, 2), (DEC_INFLUENCE, -1)]),
+    "sotr_decree_progress": ("Decree: Royal Progress", "The ruler travels the realm with his court, holding audience in his nobles' halls. While he lives, they remember the honour.",
+                             [(DEC_LOYALTY, 2)]),
+    "sotr_decree_ironhand": ("Decree: Iron Hand", "Informers, guards and swift punishment: the ruler keeps a tight grip on the realm. Control grows, the people fear him, and the guard is paid from the dues.",
+                             [(DEC_CONTROL, 3), (DEC_ORDER, -1), (DEC_TAX, -4)]),
+    "sotr_decree_largesse": ("Decree: Largesse", "Feasts, tournaments and gifts: the ruler is open-handed with nobles and people alike, at the treasury's expense.",
+                             [(DEC_ORDER, 2), (DEC_LOYALTY, 1), (DEC_TAX, -6)]),
+    "sotr_charter": ("Charter of Liberties", "Pressed by his nobles, a ruler granted this charter of their liberties, as King John did at Runnymede in 1215. The nobles are reconciled; the dynasty's grip on the realm is loosened for good.",
+                     [(DEC_LOYALTY, 3), (DEC_CONTROL, -4)]),
+    "sotr_charter_revoked": ("Charter revoked", "The ruler has torn up the charter his forebear granted. The nobles are outraged, the realm is in uproar, and the crown pays to keep order.",
+                             [(DEC_LOYALTY, -4), (DEC_CONTROL, -6), (DEC_TAX, -20)]),
+}
+DECREE_COSTS = {   # kind: (title, description, effects)
+    "realm": ("Power spent on a decree", "Enacting a realm decree spends power: control falls, and the ruler's influence each turn, for 10 turns.",
+              [(DEC_CONTROL, -4), (DEC_INFLUENCE, -2)]),
+    "ruler": ("Power spent on a decree", "Enacting a ruler's decree spends power: control falls, and the ruler's influence each turn, for 10 turns.",
+              [(DEC_CONTROL, -2), (DEC_INFLUENCE, -1)]),
+    "revoke": ("A decree revoked", "Revoking a decree costs the crown control for 5 turns.", [(DEC_CONTROL, -2)]),
+    "gold": ("The crown's outlay", "Paying for a decree: the crown's tax income falls by a quarter for 5 turns.", [(DEC_TAX, -25)]),
+}
+DECREE_COST_SLOTS = 6
+
+
+def _decrees(t: _Tables):
+    known = {r[0] for r in t.get("effects")}
+    bundles, rows = [], []
+    def add(key, title, text, effects, icon):
+        bundles.append([key, text, title, icon, "faction"])
+        for (effect, scope), value in effects:
+            if effect not in known:
+                raise PatchError(f"{SOTR_NAME} {SOTR_VERSION}: effect {effect} no longer exists in MK1212")
+            rows.append([key, effect, scope, float(value), "start_turn_completed"])
+        LOCALISATION[f"effect_bundles_localised_title_{key}"] = title
+        LOCALISATION[f"effect_bundles_localised_description_{key}"] = text
+    for key, (title, text, effects) in DECREES.items():
+        add(key, title, text, effects, "political_power_5.png")
+    for kind, (title, text, effects) in DECREE_COSTS.items():
+        for i in range(1, DECREE_COST_SLOTS + 1):
+            add(f"sotr_decree_cost_{kind}_{i}", title, text, effects, "political_power_1.png")
+    t.append("effect_bundles", bundles, (0,), "decrees")
+    t.append("effect_bundles_to_effects_junctions", rows, (0, 1, 2), "decrees")
+
+
+LOCALISATION["message_event_text_text_sotr_decree_title"] = "Decrees"
+LOCALISATION["message_event_text_text_sotr_decree_ruler"] = "The ruler's decrees end with him"
+LOCALISATION["message_event_text_text_sotr_decree_ruler_secondary"] = (
+    "A new ruler sits on the throne, and the decrees his predecessor issued in his own name have ended. "
+    "Realm decrees stay in force. The new ruler can issue his own from the Faction panel's Family tab, beside the Power bar.")
+
+
 def _rank_data(t: _Tables):
     """0.8.13: which leader's portrait goes with which realm, from MK1212's table
     of the party that leads each realm (only where MK1212 has the portrait)."""
@@ -12893,6 +13550,7 @@ def pack_changes(relative_paths: set[str], read, extra_file=None, stock_read=Non
     _trade_prosperity(t)
     _node_bundles(t)
     _keep_bundles(t)   # 0.8.31
+    _decrees(t)        # 1.0.0
     _rank_data(t)
     edits = t.edits() + layout_edits
     for path, changes in LOC_OVERRIDES.items():

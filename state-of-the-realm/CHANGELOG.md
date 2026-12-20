@@ -1,5 +1,27 @@
 # Changelog
 
+## 1.0.0 — 20 December 2026
+
+Decrees: the first step of v1.0, Governance. Hereditary realms only (feudal monarchies and sultanates). Republics, military orders, the Papacy, slave dynasties and the steppe peoples get their own later.
+
+- **Where.** The Faction panel's Family tab has a Decrees button beside the Power bar. It opens the decrees window over the family tree.
+- **Realm decrees** stay in force under every ruler until revoked, up to three at once:
+  - Royal Justice: +2 public order everywhere, corruption -10%.
+  - Scutage: +8% tax, nobles -2 loyalty, replenishment -2%.
+  - Feudal Levy: recruitment costs -20%, -1 public order, -5% tax.
+  - Market Charters: prosperity from trade +50% in every province, -5% tax.
+  - Sumptuary Laws: the people need a quarter less of the nobles' goods, -1 public order, nobles -1 loyalty.
+  - Royal Demesne: +10% wealth from farms, nobles -1 loyalty.
+  - Grants of Fiefs: nobles +2 loyalty, -6% tax.
+  - Royal Council: nobles +2 loyalty, the ruler's influence -1 a turn.
+- **The ruler's decree** is issued in his own name and ends with him, at no cost, one at a time:
+  - Royal Progress: nobles +2 loyalty.
+  - Iron Hand: +3 control, -1 public order, -4% tax.
+  - Largesse: +2 public order, nobles +1 loyalty, -6% tax.
+- **Decrees cost power.** Enacting a realm decree costs control -4 and the ruler's influence -2 a turn for 10 turns; a ruler's decree, control -2 and influence -1 a turn. The costs of several decrees add up, so a realm raises its power before enacting. Royal Justice, Market Charters and Royal Progress also cost the crown's outlay: tax -25% for 5 turns. The game ignores a script's taking gold from the treasury, so no decree costs gold outright. Revoking a decree costs control -2 for 5 turns.
+- **Charter of Liberties.** When a quarter of the nobles are close to defecting (loyalty 3 or less), the ruler can grant a charter: every noble +3 loyalty, and the dynasty's control -4, for good. Only a successor can revoke it: control -6, nobles -4 loyalty and tax -20% for 10 turns. The game does not let scripts read the power level, so the charter lowers control rather than halving high power's penalties.
+- **Every effect is a bundle the game applies,** so its tooltips, the Power bar and the forecast show them. The exceptions are Market Charters' prosperity and Sumptuary Laws' needs, which are State of the Realm's own. The player's realm only: the AI issues no decrees yet.
+
 ## 0.8.31 — 20 December 2026
 
 The game's own trade sells what the Market panel sells:
