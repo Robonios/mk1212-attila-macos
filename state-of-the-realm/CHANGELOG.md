@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.0.2 — 20 December 2026
+
+Changes to 1.0.1 before its test:
+
+- **Venice's purse in place of its city guard.** At a new campaign's start, Venice's treasury holds 5,000 more. 1.0.1's city guard is gone.
+- **The land tax by the setting.** The land tax takes 1% of each province's prosperity a turn at Minimal, 3% at Low, 5% at Normal, 7% at High and 10% at Very high, never below Poor. The setting is read from the realm's tax rate as the game gives it (about 50, 75, 100, 125 and 150, moved a little by modifiers).
+- **What each customs setting does, under the slider.** Under each setting's name: the crown's trade income (-50% to +50%), public order in every province (+2 to -2), and the prosperity last turn's trade would have brought the provinces at that setting. The lower the customs, the larger the merchants' share of each trade, and the more prosperity it brings.
+- **Market Charters back to +50%,** and its prosperity listed among the decree's effects in the faction summary, beside its tax: "Prosperity from trade: +50% in every province". Sumptuary Laws likewise lists "Nobles' goods needed: -25%". Both are State of the Realm's own effects, applied by its script.
+
 ## 1.0.1 — 20 December 2026
 
 From the first campaign with 1.0.0 (Sicily, to 1218):
@@ -11,7 +20,7 @@ From the first campaign with 1.0.0 (Sicily, to 1218):
 - **Decrees dated by the game's calendar.** "In force since Winter 1218" in place of "since turn 14": MK1212's two turns a year, Summer and Winter, from 1212 (four, Spring to Winter, with a four-turns-a-year submod).
 - **The decrees window in pages.** Rows are taller, with room for three lines, so nothing runs into the next line. The decrees go on pages with a page slider at the parchment's right edge and Previous and Next buttons, ready for more decrees.
 - **The world on the Prices tab.** Under the list of goods, three charts of the world, all goods together: prosperity per province (the world's average and median against your realm's average), people (the world's and your realm's), and prices (every good against its base, averaged), each with the world's supply and demand of all goods at base prices.
-- **Demand catches up with plentiful goods.** Each good's demand rate was set at launch from the start's production, so a good the world came to make far more of (salt, leather, honey) stayed wanted as little as in 1212 and sold at the floor price. Each round, where the world makes more of a people's good than its people want, the rate rises a quarter of the way towards the rate at which they would want it all, by at most 25% a round. It never falls. Staples (grain, wool, timber) are left alone.
+- **Demand catches up with plentiful goods.** Each good's demand rate was set at launch from the start's production, so a good the world came to make far more of (salt, furs, honey) stayed wanted as little as in 1212 and sold at the floor price. Each round, where the world makes more of a people's good than its people want, the rate rises a quarter of the way towards the rate at which they would want it all, by at most 25% a round. It never falls. Staples (grain, wool, timber) are left alone.
 - **Verona is coastal,** as MK1212 draws its province on the Adriatic: two coastal estate slots. An estate in a slot of another kind moves to a free slot of its own kind when a campaign loads.
 - **Venice's city guard.** At a new campaign's start, the Doge's city gets the guard a tier II garrison would give it: six companies of militia and crossbowmen, stationed in the city. An AI Venice cannot march them out. The game gives scripts no way to raise a building, so the guard comes as a force.
 - **Caravan Master slower, and shown.** The titles come after 6, 15 and 30 turns at trade nodes (was 3, 6 and 10). The title shows on a plaque above the selected merchant's card.

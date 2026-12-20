@@ -1,6 +1,6 @@
 --- a/campaigns/main_attila/common/mk1212_common.lua
 +++ b/campaigns/main_attila/common/mk1212_common.lua
-@@ -40,7 +40,16519 @@
+@@ -40,7 +40,16510 @@
  	end
  end
  
@@ -7868,8 +7868,7 @@
 +SOTR_PROSP_LEVELS = {{key = "destitute", name = "Destitute", from = 0, mult = 0.5, wealth = -10, growth = -2, bundle = "sotr_bundle_prosperity_destitute"}, {key = "poor", name = "Poor", from = 50, mult = 1.0, wealth = 0, growth = 0}, {key = "modest", name = "Modest", from = 200, mult = 1.25, wealth = 5, growth = 0, bundle = "sotr_bundle_prosperity_modest"}, {key = "prosperous", name = "Prosperous", from = 600, mult = 1.5, wealth = 10, growth = 1, bundle = "sotr_bundle_prosperity_prosperous"}, {key = "rich", name = "Rich", from = 1200, mult = 1.75, wealth = 20, growth = 2, bundle = "sotr_bundle_prosperity_rich"}, {key = "opulent", name = "Opulent", from = 2400, mult = 2.0, wealth = 30, growth = 3, bundle = "sotr_bundle_prosperity_opulent"}}
 +SOTR_PROSP_START = {["att_reg_lugdunensis_turonum"]=300,["att_reg_britannia_superior_londinium"]=300,["att_reg_belgica_colonia_agrippina"]=300,["att_reg_belgica_durocorterum"]=300,["att_reg_liguria_mediolanum"]=300,["att_reg_italia_fiorentia"]=300,["att_reg_thracia_constantinopolis"]=300,["att_reg_mauretania_tamousiga"]=300,["att_reg_baetica_corduba"]=300,["att_reg_africa_carthago"]=300,["att_reg_transcaspia_kath"]=300,["att_reg_venetia_aquileia"]=800,["att_reg_liguria_genua"]=800,["att_reg_italia_roma"]=800,["att_reg_magna_graecia_syracusae"]=800,["att_reg_baetica_hispalis"]=800,["att_reg_asorstan_ctesiphon"]=1500,["att_reg_aegyptus_oxyrhynchus"]=1500,["att_reg_aegyptus_alexandria"]=1500,["att_reg_palaestinea_nova_trajana_bostra"]=1500}
 +SOTR_PROSP_POOR, SOTR_PROSP_FLOOR, SOTR_PROSP_PER_FLORIN, SOTR_PROSP_RAID, SOTR_PROSP_HALF = 100, 50, 0.01, 0.05, 5
-+SOTR_PROSP_LOSS = {0.01, 0.02, 0.03, 0.05, 0.07}
-+SOTR_TAX_LOSS = {{0, 0.0}, {50, 0.005}, {75, 0.015}, {100, 0.03}, {125, 0.05}, {150, 0.08}, {200, 0.12}}
++SOTR_PROSP_LOSS = {0.01, 0.03, 0.05, 0.07, 0.1}
 +SOTR_PROSP_RULES = {occupy = 0.9, sack = 0.2, raze = 0.0}
 +SOTR_PEOPLE_GOODS = {["res_att_gems"]=2,["res_att_industry"]=2,["res_att_salt"]=1,["res_att_spices"]=3,["res_cha_cloth"]=2,["res_mk_grain"]=1,["res_mk_silver"]=3,["res_mk_sugar"]=2,["res_rom_glass"]=2,["res_rom_leather"]=3,["res_rom_oil"]=2,["res_rom_textiles"]=3,["res_rom_timber"]=1,["res_rom_wine"]=2,["res_sotr_dates"]=2,["res_sotr_fine_clothing"]=3,["res_sotr_gold"]=3,["res_sotr_honey"]=2,["res_sotr_horses"]=3,["res_sotr_incense"]=3,["res_sotr_ivory"]=3,["res_sotr_paper"]=2,["res_sotr_rice"]=1,["res_sotr_saffron"]=3,["res_sotr_wool"]=1}
 +SOTR_PEOPLE_CLASS_NAMES = {"Peasants' goods", "Burghers' goods", "Nobles' goods", "Goods for buildings"}
@@ -9156,18 +9155,19 @@
 +SOTR_TAX_CALL = nil      -- name of the faction call that answered, or false
 +SOTR_TAX_SEEN = {}       -- raw values seen, for the log
 +
-+-- 1.0.1: the land tax's share in step with the realm's tax rate (raw: the
-+-- rate the game reads, Normal about 100), straight between SOTR_TAX_LOSS's points
++-- 1.0.2: the land tax's setting, read from the realm's tax rate as the game
++-- answers it (raw: about 50, 75, 100, 125 and 150 for Minimal to Very high,
++-- moved a little by the realm's modifiers), and its share of prosperity a
++-- turn: 1%, 3%, 5%, 7% or 10% (SOTR_PROSP_LOSS)
++function sotr_tax_level_of(raw)
++  local n = tonumber(raw)
++  if not n then return 3 end
++  if n < 62.5 then return 1 elseif n < 87.5 then return 2 elseif n < 112.5 then return 3 elseif n < 137.5 then return 4 end
++  return 5
++end
++
 +function sotr_tax_loss(raw)
-+  raw = tonumber(raw)
-+  if not raw then return (SOTR_PROSP_LOSS or {})[3] or 0.03 end
-+  local pts = SOTR_TAX_LOSS or {{0, 0}, {100, 0.03}}
-+  if raw <= pts[1][1] then return pts[1][2] end
-+  for i = 2, #pts do
-+    local a, b = pts[i - 1], pts[i]
-+    if raw <= b[1] then return a[2] + (b[2] - a[2]) * (raw - a[1]) / (b[1] - a[1]) end
-+  end
-+  return pts[#pts][2]
++  return (SOTR_PROSP_LOSS or {})[sotr_tax_level_of(raw)] or 0.05
 +end
 +
 +SOTR_TAX_NAMES = {"Minimal", "Low", "Normal", "High", "Very high"}
@@ -9190,15 +9190,14 @@
 +  if not n then return 3, nil end
 +  -- The engine answers the realm's tax rate after its modifiers, Normal about
 +  -- 100 (seen in play: 47, 71 and 94 at Minimal, Low and Normal for Sicily;
-+  -- 84 to 121 for AI realms at Normal). 1.0.1: the level is only a name for
-+  -- it; the land tax's share follows the rate itself (sotr_tax_loss).
-+  local level
-+  if n <= 60 then level = 1 elseif n <= 85 then level = 2 elseif n <= 112 then level = 3 elseif n <= 137 then level = 4 else level = 5 end
++  -- 84 to 121 for AI realms at Normal). 1.0.2: the setting is the nearest
++  -- of 50, 75, 100, 125 and 150.
++  local level = sotr_tax_level_of(n)
 +  local okh, human = pcall(function() return faction:is_human() end)
 +  if okh and human and SOTR_TAX_SEEN[faction:name()] ~= level then
 +    SOTR_TAX_SEEN[faction:name()] = level
-+    sotr_goods_log(string.format("prosperity: land tax rate %s (%s), %.1f%% of prosperity a turn", tostring(raw), SOTR_TAX_NAMES[level],
-+      sotr_tax_loss(n) * 100))
++    sotr_goods_log(string.format("prosperity: land tax rate %s read as %s, %d%% of prosperity a turn", tostring(raw), SOTR_TAX_NAMES[level],
++      math.floor(sotr_tax_loss(n) * 100 + 0.5)))
 +  end
 +  return level, n
 +end
@@ -9880,17 +9879,24 @@
 +    local lx = math.max(sx, math.min(sx + sw - seg, tick(i) - math.floor(seg / 2)))
 +    sotr_ui_text(side, "SotR_Tax_" .. i, i == level and "head" or nil, SOTR_CUSTOMS_NAMES[i], lx, sy, seg, "center", tips[i])
 +  end
-+  sy = sy + 26
-+  line(string.format("%d%% of every trade, out and in;  public order %+d", math.floor(SOTR_CUSTOMS_RATE[level] * 100 + 0.5),
-+    SOTR_CUSTOMS_ORDER[level] or 0), tax_tip)
-+  local t_now = (SOTR_CUSTOMS_TARIFF or {})[level] or 0
-+  line(t_now == 0 and "The crown: the game's trade income" or string.format("The crown: the game's trade income %+d%%", t_now),
-+    "The crown's money from trade is the trade income in Trade & Finance; this setting changes it by the percentage shown. The other settings: "
-+      .. (function() local o = {} for i = 1, count do if i ~= level then table.insert(o, SOTR_CUSTOMS_NAMES[i] .. " " .. tariff_text(i)) end end return table.concat(o, "; ") end)() .. ".")
++  sy = sy + 24
++  -- 1.0.2: under each setting, what it does: the crown's trade income, public
++  -- order in every province, and the prosperity trade brings the provinces a turn
++  local income_tip = "Trade income||The crown's money from trade is the game's own trade income (Trade & Finance): each setting raises or lowers it by the percentage shown."
++  local order_tip = "Public order||In every province of the realm: low customs please the people, high ones anger them."
++  local prosp_tip_c = "Prosperity from trade||What is left of each trade after both realms' customs, yours and your partner's, is the merchants' share; half of it goes to each side's provinces as prosperity: from your exports to the provinces that made the goods, from your imports to the provinces whose need they filled. So the lower your customs, the more prosperity trade brings. The figure under each setting is what last turn's trade would have brought at that setting, your partners' customs as they are."
++  for i = 1, count do
++    local lx = math.max(sx, math.min(sx + sw - seg, tick(i) - math.floor(seg / 2)))
++    local t = (SOTR_CUSTOMS_TARIFF or {})[i] or 0
++    local okm, pros = pcall(sotr_merch_at, faction_name, i)
++    sotr_ui_text(side, "SotR_Tax_inc_" .. i, "small", string.format("income %+d%%", t), lx, sy, seg, "center", income_tip)
++    sotr_ui_text(side, "SotR_Tax_ord_" .. i, "small", string.format("order %+d", SOTR_CUSTOMS_ORDER[i] or 0), lx, sy + 16, seg, "center", order_tip)
++    sotr_ui_text(side, "SotR_Tax_pro_" .. i, "small", string.format("prosperity %+d", math.floor((okm and pros or 0) + 0.5)), lx, sy + 32, seg, "center", prosp_tip_c)
++  end
++  sy = sy + 54
 +  local merch = (d.merch_exp or 0) + (d.merch_imp or 0)
-+  line(string.format("Merchants' share:  %+d prosperity a turn", math.floor(merch * SOTR_PROSP_PER_FLORIN + 0.5)),
-+    string.format("What is left of each trade after both realms' customs, half to each side: from your exports to the provinces that made the goods, from your imports to the provinces whose need they filled. At the other settings: %s.",
-+      (function() local o = {} for i = 1, count do if i ~= level then local okm, pr = pcall(sotr_merch_at, faction_name, i) table.insert(o, string.format("%s %+d", SOTR_CUSTOMS_NAMES[i], math.floor((okm and pr or 0) + 0.5))) end end return table.concat(o, ", ") end)()))
++  line(string.format("Now: %d%% of every trade, out and in;  prosperity from trade %+d a turn", math.floor(SOTR_CUSTOMS_RATE[level] * 100 + 0.5),
++    math.floor(merch * SOTR_PROSP_PER_FLORIN + 0.5)), prosp_tip_c)
 +  -- the realm's trade this turn, in goods (0.8.16: the florins, which did not
 +  -- match the game's own figures, are no longer shown)
 +  local function goods_list(map)
@@ -9945,7 +9951,7 @@
 +  for i = #SOTR_PROSP_LEVELS, 1, -1 do
 +    if counts[i] then table.insert(parts, string.format("%s %d", SOTR_PROSP_LEVELS[i].name, counts[i])) end
 +  end
-+  local prosp_tip = "Each province's prosperity grows with its buildings and estates and with the merchants' share of trade. The land tax takes a share each turn in step with the realm's tax rate (the rate after its modifiers): about 0.5% at Minimal, 1.5% Low, 3% Normal, 5% High and 8% Very high, never below Poor. Destitute (below 50, only after a sack): -10% wealth, less growth. Poor (50): no effects. Modest (200): +5% wealth. Prosperous (600): +10% wealth, +1 growth. Rich (1,200): +20% wealth, +2 growth. Opulent (2,400): +30% wealth, +3 growth. The richer a province, the more goods its people want. Sacking takes 80%."
++  local prosp_tip = "Each province's prosperity grows with its buildings and estates and with the merchants' share of trade. The land tax takes 1% of it each turn at Minimal, 3% at Low, 5% at Normal, 7% at High and 10% at Very high, never below Poor. Destitute (below 50, only after a sack): -10% wealth, less growth. Poor (50): no effects. Modest (200): +5% wealth. Prosperous (600): +10% wealth, +1 growth. Rich (1,200): +20% wealth, +2 growth. Opulent (2,400): +30% wealth, +3 growth. The richer a province, the more goods its people want. Sacking takes 80%."
 +  local p_lines = {{#parts > 0 and table.concat(parts, ",  ") or "No provinces", prosp_tip}}
 +  local pr = d.prosp
 +  if pr then
@@ -9953,12 +9959,13 @@
 +      math.floor(pr.trade + 0.5)), prosp_tip})
 +    if (pr.charter or 0) >= 0.5 then   -- 1.0.1
 +      table.insert(p_lines, {string.format("Of the trade, Market Charters %+d", math.floor(pr.charter + 0.5)),
-+        "Market Charters||The decree doubles the prosperity trade brings every province: this much of last turn's trade came from it."})
++        "Market Charters||The decree adds half again to the prosperity trade brings every province: this much of last turn's trade came from it."})
 +    end
-+    table.insert(p_lines, {string.format("Land tax %+d (%.1f%% a turn at a tax rate of %s)%s", -math.floor(pr.loss + 0.5), pr.rate * 100,
-+      pr.raw and tostring(math.floor(pr.raw + 0.5)) or "-",
-+      pr.raid > 0 and string.format(",  raids %+d", -math.floor(pr.raid + 0.5)) or ""),
-+      prosp_tip .. "||The tax rate is the game's own figure for the realm (Normal about 100), after its modifiers: technologies, traits and decrees."})
++    table.insert(p_lines, {string.format("Land tax %+d (%s: %d%% a turn)%s", -math.floor(pr.loss + 0.5), SOTR_TAX_NAMES[pr.tax] or "Normal",
++      math.floor(pr.rate * 100 + 0.5), pr.raid > 0 and string.format(",  raids %+d", -math.floor(pr.raid + 0.5)) or ""),
++      "Land tax||The land tax takes 1% of each province's prosperity a turn at Minimal, 3% at Low, 5% at Normal, 7% at High and 10% at Very high. The setting is read from the realm's tax rate as the game gives it"
++        .. (pr.raw and string.format(" (now %d: about 50, 75, 100, 125 and 150 for the five settings, moved a little by technologies, traits and decrees)", math.floor(pr.raw + 0.5)) or "")
++        .. ". It never takes a province below Poor."})
 +  end
 +  section(string.format("Prosperity: %d", math.floor(total + 0.5)), p_lines, prosp_tip)
 +  -- staples short
@@ -12237,41 +12244,25 @@
 +  end
 +  local ok, err = pcall(sotr_est_handover_start)
 +  if not ok then sotr_est_log("new-campaign hand-over failed: " .. tostring(err)) end
-+  local okv, errv = pcall(sotr_venice_guard)   -- 1.0.1
-+  if not okv then sotr_est_log("Venice's city guard failed: " .. tostring(errv)) end
++  local okv, errv = pcall(sotr_venice_purse)   -- 1.0.2
++  if not okv then sotr_est_log("Venice's purse failed: " .. tostring(errv)) end
 +end
 +
-+-- 1.0.1: Venice's city guard. Venice so often fell early to Hungary and
-+-- Croatia that, at a new campaign's start, the Doge's city gets the guard a
-+-- tier II garrison would give it: six companies of militia and crossbowmen,
-+-- stationed in the city. An AI Venice cannot march them out. (The game gives
-+-- scripts no way to raise a building, so the guard comes as a force.)
-+SOTR_VENICE = {faction = "mk_fact_venice", region = "att_reg_venetia_aquileia",
-+  units = "mk_ven_t1_militia_spearmen,mk_ven_t1_militia_spearmen,mk_ven_t1_militia_crossbowmen,mk_ven_t1_militia_crossbowmen,"
-+    .. "mk_ven_t1_militia_swordsmen,mk_ven_t1_crossbowmen"}
-+function sotr_venice_guard()
-+  local world = cm:model():world()
-+  local region = world:region_manager():region_by_key(SOTR_VENICE.region)
-+  local okn, null = pcall(function() return region:is_null_interface() end)
-+  if not region or (okn and null) then sotr_est_log("Venice's city guard: no such region") return end
-+  local owner = region:owning_faction():name()
-+  if owner ~= SOTR_VENICE.faction then sotr_est_log("Venice's city guard: the city is held by " .. tostring(owner)) return end
-+  local st = region:settlement()
-+  local x, y = st:logical_position_x(), st:logical_position_y()
-+  local okh, human = pcall(function() return world:faction_by_key(owner):is_human() end)
-+  human = okh and human == true
-+  cm:create_force(owner, SOTR_VENICE.units, SOTR_VENICE.region, x, y, "sotr_venice_guard", true, function(cqi)
-+    local who = "character_cqi:" .. tostring(cqi)
-+    pcall(function()
-+      local w = cm:char_lookup_str(cqi)
-+      if type(w) == "string" and w ~= "" then who = w end
-+    end)
-+    local okj, ej = pcall(function() cm:join_garrison(who, "settlement:" .. owner .. ":" .. SOTR_VENICE.region) end)
-+    local okd = true
-+    if not human then okd = pcall(function() cm:disable_movement_for_character(who) end) end
-+    sotr_est_log(string.format("Venice's city guard raised at %d,%d (%s): garrison %s%s", x, y, who,
-+      okj and "joined" or ("not joined: " .. tostring(ej)), human and "" or (okd and ", held in the city" or ", movement not held")))
-+  end)
++-- 1.0.2: Venice so often fell early to Hungary and Croatia that, at a new
++-- campaign's start, the Doge's treasury holds 5,000 more, to raise and pay
++-- for its defence (1.0.1 raised a city guard instead).
++SOTR_VENICE = {faction = "mk_fact_venice", purse = 5000}
++function sotr_venice_purse()
++  local okf, f = pcall(function() return cm:model():world():faction_by_key(SOTR_VENICE.faction) end)
++  local alive = false
++  pcall(function() alive = f and f:region_list():num_items() > 0 end)
++  if not okf or not alive then sotr_est_log("Venice's purse: no Venice in this campaign") return end
++  local before = 0
++  pcall(function() before = f:treasury() end)
++  sotr_treasury_add(SOTR_VENICE.faction, SOTR_VENICE.purse)
++  local after = before
++  pcall(function() after = cm:model():world():faction_by_key(SOTR_VENICE.faction):treasury() end)
++  sotr_est_log(string.format("Venice's purse: %d added to its treasury (%d to %d)", SOTR_VENICE.purse, before, after))
 +end
 +
 +cm:register_saving_game_callback(
@@ -14049,7 +14040,7 @@
 +   does = "Recruitment costs -20%; -1 public order; -5% tax",
 +   why = "Every lord owes the crown a quota of armed men at short notice. Armies are cheap to raise; the countryside resents the summons, and the crown forgoes some dues."},
 +  {key = "charters", kind = "realm", name = "Market Charters", gold = true,
-+   does = "Prosperity from trade doubled in every province; -5% tax",
++   does = "Prosperity from trade +50% in every province; -5% tax",
 +   why = "Towns hold markets and fairs by royal charter, and merchants trade under the crown's protection. Trade enriches the provinces; the crown takes less from them."},
 +  {key = "sumptuary", kind = "realm", name = "Sumptuary Laws",
 +   does = "Nobles' goods needed -25%; -1 public order; nobles -1 loyalty",
@@ -15424,7 +15415,7 @@
 +
 +-- 1.0.1: demand catches up with supply. The rates were set at launch from the
 +-- start's production, so a good the world came to make far more of (salt,
-+-- leather, honey) stayed wanted as little as in 1212 and sold at the floor
++-- furs, honey) stayed wanted as little as in 1212 and sold at the floor
 +-- price. Each round's own pass, where the world makes more of a people's good
 +-- than its people want, the good's rate rises a quarter of the way towards
 +-- the rate at which they would want all of it (at most +25% a round); it
@@ -16104,7 +16095,7 @@
 +  pcall(sotr_prosp_cleanup_old, call)
 +  local tax, raw = 3, nil
 +  pcall(function() tax, raw = sotr_land_tax_level(faction) end)
-+  local rate = sotr_tax_loss(raw)   -- 1.0.1: in step with the realm's tax rate
++  local rate = sotr_tax_loss(raw)   -- 1.0.2: by the setting
 +  local rl = faction:region_list()
 +  local sum = {before = 0, built = 0, est = 0, trade = 0, loss = 0, raid = 0, after = 0, n = 0, charter = 0}
 +  for k = 0, rl:num_items() - 1 do
@@ -16120,9 +16111,9 @@
 +    if SOTR_SUPPLY_CUTS and SOTR_SUPPLY_CUTS[rname] then built, est = 0, 0 end
 +    local trade = ((d and d.merch_r) or {})[rname] or 0
 +    trade = trade * SOTR_PROSP_PER_FLORIN
-+    -- 1.0.0: Market Charters; 1.0.1: doubled (was half as much again), and its part kept to show
++    -- 1.0.0: Market Charters, half as much again (1.0.1 doubled it); its part kept to show
 +    local charter = 0
-+    if sotr_dec_has and sotr_dec_has(fname, "charters") then charter = trade; trade = trade + charter end
++    if sotr_dec_has and sotr_dec_has(fname, "charters") then charter = trade * 0.5; trade = trade + charter end
 +    -- the land tax takes its share, never below Poor (only sacking and raids go lower)
 +    local loss = before * rate
 +    if before - loss < SOTR_PROSP_FLOOR then loss = math.max(0, before - SOTR_PROSP_FLOOR) end
@@ -16171,16 +16162,16 @@
 +    L.mult == 1 and "just" or (tostring(L.mult) .. " times")))
 +  local last = SOTR_PROSP_LAST[rname]
 +  if last then
-+    table.insert(lines, string.format("Last turn: buildings %+d, estates %+d, trade %+d%s, land tax %+d (%.1f%%)%s.",
++    table.insert(lines, string.format("Last turn: buildings %+d, estates %+d, trade %+d%s, land tax %+d (%d%%)%s.",
 +      math.floor(last.built + 0.5), math.floor(last.est + 0.5), math.floor(last.trade + 0.5),
 +      (last.charter or 0) >= 0.5 and string.format(" (Market Charters %+d)", math.floor(last.charter + 0.5)) or "",
-+      -math.floor(last.loss + 0.5), last.rate * 100,
++      -math.floor(last.loss + 0.5), math.floor(last.rate * 100 + 0.5),
 +      last.raid > 0 and string.format(", raids %+d", -math.floor(last.raid + 0.5)) or ""))
 +  end
 +  local nxt = SOTR_PROSP_LEVELS[lvl + 1]
 +  if nxt then table.insert(lines, string.format("%s from %d.", nxt.name, nxt.from)) end
 +  if lvl > 1 then
-+    table.insert(lines, "The land tax takes a share of it each turn in step with the realm's tax rate: about 0.5% at Minimal, 1.5% Low, 3% Normal, 5% High, 8% Very high; never below Poor. Sacking takes 80%.")
++    table.insert(lines, "The land tax takes 1% of it each turn at Minimal, 3% at Low, 5% at Normal, 7% at High and 10% at Very high, never below Poor. Sacking takes 80%.")
 +  end
 +  return table.concat(lines, "\n")
 +end
@@ -16520,7 +16511,7 @@
  	cm:add_listener(
  		"FactionTurnStart_Global",
  		"FactionTurnStart",
-@@ -142,7 +16654,7 @@
+@@ -142,7 +16645,7 @@
  end
  
  function FactionTurnStart_Global(context)
