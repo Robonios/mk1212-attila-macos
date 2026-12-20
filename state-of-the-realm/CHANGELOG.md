@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.8.31 — 20 December 2026
+
+The game's own trade sells what the Market panel sells:
+
+- **Own use out of the game's trade.** The game's trade exports all of a good that a realm makes, while State of the Realm keeps what the realm needs and sells the rest. Each realm's own use of a good (its need in whole units, plus the slaves it keeps from trade nodes) now comes off the game's count of what it makes, in the provinces that make most of it. The game's Trade & Finance screen then sells the same units as the Market panel: 60 gold made, 2 needed, 58 sold. Buying is unchanged: a realm can still buy more than it needs.
+- **One unit always stays in the game's count.** A realm that makes no more than it needs keeps one unit there, so its buildings that require the good still count it. The game may sell that one unit where State of the Realm sells none.
+- **Node slaves land in full again.** 0.8.30 landed only the slaves that were sold. The half that is kept now comes off with the rest of the realm's own use.
+- **The good's tooltip** in the Market panel shows what the game's screen counts as made and how much is taken out. The ledger has a "kept" column.
+- **Florins set again,** once, from the game's own trade income, which is now smaller.
+
 ## 0.8.30 — 20 December 2026
 
 Trade as the game trades, and Caravan Masters, after the test of 0.8.29 (no crash to round 15):

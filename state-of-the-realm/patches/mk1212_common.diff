@@ -1,6 +1,6 @@
 --- a/campaigns/main_attila/common/mk1212_common.lua
 +++ b/campaigns/main_attila/common/mk1212_common.lua
-@@ -40,7 +40,15350 @@
+@@ -40,7 +40,15459 @@
  	end
  end
  
@@ -7903,6 +7903,9 @@
 +SOTR_NODE_BUNDLE = {["res_sotr_gold"]=true,["res_att_salt"]=true,["res_att_slaves"]=true,["res_sotr_incense"]=true,["res_att_spices"]=true,["res_sotr_cotton"]=true,["res_rom_textiles"]=true,["res_sotr_horses"]=true,["res_rom_leather"]=true,["res_att_gems"]=true,["res_mk_sugar"]=true,["res_mk_silver"]=true}
 +SOTR_NODE_STEPS = {1,2,3,4,5,6,7,8,9,10,20,30,40,50,60,70,80,90,100,110,120,15,25}
 +
++-- 0.8.31: goods whose own use can be taken out of the game's trade
++SOTR_KEEP_BUNDLE = {["res_att_dye"]=true,["res_att_gems"]=true,["res_att_industry"]=true,["res_att_salt"]=true,["res_att_slaves"]=true,["res_att_spices"]=true,["res_cha_cloth"]=true,["res_mk_grain"]=true,["res_mk_silver"]=true,["res_mk_sugar"]=true,["res_rom_glass"]=true,["res_rom_iron"]=true,["res_rom_lead"]=true,["res_rom_leather"]=true,["res_rom_marble"]=true,["res_rom_oil"]=true,["res_rom_textiles"]=true,["res_rom_timber"]=true,["res_rom_wine"]=true,["res_sotr_cotton"]=true,["res_sotr_dates"]=true,["res_sotr_fine_clothing"]=true,["res_sotr_flax"]=true,["res_sotr_gold"]=true,["res_sotr_hemp"]=true,["res_sotr_honey"]=true,["res_sotr_horses"]=true,["res_sotr_incense"]=true,["res_sotr_paper"]=true,["res_sotr_rice"]=true,["res_sotr_saffron"]=true,["res_sotr_wool"]=true}
++
 +-- 0.8.13: each realm's leader portrait
 +SOTR_RANK_PORTRAIT = {["mk_fact_abbasids"]="abbasids",["mk_fact_almohads"]="almohad",["mk_fact_antioch"]="antioch",["mk_fact_aragon"]="aragon",["mk_fact_armenia"]="cilicia",["mk_fact_austria"]="austria",["mk_fact_ayyubids"]="ayyubid",["mk_fact_bohemia"]="bohemia",["mk_fact_brabant"]="brabant",["mk_fact_bulgaria"]="bulgaria",["mk_fact_burgundy"]="burgundy",["mk_fact_castile"]="castile",["mk_fact_croatia"]="croatia",["mk_fact_cumans"]="cumans",["mk_fact_denmark"]="denmark",["mk_fact_england"]="england",["mk_fact_epirus"]="epirus",["mk_fact_flanders"]="flanders",["mk_fact_france"]="france",["mk_fact_genoa"]="genoa",["mk_fact_georgia"]="georgia",["mk_fact_ghurids"]="ghurid",["mk_fact_goldenhorde"]="goldenhorde",["mk_fact_hafsids"]="hafsid",["mk_fact_hre"]="hre",["mk_fact_hungary"]="hungary",["mk_fact_ildegizids"]="ildegizid",["mk_fact_ilkhanate"]="ilkhanate",["mk_fact_jerusalem"]="jerusalem",["mk_fact_khwarazm"]="khwarazm",["mk_fact_kiev"]="kiev",["mk_fact_latinempire"]="latinempire",["mk_fact_lesserpoland"]="poland",["mk_fact_lithuania"]="lithuania",["mk_fact_lorraine"]="lorraine",["mk_fact_makuria"]="makuria",["mk_fact_marinids"]="marinid",["mk_fact_milan"]="milan",["mk_fact_navarre"]="navarre",["mk_fact_nicaea"]="nicaea",["mk_fact_pisa"]="pisa",["mk_fact_portugal"]="portugal",["mk_fact_schwyz"]="schwyz",["mk_fact_scotland"]="scotland",["mk_fact_seljuks"]="seljuks",["mk_fact_serbia"]="serbia",["mk_fact_sicily"]="sicily",["mk_fact_sweden"]="sweden",["mk_fact_teutonicorder"]="teuton",["mk_fact_toulouse"]="toulouse",["mk_fact_trebizond"]="trebizond",["mk_fact_trier"]="trier",["mk_fact_venice"]="venice",["mk_fact_volga"]="volga",["mk_fact_wales"]="wales"}
 +
@@ -8434,6 +8437,83 @@
 +  return parts
 +end
 +
++-- 0.8.31: each realm's own use of a good (its need in whole units, and the
++-- slaves it keeps from trade nodes) taken out of the game's production of it,
++-- so the game's own trade, which exports all it counts as made, sells what the
++-- Market panel sells. Taken from the provinces that make most, never below what
++-- a province makes; the realm keeps at least one unit in the game's count, so
++-- buildings that require the good still see it.
++SOTR_KEEP_ON = SOTR_KEEP_ON or {}   -- region -> {good = units taken out} (saved)
++
++function sotr_keep_keys(good, n)
++  local out = {}
++  for _, p in ipairs(sotr_node_parts(n or 0)) do out["sotr_bundle_keep_" .. good .. "_" .. p] = true end
++  return out
++end
++
++function sotr_keep_want(factions, names)
++  local want = {}
++  for _, n in ipairs(names) do
++    local d = factions[n]
++    d.keep = {}
++    for good, _ in pairs(SOTR_KEEP_BUNDLE or {}) do
++      local made = math.floor((d.prod[good] or 0) + 0.5)
++      if made >= 2 then
++        local kept = good == "res_att_slaves" and (d.slaves_kept or 0) or 0
++        local left = math.min(math.floor((d.need[good] or 0) + kept + 0.5), made - 1)
++        if left > 0 then
++          local regs = {}
++          for r, rp in pairs(d.rprod or {}) do
++            local q = math.floor((rp[good] or 0) + 0.5)
++            if q > 0 then table.insert(regs, {r, q}) end
++          end
++          table.sort(regs, function(a, b) if a[2] ~= b[2] then return a[2] > b[2] end return a[1] < b[1] end)
++          for _, rq in ipairs(regs) do
++            if left <= 0 then break end
++            local take = math.min(left, rq[2], 129)
++            want[rq[1]] = want[rq[1]] or {}
++            want[rq[1]][good] = take
++            d.keep[good] = (d.keep[good] or 0) + take
++            left = left - take
++          end
++        end
++      end
++    end
++  end
++  return want
++end
++
++function sotr_keep_apply(factions, names)
++  local call = sotr_region_call_global and sotr_region_call_global()
++  if not call then return end
++  local want = sotr_keep_want(factions, names)
++  local nr, na = 0, 0
++  for r, goods in pairs(SOTR_KEEP_ON) do
++    for good, q in pairs(goods) do
++      local nq = (want[r] and want[r][good]) or 0
++      if nq ~= q then
++        local stay = sotr_keep_keys(good, nq)
++        for b, _ in pairs(sotr_keep_keys(good, q)) do
++          if not stay[b] then pcall(call.remove, call.obj, b, r); nr = nr + 1 end
++        end
++      end
++    end
++  end
++  for r, goods in pairs(want) do
++    for good, q in pairs(goods) do
++      local oq = (SOTR_KEEP_ON[r] and SOTR_KEEP_ON[r][good]) or 0
++      if oq ~= q then
++        local had = sotr_keep_keys(good, oq)
++        for b, _ in pairs(sotr_keep_keys(good, q)) do
++          if not had[b] then pcall(call.apply, call.obj, b, r, 0); na = na + 1 end
++        end
++      end
++    end
++  end
++  SOTR_KEEP_ON = want
++  if nr + na > 0 then sotr_goods_log(string.format("own use out of the game's trade: %d bundles on, %d off", na, nr)) end
++end
++
 +-- 0.8.30: slaves from trade nodes that stay in the realm (not sold)
 +function sotr_node_slaves_kept(d)
 +  local ni = (d and d.node_imp and d.node_imp["res_att_slaves"]) or 0
@@ -8448,8 +8528,7 @@
 +  local want = {}
 +  if cap then
 +    for good, n in pairs((d and d.node_imp) or {}) do
-+      -- 0.8.30: of a node's slaves, the game's own trade sees those sold
-+      if good == "res_att_slaves" then n = (d and d.slaves_node_out) or 0 end
++      -- 0.8.31: node slaves land in full; those kept come off with the realm's own use
 +      if SOTR_NODE_BUNDLE and SOTR_NODE_BUNDLE[good] then
 +        for _, p in ipairs(sotr_node_parts(n)) do want["sotr_bundle_node_" .. good .. "_" .. p] = true end
 +      end
@@ -9476,6 +9555,11 @@
 +    if (d.imp[good] or 0) > 0 then table.insert(lines, string.format("Imported %.0f from your trading partners", d.imp[good]))
 +    elseif (d.exp[good] or 0) > 0 then table.insert(lines, string.format("Exported %.0f to your trading partners", d.exp[good])) end
 +    if (d.node_imp[good] or 0) > 0 then table.insert(lines, string.format("%.0f of what you make came from a trade node", d.node_imp[good])) end
++    -- 0.8.31
++    if (d.keep and d.keep[good] or 0) > 0 then
++      table.insert(lines, string.format("The game's own Trade & Finance screen counts %d made: the %d the realm keeps for its own use are taken out there, so the game sells what this panel sells",
++        math.floor((d.prod[good] or 0) + 0.5) - d.keep[good], d.keep[good]))
++    end
 +  end
 +  table.insert(lines, "Prices, oldest first: " .. (#h > 0 and table.concat(h, ", ") or "none yet"))
 +  if SOTR_FULFILLED_TEXT and SOTR_FULFILLED_TEXT[good] then table.insert(lines, "When Fulfilled: " .. SOTR_FULFILLED_TEXT[good]) end
@@ -14747,6 +14831,8 @@
 +  end
 +  local oka, aerr = pcall(sotr_trade_allocate, factions, names, partners, missions)
 +  if not oka then sotr_goods_log("trade failed: " .. tostring(aerr)) end
++  local okk, kerr = pcall(sotr_keep_apply, factions, names)   -- 0.8.31
++  if not okk then sotr_goods_log("own use failed: " .. tostring(kerr)) end
 +  local okc2, cerr = pcall(sotr_money_calibrate, factions, names)
 +  if not okc2 then sotr_goods_log("florins failed: " .. tostring(cerr)) end
 +  local okt, terr = pcall(sotr_trade_money, factions, names)
@@ -15199,10 +15285,10 @@
 +  local lines = {string.format("Round %s, %s: %d trading partners; customs %s; exports %d, imports %d florins; merchants' share %d",
 +      tostring(round), fname, d.partners or 0, SOTR_CUSTOMS_NAMES[sotr_trade_level(fname)], math.floor(d.vexp or 0),
 +      math.floor(d.vimp or 0), math.floor((d.merch_exp or 0) + (d.merch_imp or 0))),
-+    string.format("%-18s %7s %7s %7s %7s %7s %7s %10s %6s %6s", "good", "made", "people", "build", "need", "import", "export", "state", "price", "base")}
++    string.format("%-18s %7s %7s %7s %7s %7s %7s %7s %10s %6s %6s", "good", "made", "people", "build", "need", "import", "export", "kept", "state", "price", "base")}
 +  for _, good in ipairs(goods) do
-+    table.insert(lines, string.format("%-18s %7.1f %7.1f %7.1f %7.1f %7.1f %7.1f %10s %6.1f %6.1f", good, d.prod[good] or 0, d.people[good] or 0,
-+      d.use[good] or 0, d.need[good] or 0, d.imp[good] or 0, d.exp[good] or 0, tostring(d.state and d.state[good] or "-"), sotr_price(good),
++    table.insert(lines, string.format("%-18s %7.1f %7.1f %7.1f %7.1f %7.1f %7.1f %7.1f %10s %6.1f %6.1f", good, d.prod[good] or 0, d.people[good] or 0,
++      d.use[good] or 0, d.need[good] or 0, d.imp[good] or 0, d.exp[good] or 0, (d.keep and d.keep[good]) or 0, tostring(d.state and d.state[good] or "-"), sotr_price(good),
 +      SOTR_GOODS_BASE[good] or 0))
 +  end
 +  table.insert(lines, "")
@@ -15259,7 +15345,17 @@
 +    cm:save_value("SOTR_PROSP", SOTR_PACK(sotr_pack_numbers(SOTR_PROSP, 1)), context)
 +    cm:save_value("SOTR_RATE", SOTR_PACK(sotr_pack_numbers(SOTR_RATE, 6)), context)
 +    if SOTR_MONEY_SCALE then cm:save_value("SOTR_MONEY_SCALE", tostring(SOTR_MONEY_SCALE), context) end
-+    cm:save_value("SOTR_MONEY_BASIS", "0.8.30", context)
++    cm:save_value("SOTR_MONEY_BASIS", "0.8.31", context)
++    -- 0.8.31: the realms' own use taken out of the game's trade, by province
++    local ko = {}
++    for r, goods in pairs(SOTR_KEEP_ON or {}) do
++      local g = {}
++      for good, q in pairs(goods) do table.insert(g, good .. ":" .. q) end
++      table.sort(g)
++      if #g > 0 then table.insert(ko, r .. "=" .. table.concat(g, ",")) end
++    end
++    table.sort(ko)
++    cm:save_value("SOTR_KEEP_ON", table.concat(ko, ";"), context)
 +    -- 0.8.30: merchants' turns at trade nodes (those not seen for 20 rounds dropped)
 +    local cv, turn = {}, nil
 +    pcall(function() turn = cm:model():turn_number() end)
@@ -15296,10 +15392,23 @@
 +    local ms = tonumber(cm:load_value("SOTR_MONEY_SCALE", "", context))
 +    -- 0.8.30: realms sell their whole surplus now, so a campaign from before
 +    -- has its florins set again from the game's own trade income
-+    if ms and cm:load_value("SOTR_MONEY_BASIS", "", context) == "0.8.30" then SOTR_MONEY_SCALE = ms
++    if ms and cm:load_value("SOTR_MONEY_BASIS", "", context) == "0.8.31" then SOTR_MONEY_SCALE = ms
 +    else
 +      SOTR_MONEY_SCALE, SOTR_MONEY_TRIES = nil, 0
-+      if ms then sotr_goods_log("florins: set again for 0.8.30's trade (were " .. tostring(ms) .. " a unit)") end
++      if ms then sotr_goods_log("florins: set again for 0.8.31's trade (were " .. tostring(ms) .. " a unit)") end
++    end
++    SOTR_KEEP_ON = {}
++    for entry in string.gmatch(cm:load_value("SOTR_KEEP_ON", "", context) or "", "[^;]+") do
++      local r, list = string.match(entry, "^([^=]+)=(.*)$")
++      if r then
++        for gq in string.gmatch(list, "[^,]+") do
++          local good, q = string.match(gq, "^([^:]+):(%d+)$")
++          if good then
++            SOTR_KEEP_ON[r] = SOTR_KEEP_ON[r] or {}
++            SOTR_KEEP_ON[r][good] = tonumber(q)
++          end
++        end
++      end
 +    end
 +    SOTR_CARAVAN = {}
 +    for entry in string.gmatch(cm:load_value("SOTR_CARAVAN", "", context) or "", "[^;]+") do
@@ -15351,7 +15460,7 @@
  	cm:add_listener(
  		"FactionTurnStart_Global",
  		"FactionTurnStart",
-@@ -142,7 +15485,7 @@
+@@ -142,7 +15594,7 @@
  end
  
  function FactionTurnStart_Global(context)
