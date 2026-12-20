@@ -17,7 +17,7 @@ import struct
 from dataclasses import dataclass
 
 SOTR_NAME = "State of the Realm"
-SOTR_VERSION = "1.0.0"
+SOTR_VERSION = "1.0.1"
 
 
 class PatchError(RuntimeError):
@@ -1195,15 +1195,15 @@ for _k, (_name, _goods) in NODE_MESSAGES.items():
         "other merchant at the node), and more once he is a Caravan Master. The goods land at your capital as your own, "
         "so they count in the game's own trade and for your buildings; what the realm does not use is sold to your "
         "trading partners. Of the slaves your buildings do not need, half join your realm's slaves and half are sold.")
-# 0.8.30: Caravan Master, after 3, 6 and 10 turns at trade nodes
+# 0.8.30: Caravan Master, after 3, 6 and 10 turns at trade nodes; 1.0.1: after 6, 15 and 30
 LOCALISATION["message_event_text_text_sotr_caravan_title"] = "Caravan Master"
-for _lvl, (_cname, _turns, _pct) in enumerate((("Caravan Master I", 3, 10), ("Caravan Master II", 6, 20),
-                                               ("Caravan Master III", 10, 30)), 1):
+for _lvl, (_cname, _turns, _pct) in enumerate((("Caravan Master I", 6, 10), ("Caravan Master II", 15, 20),
+                                               ("Caravan Master III", 30, 30)), 1):
     LOCALISATION[f"message_event_text_text_sotr_caravan_{_lvl}"] = _cname
     LOCALISATION[f"message_event_text_text_sotr_caravan_{_lvl}_secondary"] = (
         f"One of your merchants has spent {_turns} turns at trade nodes and is now {_cname}: at a node he brings "
         f"{_pct}% more of its goods each turn. The turns need not run together or be at one node, and he keeps "
-        "the title wherever he goes. The Market panel's merchant list shows each merchant's title.")
+        "the title wherever he goes. His title shows above his card when he is selected, and in the Market panel's merchant list.")
 
 
 def _ivory(t: _Tables):
@@ -1629,10 +1629,15 @@ PIECES = {  # piece: (image, the image's own size, tiled, margins (top, left, bo
     "dmg": ("damaged_building .png", (66, 66), 0, (0, 0, 0, 0), (196, 184, 172, 170)),   # see-through, as the game's damaged cards
     "redbar": ("red_bar.png", (5, 24), 0, (0, 0, 0, 0), (255, 0, 0, 255)),
     "hbarf": ("fe_frame_glow.png", (65, 64), 1, (3, 3, 3, 3), None),
+    # 1.0.1: the finance screen's tax slider, for customs and the decrees' pages
+    "sldframe": ("fe_frame_dark.png", (65, 64), 1, (3, 3, 3, 3), None),
+    "sldtrack": ("red_yellow_bar.png", (98, 8), 0, (0, 0, 0, 0), None),
+    "sldknob": ("slider_switch_normal.png", (22, 22), 0, (0, 0, 0, 0), None),
 }
 SHAPE_PIECES = {  # our own plain colours (a small image of our own, stretched): piece: rgba
     "veil": (24, 18, 14, 165), "veil2": (24, 18, 14, 110), "carddark": (38, 31, 25, 255),
     "emptybig": (232, 222, 196, 110), "band": (135, 111, 69, 60), "axis": (73, 31, 24, 220), "grid": (73, 31, 24, 70),
+    "clear": (0, 0, 0, 0),   # 1.0.1: an unseen click target
 }
 GRAPH_COLOURS = ((214, 52, 40, 255), (40, 96, 200, 255), (232, 176, 32, 255), (40, 150, 70, 255),
                  (140, 60, 170, 255), (30, 160, 170, 255), (210, 110, 30, 255), (90, 90, 90, 255),
@@ -1644,6 +1649,8 @@ GRAPH_RUNS = (512, 256, 128, 64, 32, 16, 8, 4, 2, 1)
 MENU_SIZES = [(24 + c * 124, 52 + r * 132 + 12) for c in range(1, 7) for r in range(1, 4)]
 BOX_HEIGHTS = (380, 420, 460, 500, 540, 580, 620, 660, 700, 740, 780, 820)
 TAX_TAB_WIDTHS = tuple(range(80, 181, 10))
+SLIDER_WIDTHS = tuple(range(280, 561, 20))   # 1.0.1: the customs slider, by the panel's width
+DEC_PAGES_MAX = 4                            # 1.0.1: the decrees' pages, at most
 SIZES = {
     "frame": [(864, 296)] + MENU_SIZES,
     "ptile": [(w - 16, h - 52) for w, h in MENU_SIZES] + [(288, h - 12) for h in BOX_HEIGHTS] + [(300, 560), (852, 560), (914, 630)],
@@ -1667,7 +1674,11 @@ SIZES = {
     "veil2": [(92, 60), (220, 140)],
     "carddark": [(92, 60), (186, 297)],
     "emptybig": [(220, 140)],
-    "band": [(252, 21), (400, 21), (874, 42)],
+    "band": [(252, 21), (400, 21), (874, 42), (874, 62)],
+    "sldframe": [(w + 12, 20) for w in SLIDER_WIDTHS] + [(12, 614)],
+    "sldtrack": [(w, 8) for w in SLIDER_WIDTHS],
+    "sldknob": [(24, 24)],
+    "clear": [(w // 4, 28) for w in SLIDER_WIDTHS] + [(22, 614 // n) for n in range(1, DEC_PAGES_MAX + 1)],
     "axis": [(520, 2), (2, 260)],
     "grid": [(520, 1)],
 }
@@ -1712,7 +1723,8 @@ SOTR_PROSP_ON = {}                       -- region -> level bundle applied this 
 SOTR_PROSP_LAST = SOTR_PROSP_LAST or {}  -- region -> last turn's gains and losses (not saved)
 SOTR_RATE = SOTR_RATE or {}              -- good -> demand per 1,000 people of its class (saved; set at launch)
 SOTR_MONEY_SCALE = SOTR_MONEY_SCALE or nil   -- florins per unit of goods value (saved; set at launch)
-SOTR_CUSTOMS = SOTR_CUSTOMS or {}        -- faction -> customs setting 1..4 (saved)
+SOTR_CUSTOMS = SOTR_CUSTOMS or {}        -- faction -> customs setting 1..5 (saved; 1..4 before 1.0.1)
+SOTR_CUSTOMS_NORMAL = 3                  -- 1.0.1: Normal is the third of five
 SOTR_FULFILLED = SOTR_FULFILLED or {}    -- faction -> set of goods (and staples) Fulfilled last round (saved)
 SOTR_TMOD = SOTR_TMOD or {}              -- faction -> the trade income modifier we apply, in percent (saved)
 SOTR_TBASE = SOTR_TBASE or {}            -- faction -> the game's own trade income before modifiers (saved)
@@ -1745,15 +1757,16 @@ end
 function sotr_round5(v) return math.floor(v / 5 + 0.5) * 5 end
 function sotr_ceil5(v) return math.ceil(v / 5 - 1e-9) * 5 end
 
--- 1 Low, 2 Normal, 3 High, 4 Very high. 0.8.14 saves had five trade tax
--- settings (Minimal to Very high); Minimal and Low both become Low.
+-- 1.0.1: 1 Minimal, 2 Low, 3 Normal, 4 High, 5 Very high (0.8.15 to 1.0.0
+-- had four, Low to Very high; their saves move up one on loading). 0.8.14
+-- saves had five trade tax settings, Minimal to Very high, as now.
 function sotr_trade_level(n)
   local v = SOTR_CUSTOMS[n]
   if v == nil and SOTR_TRADE_TAX and SOTR_TRADE_TAX[n] then
-    v = ({1, 1, 2, 3, 4})[SOTR_TRADE_TAX[n]] or 2
+    v = ({1, 2, 3, 4, 5})[SOTR_TRADE_TAX[n]] or SOTR_CUSTOMS_NORMAL
     SOTR_CUSTOMS[n] = v
   end
-  return v or 2
+  return v or SOTR_CUSTOMS_NORMAL
 end
 
 function sotr_customs_rate(n) return SOTR_CUSTOMS_RATE[sotr_trade_level(n)] or 0.2 end
@@ -1907,6 +1920,41 @@ function sotr_rates_calibrate(factions, names)
   table.sort(lines); table.sort(fallback)
   sotr_goods_log("demand rates set at launch (per 1,000 people): " .. table.concat(lines, ", ")
     .. (#fallback > 0 and ("; nobody makes " .. table.concat(fallback, ", ") .. " yet: the middle rate of its class") or ""))
+end
+
+-- 1.0.1: demand catches up with supply. The rates were set at launch from the
+-- start's production, so a good the world came to make far more of (salt,
+-- leather, honey) stayed wanted as little as in 1212 and sold at the floor
+-- price. Each round's own pass, where the world makes more of a people's good
+-- than its people want, the good's rate rises a quarter of the way towards
+-- the rate at which they would want all of it (at most +25% a round); it
+-- never falls. Staples are left alone: the people's need of bread, cloth
+-- and firewood does not grow with the harvest.
+SOTR_RATE_FOLLOW, SOTR_RATE_FOLLOW_MAX = 0.25, 1.25
+function sotr_rates_follow(factions, names)
+  local made, weight = {}, {}
+  for _, n in ipairs(names) do
+    local d = factions[n]
+    for good, q in pairs(d.prod) do sotr_addv(made, good, q) end
+    for _, w in pairs(d.rw) do for good, k in pairs(w) do sotr_addv(weight, good, k) end end
+  end
+  local staple = {}
+  for _, spec in pairs(SOTR_STAPLES or {}) do for _, g in ipairs(spec.goods or {}) do staple[g] = true end end
+  local moved = {}
+  for good, _ in pairs(SOTR_PEOPLE_GOODS) do
+    local now = SOTR_RATE[good]
+    if now and now > 0 and not staple[good] and (made[good] or 0) > 0 and (weight[good] or 0) > 0 then
+      local want = made[good] / weight[good]
+      if want > now * 1.02 then
+        local f = math.min(SOTR_RATE_FOLLOW_MAX, (want / now) ^ SOTR_RATE_FOLLOW)
+        SOTR_RATE[good] = now * f
+        table.insert(moved, string.format("%s %+d%%", (string.gsub(good, "^res_%a+_", "")), math.floor((f - 1) * 100 + 0.5)))
+      end
+    end
+  end
+  table.sort(moved)
+  if #moved > 0 then sotr_goods_log("demand follows supply: " .. table.concat(moved, ", ")) end
+  return #moved
 end
 
 -- ---------------------------------------------------------------------------
@@ -2176,7 +2224,7 @@ function sotr_money_calibrate(factions, names)
   end
   SOTR_MONEY_TRIES = (SOTR_MONEY_TRIES or 0) + 1
   if engine > 0 and value > 0 then
-    SOTR_MONEY_SCALE = math.max(0.5, math.min(200, engine / (value * 2 * SOTR_CUSTOMS_RATE[2])))
+    SOTR_MONEY_SCALE = math.max(0.5, math.min(200, engine / (value * 2 * SOTR_CUSTOMS_RATE[SOTR_CUSTOMS_NORMAL])))
     sotr_goods_log(string.format("florins set at launch: the game's world trade income %d against world trade of %d at market prices; one unit of value is %.2f florins",
       math.floor(engine), math.floor(value), SOTR_MONEY_SCALE))
   elseif SOTR_MONEY_TRIES >= 3 then
@@ -2231,6 +2279,10 @@ function sotr_goods_world(hold_prices)
   end
   local okr, rerr = pcall(sotr_rates_calibrate, factions, names)
   if not okr then sotr_goods_log("demand rates failed: " .. tostring(rerr)) end
+  if not hold_prices then   -- 1.0.1: in the round's own pass
+    local okf, ferr = pcall(sotr_rates_follow, factions, names)
+    if not okf then sotr_goods_log("demand following supply failed: " .. tostring(ferr)) end
+  end
   -- the people's need, then buildings' and people's together
   for _, n in ipairs(names) do
     local d = factions[n]
@@ -2491,7 +2543,7 @@ function sotr_customs_ai(faction, d)
   local okt, t = pcall(function() return faction:treasury() end)
   t = okt and tonumber(t) or 0
   local merchant = (SOTR_MERCHANT_REALMS or {})[n] or ((d and d.tariff or 0) >= 25)
-  local level = merchant and 1 or 2
+  local level = merchant and 2 or SOTR_CUSTOMS_NORMAL   -- 1.0.1: Low, or Normal
   if war then level = level + 1 end
   if war and t < SOTR_CUSTOMS_POOR then level = level + 1 end
   level = math.max(1, math.min(#SOTR_CUSTOMS_NAMES, level))
@@ -2550,11 +2602,11 @@ function sotr_prosperity_turn(faction, d)
   local fname = faction:name()
   local call = sotr_region_call_global and sotr_region_call_global()
   pcall(sotr_prosp_cleanup_old, call)
-  local tax = 3
-  pcall(function() tax = sotr_land_tax_level(faction) end)
-  local rate = SOTR_PROSP_LOSS[tax] or 0.03
+  local tax, raw = 3, nil
+  pcall(function() tax, raw = sotr_land_tax_level(faction) end)
+  local rate = sotr_tax_loss(raw)   -- 1.0.1: in step with the realm's tax rate
   local rl = faction:region_list()
-  local sum = {before = 0, built = 0, est = 0, trade = 0, loss = 0, raid = 0, after = 0, n = 0}
+  local sum = {before = 0, built = 0, est = 0, trade = 0, loss = 0, raid = 0, after = 0, n = 0, charter = 0}
   for k = 0, rl:num_items() - 1 do
     local region = rl:item_at(k)
     local rname = region:name()
@@ -2568,7 +2620,9 @@ function sotr_prosperity_turn(faction, d)
     if SOTR_SUPPLY_CUTS and SOTR_SUPPLY_CUTS[rname] then built, est = 0, 0 end
     local trade = ((d and d.merch_r) or {})[rname] or 0
     trade = trade * SOTR_PROSP_PER_FLORIN
-    if sotr_dec_has and sotr_dec_has(fname, "charters") then trade = trade * 1.5 end   -- 1.0.0: Market Charters
+    -- 1.0.0: Market Charters; 1.0.1: doubled (was half as much again), and its part kept to show
+    local charter = 0
+    if sotr_dec_has and sotr_dec_has(fname, "charters") then charter = trade; trade = trade + charter end
     -- the land tax takes its share, never below Poor (only sacking and raids go lower)
     local loss = before * rate
     if before - loss < SOTR_PROSP_FLOOR then loss = math.max(0, before - SOTR_PROSP_FLOOR) end
@@ -2578,14 +2632,15 @@ function sotr_prosperity_turn(faction, d)
     after = math.max(0, after)
     SOTR_PROSP[rname] = after
     SOTR_PROSP_LAST[rname] = {before = before, built = built, est = est, trade = trade, loss = loss, raid = raid,
-                              after = after, tax = tax, rate = rate}
+                              after = after, tax = tax, rate = rate, raw = raw, charter = charter}
+    sum.charter = sum.charter + charter
     pcall(sotr_prosp_apply, rname, call)
     for k2, v in pairs({before = before, built = built, est = est, trade = trade, loss = loss, raid = raid, after = after}) do
       sum[k2] = sum[k2] + v
     end
     sum.n = sum.n + 1
   end
-  sum.tax, sum.rate = tax, rate
+  sum.tax, sum.rate, sum.raw = tax, rate, raw
   if d then d.prosp = sum end
   return sum
 end
@@ -2616,14 +2671,16 @@ function sotr_prosp_tip(rname)
     L.mult == 1 and "just" or (tostring(L.mult) .. " times")))
   local last = SOTR_PROSP_LAST[rname]
   if last then
-    table.insert(lines, string.format("Last turn: buildings %+d, estates %+d, trade %+d, land tax %+d (%d%%)%s.",
-      math.floor(last.built + 0.5), math.floor(last.est + 0.5), math.floor(last.trade + 0.5), -math.floor(last.loss + 0.5),
-      math.floor(last.rate * 100 + 0.5), last.raid > 0 and string.format(", raids %+d", -math.floor(last.raid + 0.5)) or ""))
+    table.insert(lines, string.format("Last turn: buildings %+d, estates %+d, trade %+d%s, land tax %+d (%.1f%%)%s.",
+      math.floor(last.built + 0.5), math.floor(last.est + 0.5), math.floor(last.trade + 0.5),
+      (last.charter or 0) >= 0.5 and string.format(" (Market Charters %+d)", math.floor(last.charter + 0.5)) or "",
+      -math.floor(last.loss + 0.5), last.rate * 100,
+      last.raid > 0 and string.format(", raids %+d", -math.floor(last.raid + 0.5)) or ""))
   end
   local nxt = SOTR_PROSP_LEVELS[lvl + 1]
   if nxt then table.insert(lines, string.format("%s from %d.", nxt.name, nxt.from)) end
   if lvl > 1 then
-    table.insert(lines, "The land tax takes 1% (Minimal) to 7% (Very high) of it each turn, never below Poor; sacking takes 80%.")
+    table.insert(lines, "The land tax takes a share of it each turn in step with the realm's tax rate: about 0.5% at Minimal, 1.5% Low, 3% Normal, 5% High, 8% Very high; never below Poor. Sacking takes 80%.")
   end
   return table.concat(lines, "\n")
 end
@@ -2711,9 +2768,9 @@ function SotR_Goods_Turn(faction)
       math.floor(d.merch_exp or 0), math.floor(d.merch_imp or 0), math.floor(line.merch + 0.5), okv and tostring(tv) or "-"))
   end
   if okp and prosp then
-    sotr_goods_log(string.format("prosperity: %d in %d provinces (land tax level %d, -%d%% a turn); buildings %+d, estates %+d, trade %+d, land tax %+d, raids %+d",
-      math.floor(prosp.after), prosp.n, prosp.tax, math.floor(prosp.rate * 100 + 0.5), math.floor(prosp.built),
-      math.floor(prosp.est), math.floor(prosp.trade), -math.floor(prosp.loss), -math.floor(prosp.raid)))
+    sotr_goods_log(string.format("prosperity: %d in %d provinces (land tax rate %s, -%.1f%% a turn); buildings %+d, estates %+d, trade %+d (Market Charters %+d), land tax %+d, raids %+d",
+      math.floor(prosp.after), prosp.n, tostring(prosp.raw), prosp.rate * 100, math.floor(prosp.built),
+      math.floor(prosp.est), math.floor(prosp.trade), math.floor(prosp.charter or 0), -math.floor(prosp.loss), -math.floor(prosp.raid)))
   end
   if oks and type(slaves_info) == "table" then
     sotr_goods_log(string.format("slaves: %d in the realm; %d slave markets bring %d a turn; trade %+d",
@@ -2824,6 +2881,7 @@ cm:register_saving_game_callback(
     cm:save_value("SOTR_PRICE_HIST", SOTR_PACK(SOTR_PRICE_HIST), context)
     cm:save_value("SOTR_SUPPLY_HIST", SOTR_PACK(SOTR_SUPPLY_HIST), context)
     cm:save_value("SOTR_DEMAND_HIST", SOTR_PACK(SOTR_DEMAND_HIST), context)
+    cm:save_value("SOTR_WORLD_HIST", SOTR_PACK(SOTR_WORLD_HIST), context)
     local slaves = {}
     for k, v in pairs(SOTR_SLAVES) do if v >= 1 then slaves[k] = math.floor(v + 0.5) end end
     cm:save_value("SOTR_SLAVES", SOTR_PACK(slaves), context)
@@ -2857,6 +2915,7 @@ cm:register_saving_game_callback(
     end
     cm:save_value("SOTR_CARAVAN", table.concat(cv, ";"), context)
     cm:save_value("SOTR_CUSTOMS", SOTR_PACK(SOTR_CUSTOMS), context)
+    cm:save_value("SOTR_CUSTOMS_V", 5, context)   -- 1.0.1: five settings
     cm:save_value("SOTR_FULFILLED", SOTR_PACK(sotr_set_list(SOTR_FULFILLED)), context)
     cm:save_value("SOTR_TMOD", SOTR_PACK(SOTR_TMOD), context)
     cm:save_value("SOTR_TBASE", SOTR_PACK(sotr_pack_numbers(SOTR_TBASE)), context)
@@ -2872,6 +2931,7 @@ cm:register_loading_game_callback(
     SOTR_UNPACK(cm:load_value("SOTR_PRICE_HIST", "", context), SOTR_PRICE_HIST, false)
     SOTR_UNPACK(cm:load_value("SOTR_SUPPLY_HIST", "", context), SOTR_SUPPLY_HIST, false)
     SOTR_UNPACK(cm:load_value("SOTR_DEMAND_HIST", "", context), SOTR_DEMAND_HIST, false)
+    SOTR_UNPACK(cm:load_value("SOTR_WORLD_HIST", "", context), SOTR_WORLD_HIST, false)
     SOTR_UNPACK(cm:load_value("SOTR_SLAVES", "", context), SOTR_SLAVES, true)
     SOTR_UNPACK(cm:load_value("SOTR_GROWTH_ON", "", context), SOTR_GROWTH_ON, true)
     local gs = tonumber(cm:load_value("SOTR_GROWTH_SCALE", "", context))
@@ -2907,6 +2967,15 @@ cm:register_loading_game_callback(
       if q then SOTR_CARAVAN[tonumber(q)] = {n = tonumber(cn), t = tonumber(ct), s = tonumber(cs)} end
     end
     SOTR_UNPACK(cm:load_value("SOTR_CUSTOMS", "", context), SOTR_CUSTOMS, true)
+    -- 1.0.1: a save of four settings (Low to Very high) moves up one
+    if (tonumber(cm:load_value("SOTR_CUSTOMS_V", 0, context)) or 0) < 5 then
+      local moved = 0
+      for k, v in pairs(SOTR_CUSTOMS) do
+        local n = tonumber(v)
+        if n then SOTR_CUSTOMS[k] = math.max(1, math.min(5, n + 1)); moved = moved + 1 end
+      end
+      if moved > 0 then pcall(sotr_goods_log, string.format("customs: %d realms' settings moved to the five settings of 1.0.1", moved)) end
+    end
     local fl = {}
     SOTR_UNPACK(cm:load_value("SOTR_FULFILLED", "", context), fl, false)
     for k, v in pairs(fl) do
@@ -2953,6 +3022,7 @@ MARKET_LUA = r'''-- State of the Realm: the market panel. It is a second copy of
 SOTR_PRICE_HIST = SOTR_PRICE_HIST or {}   -- good -> "p1,p2,..." last prices (saved)
 SOTR_SUPPLY_HIST = SOTR_SUPPLY_HIST or {} -- good -> last world supplies (saved)
 SOTR_DEMAND_HIST = SOTR_DEMAND_HIST or {} -- good -> last world demands (saved)
+SOTR_WORLD_HIST = SOTR_WORLD_HIST or {}   -- 1.0.1: world figure -> its last values (saved)
 SOTR_MARKET_GOOD = nil                    -- the good shown on the Prices tab
 SOTR_HIST_LEN = 20
 SOTR_MARKET_OPEN = false
@@ -3004,6 +3074,46 @@ function sotr_market_push_history()
     sotr_hist_push(SOTR_SUPPLY_HIST, good, (SOTR_GOODS_SUPPLY or {})[good] or 0, "%d")
     sotr_hist_push(SOTR_DEMAND_HIST, good, (SOTR_GOODS_DEMAND or {})[good] or 0, "%d")
   end
+  local okw, w = pcall(sotr_world_stats)   -- 1.0.1
+  if okw and type(w) == "table" then
+    for k, v in pairs(w) do sotr_hist_push(SOTR_WORLD_HIST, k, v, "%.1f") end
+  end
+end
+
+-- 1.0.1: the world's figures for its charts: prosperity per province (the
+-- world's average and median, the player's realm's average), people, and
+-- prices (each good against its base, averaged: 100 is every good at base),
+-- with the world's supply and demand of all goods valued at base prices.
+function sotr_world_stats()
+  local me = nil
+  pcall(function() me = cm:get_local_faction() end)
+  local all, mine, mine_n, pop_w, pop_m = {}, 0, 0, 0, 0
+  for fname, d in pairs(SOTR_GOODS or {}) do
+    for _, r in ipairs(d.regions or {}) do
+      local v = sotr_prosp_of(r)
+      table.insert(all, v)
+      local p = sotr_people_of(r)
+      local n = p and (p[1] + p[2] + p[3]) or 0
+      pop_w = pop_w + n
+      if fname == me then mine = mine + v; mine_n = mine_n + 1; pop_m = pop_m + n end
+    end
+  end
+  if #all == 0 then return nil end
+  table.sort(all)
+  local sum = 0
+  for _, v in ipairs(all) do sum = sum + v end
+  local mid = #all % 2 == 1 and all[(#all + 1) / 2] or (all[#all / 2] + all[#all / 2 + 1]) / 2
+  local idx, k, sup, dem = 0, 0, 0, 0
+  for good, base in pairs(SOTR_GOODS_BASE or {}) do
+    if base > 0 then
+      idx = idx + (SOTR_PRICE[good] or base) / base; k = k + 1
+      sup = sup + ((SOTR_GOODS_SUPPLY or {})[good] or 0) * base
+      dem = dem + ((SOTR_GOODS_DEMAND or {})[good] or 0) * base
+    end
+  end
+  return {prosp_avg = sum / #all, prosp_med = mid, prosp_mine = mine_n > 0 and mine / mine_n or 0,
+    pop_world = pop_w / 1000, pop_mine = pop_m / 1000, price_idx = k > 0 and idx / k * 100 or 100,
+    sup_val = sup / 1000, dem_val = dem / 1000}
 end
 
 local function sotr_hist(store, good)
@@ -3543,7 +3653,7 @@ local function sotr_market_fill_goods(panel, parchment, faction_name, d)
       sotr_ui_text(side, "SotR_Mkt_side_" .. n, nil, text, x, sy, half - 16, nil, tip)
     end
   end
-  -- customs: four settings; the chosen one on the game's gold tab (0.8.16:
+  -- customs: 1.0.1: five settings on a slider, as the land tax's (0.8.16:
   -- the crown's money is the game's own trade income, raised or lowered by
   -- the setting; the merchants' share, and so prosperity, falls as it rises)
   local level = sotr_trade_level(faction_name)
@@ -3555,25 +3665,33 @@ local function sotr_market_fill_goods(panel, parchment, faction_name, d)
     local t = (SOTR_CUSTOMS_TARIFF or {})[i] or 0
     return t == 0 and "trade income as the game pays it" or string.format("trade income %+d%%", t)
   end
+  -- 1.0.1: a slider, the land tax slider's own art: the bar, a mark on the
+  -- setting, the five settings named under it; the bar and the names take clicks
+  local tw = SOTR_SLIDER_WIDTHS[1]
+  for _, w in ipairs(SOTR_SLIDER_WIDTHS) do if w <= sw - 60 then tw = w end end
+  local tx = sx + math.floor((sw - tw) / 2)
+  local seg = math.floor(tw / (count - 1))
+  local function tick(i) return tx + (i - 1) * seg end
+  local tips = {}
   for i = 1, count do
-    n = n + 1
-    local cx = sx + (i - 1) * cell
     local okm, pros = pcall(sotr_merch_at, faction_name, i)
-    local tip = string.format("%s customs: %d%% of every trade at your borders; %s; %+d public order; merchants' share about %+d prosperity a turn.||%s",
+    tips[i] = string.format("%s customs: %d%% of every trade at your borders; %s; %+d public order; merchants' share about %+d prosperity a turn.||%s",
       SOTR_CUSTOMS_NAMES[i], math.floor(SOTR_CUSTOMS_RATE[i] * 100 + 0.5), tariff_text(i), SOTR_CUSTOMS_ORDER[i] or 0,
       math.floor((okm and pros or 0) + 0.5), tax_tip)
-    if i == level then
-      local need = sotr_ui_width(nil, SOTR_CUSTOMS_NAMES[i]) + 50
-      local tabw = 80
-      for _, w in ipairs({80, 90, 100, 110, 120, 130, 140, 150, 160, 170, 180}) do
-        if w <= cell then tabw = w end
-        if w >= need and w <= cell then tabw = w; break end
-      end
-      sotr_ui_piece(side, "SotR_Tax_tab", "tab", cx + math.floor((cell - tabw) / 2), sy - 7, tabw, 34, tip)
-    end
-    sotr_ui_text(side, "SotR_Tax_" .. i, nil, SOTR_CUSTOMS_NAMES[i], cx + 2, sy, cell - 4, "center", tip)
   end
-  sy = sy + 30
+  local ty = sy + 2
+  sotr_ui_piece(side, "SotR_Tax_frame", "sldframe", tx - 6, ty, tw + 12, 20)
+  sotr_ui_piece(side, "SotR_Tax_track", "sldtrack", tx, ty + 6, tw, 8)
+  for i = 1, count do
+    sotr_ui_piece(side, "SotR_TaxH_" .. i, "clear", tick(i) - math.floor(seg / 2), ty - 4, seg, 28, tips[i])
+  end
+  sotr_ui_piece(side, "SotR_Tax_knob", "sldknob", tick(level) - 12, ty - 2, 24, 24, tips[level])
+  sy = sy + 28
+  for i = 1, count do
+    local lx = math.max(sx, math.min(sx + sw - seg, tick(i) - math.floor(seg / 2)))
+    sotr_ui_text(side, "SotR_Tax_" .. i, i == level and "head" or nil, SOTR_CUSTOMS_NAMES[i], lx, sy, seg, "center", tips[i])
+  end
+  sy = sy + 26
   line(string.format("%d%% of every trade, out and in;  public order %+d", math.floor(SOTR_CUSTOMS_RATE[level] * 100 + 0.5),
     SOTR_CUSTOMS_ORDER[level] or 0), tax_tip)
   local t_now = (SOTR_CUSTOMS_TARIFF or {})[level] or 0
@@ -3638,14 +3756,20 @@ local function sotr_market_fill_goods(panel, parchment, faction_name, d)
   for i = #SOTR_PROSP_LEVELS, 1, -1 do
     if counts[i] then table.insert(parts, string.format("%s %d", SOTR_PROSP_LEVELS[i].name, counts[i])) end
   end
-  local prosp_tip = "Each province's prosperity grows with its buildings and estates and with the merchants' share of trade, and the land tax takes 1% (Minimal) to 7% (Very high) of it each turn, never below Poor. Destitute (below 50, only after a sack): -10% wealth, less growth. Poor (50): no effects. Modest (200): +5% wealth. Prosperous (600): +10% wealth, +1 growth. Rich (1,200): +20% wealth, +2 growth. Opulent (2,400): +30% wealth, +3 growth. The richer a province, the more goods its people want. Sacking takes 80%."
+  local prosp_tip = "Each province's prosperity grows with its buildings and estates and with the merchants' share of trade. The land tax takes a share each turn in step with the realm's tax rate (the rate after its modifiers): about 0.5% at Minimal, 1.5% Low, 3% Normal, 5% High and 8% Very high, never below Poor. Destitute (below 50, only after a sack): -10% wealth, less growth. Poor (50): no effects. Modest (200): +5% wealth. Prosperous (600): +10% wealth, +1 growth. Rich (1,200): +20% wealth, +2 growth. Opulent (2,400): +30% wealth, +3 growth. The richer a province, the more goods its people want. Sacking takes 80%."
   local p_lines = {{#parts > 0 and table.concat(parts, ",  ") or "No provinces", prosp_tip}}
   local pr = d.prosp
   if pr then
     table.insert(p_lines, {string.format("Last turn: buildings %+d, estates %+d, trade %+d", math.floor(pr.built + 0.5), math.floor(pr.est + 0.5),
       math.floor(pr.trade + 0.5)), prosp_tip})
-    table.insert(p_lines, {string.format("Land tax %+d (%d%% a turn)%s", -math.floor(pr.loss + 0.5), math.floor(pr.rate * 100 + 0.5),
-      pr.raid > 0 and string.format(",  raids %+d", -math.floor(pr.raid + 0.5)) or ""), prosp_tip})
+    if (pr.charter or 0) >= 0.5 then   -- 1.0.1
+      table.insert(p_lines, {string.format("Of the trade, Market Charters %+d", math.floor(pr.charter + 0.5)),
+        "Market Charters||The decree doubles the prosperity trade brings every province: this much of last turn's trade came from it."})
+    end
+    table.insert(p_lines, {string.format("Land tax %+d (%.1f%% a turn at a tax rate of %s)%s", -math.floor(pr.loss + 0.5), pr.rate * 100,
+      pr.raw and tostring(math.floor(pr.raw + 0.5)) or "-",
+      pr.raid > 0 and string.format(",  raids %+d", -math.floor(pr.raid + 0.5)) or ""),
+      prosp_tip .. "||The tax rate is the game's own figure for the realm (Normal about 100), after its modifiers: technologies, traits and decrees."})
   end
   section(string.format("Prosperity: %d", math.floor(total + 0.5)), p_lines, prosp_tip)
   -- staples short
@@ -3667,7 +3791,7 @@ local function sotr_market_fill_goods(panel, parchment, faction_name, d)
       sl.traded >= 0 and "+" or "", math.floor(sl.traded)), slave_tip}})
   end
   if d.merchants and #d.merchants > 0 then
-    local merchant_tip = "Merchants are your champions, recruited at markets, bazaars and trade ports. A merchant set to Trade Mission in a trading partner's capital holds a trade mission: your realm has first call on that partner's surplus, up to what it lacks, shared evenly with any other realm holding one there (the rest of a realm's surplus goes in equal shares to its partners that do not make a surplus of the good). A merchant in the capital of a realm you do not trade with opens a caravan contract through a partner you both trade with. At war, or with no partner in common, he does nothing. Trade nodes, marked on the map at its edges, each trade 30 of one good a turn from the lands beyond, shared among the merchants there; the goods land at the capital as the realm's own, and what the realm does not use is sold to its trading partners. Of the slaves the realm's buildings do not need, half join the realm's slaves and half are sold. After 3, 6 and 10 turns at trade nodes a merchant is Caravan Master I, II and III and brings 10%, 20% and 30% more. A merchant elsewhere shows how far he is from the nearest node."
+    local merchant_tip = "Merchants are your champions, recruited at markets, bazaars and trade ports. A merchant set to Trade Mission in a trading partner's capital holds a trade mission: your realm has first call on that partner's surplus, up to what it lacks, shared evenly with any other realm holding one there (the rest of a realm's surplus goes in equal shares to its partners that do not make a surplus of the good). A merchant in the capital of a realm you do not trade with opens a caravan contract through a partner you both trade with. At war, or with no partner in common, he does nothing. Trade nodes, marked on the map at its edges, each trade 30 of one good a turn from the lands beyond, shared among the merchants there; the goods land at the capital as the realm's own, and what the realm does not use is sold to its trading partners. Of the slaves the realm's buildings do not need, half join the realm's slaves and half are sold. After 6, 15 and 30 turns at trade nodes a merchant is Caravan Master I, II and III and brings 10%, 20% and 30% more. A merchant elsewhere shows how far he is from the nearest node."
     local lines = {}
     for _, m in ipairs(d.merchants) do
       local where = m.target and (sotr_region_title(m.region) .. " (" .. sotr_faction_title(m.target) .. ")") or nil
@@ -3836,7 +3960,8 @@ local function sotr_market_fill_prices(panel, parchment, d)
   local goods = {}
   for good, _ in pairs(SOTR_GOODS_BASE) do table.insert(goods, good) end
   table.sort(goods, function(a, b) return (SOTR_GOODS_NAMES[a] or a) < (SOTR_GOODS_NAMES[b] or b) end)
-  if not SOTR_MARKET_GOOD or not SOTR_GOODS_BASE[SOTR_MARKET_GOOD] then
+  local world = SOTR_WORLD_CHARTS[SOTR_MARKET_GOOD or ""]   -- 1.0.1: one of the world's charts
+  if not world and (not SOTR_MARKET_GOOD or not SOTR_GOODS_BASE[SOTR_MARKET_GOOD]) then
     local best, value = goods[1], -1
     for _, good in ipairs(goods) do
       local v = d and (d.prod[good] or 0) * (SOTR_PRICE[good] or SOTR_GOODS_BASE[good]) or 0
@@ -3846,7 +3971,7 @@ local function sotr_market_fill_prices(panel, parchment, d)
   end
   local good = SOTR_MARKET_GOOD
   local name = SOTR_GOODS_NAMES[good] or good
-  local base = SOTR_GOODS_BASE[good]
+  local base = SOTR_GOODS_BASE[good] or 1
   local price = SOTR_PRICE[good] or base
 
   -- the list of goods, on the right parchment
@@ -3864,6 +3989,16 @@ local function sotr_market_fill_prices(panel, parchment, d)
     sotr_graph_run(view, "SotR_PickC_" .. g, sotr_good_colour(g), lx + col * col_w - 14, ly + 34 + row * 24 + 10, 8, false)   -- 0.8.24
   end
   sotr_plain(view, "SotR_Pr_listkey", "* the realm's own goods", lx, ly + 44 + per_col * 24, col_w * 2)
+  -- 1.0.1: the world's charts, all goods together
+  local wy = ly + 44 + per_col * 24 + 30
+  sotr_plain(view, "SotR_Pr_worldhead", "The world, all goods together:", lx, wy, col_w * 2)
+  local wcol = math.floor(col_w * 2 / 3)
+  for i, key in ipairs(SOTR_WORLD_ORDER) do
+    local spec = SOTR_WORLD_CHARTS[key]
+    sotr_plain(view, "SotR_Pick_" .. key, (key == good and "> " or "") .. spec.name, lx + (i - 1) * wcol, wy + 26, wcol - 10,
+      spec.name .. "||" .. spec.tip)
+  end
+  if world then return sotr_market_fill_world(view, panel, parchment, d, good) end
 
   -- the charts, on the left parchment
   local x0 = px + 150
@@ -3935,6 +4070,118 @@ local function sotr_market_fill_prices(panel, parchment, d)
     px + 100, top2 + h2 + 40, w + 50)
 end
 
+-- 1.0.1: the world's charts on the Prices tab
+SOTR_WORLD_ORDER = {"world_prosp", "world_pop", "world_prices"}
+SOTR_WORLD_CHARTS = {
+  world_prosp = {name = "Prosperity", tip = "The prosperity of the world's provinces against your own: the world's average and median, and your realm's average. The richer a province, the more goods its people want, so the world's demand (below) follows it."},
+  world_pop = {name = "People", tip = "The people of the world and of your realm, in thousands: the more people, the more goods are wanted."},
+  world_prices = {name = "Prices", tip = "The prices of all goods together: each good's price against its base, averaged (100 is every good at its base), with the world's supply and demand of all goods valued at base prices."},
+}
+
+local function sotr_world_fmt(v)
+  if v >= 1000 then return string.format("%.2f million", v / 1000) end
+  return string.format("%d thousand", math.floor(v + 0.5))
+end
+
+-- one chart: series {key, colour, name}, from lo to hi; the x axis as the goods' charts have it
+local function sotr_world_chart(view, idb, x0, w, top, h, series, lo, hi, fmt)
+  local step = w / math.max(1, SOTR_HIST_LEN - 1)
+  local function yv(v) return math.floor(top + h - (math.max(lo, math.min(hi, v)) - lo) / math.max(1e-9, hi - lo) * h + 0.5) end
+  for _, sr in ipairs(series) do
+    local hist = {}
+    for v in string.gmatch(SOTR_WORLD_HIST[sr[1]] or "", "[^,]+") do table.insert(hist, tonumber(v) or 0) end
+    local n = #hist
+    local pts = {}
+    for k, v in ipairs(hist) do
+      pts[k] = {x = math.floor(x0 + (SOTR_HIST_LEN - n + k - 1) * step + 0.5), y = yv(v),
+        tip = string.format("%s, %s: %s", sr[3], n - k == 0 and "this turn" or ((n - k) .. " turns ago"), fmt(v))}
+    end
+    sotr_graph_line(view, idb .. sr[1] .. "_", sr[2], pts)
+  end
+  return yv
+end
+
+local function sotr_world_range(keys, floor0)
+  local lo, hi = floor0 and 0 or nil, nil
+  for _, key in ipairs(keys) do
+    for v in string.gmatch(SOTR_WORLD_HIST[key] or "", "[^,]+") do
+      v = tonumber(v) or 0
+      if not hi or v > hi then hi = v end
+      if not lo or v < lo then lo = v end
+    end
+  end
+  lo, hi = lo or 0, hi or 1
+  if hi <= lo then hi = lo + 1 end
+  local pad = (hi - lo) * 0.1
+  return math.max(0, lo - (floor0 and 0 or pad)), hi + pad
+end
+
+function sotr_market_fill_world(view, panel, parchment, d, key)
+  local qx, qy = parchment:Position()
+  local px = panel:Position()
+  local x0 = px + 150
+  local w = qx - px - 230
+  local spec = SOTR_WORLD_CHARTS[key]
+  local now = sotr_world_stats() or {}
+  local int = function(v) return tostring(math.floor(v + 0.5)) end
+  local top1, h1 = qy + 90, 220
+  local top2, h2 = top1 + h1 + 70, 200
+  local function axis(idb, top, h, lo, hi, fmt)
+    sotr_plain(view, idb .. "y1", fmt(hi), px + 74, top - 11, 72)
+    sotr_plain(view, idb .. "y2", fmt(lo), px + 74, top + h - 11, 72)
+  end
+  local short = function(v) if v >= 1000 then return string.format("%.1fm", v / 1000) end return int(v) .. "k" end
+  if key == "world_prosp" then
+    sotr_plain(view, "SotR_Pr_title", string.format("Prosperity per province: the world's average %s, median %s; your realm's %s",
+      int(now.prosp_avg or 0), int(now.prosp_med or 0), int(now.prosp_mine or 0)), px + 100, qy + 30, w + 50)
+    sotr_plain(view, "SotR_Pr_own", "Red: the world's average.  Grey: the world's median.  Blue: your realm's average.", px + 100, qy + 56, w + 50)
+    local lo, hi = sotr_world_range({"prosp_avg", "prosp_med", "prosp_mine"}, true)
+    axis("SotR_Pr_a", top1, h1, lo, hi, int)
+    sotr_world_chart(view, "SotR_Pr_w", x0, w, top1, h1, {{"prosp_med", 8, "The world's median"}, {"prosp_avg", 1, "The world's average"},
+      {"prosp_mine", 2, "Your realm's average"}}, lo, hi, int)
+  elseif key == "world_pop" then
+    sotr_plain(view, "SotR_Pr_title", string.format("People: the world %s, your realm %s", sotr_world_fmt(now.pop_world or 0),
+      sotr_world_fmt(now.pop_mine or 0)), px + 100, qy + 30, w + 50)
+    sotr_plain(view, "SotR_Pr_own", "Red: the world's people (above).  Blue: your realm's (below).", px + 100, qy + 56, w + 50)
+    local lo, hi = sotr_world_range({"pop_world"}, false)
+    axis("SotR_Pr_a", top1, h1, lo, hi, short)
+    sotr_world_chart(view, "SotR_Pr_w", x0, w, top1, h1, {{"pop_world", 1, "The world's people"}}, lo, hi, sotr_world_fmt)
+    local lo2, hi2 = sotr_world_range({"pop_mine"}, false)
+    sotr_plain(view, "SotR_Pr_sdhead", "Your realm's people", px + 100, top2 - 40, w + 50)
+    axis("SotR_Pr_b", top2, h2, lo2, hi2, short)
+    sotr_world_chart(view, "SotR_Pr_v", x0, w, top2, h2, {{"pop_mine", 2, "Your realm's people"}}, lo2, hi2, sotr_world_fmt)
+  else
+    sotr_plain(view, "SotR_Pr_title", string.format("Prices of all goods together: %s (100 is every good at its base)",
+      int(now.price_idx or 100)), px + 100, qy + 30, w + 50)
+    sotr_plain(view, "SotR_Pr_own", "Above 100, goods are dearer than their base on the whole; below, cheaper.", px + 100, qy + 56, w + 50)
+    local lo, hi = 50, 200
+    axis("SotR_Pr_a", top1, h1, lo, hi, int)
+    local yv = sotr_world_chart(view, "SotR_Pr_w", x0, w, top1, h1, {{"price_idx", 3, "Prices"}}, lo, hi, int)
+    sotr_plain(view, "SotR_Pr_baseline", string.rep("-  ", math.floor(w / 14)), x0, yv(100) - 11, w + 20)
+  end
+  if key ~= "world_pop" then
+    -- the world's supply and demand of all goods, valued at base prices
+    local lo2, hi2 = sotr_world_range({"sup_val", "dem_val"}, true)
+    sotr_plain(view, "SotR_Pr_sdhead", string.format("The world's supply (green) and demand (grey) of all goods, at base prices: now %s and %s",
+      short(now.sup_val or 0), short(now.dem_val or 0)), px + 100, top2 - 40, w + 50)
+    axis("SotR_Pr_b", top2, h2, lo2, hi2, short)
+    sotr_world_chart(view, "SotR_Pr_v", x0, w, top2, h2, {{"dem_val", 8, "Demand"}, {"sup_val", 4, "Supply"}}, lo2, hi2,
+      function(v) return short(v) end)
+  end
+  local n = 0
+  for _ in string.gmatch(SOTR_WORLD_HIST.prosp_avg or "", "[^,]+") do n = n + 1 end
+  if n == 0 then
+    sotr_plain(view, "SotR_Pr_none", "No history yet: it builds up turn by turn.", x0, top1 + h1 / 2 - 30, w)
+  end
+  sotr_plain(view, "SotR_Pr_axis", string.rep("_", math.floor(w / 9)), x0 - 4, top2 + h2 - 6, w + 20)
+  local step = w / math.max(1, SOTR_HIST_LEN - 1)
+  for t = 0, SOTR_HIST_LEN - 1, 5 do
+    local label = t == 0 and "now" or (t .. " turns ago")
+    sotr_plain(view, "SotR_Pr_tick" .. t, label, math.floor(x0 + (SOTR_HIST_LEN - 1 - t) * step) - 20, top2 + h2 + 14, 110)
+  end
+  sotr_ui_para(view, "SotR_Pr_prod", nil, spec.tip, px + 100, top2 + h2 + 40, w + 50, 20, 3)
+end
+
 function sotr_market_refresh()
   local panel, parchment = sotr_market_parts()
   local faction_name = cm:get_local_faction()
@@ -3986,8 +4233,8 @@ function SotR_Market_Clicked(context)
       sotr_market_close()
     elseif s == "hre_policies" then
       sotr_market_draw_prices()
-    elseif string.sub(s, 1, 9) == "SotR_Tax_" then
-      local level = tonumber(string.sub(s, 10))
+    elseif string.match(s, "^SotR_Tax_%d+$") or string.match(s, "^SotR_TaxH_%d+$") then
+      local level = tonumber(string.match(s, "(%d+)$"))   -- 1.0.1: the slider's bar and its names
       if level and SOTR_CUSTOMS_RATE[level] then
         local me = cm:get_local_faction()
         SOTR_CUSTOMS[me] = level
@@ -4582,6 +4829,7 @@ function sotr_mtag_draw()
   if not cqi then if m then UIComponent(m):SetVisible(false) end return end
   local okinfo, info = pcall(sotr_mtag_info, cqi)
   if not okinfo or not info then if m then UIComponent(m):SetVisible(false) end return end
+  local clvl, cturns = sotr_caravan_level(cqi)   -- 1.0.1: his title, shown above the plaque
   local x, y, w, h, via = sotr_mtag_anchor(root)
   if not x then
     if m then UIComponent(m):SetVisible(false) end
@@ -4606,6 +4854,12 @@ function sotr_mtag_draw()
   end
   local text = sotr_ui_fit("light", info.text, px + 340 - tx)
   sotr_ui_text(m, "SotR_Merch_Tag_t", "light", text, tx, py + 15, px + 340 - tx, nil, info.tip)
+  if (clvl or 0) > 0 then
+    local ctip = SOTR_CARAVAN_NAMES[clvl] .. "||" .. sotr_caravan_words(clvl, cturns)
+    sotr_ui_piece(m, "SotR_Merch_Tag_c", "plate2", px, py - 42, 360, 50, ctip)
+    sotr_ui_text(m, "SotR_Merch_Tag_ct", "light", string.format("%s: +%d%% of a node's goods", SOTR_CARAVAN_NAMES[clvl],
+      math.floor(clvl * SOTR_CARAVAN_BONUS * 100 + 0.5)), px + 22, py - 27, 316, "center", ctip)
+  end
   m:SetVisible(true)
   if SOTR_MTAG_LOGGED < 3 then
     SOTR_MTAG_LOGGED = SOTR_MTAG_LOGGED + 1
@@ -4880,6 +5134,36 @@ function sotr_est_layout(region_name)
   for i = 1, (info.c or 0) do table.insert(list, "coastal") end
   while #list < SOTR_EST_TOTAL do table.insert(list, "farm") end
   return list
+end
+
+-- 1.0.1: when a province's slots change (Verona became coastal), an estate in
+-- a slot of another kind moves to a free slot of its own kind, if there is one.
+function sotr_est_fit_layouts()
+  local moves = {}
+  for r, slots in pairs(SOTR_EST) do
+    local layout = sotr_est_layout(r)
+    local taken = {}
+    for idx, _ in pairs(slots) do taken[idx] = true end
+    for idx, s in pairs(slots) do
+      local c = SOTR_EST_CHAINS[s.c]
+      local want = c and c.slot
+      if want and layout[idx] and layout[idx] ~= want then
+        for j, kind in ipairs(layout) do
+          if kind == want and not taken[j] then
+            taken[j] = true; taken[idx] = nil
+            table.insert(moves, {r, idx, j})
+            break
+          end
+        end
+      end
+    end
+  end
+  for _, m in ipairs(moves) do
+    local slots = SOTR_EST[m[1]]
+    slots[m[3]], slots[m[2]] = slots[m[2]], nil
+  end
+  if #moves > 0 then sotr_est_log(string.format("%d estates moved to slots of their own kind", #moves)) end
+  return #moves
 end
 
 function sotr_est_muslim(faction)
@@ -5191,6 +5475,7 @@ function SotR_Estates_TurnEnd(faction)
     for idx, s in pairs(slots or {}) do
       if (s.dm or 0) > 0 then
         s.dm = nil
+        s.x = 0   -- 1.0.1: a damaged estate's damage goes with the tier pulled down
         s.t = (s.t or 1) - 1
         if s.t <= 0 then slots[idx] = nil end
         changed = true
@@ -5485,6 +5770,35 @@ function SotR_Estates_Load()
   for _, slots in pairs(SOTR_EST) do for _ in pairs(slots) do count = count + 1 end end
   sotr_est_log(string.format("on load: %d estates in %d chains; %d settlement levels moved to the province",
     count, #SOTR_EST_ORDER, (function() local n = 0 for _ in pairs(SOTR_EST_MOVED) do n = n + 1 end return n end)()))
+  local okm, nm, how = pcall(sotr_est_close_masons)   -- 1.0.1
+  sotr_est_log("the Bricklayers' and Architecture Guilds closed to construction: " .. (okm and (tostring(nm) .. " levels, through " .. tostring(how)) or ("failed: " .. tostring(nm))))
+end
+
+-- 1.0.1: the settlement's Bricklayers' and Architecture Guilds (the Masons'
+-- Guild estate does their work) are closed to construction for every realm by
+-- the game's own building restriction, as great works are, so no table still
+-- offering an upgrade into them (the plaza offered the Brickmaker) can open
+-- them. Buildings already standing are not touched.
+function sotr_est_close_masons()
+  local keys = {}
+  for k, _ in pairs(SOTR_EST_MOVED or {}) do
+    if string.match(k, "_civic_%a+_architect_%d") or string.match(k, "_civic_%a+_bricklayer_%d") then table.insert(keys, k) end
+  end
+  table.sort(keys)
+  local targets = {}
+  pcall(function() local g = cm:get_game_interface(); if g then table.insert(targets, {"game interface", g}) end end)
+  table.insert(targets, {"cm", cm})
+  for _, tg in ipairs(targets) do
+    local okf, fn = pcall(function() return tg[2].add_event_restricted_building_record end)
+    if okf and type(fn) == "function" then
+      local done = 0
+      for _, k in ipairs(keys) do
+        if pcall(fn, tg[2], k) then done = done + 1 end
+      end
+      if done > 0 then return done, tg[1] end
+    end
+  end
+  return 0, "nothing (no restriction call)"
 end
 
 -- 0.8.2: at the start of a new campaign, every farm, resource building and
@@ -5735,6 +6049,41 @@ function sotr_est_convert_all()
   end
   local ok, err = pcall(sotr_est_handover_start)
   if not ok then sotr_est_log("new-campaign hand-over failed: " .. tostring(err)) end
+  local okv, errv = pcall(sotr_venice_guard)   -- 1.0.1
+  if not okv then sotr_est_log("Venice's city guard failed: " .. tostring(errv)) end
+end
+
+-- 1.0.1: Venice's city guard. Venice so often fell early to Hungary and
+-- Croatia that, at a new campaign's start, the Doge's city gets the guard a
+-- tier II garrison would give it: six companies of militia and crossbowmen,
+-- stationed in the city. An AI Venice cannot march them out. (The game gives
+-- scripts no way to raise a building, so the guard comes as a force.)
+SOTR_VENICE = {faction = "mk_fact_venice", region = "att_reg_venetia_aquileia",
+  units = "mk_ven_t1_militia_spearmen,mk_ven_t1_militia_spearmen,mk_ven_t1_militia_crossbowmen,mk_ven_t1_militia_crossbowmen,"
+    .. "mk_ven_t1_militia_swordsmen,mk_ven_t1_crossbowmen"}
+function sotr_venice_guard()
+  local world = cm:model():world()
+  local region = world:region_manager():region_by_key(SOTR_VENICE.region)
+  local okn, null = pcall(function() return region:is_null_interface() end)
+  if not region or (okn and null) then sotr_est_log("Venice's city guard: no such region") return end
+  local owner = region:owning_faction():name()
+  if owner ~= SOTR_VENICE.faction then sotr_est_log("Venice's city guard: the city is held by " .. tostring(owner)) return end
+  local st = region:settlement()
+  local x, y = st:logical_position_x(), st:logical_position_y()
+  local okh, human = pcall(function() return world:faction_by_key(owner):is_human() end)
+  human = okh and human == true
+  cm:create_force(owner, SOTR_VENICE.units, SOTR_VENICE.region, x, y, "sotr_venice_guard", true, function(cqi)
+    local who = "character_cqi:" .. tostring(cqi)
+    pcall(function()
+      local w = cm:char_lookup_str(cqi)
+      if type(w) == "string" and w ~= "" then who = w end
+    end)
+    local okj, ej = pcall(function() cm:join_garrison(who, "settlement:" .. owner .. ":" .. SOTR_VENICE.region) end)
+    local okd = true
+    if not human then okd = pcall(function() cm:disable_movement_for_character(who) end) end
+    sotr_est_log(string.format("Venice's city guard raised at %d,%d (%s): garrison %s%s", x, y, who,
+      okj and "joined" or ("not joined: " .. tostring(ej)), human and "" or (okd and ", held in the city" or ", movement not held")))
+  end)
 end
 
 cm:register_saving_game_callback(
@@ -5777,6 +6126,7 @@ cm:register_loading_game_callback(
     end
     sotr_gw_unpack(cm:load_value("SOTR_ESTATES_ON", "", context), SOTR_EST_ON, false)
     if tonumber(cm:load_value("SOTR_ESTATES_CONVERTED", 0, context)) == 1 then SOTR_EST_CONVERTED = 1 end
+    pcall(sotr_est_fit_layouts)   -- 1.0.1
     SOTR_EST_ROUND_DONE = tonumber(cm:load_value("SOTR_ESTATES_ROUND", -1, context)) or -1
   end
 )
@@ -5810,6 +6160,23 @@ function sotr_est_tech_ok(faction, key, tier)
     if ok and has then return true end
   end
   return false
+end
+
+-- 1.0.1: the research a tier needs that the realm has done, in words (nil: none needed)
+function sotr_est_tech_done(faction, key, tier)
+  local c = SOTR_EST_CHAINS[key]
+  local list = c and c.tech and c.tech[tier]
+  if not list or #list == 0 then return nil end
+  local names, seen = {}, {}
+  for _, tech in ipairs(list) do
+    local ok, has = pcall(function() return faction:has_technology(tech) end)
+    if ok and has then
+      local name = (SOTR_EST_TECH_NAMES or {})[tech] or tech
+      if not seen[name] then seen[name] = true; table.insert(names, name) end
+    end
+  end
+  if #names == 0 then return nil end
+  return "Research: " .. table.concat(names, ", ") .. " (done)"
 end
 
 function sotr_est_tech_text(key, tier)
@@ -5874,6 +6241,25 @@ function sotr_bank_town(region_name)
   return (tier > 0 and SOTR_BANK.town[tier]) or 0
 end
 
+-- 1.0.1: the realm's agents move further with its Explorers' Guild (one per
+-- realm): the bundle for its tier on the realm.
+SOTR_EXPL_APPLIED = {}   -- faction -> the bundle's tier this session (not saved)
+function sotr_explorers_apply(faction)
+  if not SOTR_EXPL_AGENTS then return end
+  local fname = faction:name()
+  local tier = sotr_chain_tier(fname, "guild_explorers")
+  local had = SOTR_EXPL_APPLIED[fname]
+  if had == tier then return end
+  for n, key in ipairs(SOTR_EXPL_AGENTS) do
+    if n == tier then
+      pcall(function() cm:apply_effect_bundle(key, fname, 0) end)
+    elseif had == nil or had == n then
+      pcall(function() cm:remove_effect_bundle(key, fname) end)
+    end
+  end
+  SOTR_EXPL_APPLIED[fname] = tier
+end
+
 -- The realm's bundle for its best Banking House: interest on the treasury and
 -- usury's unrest in every province (one bundle, whatever the number of banks).
 function sotr_bank_apply(faction)
@@ -5881,6 +6267,8 @@ function sotr_bank_apply(faction)
   local fname = faction:name()
   SOTR_CHAIN_CACHE[fname .. "|" .. SOTR_BANK.chain] = nil
   SOTR_CHAIN_CACHE[fname .. "|guild_explorers"] = nil   -- 0.8.20: a guild finished this turn opens its nodes now
+  local oke, erre = pcall(sotr_explorers_apply, faction)   -- 1.0.1
+  if not oke then sotr_est_log("Explorers' Guild check failed for " .. fname .. ": " .. tostring(erre)) end
   local tier = sotr_bank_tier(fname)
   local had = SOTR_BANK_APPLIED[fname]
   if had == tier then return end
@@ -6609,6 +6997,10 @@ function sotr_est_draw()
     elseif money < cost then
       tip = tip .. "\nNot enough money in the treasury."
     end
+    if not locked and not town_short then   -- 1.0.1: the research it needs, done
+      local okd, done = pcall(sotr_est_tech_done, owner, key, tier)
+      if okd and done then tip = tip .. string.char(10) .. done end
+    end
     table.insert(options, {id = id, icon = sotr_est_icon_of(key, tier), tier = tier, kind = kind, tip = tip,
       locked = locked or money < cost, convert = convert, label = (verb or "") .. sotr_est_cname(o, tier) .. " " .. SOTR_EST_ROMAN[tier],
       sub = sub})
@@ -6651,6 +7043,10 @@ function sotr_est_draw()
         tip = string.format("Cancel construction||Stop building and get the %d back.", s.p or 0)})
     elseif (s.x or 0) > 0 then
       local cost = sotr_est_repair_cost(s)
+      -- 1.0.1: a damaged estate can be pulled down without repairing it first
+      local down = s.t > 1 and (sotr_est_cname(SOTR_EST_CHAINS[s.c], s.t - 1) .. " " .. SOTR_EST_ROMAN[s.t - 1]) or "an empty slot"
+      table.insert(options, {id = "SotR_Est_X", special = "dismantle", label = "Demolish", sub = "to " .. down,
+        tip = "Demolish||Takes the damaged estate down to " .. down .. " at the end of the turn, without repairing it: the damage goes with the tier pulled down. Nothing is refunded."})
       table.insert(options, {id = "SotR_Est_R", special = "repair", locked = money < cost, label = "Repair",
         sub = tostring(cost),
         tip = string.format("Repair||Raiders damaged this estate; it makes and gives nothing until it is repaired.\n\nCost %d.", cost)})
@@ -7422,6 +7818,26 @@ SOTR_DEC_OPEN = false      -- the decrees window is open
 SOTR_DEC_CLAN = false      -- the Faction panel is open
 SOTR_DEC_GEN = 0
 SOTR_DEC_LOGGED = {}
+SOTR_DEC_ROW = 64          -- 1.0.1: a decree's row, three lines (was 44)
+SOTR_DEC_ROOM = 618        -- 1.0.1: the parchment's room for rows
+SOTR_DEC_PAGE = 1          -- 1.0.1: the page shown
+
+-- 1.0.1: a turn as the game's calendar names it. MK1212's campaign starts in
+-- 1212 and has two turns a year, Summer and Winter (its submods four:
+-- Spring, Summer, Autumn, Winter); its own Pope_Turns_Per_Year says which.
+SOTR_SEASONS = {[2] = {"Summer", "Winter"}, [4] = {"Spring", "Summer", "Autumn", "Winter"}}
+function sotr_turn_date(turn)
+  turn = math.max(1, math.floor(tonumber(turn) or 1))
+  local tpy = 2
+  local ok, v = pcall(function() return Pope_Turns_Per_Year() end)
+  if ok and tonumber(v) and tonumber(v) >= 1 and tonumber(v) <= 24 then tpy = math.floor(tonumber(v)) end
+  local year = 1212 + math.floor((turn - 1) / tpy)
+  local k = (turn - 1) % tpy + 1
+  local names = SOTR_SEASONS[tpy]
+  if names then return names[k] .. " " .. year end
+  if tpy == 1 then return tostring(year) end
+  return string.format("%d (turn %d of %d)", year, k, tpy)
+end
 
 -- Not hereditary: republics, military orders, the Papacy, slave dynasties,
 -- khanates and steppe confederations (their own decrees come later).
@@ -7445,7 +7861,7 @@ SOTR_DEC_DEFS = {
    does = "Recruitment costs -20%; -1 public order; -5% tax",
    why = "Every lord owes the crown a quota of armed men at short notice. Armies are cheap to raise; the countryside resents the summons, and the crown forgoes some dues."},
   {key = "charters", kind = "realm", name = "Market Charters", gold = true,
-   does = "Prosperity from trade +50% in every province; -5% tax",
+   does = "Prosperity from trade doubled in every province; -5% tax",
    why = "Towns hold markets and fairs by royal charter, and merchants trade under the crown's protection. Trade enriches the provinces; the crown takes less from them."},
   {key = "sumptuary", kind = "realm", name = "Sumptuary Laws",
    does = "Nobles' goods needed -25%; -1 public order; nobles -1 loyalty",
@@ -7601,7 +8017,8 @@ function sotr_dec_enact(fname, key)
   if d.gold then sotr_dec_cost(fname, "gold", SOTR_DEC_GOLD_TURNS) end
   st[d.kind][key] = sotr_dec_turn()
   if d.kind == "ruler" then st.rcqi = sotr_dec_leader(fname) end
-  sotr_dec_log(string.format("%s enacted on turn %d%s", d.name, st[d.kind][key], d.gold and ", with the crown's outlay" or ""))
+  sotr_dec_log(string.format("%s enacted on turn %d (%s)%s", d.name, st[d.kind][key], sotr_turn_date(st[d.kind][key]),
+    d.gold and ", with the crown's outlay" or ""))
   return true
 end
 
@@ -7778,24 +8195,15 @@ function sotr_dec_draw()
     SOTR_DEC_COST_TURNS, nobles, low, low == 1 and "is" or "are"), X + 44, Y + 92, W - 88, nil, power_tip)
   local px, py, pw = X + 33, Y + 122, W - 66
   sotr_ui_piece(p, id("parch"), "ptile", px, py, pw, 630)
-  local y, k = py + 6, 0
-  local function header(text, tip)
-    sotr_ui_text(p, id("h" .. k), "head", text, px + 24, y + 2, pw - 48, nil, tip)
-    sotr_ui_piece(p, id("hr" .. k), "rule", px + 20, y + 16, 874, 19)
-    y = y + 32
+  -- 1.0.1: the rows are gathered first, then laid out a page at a time
+  local items = {}
+  local function header(text, tip) table.insert(items, {h = 32, head = text, tip = tip}) end
+  local function row(rid, name, does, cost, status, label, can, tip, btip, note)
+    table.insert(items, {h = SOTR_DEC_ROW, rid = rid, name = name, does = does, cost = cost, status = status, label = label,
+      can = can, tip = tip, btip = btip, note = note})
   end
-  local function row(rid, name, does, cost, status, label, can, tip, btip)
-    k = k + 1
-    if k % 2 == 1 then sotr_ui_piece(p, id("b" .. k), "band", px + 20, y, 874, 42) end
-    sotr_ui_text(p, id("n" .. k), "head", name, px + 30, y + 4, 220, nil, tip)
-    if status then sotr_ui_text(p, id("st" .. k), "ital", status, px + 30, y + 23, 220, nil, tip) end
-    sotr_ui_text(p, id("d" .. k), nil, does, px + 258, y + 3, 476, nil, tip)
-    sotr_ui_text(p, id("c" .. k), "small", cost, px + 258, y + 24, 476, nil, tip)
-    local bx = px + pw - 20 - 146
-    sotr_ui_piece(p, "SotR_Dec_" .. rid .. "#" .. gen, can and "tab" or "tab2", bx, y + 4, 136, 34, btip)
-    sotr_ui_text(p, "SotR_Dec_" .. rid .. "~t#" .. gen, "head", label, bx + 4, y + 13, 128, "center", btip)
-    y = y + 44
-  end
+  local gd = SOTR_GOODS and SOTR_GOODS[me]
+  local charter_gain = gd and gd.prosp and gd.prosp.charter
   local function cost_text(d)
     local pw2 = SOTR_DEC_POWER[d.kind]
     if d.gold then
@@ -7817,8 +8225,14 @@ function sotr_dec_draw()
         local since = st[kind][d.key]
         local tip = d.name .. "||" .. d.why .. string.char(10) .. string.char(10) .. d.does .. "." .. string.char(10) .. "Enacting it costs: " .. cost_text(d) .. "."
         if since then
-          row("R_" .. d.key, d.name, d.does, cost_text(d), kind == "realm" and ("In force since turn " .. since) or "In force while he lives",
-            "Revoke", true, tip, "Revoke||" .. d.name .. " ends at once. Revoking costs control -2 for 5 turns.")
+          local note = nil
+          if d.key == "charters" then
+            note = charter_gain and string.format("Last turn: %+d prosperity from trade across the realm, from the charters", math.floor(charter_gain + 0.5))
+              or "Its prosperity shows from the end of your turn, in each province's prosperity"
+          end
+          row("R_" .. d.key, d.name, d.does, cost_text(d), "In force since " .. sotr_turn_date(since),
+            "Revoke", true, tip, "Revoke||" .. d.name .. " ends at once. Revoking costs control -2 for 5 turns.",
+            kind == "ruler" and "In force while the ruler lives; it ends with him, at no cost" or note)
         else
           local can, why = sotr_dec_can(me, d.key)
           row("E_" .. d.key, d.name, d.does, cost_text(d), nil, "Enact", can, tip,
@@ -7832,12 +8246,62 @@ function sotr_dec_draw()
   local ccan, cwhy = sotr_dec_charter_can(me)
   if st.charter then
     row("C_charter", "The Charter", "Nobles +3 loyalty; the dynasty's control -4, for good",
-      "Revoking it: control -6, nobles -4 loyalty and tax -20% for 10 turns", "Granted on turn " .. (st.charter.turn or 0),
+      "Revoking it: control -6, nobles -4 loyalty and tax -20% for 10 turns", "Granted " .. sotr_turn_date(st.charter.turn or 1),
       "Revoke", ccan, ctip, "Revoke||" .. (ccan and "The charter is torn up: control -6, nobles -4 loyalty and tax -20% for 10 turns." or cwhy))
   else
     row("C_charter", "The Charter", "Nobles +3 loyalty; the dynasty's control -4, for good",
       string.format("Only when a quarter of the nobles are close to defecting: now %d of %d", low, nobles), nil,
       "Grant", ccan, ctip, "Grant||" .. (ccan and "The charter is granted at once." or cwhy))
+  end
+  -- 1.0.1: pages; a header is never left at the foot of a page
+  local pages, cur, used = {}, {}, 0
+  for _, it in ipairs(items) do
+    local need = it.h + (it.head and SOTR_DEC_ROW or 0)
+    if used + need > SOTR_DEC_ROOM and #cur > 0 then table.insert(pages, cur); cur, used = {}, 0 end
+    table.insert(cur, it); used = used + it.h
+  end
+  if #cur > 0 then table.insert(pages, cur) end
+  local np = #pages
+  SOTR_DEC_PAGE = math.max(1, math.min(np, SOTR_DEC_PAGE or 1))
+  local y, k = py + 6, 0
+  for _, it in ipairs(pages[SOTR_DEC_PAGE] or {}) do
+    k = k + 1
+    if it.head then
+      sotr_ui_text(p, id("h" .. k), "head", it.head, px + 24, y + 2, pw - 48, nil, it.tip)
+      sotr_ui_piece(p, id("hr" .. k), "rule", px + 20, y + 16, 874, 19)
+      y = y + 32
+    else
+      local RH = SOTR_DEC_ROW
+      if k % 2 == 1 then sotr_ui_piece(p, id("b" .. k), "band", px + 20, y, 874, RH - 2) end
+      sotr_ui_text(p, id("n" .. k), "head", it.name, px + 30, y + 7, 220, nil, it.tip)
+      if it.status then sotr_ui_text(p, id("st" .. k), "ital", it.status, px + 30, y + 33, 220, nil, it.tip) end
+      sotr_ui_text(p, id("d" .. k), nil, it.does, px + 258, y + 5, 476, nil, it.tip)
+      sotr_ui_text(p, id("c" .. k), "small", it.cost, px + 258, y + 26, 476, nil, it.tip)
+      if it.note then sotr_ui_text(p, id("o" .. k), "small", it.note, px + 258, y + 43, 476, nil, it.tip) end
+      local bx, by = px + pw - 20 - 146, y + math.floor((RH - 2 - 34) / 2)
+      sotr_ui_piece(p, "SotR_Dec_" .. it.rid .. "#" .. gen, it.can and "tab" or "tab2", bx, by, 136, 34, it.btip)
+      sotr_ui_text(p, "SotR_Dec_" .. it.rid .. "~t#" .. gen, "head", it.label, bx + 4, by + 9, 128, "center", it.btip)
+      y = y + RH
+    end
+  end
+  if np > 1 then
+    -- the page slider at the parchment's right edge: a mark on the page shown;
+    -- each page's stretch of it takes a click, and Previous and Next below
+    local seg = math.floor(614 / np)
+    local sx0, sy0 = px + pw - 18, py + 8
+    sotr_ui_piece(p, id("pgframe"), "sldframe", sx0, sy0, 12, 614)
+    for i = 1, np do
+      sotr_ui_piece(p, "SotR_Dec_P_" .. i .. "#" .. gen, "clear", sx0 - 5, sy0 + (i - 1) * seg, 22, seg,
+        string.format("Page %d of %d", i, np))
+    end
+    sotr_ui_piece(p, id("pgknob"), "sldknob", sx0 - 6, sy0 + (SOTR_DEC_PAGE - 1) * seg + math.floor(seg / 2) - 12, 24, 24,
+      string.format("Page %d of %d", SOTR_DEC_PAGE, np))
+    local prev_ok, next_ok = SOTR_DEC_PAGE > 1, SOTR_DEC_PAGE < np
+    sotr_ui_piece(p, "SotR_Dec_Prev#" .. gen, prev_ok and "tab" or "tab2", X + 44, Y + H - 56, 136, 34, "The page before.")
+    sotr_ui_text(p, "SotR_Dec_Prev~t#" .. gen, "head", "Previous", X + 48, Y + H - 47, 128, "center", "The page before.")
+    sotr_ui_piece(p, "SotR_Dec_Next#" .. gen, next_ok and "tab" or "tab2", X + W - 180, Y + H - 56, 136, 34, "The next page.")
+    sotr_ui_text(p, "SotR_Dec_Next~t#" .. gen, "head", "Next", X + W - 176, Y + H - 47, 128, "center", "The next page.")
+    sotr_ui_text(p, id("pgtext"), "light", string.format("Page %d of %d", SOTR_DEC_PAGE, np), X + 190, Y + H - 47, 200, "center")
   end
   sotr_ui_piece(p, id("close"), "tab", X + math.floor(W / 2) - 80, Y + H - 56, 160, 34, "Close the decrees.")
   sotr_ui_text(p, "SotR_Dec_Close~t#" .. gen, "head", "Close", X + math.floor(W / 2) - 66, Y + H - 47, 132, "center", "Close the decrees.")
@@ -7864,6 +8328,7 @@ function SotR_Dec_Clicked(context)
       if p then UIComponent(p):SetVisible(false) end
       SOTR_DEC_OPEN = false
     else
+      SOTR_DEC_PAGE = 1   -- 1.0.1: the first page each time it opens
       acted = true
     end
   elseif s == "SotR_Dec_close" or s == "SotR_Dec_Close" then
@@ -7871,6 +8336,13 @@ function SotR_Dec_Clicked(context)
     local p = host:Find("SotR_Dec_Panel")
     if p then UIComponent(p):SetVisible(false) end
     SOTR_DEC_OPEN = false
+  elseif SOTR_DEC_OPEN and (s == "SotR_Dec_Prev" or s == "SotR_Dec_Next" or string.match(s, "^SotR_Dec_P_%d+$")) then
+    -- 1.0.1: the pages
+    local before = SOTR_DEC_PAGE or 1
+    if s == "SotR_Dec_Prev" then SOTR_DEC_PAGE = before - 1
+    elseif s == "SotR_Dec_Next" then SOTR_DEC_PAGE = before + 1
+    else SOTR_DEC_PAGE = tonumber(string.match(s, "(%d+)$")) or before end
+    acted = SOTR_DEC_PAGE ~= before
   elseif SOTR_DEC_OPEN then
     local e = string.match(s, "^SotR_Dec_E_([%a_]+)$")
     local r = string.match(s, "^SotR_Dec_R_([%a_]+)$")
@@ -9148,14 +9620,14 @@ SOTR_NODE_BY_KEY = {}
 for _, nd in ipairs(SOTR_NODES) do SOTR_NODE_BY_KEY[nd.key] = nd end
 
 -- 0.8.30: Caravan Master. Each merchant's turns at trade nodes are counted
--- (saved, by command queue index), once a round. After 3, 6 and 10 he is
+-- (saved, by command queue index), once a round. After 6, 15 and 30 he is
 -- Caravan Master I, II and III and brings 10%, 20% and 30% more of a node's
 -- goods. The turns need not run together or be at one node, and he keeps the
 -- title wherever he goes. The game gives scripts no way to give a merchant
 -- experience, so the title is the script's own.
 SOTR_CARAVAN = SOTR_CARAVAN or {}       -- cqi -> {n = turns at nodes, t = last round counted, s = last round seen}
 SOTR_CARAVAN_NEWS = SOTR_CARAVAN_NEWS or {}   -- faction -> titles reached, for the player's turn
-SOTR_CARAVAN_LEVELS = {3, 6, 10}
+SOTR_CARAVAN_LEVELS = {6, 15, 30}   -- 1.0.1: was 3, 6 and 10 (titles came too quickly)
 SOTR_CARAVAN_BONUS = 0.1
 SOTR_CARAVAN_NAMES = {"Caravan Master I", "Caravan Master II", "Caravan Master III"}
 function sotr_caravan_level(cqi)
@@ -10147,6 +10619,22 @@ SOTR_TOWN_PCT_ON = SOTR_TOWN_PCT_ON or {}
 SOTR_TAX_CALL = nil      -- name of the faction call that answered, or false
 SOTR_TAX_SEEN = {}       -- raw values seen, for the log
 
+-- 1.0.1: the land tax's share in step with the realm's tax rate (raw: the
+-- rate the game reads, Normal about 100), straight between SOTR_TAX_LOSS's points
+function sotr_tax_loss(raw)
+  raw = tonumber(raw)
+  if not raw then return (SOTR_PROSP_LOSS or {})[3] or 0.03 end
+  local pts = SOTR_TAX_LOSS or {{0, 0}, {100, 0.03}}
+  if raw <= pts[1][1] then return pts[1][2] end
+  for i = 2, #pts do
+    local a, b = pts[i - 1], pts[i]
+    if raw <= b[1] then return a[2] + (b[2] - a[2]) * (raw - a[1]) / (b[1] - a[1]) end
+  end
+  return pts[#pts][2]
+end
+
+SOTR_TAX_NAMES = {"Minimal", "Low", "Normal", "High", "Very high"}
+
 function sotr_land_tax_level(faction)
   local raw = nil
   if SOTR_TAX_CALL == nil then
@@ -10162,17 +10650,20 @@ function sotr_land_tax_level(faction)
     if ok then raw = v end
   end
   local n = tonumber(raw)
-  if not n then return 3 end
-  -- The engine answers a tax level where Normal is about 100 (seen in play:
-  -- 61 to 65 at the second-lowest setting, 84 to 121 for AI realms at Normal).
+  if not n then return 3, nil end
+  -- The engine answers the realm's tax rate after its modifiers, Normal about
+  -- 100 (seen in play: 47, 71 and 94 at Minimal, Low and Normal for Sicily;
+  -- 84 to 121 for AI realms at Normal). 1.0.1: the level is only a name for
+  -- it; the land tax's share follows the rate itself (sotr_tax_loss).
   local level
-  if n <= 45 then level = 1 elseif n <= 80 then level = 2 elseif n <= 120 then level = 3 elseif n <= 160 then level = 4 else level = 5 end
+  if n <= 60 then level = 1 elseif n <= 85 then level = 2 elseif n <= 112 then level = 3 elseif n <= 137 then level = 4 else level = 5 end
   local okh, human = pcall(function() return faction:is_human() end)
   if okh and human and SOTR_TAX_SEEN[faction:name()] ~= level then
     SOTR_TAX_SEEN[faction:name()] = level
-    sotr_goods_log(string.format("prosperity: land tax %s read as level %d of 5", tostring(raw), level))
+    sotr_goods_log(string.format("prosperity: land tax rate %s (%s), %.1f%% of prosperity a turn", tostring(raw), SOTR_TAX_NAMES[level],
+      sotr_tax_loss(n) * 100))
   end
-  return level
+  return level, n
 end
 
 
@@ -11565,7 +12056,7 @@ EST_REGIONS = {
     "transcarpathia_arheimar": ("N", 0), "transcarpathia_belz": ("N", 0), "transcarpathia_leopolis": ("N", 0),
     "transcaspia_dahistan": ("S", 2), "transcaspia_kath": ("S", 2), "transcaspia_siahkuh": ("S", 2),
     "tripolitana_leptis_magna": ("I", 2), "tripolitana_macomades": ("D", 2), "tripolitana_sabrata": ("I", 2),
-    "venetia_aquileia": ("M", 2), "venetia_ravenna": ("M", 2), "venetia_verona": ("M", 0),
+    "venetia_aquileia": ("M", 2), "venetia_ravenna": ("M", 2), "venetia_verona": ("M", 2),
 }
 EST_RESOURCE_TABLE = "start_pos_region_slot_templates"
 
@@ -11838,6 +12329,14 @@ EST_CHAINS["guild_explorers"]["lines"] = [
       "resource_positive.png")],
     [("Opens trade nodes to your merchants: Silk of the Indies, Guinea coast pepper, and in the Atlantic, "
       "New World silver and Caribbean sugar", "resource_positive.png")]]
+# 1.0.1: the realm's agents move further too, as its armies and fleets do
+# (a bundle on the realm for its Explorers' Guild's tier, put on by the script)
+EXPLORERS_AGENTS = (2, 3, 4, 5)
+EXPLORERS_AGENT_EFFECT = ("att_effect_agent_movement_range_mod", "faction_to_agent_factionwide")
+for _i in range(4):
+    EST_CHAINS["guild_explorers"]["lines"][_i] = (
+        [(f"Agents' movement: +{EXPLORERS_AGENTS[_i]}% in the whole realm", "agent_positive.png")]
+        + EST_CHAINS["guild_explorers"]["lines"][_i])
 EST_CHAINS["guild_banking"]["lines"] = [
     [(f"Prosperity: +{BANK_TOWN[i]} a turn in every province of the realm", "wealth_positive.png"),
      (f"Income: +{BANK_INTEREST[i]}% interest on treasury at end of turn", "wealth_positive.png"),
@@ -12285,6 +12784,18 @@ def _estates(t: _Tables):
             for x in techs:
                 tech_names[x] = game_loc.get(f"technologies_onscreen_name_{x}") or x
             per.append(techs)
+        # 1.0.1: in each tech tree, a tier needs a technology the tiers before it
+        # did not (where its buildings name one), so no tier is open for free
+        for i in range(1, len(per)):
+            if i + 1 in EST_TECH_FIXED.get(key, {}):
+                continue
+            earlier = set().union(*per[:i])
+            kept = []
+            for tree in EST_TECH_TREES:
+                mine = [x for x in per[i] if x.startswith(tree)]
+                newer = [x for x in mine if x not in earlier]
+                kept += newer or mine
+            per[i] = sorted(kept)
         entry["tech"] = per
     if short_trees:
         t.note("effect_bundles", "[estates] tiers with no technology in some tech trees (those realms build them freely): "
@@ -13205,7 +13716,11 @@ PROSPERITY_START = {
           "att_reg_thracia_constantinopolis", "att_reg_mauretania_tamousiga", "att_reg_baetica_corduba",
           "att_reg_africa_carthago", "att_reg_transcaspia_kath"),
 }
-PROSPERITY_LOSS = (0.01, 0.02, 0.03, 0.05, 0.07)   # by land tax, Minimal to Very high
+PROSPERITY_LOSS = (0.01, 0.02, 0.03, 0.05, 0.07)   # by land tax, Minimal to Very high (before 1.0.1)
+# 1.0.1: the share of prosperity the land tax takes a turn, in step with the
+# realm's tax rate as the game reads it (Normal about 100, after the realm's
+# modifiers): (rate, share) points, straight between them
+TAX_LOSS = ((0, 0.0), (50, 0.005), (75, 0.015), (100, 0.03), (125, 0.05), (150, 0.08), (200, 0.12))
 PROSPERITY_FLOOR = 50          # the land tax never takes a province below Poor
 # The merchants' share: a point for every 100 florins. Florins are on the
 # game's own money scale (a large trading realm moves several thousand a
@@ -13237,10 +13752,12 @@ STAPLES = {   # key: (goods, name); a shortage costs public order and growth
 # public order, growth. Kept small: a realm short of a staple is short in every
 # province, and three staples could otherwise stack into revolt.
 STAPLE_PENALTY = {"partial": (-1, 0), "none": (-2, -1)}
-CUSTOMS = (("low", "Low", 0.10, 1), ("normal", "Normal", 0.20, 0), ("high", "High", 0.30, -1), ("veryhigh", "Very high", 0.40, -2))
+# 1.0.1: five settings again, as the land tax has (0.8.15 to 1.0.0 had four)
+CUSTOMS = (("minimal", "Minimal", 0.05, 2), ("low", "Low", 0.10, 1), ("normal", "Normal", 0.20, 0), ("high", "High", 0.30, -1),
+           ("veryhigh", "Very high", 0.40, -2))
 # 0.8.16: the crown's money from trade is the game's own trade income, changed
 # by the setting through the game's trade-income effect (as its technologies)
-CUSTOMS_TARIFF = {"low": -25, "normal": 0, "high": 25, "veryhigh": 50}
+CUSTOMS_TARIFF = {"minimal": -50, "low": -25, "normal": 0, "high": 25, "veryhigh": 50}
 CUSTOMS_POOR = 2000            # an AI realm at war with less than this raises its customs again
 MERCHANT_REALMS = ("mk_fact_venice", "mk_fact_genoa", "mk_fact_pisa", "mk_fact_flanders")
 TRAIT_FACTIONS = {"mk_faction_trait_ayyubid": "mk_fact_ayyubids", "mk_faction_trait_genoa": "mk_fact_genoa",
@@ -13321,6 +13838,27 @@ def _banking(t: _Tables):
     lua = ("SOTR_BANK = {chain = \"guild_banking\", town = " + _est_lua(list(BANK_TOWN))
            + ", bundles = " + _est_lua([f"sotr_bundle_bank_realm_{i + 1}" for i in range(EST_TIERS)]) + "}\n")
     GOODS_LUA_DATA = GOODS_LUA_DATA + lua.encode()
+
+
+def _explorers_agents(t: _Tables):
+    """1.0.1: the Explorers' Guild's agents' movement, a bundle on the realm per tier."""
+    global GOODS_LUA_DATA
+    effect, scope = EXPLORERS_AGENT_EFFECT
+    if effect not in {r[0] for r in t.get("effects")}:
+        raise PatchError(f"{SOTR_NAME} {SOTR_VERSION}: effect {effect} no longer exists in MK1212")
+    bundles, rows, keys = [], [], []
+    for i, v in enumerate(EXPLORERS_AGENTS):
+        key = f"sotr_bundle_explorers_agents_{i + 1}"
+        title = "Explorers' Guild"
+        text = f"The realm's Explorers' Guild: pilots and guides who know the roads. Agents move {v}% further."
+        bundles.append([key, text, title, "agent_positive.png", "faction"])
+        rows.append([key, effect, scope, float(v), "start_turn_completed"])
+        LOCALISATION[f"effect_bundles_localised_title_{key}"] = title
+        LOCALISATION[f"effect_bundles_localised_description_{key}"] = text
+        keys.append(key)
+    t.append("effect_bundles", bundles, (0,), "explorers' agents")
+    t.append("effect_bundles_to_effects_junctions", rows, (0, 1, 2), "explorers' agents")
+    GOODS_LUA_DATA = GOODS_LUA_DATA + ("SOTR_EXPL_AGENTS = " + _est_lua(keys) + chr(10)).encode()
 
 
 def _trade_prosperity(t: _Tables):
@@ -13435,6 +13973,7 @@ def _trade_prosperity(t: _Tables):
     L.append(f"SOTR_PROSP_POOR, SOTR_PROSP_FLOOR, SOTR_PROSP_PER_FLORIN, SOTR_PROSP_RAID, SOTR_PROSP_HALF = "
              f"{PROSPERITY_POOR}, {PROSPERITY_FLOOR}, {PROSPERITY_PER_FLORIN}, {PROSPERITY_RAID}, {PROSPERITY_HALF}")
     L.append("SOTR_PROSP_LOSS = {" + ", ".join(_lua_num(v) for v in PROSPERITY_LOSS) + "}")
+    L.append("SOTR_TAX_LOSS = {" + ", ".join(f"{{{a}, {_lua_num(b)}}}" for a, b in TAX_LOSS) + "}")
     L.append("SOTR_PROSP_RULES = {" + ", ".join(f"{k} = {_lua_num(v)}" for k, v in PROSPERITY_RULES.items()) + "}")
     L.append("SOTR_PEOPLE_GOODS = {" + ",".join(f'["{g}"]={c}' for g, c in sorted(PEOPLE_GOODS.items())) + "}")
     L.append("SOTR_PEOPLE_CLASS_NAMES = {" + ", ".join(f'"{n}"' for n in PEOPLE_CLASS_NAMES) + "}")
@@ -13454,6 +13993,7 @@ def _trade_prosperity(t: _Tables):
     L.append("SOTR_CUSTOMS_BUNDLE = {" + ", ".join(f'[{i + 1}] = "{_customs_bundle(k)}"' for i, (k, _, _, _) in enumerate(CUSTOMS)
                                                     if _customs_bundle(k)) + "}")
     L.append(f"SOTR_CUSTOMS_POOR = {CUSTOMS_POOR}")
+    L.append("SOTR_SLIDER_WIDTHS = {" + ", ".join(str(w) for w in SLIDER_WIDTHS) + "}")
     L.append("SOTR_MERCHANT_REALMS = {" + ",".join(f'["{f}"]=true' for f in MERCHANT_REALMS) + "}")
     L.append("SOTR_TMOD_COARSE = {" + ", ".join(str(v) for v in TMOD_COARSE) + "}")
     L.append("SOTR_TMOD_FINE = {" + ", ".join(str(v) for v in TMOD_FINE) + "}")
@@ -13489,6 +14029,33 @@ def _fulfilled_text(good):
 GOOD_NAMES_ALL = set()   # filled from the goods' base values (_goods_data)
 
 
+def _mason_upgrades(relative_paths, read, skip=None):
+    """1.0.1: upgrades into the settlement's Bricklayers' and Architecture Guilds
+    come out of every building_upgrades_junction table a pack carries, not only
+    MK1212's main one (the plaza still offered the Brickmaker in 1.0.0)."""
+    out = []
+    schema = SCHEMAS["building_upgrades_junction"]
+    for rel in sorted(p for p in relative_paths if p.startswith("db/building_upgrades_junction_tables/") and "sotr_" not in p):
+        if rel == skip:
+            continue
+        try:
+            raw = read(rel)
+            rows = read_table(raw, schema)
+        except Exception:
+            continue
+        if not all(isinstance(v, str) and re.fullmatch(r"[A-Za-z0-9_]+", v) for r in rows for v in r):
+            continue
+        keep = [r for r in rows if not EST_MASON_LEVELS.search(r[1])]
+        if len(keep) == len(rows):
+            continue
+        rebuilt = write_table(raw, schema, keep)
+        if read_table(rebuilt, schema) != keep:
+            continue
+        out.append((rel, rebuilt, f"{SOTR_NAME} {SOTR_VERSION}: {len(rows) - len(keep)} upgrades into the Bricklayers' and "
+                    "Architecture Guilds removed (the Masons' Guild estate does their work)"))
+    return out
+
+
 def pack_changes(relative_paths: set[str], read, extra_file=None, stock_read=None):
     """Database changes for one source pack.
 
@@ -13504,7 +14071,7 @@ def pack_changes(relative_paths: set[str], read, extra_file=None, stock_read=Non
         layout_edits.append((layout, _layout_market_button(read(layout)),
                              f"{SOTR_NAME} {SOTR_VERSION}: Market and Rankings buttons in the button bar beside Decisions"))
     if BUILDING_LEVELS[0] not in relative_paths:
-        return layout_edits, _style_files(relative_paths, read)
+        return layout_edits + _mason_upgrades(relative_paths, read), _style_files(relative_paths, read)
     t = _Tables(relative_paths, read)
     _requirements(t)
     _resource_values(t)
@@ -13551,8 +14118,14 @@ def pack_changes(relative_paths: set[str], read, extra_file=None, stock_read=Non
     _node_bundles(t)
     _keep_bundles(t)   # 0.8.31
     _decrees(t)        # 1.0.0
+    _explorers_agents(t)   # 1.0.1
     _rank_data(t)
     edits = t.edits() + layout_edits
+    try:   # 1.0.1: any other upgrade table in this pack
+        main_ups = table_path("building_upgrades_junction", relative_paths)
+    except PatchError:
+        main_ups = None
+    edits += _mason_upgrades(relative_paths, read, skip=main_ups)
     for path, changes in LOC_OVERRIDES.items():
         if path not in relative_paths:
             raise PatchError(f"{SOTR_NAME}: {path} is missing")

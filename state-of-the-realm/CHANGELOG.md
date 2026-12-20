@@ -1,5 +1,25 @@
 # Changelog
 
+## 1.0.1 — 20 December 2026
+
+From the first campaign with 1.0.0 (Sicily, to 1218):
+
+- **Purple and blue textures (launcher).** MK1212 ships about 180 textures in another compression format than the game's own: tree billboards, shrubs, stones and the campaign skybox. The Mac game reads each texture in the game's own format, so the extra transparency data in MK1212's copies came out as white (solid parts, such as trunks) and blue or purple (see-through parts, such as leaves). The launcher now re-encodes each such texture in the game's own format, keeping its colours, when it builds. It also writes a short report of what it changed to `~/attila-diag/sotr-check/launcher_report.txt` when that folder exists.
+- **Land tax in step with the tax rate.** The share of prosperity the land tax takes now follows the realm's tax rate as the game reads it, after its modifiers: about 0.5% a turn at Minimal, 1.5% at Low, 3% at Normal, 5% at High and 8% at Very high. 1.0.0 sorted the rate into five levels at the wrong points, so Minimal and Low both took 2%. The Market panel shows the rate and the share.
+- **Customs on a slider, with five settings.** The customs setting is a slider in the land tax slider's own art: Minimal, Low, Normal, High and Very high. Minimal is new: 5% of every trade, the crown's trade income -50%, +2 public order. The others are as before (Low 10%, -25%, +1; Normal 20%; High 30%, +25%, -1; Very high 40%, +50%, -2). A save from 1.0.0 keeps each realm's setting. The AI's merchant realms keep Low; the rest start at Normal.
+- **Market Charters doubled, and shown.** The decree now doubles the prosperity trade brings every province (it added half as much again). Its part shows in each province's prosperity tooltip, in the Market panel and on the decree's own row.
+- **Decrees dated by the game's calendar.** "In force since Winter 1218" in place of "since turn 14": MK1212's two turns a year, Summer and Winter, from 1212 (four, Spring to Winter, with a four-turns-a-year submod).
+- **The decrees window in pages.** Rows are taller, with room for three lines, so nothing runs into the next line. The decrees go on pages with a page slider at the parchment's right edge and Previous and Next buttons, ready for more decrees.
+- **The world on the Prices tab.** Under the list of goods, three charts of the world, all goods together: prosperity per province (the world's average and median against your realm's average), people (the world's and your realm's), and prices (every good against its base, averaged), each with the world's supply and demand of all goods at base prices.
+- **Demand catches up with plentiful goods.** Each good's demand rate was set at launch from the start's production, so a good the world came to make far more of (salt, leather, honey) stayed wanted as little as in 1212 and sold at the floor price. Each round, where the world makes more of a people's good than its people want, the rate rises a quarter of the way towards the rate at which they would want it all, by at most 25% a round. It never falls. Staples (grain, wool, timber) are left alone.
+- **Verona is coastal,** as MK1212 draws its province on the Adriatic: two coastal estate slots. An estate in a slot of another kind moves to a free slot of its own kind when a campaign loads.
+- **Venice's city guard.** At a new campaign's start, the Doge's city gets the guard a tier II garrison would give it: six companies of militia and crossbowmen, stationed in the city. An AI Venice cannot march them out. The game gives scripts no way to raise a building, so the guard comes as a force.
+- **Caravan Master slower, and shown.** The titles come after 6, 15 and 30 turns at trade nodes (was 3, 6 and 10). The title shows on a plaque above the selected merchant's card.
+- **The Explorers' Guild speeds agents too:** +2% to +5% movement for the realm's agents, as for its armies and fleets.
+- **Damaged estates can be demolished** without repairing them first; the damage goes with the tier pulled down.
+- **Research for every tier.** Each estate tier now needs a technology the tiers before it did not, in each tech tree. Roads & Tolls IV took City Charters in the west, which tier III already needed, so both opened together; IV now needs Banking Houses. An option's tooltip names the research done.
+- **The Bricklayer is closed.** The plaza still offered the Brickmaker (the Italian Bricklayers' first tier), though the Masons' Guild estate does its work. The Bricklayers' and Architecture Guilds are now closed to construction for every realm by the game's own building restriction, and taken out of any other upgrade table a pack carries.
+
 ## 1.0.0 — 20 December 2026
 
 Decrees: the first step of v1.0, Governance. Hereditary realms only (feudal monarchies and sultanates). Republics, military orders, the Papacy, slave dynasties and the steppe peoples get their own later.

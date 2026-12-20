@@ -56,7 +56,8 @@ v0.1, v0.2 and the first v0.3 releases have shipped. Every release is in the [Gi
 
 | Version | Date | State | What it holds |
 | --- | --- | --- | --- |
-| 1.0.0 | 20 Dec 2026 | In testing | v1.0 Governance, step 1: decrees for hereditary realms, from the Faction panel's Family tab: eight realm decrees (up to three at once), three ruler's decrees (one at a time), the Charter of Liberties; each costs power (control and the ruler's influence); includes 0.8.17 to 0.8.31 |
+| 1.0.1 | 20 Dec 2026 | In testing | From the first 1.0.0 campaign: MK1212's textures in another format re-encoded by the launcher (the purple and blue trees, shrubs and stones); land tax in step with the tax rate; customs as a five-step slider; Market Charters doubled and shown; decrees dated by the game's calendar, in pages; the world's charts on the Prices tab; demand catches up with plentiful goods; Verona coastal; Venice's city guard; Caravan Master slower and shown; the Explorers' Guild speeds agents; damaged estates demolished; research for every estate tier; the Bricklayer closed; includes 0.8.17 to 1.0.0 |
+| 1.0.0 | 20 Dec 2026 | Superseded | v1.0 Governance, step 1: decrees for hereditary realms, from the Faction panel's Family tab: eight realm decrees (up to three at once), three ruler's decrees (one at a time), the Charter of Liberties; each costs power (control and the ruler's influence); includes 0.8.17 to 0.8.31 |
 | 0.8.31 | 20 Dec 2026 | Superseded | The game's own trade sells what the Market panel sells: each realm's own use of a good comes off the game's count of what it makes (one unit always stays); node slaves land in full; includes 0.8.17 to 0.8.30 |
 | 0.8.30 | 20 Dec 2026 | Superseded | Trade as the game trades: every node 30, each merchant's own yield shown, two nodes of a good add up in the game's trade; Caravan Master I to III (+10% to +30% at nodes); needs in whole units; the whole surplus sold in equal shares; node slaves half kept, half sold; includes 0.8.17 to 0.8.29 |
 | 0.8.29 | 19 Dec 2026 | Superseded (played to round 15, no crash) | The crashes found: the game's own string.find (no fourth value) and string.sub (no negative start); the mission check and the build menu's names no longer call them so; includes 0.8.17 to 0.8.28 |
@@ -699,8 +700,16 @@ One world price per good, from world supply against world demand. It sets what a
 ## Requests to schedule (19 December 2026)
 
 - **The West African node's goods.** It brings salt; when the goods menu grows (ivory, pearls, coral and the like), it should bring one of those instead.
-- **Caravan Master as a character trait.** 0.8.30's title is the script's own, shown in the Market panel. A trait on the merchant's own character sheet would need new trait tables and their levels; worth doing once the title has been played with.
+- **Caravan Master as a character trait.** 0.8.30's title is the script's own, shown in the Market panel and, from 1.0.1, on a plaque above the selected merchant's card. A trait on the merchant's own character sheet would need new trait tables and their levels; worth doing once the title has been played with.
 - **Prosperity on the map (looked into).** The map's overviews (wealth, fertility, food, religion) are drawn by the game from its own data, and a script cannot add one. Prosperity stays on the Province strip and in the rankings.
+
+## Noted from testing (20 December 2026)
+
+- **Ivory.** The Ethiopian region names ivory as its trade good, but ivory cannot yet be traded there: it comes only from the trade nodes. A region that names it should make it.
+- **The AI and agents.** The AI rarely recruits agents of any kind; in the Sicily test the player had the only merchants. Possibly MK1212's own AI settings. Belongs with v1.2, AI behaviour.
+- **The priest mission.** A mission to recruit a priest was not recognised when one was recruited, and failed. Probably MK1212's College of Cardinals update changing what counts as a priest; to check against MK1212's mission data.
+- **Trade across partners.** State of the Realm sells a surplus in equal shares to every partner without one, and its tooltips show each partner's share. The partner figures in the game's own Trade & Finance screen come from the game's trade, which spreads value by its own rules; a script cannot direct it.
+- **Blank construction pictures.** Some manufacturing buildings (the Water Mill) and the Brickmaker show no picture as construction options, though the building browser shows one. MK1212 gives 783 of its 904 buildings the same 139 KB large picture; whether that picture is the blank one is to check in the game.
 
 ## v0.9 — Class taxation and revolts
 
