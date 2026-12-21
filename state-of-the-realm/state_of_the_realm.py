@@ -17,7 +17,7 @@ import struct
 from dataclasses import dataclass
 
 SOTR_NAME = "State of the Realm"
-SOTR_VERSION = "1.0.2"
+SOTR_VERSION = "1.0.3"
 
 
 class PatchError(RuntimeError):
@@ -2916,6 +2916,9 @@ cm:register_saving_game_callback(
     cm:save_value("SOTR_CARAVAN", table.concat(cv, ";"), context)
     cm:save_value("SOTR_CUSTOMS", SOTR_PACK(SOTR_CUSTOMS), context)
     cm:save_value("SOTR_CUSTOMS_V", 5, context)   -- 1.0.1: five settings
+    -- 1.0.3: the round whose world pass has run, so a loaded save does not run
+    -- it again (it moved prices, the charts' histories and demand twice)
+    cm:save_value("SOTR_GOODS_ROUND", SOTR_GOODS_ROUND or -1, context)
     cm:save_value("SOTR_FULFILLED", SOTR_PACK(sotr_set_list(SOTR_FULFILLED)), context)
     cm:save_value("SOTR_TMOD", SOTR_PACK(SOTR_TMOD), context)
     cm:save_value("SOTR_TBASE", SOTR_PACK(sotr_pack_numbers(SOTR_TBASE)), context)
@@ -2967,6 +2970,7 @@ cm:register_loading_game_callback(
       if q then SOTR_CARAVAN[tonumber(q)] = {n = tonumber(cn), t = tonumber(ct), s = tonumber(cs)} end
     end
     SOTR_UNPACK(cm:load_value("SOTR_CUSTOMS", "", context), SOTR_CUSTOMS, true)
+    SOTR_GOODS_ROUND = tonumber(cm:load_value("SOTR_GOODS_ROUND", -1, context)) or -1   -- 1.0.3
     -- 1.0.1: a save of four settings (Low to Very high) moves up one
     if (tonumber(cm:load_value("SOTR_CUSTOMS_V", 0, context)) or 0) < 5 then
       local moved = 0
@@ -3665,12 +3669,16 @@ local function sotr_market_fill_goods(panel, parchment, faction_name, d)
     local t = (SOTR_CUSTOMS_TARIFF or {})[i] or 0
     return t == 0 and "trade income as the game pays it" or string.format("trade income %+d%%", t)
   end
-  -- 1.0.1: a slider, the land tax slider's own art: the bar, a mark on the
-  -- setting, the five settings named under it; the bar and the names take clicks
+  -- 1.0.3: the slider over a table: the rows named once at the left (customs
+  -- taken, the crown's trade income, public order, prosperity from trade), a
+  -- column for each setting under its place on the bar. The bar and the
+  -- settings' names take clicks. (1.0.2 wrote the words in every column, and
+  -- in the game's own font they ran into one another.)
+  local LW = 120
   local tw = SOTR_SLIDER_WIDTHS[1]
-  for _, w in ipairs(SOTR_SLIDER_WIDTHS) do if w <= sw - 60 then tw = w end end
-  local tx = sx + math.floor((sw - tw) / 2)
+  for _, w in ipairs(SOTR_SLIDER_WIDTHS) do if w * 5 <= (sw - LW) * 4 then tw = w end end
   local seg = math.floor(tw / (count - 1))
+  local tx = sx + LW + math.floor(seg / 2)
   local function tick(i) return tx + (i - 1) * seg end
   local tips = {}
   for i = 1, count do
@@ -3687,28 +3695,36 @@ local function sotr_market_fill_goods(panel, parchment, faction_name, d)
   end
   sotr_ui_piece(side, "SotR_Tax_knob", "sldknob", tick(level) - 12, ty - 2, 24, 24, tips[level])
   sy = sy + 28
+  sotr_ui_text(side, "SotR_Tax_rowh", "small", "Setting", sx, sy + 2, LW - 6, nil, tax_tip)
   for i = 1, count do
-    local lx = math.max(sx, math.min(sx + sw - seg, tick(i) - math.floor(seg / 2)))
-    sotr_ui_text(side, "SotR_Tax_" .. i, i == level and "head" or nil, SOTR_CUSTOMS_NAMES[i], lx, sy, seg, "center", tips[i])
+    sotr_ui_text(side, "SotR_Tax_" .. i, nil, SOTR_CUSTOMS_NAMES[i], tick(i) - math.floor(seg / 2), sy, seg, "center", tips[i])
   end
   sy = sy + 24
-  -- 1.0.2: under each setting, what it does: the crown's trade income, public
-  -- order in every province, and the prosperity trade brings the provinces a turn
+  local rate_tip = "Customs||Each realm takes its customs on every trade at its borders, on what it sells and on what it buys; your partner takes its own on the same trade."
   local income_tip = "Trade income||The crown's money from trade is the game's own trade income (Trade & Finance): each setting raises or lowers it by the percentage shown."
   local order_tip = "Public order||In every province of the realm: low customs please the people, high ones anger them."
   local prosp_tip_c = "Prosperity from trade||What is left of each trade after both realms' customs, yours and your partner's, is the merchants' share; half of it goes to each side's provinces as prosperity: from your exports to the provinces that made the goods, from your imports to the provinces whose need they filled. So the lower your customs, the more prosperity trade brings. The figure under each setting is what last turn's trade would have brought at that setting, your partners' customs as they are."
-  for i = 1, count do
-    local lx = math.max(sx, math.min(sx + sw - seg, tick(i) - math.floor(seg / 2)))
-    local t = (SOTR_CUSTOMS_TARIFF or {})[i] or 0
-    local okm, pros = pcall(sotr_merch_at, faction_name, i)
-    sotr_ui_text(side, "SotR_Tax_inc_" .. i, "small", string.format("income %+d%%", t), lx, sy, seg, "center", income_tip)
-    sotr_ui_text(side, "SotR_Tax_ord_" .. i, "small", string.format("order %+d", SOTR_CUSTOMS_ORDER[i] or 0), lx, sy + 16, seg, "center", order_tip)
-    sotr_ui_text(side, "SotR_Tax_pro_" .. i, "small", string.format("prosperity %+d", math.floor((okm and pros or 0) + 0.5)), lx, sy + 32, seg, "center", prosp_tip_c)
+  local rows = {
+    {"Customs", rate_tip, function(i) return string.format("%d%%", math.floor(SOTR_CUSTOMS_RATE[i] * 100 + 0.5)) end},
+    {"Trade income", income_tip, function(i) return string.format("%+d%%", (SOTR_CUSTOMS_TARIFF or {})[i] or 0) end},
+    {"Public order", order_tip, function(i) return string.format("%+d", SOTR_CUSTOMS_ORDER[i] or 0) end},
+    {"Prosperity", prosp_tip_c, function(i)
+      local okm, pros = pcall(sotr_merch_at, faction_name, i)
+      return string.format("%+d", math.floor((okm and pros or 0) + 0.5))
+    end},
+  }
+  for r, row in ipairs(rows) do
+    sotr_ui_text(side, "SotR_Tax_row" .. r, "small", row[1], sx, sy, LW - 6, nil, row[2])
+    for i = 1, count do
+      sotr_ui_text(side, "SotR_Tax_v" .. r .. "_" .. i, i == level and "head" or "small", row[3](i), tick(i) - math.floor(seg / 2),
+        sy - (i == level and 2 or 0), seg, "center", row[2])
+    end
+    sy = sy + 19
   end
-  sy = sy + 54
+  sy = sy + 4
   local merch = (d.merch_exp or 0) + (d.merch_imp or 0)
-  line(string.format("Now: %d%% of every trade, out and in;  prosperity from trade %+d a turn", math.floor(SOTR_CUSTOMS_RATE[level] * 100 + 0.5),
-    math.floor(merch * SOTR_PROSP_PER_FLORIN + 0.5)), prosp_tip_c)
+  line(string.format("Now: %s, %d%% of each trade;  prosperity from trade %+d a turn", SOTR_CUSTOMS_NAMES[level],
+    math.floor(SOTR_CUSTOMS_RATE[level] * 100 + 0.5), math.floor(merch * SOTR_PROSP_PER_FLORIN + 0.5)), prosp_tip_c)
   -- the realm's trade this turn, in goods (0.8.16: the florins, which did not
   -- match the game's own figures, are no longer shown)
   local function goods_list(map)
@@ -4081,9 +4097,9 @@ end
 -- 1.0.1: the world's charts on the Prices tab
 SOTR_WORLD_ORDER = {"world_prosp", "world_pop", "world_prices"}
 SOTR_WORLD_CHARTS = {
-  world_prosp = {name = "Prosperity", tip = "The prosperity of the world's provinces against your own: the world's average and median, and your realm's average. The richer a province, the more goods its people want, so the world's demand (below) follows it."},
-  world_pop = {name = "People", tip = "The people of the world and of your realm, in thousands: the more people, the more goods are wanted."},
-  world_prices = {name = "Prices", tip = "The prices of all goods together: each good's price against its base, averaged (100 is every good at its base), with the world's supply and demand of all goods valued at base prices."},
+  world_prosp = {name = "Prosperity", note = "The richer a province, the more goods its people want: the world's demand follows prosperity.", tip = "The prosperity of the world's provinces against your own: the world's average and median, and your realm's average. The richer a province, the more goods its people want, so the world's demand (below) follows it."},
+  world_pop = {name = "People", note = "The more people, the more goods are wanted.", tip = "The people of the world and of your realm, in thousands: the more people, the more goods are wanted."},
+  world_prices = {name = "Prices", note = "Each good's price against its base, averaged over all goods.", tip = "The prices of all goods together: each good's price against its base, averaged (100 is every good at its base), with the world's supply and demand of all goods valued at base prices."},
 }
 
 local function sotr_world_fmt(v)
@@ -4135,8 +4151,8 @@ function sotr_market_fill_world(view, panel, parchment, d, key)
   local top1, h1 = qy + 90, 220
   local top2, h2 = top1 + h1 + 70, 200
   local function axis(idb, top, h, lo, hi, fmt)
-    sotr_plain(view, idb .. "y1", fmt(hi), px + 74, top - 11, 72)
-    sotr_plain(view, idb .. "y2", fmt(lo), px + 74, top + h - 11, 72)
+    sotr_plain(view, idb .. "y1", fmt(hi), px + 90, top - 11, 55)
+    sotr_plain(view, idb .. "y2", fmt(lo), px + 90, top + h - 11, 55)
   end
   local short = function(v) if v >= 1000 then return string.format("%.1fm", v / 1000) end return int(v) .. "k" end
   if key == "world_prosp" then
@@ -4170,8 +4186,9 @@ function sotr_market_fill_world(view, panel, parchment, d, key)
   if key ~= "world_pop" then
     -- the world's supply and demand of all goods, valued at base prices
     local lo2, hi2 = sotr_world_range({"sup_val", "dem_val"}, true)
-    sotr_plain(view, "SotR_Pr_sdhead", string.format("The world's supply (green) and demand (grey) of all goods, at base prices: now %s and %s",
-      short(now.sup_val or 0), short(now.dem_val or 0)), px + 100, top2 - 40, w + 50)
+    sotr_plain(view, "SotR_Pr_sdhead", string.format("World supply (green) and demand (grey), at base prices: %s and %s",
+      short(now.sup_val or 0), short(now.dem_val or 0)), px + 100, top2 - 40, w + 50,
+      "The world's supply and demand||All goods together, each valued at its base price, in thousands.")
     axis("SotR_Pr_b", top2, h2, lo2, hi2, short)
     sotr_world_chart(view, "SotR_Pr_v", x0, w, top2, h2, {{"dem_val", 8, "Demand"}, {"sup_val", 4, "Supply"}}, lo2, hi2,
       function(v) return short(v) end)
@@ -4187,7 +4204,7 @@ function sotr_market_fill_world(view, panel, parchment, d, key)
     local label = t == 0 and "now" or (t .. " turns ago")
     sotr_plain(view, "SotR_Pr_tick" .. t, label, math.floor(x0 + (SOTR_HIST_LEN - 1 - t) * step) - 20, top2 + h2 + 14, 110)
   end
-  sotr_ui_para(view, "SotR_Pr_prod", nil, spec.tip, px + 100, top2 + h2 + 40, w + 50, 20, 3)
+  sotr_plain(view, "SotR_Pr_prod", spec.note, px + 100, top2 + h2 + 44, w + 50, spec.name .. "||" .. spec.tip)
 end
 
 function sotr_market_refresh()

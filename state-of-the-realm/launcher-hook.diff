@@ -1,7 +1,7 @@
 diff --git a/src/mk1212_mac_tool.py b/src/mk1212_mac_tool.py
 old mode 100755
 new mode 100644
-index fd384d8..7e95ce5
+index fd384d8..ccdc13b
 --- a/src/mk1212_mac_tool.py
 +++ b/src/mk1212_mac_tool.py
 @@ -29,10 +29,54 @@ from datetime import datetime, timezone
@@ -18,7 +18,7 @@ index fd384d8..7e95ce5
 +# The cache is rebuilt whenever State of the Realm's code changes, not only when
 +# its version number does: the revision carries a fingerprint of its source.
 +PROFILE_COMPATIBILITY_REVISION = (
-+    "mac-slot-safe-noop-v8+sotr-" + state_of_the_realm.SOTR_VERSION + "-"
++    "mac-slot-safe-noop-v9+sotr-" + state_of_the_realm.SOTR_VERSION + "-"
 +    + hashlib.sha256(Path(state_of_the_realm.__file__).read_bytes()).hexdigest()[:12]
 +)
 +SUPPORTED_RUNTIME_EXECUTABLE_SHA256 = (
@@ -77,10 +77,11 @@ index fd384d8..7e95ce5
      struct.pack_into("<I", out, 28, mips)
      struct.pack_into("<I", out, 108, caps)
      return bytes(out)
-@@ -362,6 +414,284 @@ def upscale_dxt(raw: bytes, width: int, height: int, fourcc: str) -> tuple[bytes
+@@ -362,9 +414,388 @@ def upscale_dxt(raw: bytes, width: int, height: int, fourcc: str) -> tuple[bytes
      return bytes(out), width * 2, height * 2
  
  
+-def transform_dds(data: bytes, target: DDSInfo) -> tuple[bytes, str]:
 +# --- Block-compressed mip synthesis -----------------------------------------
 +# Some MK1212 textures ship without their smaller mip levels. The Mac renderer
 +# needs the full chain, so each missing level is made from the one above:
@@ -359,10 +360,114 @@ index fd384d8..7e95ce5
 +    return bytes(out)
 +
 +
- def transform_dds(data: bytes, target: DDSInfo) -> tuple[bytes, str]:
++# --- Textures larger than the game's own --------------------------------------
++# The Mac game also keeps to the game's own textures' sizes: a tree billboard
++# MK1212 ships at 1024x512 over the game's 512x512 is read 512 texels to a
++# row, and the far trees are drawn in horizontal bands. Where that is seen (the
++# battle map's vegetation, SIZE_MATCH_AREAS) the launcher brings such a copy to
++# the game's own size: by its own smaller mip level where one is that size,
++# otherwise by averaging its texels down (or up) to that size. Texture
++# coordinates run from 0 to 1, so the picture still lands where the model
++# expects it. Elsewhere larger copies are left as they are and listed in the
++# report, until they are seen to need it.
++SIZE_MATCH_AREAS = ("battleterrain/vegetation/",)
++RGBA_MASKS = (0x000000FF, 0x0000FF00, 0x00FF0000, 0xFF000000)
++
++
++def _level_rgba(raw: bytes, width: int, height: int, info: DDSInfo) -> bytearray:
++    """A level's texels as R, G, B, A bytes, row by row."""
++    if info.fourcc in DXT_FORMATS:
++        return bytearray(dxt_to_rgba32(raw, width, height, info.fourcc, RGBA_MASKS))
++    if not info.fourcc and info.rgb_bits == 32:
++        shifts = [_mask_shift(m) for m in info.masks]
++        out = bytearray(width * height * 4)
++        for n in range(width * height):
++            v = struct.unpack_from("<I", raw, n * 4)[0]
++            for c, (s, m) in enumerate(zip(shifts, info.masks)):
++                out[n * 4 + c] = ((v & m) >> s) if m else 255
++        return out
++    raise ToolError(f"cannot resize {info.format_name} textures")
++
++
++def _resample_rgba(px: bytearray, w: int, h: int, nw: int, nh: int) -> bytearray:
++    """Area average (or nearest, where growing) from w x h to nw x nh. Colours
++    are weighted by their alpha, so the hidden colour of see-through texels
++    (often black) does not darken leaves' edges; where a box is wholly clear,
++    its plain average is kept."""
++    out = bytearray(nw * nh * 4)
++    xs = [(x * w // nw, max(x * w // nw + 1, (x + 1) * w // nw)) for x in range(nw)]
++    for y in range(nh):
++        y0 = y * h // nh
++        y1 = max(y0 + 1, (y + 1) * h // nh)
++        for x, (x0, x1) in enumerate(xs):
++            r = g = b = a = 0
++            pr = pg = pb = 0
++            for yy in range(y0, y1):
++                row = yy * w * 4
++                for xx in range(x0, x1):
++                    i = row + xx * 4
++                    al = px[i + 3]
++                    r += px[i]; g += px[i + 1]; b += px[i + 2]; a += al
++                    pr += px[i] * al; pg += px[i + 1] * al; pb += px[i + 2] * al
++            n = (y1 - y0) * (x1 - x0)
++            o = (y * nw + x) * 4
++            if a > 0:
++                out[o] = pr // a; out[o + 1] = pg // a; out[o + 2] = pb // a
++            else:
++                out[o] = r // n; out[o + 1] = g // n; out[o + 2] = b // n
++            out[o + 3] = a // n
++    return out
++
++
++def _rgba_level(px: bytearray, width: int, height: int, info: DDSInfo) -> bytes:
++    """R, G, B, A bytes as one level in the texture's own format."""
++    if info.fourcc in DXT_FORMATS:
++        packed = bytearray(width * height * 4)
++        packed[:] = px
++        return rgba32_to_dxt(bytes(packed), width, height, RGBA_MASKS, info.fourcc)
++    shifts = [_mask_shift(m) for m in info.masks]
++    out = bytearray(width * height * 4)
++    for n in range(width * height):
++        v = 0
++        for c, (s, m) in enumerate(zip(shifts, info.masks)):
++            if m:
++                v |= (px[n * 4 + c] << s) & m
++        struct.pack_into("<I", out, n * 4, v)
++    return bytes(out)
++
++
++def match_size(levels: list[bytes], info: DDSInfo, target_w: int, target_h: int) -> tuple[list[bytes], str]:
++    """A larger texture's levels at the game's own size."""
++    w, h = info.width, info.height
++    for k, level in enumerate(levels):
++        if (w, h) == (target_w, target_h):
++            return levels[k:], f"its mip {k}"
++        if w < target_w or h < target_h:
++            break
++        w, h = max(1, w // 2), max(1, h // 2)
++    # the smallest level still at least the target's size in both directions
++    k, w, h = 0, info.width, info.height
++    while k + 1 < len(levels) and max(1, w // 2) >= target_w and max(1, h // 2) >= target_h:
++        k, w, h = k + 1, max(1, w // 2), max(1, h // 2)
++    px = _resample_rgba(_level_rgba(levels[k], w, h, info), w, h, target_w, target_h)
++    return [_rgba_level(px, target_w, target_h, info)], f"averaged from {w}x{h}"
++
++
++def transform_dds(data: bytes, target: DDSInfo, size_match: bool = False) -> tuple[bytes, str]:
      info = parse_dds(data)
      levels = split_dds_levels(data, info)
-@@ -395,12 +725,45 @@ def transform_dds(data: bytes, target: DDSInfo) -> tuple[bytes, str]:
++    resized = ""
++    start = f"{info.width}x{info.height}/{info.effective_mips} mips"
++    if size_match and (info.width > target.width or info.height > target.height):
++        levels, how = match_size(levels, info, target.width, target.height)
++        resized = f", to the game's own size ({how})"
++        info = replace(info, width=target.width, height=target.height, mip_count=len(levels))
++        data = patch_dds_header(data, target.width, target.height, len(levels),
++                                dds_level_size(info, target.width, target.height)) + data[128:]
+     target_w, target_h = max(info.width, target.width), max(info.height, target.height)
+     if target_w % info.width or target_h % info.height or target_w // info.width != target_h // info.height:
+         raise ToolError(f"non-uniform DDS promotion {info.width}x{info.height} -> {target_w}x{target_h}")
+@@ -395,12 +826,45 @@ def transform_dds(data: bytes, target: DDSInfo) -> tuple[bytes, str]:
              # smallest available block is structurally valid and affects only
              # the last, sub-pixel mip used for distant filtering.
              new = combined[-1][:8 if info.fourcc == "DXT1" else 16]
@@ -373,6 +478,7 @@ index fd384d8..7e95ce5
          combined.append(new)
 -    linear = dds_level_size(info, target_w, target_h)
 -    header = patch_dds_header(data, target_w, target_h, len(combined), linear)
+-    reason = f"{info.width}x{info.height}/{info.effective_mips} mips -> {target_w}x{target_h}/{len(combined)} mips"
 +    out_info, source_header = info, data[:128]
 +    if target.format_name != info.format_name:
 +        rgba_target = not target.fourcc and target.rgb_bits == 32
@@ -404,13 +510,13 @@ index fd384d8..7e95ce5
 +        source_header = bytes(head)
 +    linear = dds_level_size(out_info, target_w, target_h)
 +    header = patch_dds_header(source_header, target_w, target_h, len(combined), linear)
-     reason = f"{info.width}x{info.height}/{info.effective_mips} mips -> {target_w}x{target_h}/{len(combined)} mips"
++    reason = f"{start} -> {target_w}x{target_h}/{len(combined)} mips{resized}"
 +    if out_info.format_name != info.format_name:
 +        reason += f", {info.format_name} -> {out_info.format_name} (the game's own format)"
      return header + b"".join(combined), reason
  
  
-@@ -782,6 +1145,54 @@ def disabled_internal_name(path: str, occupied: set[str]) -> str:
+@@ -782,6 +1246,54 @@ def disabled_internal_name(path: str, occupied: set[str]) -> str:
      raise ToolError(f"cannot find unused disabled name for {path}")
  
  
@@ -465,7 +571,7 @@ index fd384d8..7e95ce5
  def stock_dds_contracts(data_root: Path, wanted: set[str]) -> dict[str, DDSInfo]:
      result: dict[str, DDSInfo] = {}
      for pack in sorted(data_root.glob("*.pack"), key=lambda p: p.name.casefold()):
-@@ -807,6 +1218,80 @@ def stock_dds_contracts(data_root: Path, wanted: set[str]) -> dict[str, DDSInfo]
+@@ -807,6 +1319,81 @@ def stock_dds_contracts(data_root: Path, wanted: set[str]) -> dict[str, DDSInfo]
      return result
  
  
@@ -520,9 +626,10 @@ index fd384d8..7e95ce5
 +
 +
 +def _dds_job(job):
-+    data, stock = job
++    data, stock = job[0], job[1]
++    size_match = job[2] if len(job) > 2 else False
 +    try:
-+        transformed, reason = transform_dds(data, stock)
++        transformed, reason = transform_dds(data, stock, size_match)
 +        return transformed, reason, None
 +    except ToolError as exc:
 +        return None, None, str(exc)
@@ -546,7 +653,7 @@ index fd384d8..7e95ce5
  def plan_compatibility(game_root: Path, packs: list[Path]) -> tuple[list[dict], dict[str, tuple[Path, PackEntry]]]:
      parsed = []
      wanted: set[str] = set()
-@@ -818,6 +1303,9 @@ def plan_compatibility(game_root: Path, packs: list[Path]) -> tuple[list[dict],
+@@ -818,37 +1405,84 @@ def plan_compatibility(game_root: Path, packs: list[Path]) -> tuple[list[dict],
          wanted.update(e.relative_path.casefold() for e in dds_entries)
          parsed.append((pack, metadata, entries, dds_entries))
      stock_contracts = stock_dds_contracts(game_root / "TotalWarAttilaData/data", wanted)
@@ -556,8 +663,9 @@ index fd384d8..7e95ce5
      # The confirmed ARM64 failures violate same-path stock asset contracts.
      # Check each override independently against that immutable contract.  Do
      # not coerce intentional mod-to-mod replacements: those may differ in DDS
-@@ -825,30 +1313,67 @@ def plan_compatibility(game_root: Path, packs: list[Path]) -> tuple[list[dict],
+     # format and dimensions, and rewriting them would alter mod semantics.
      plan: list[dict] = []
++    larger_kept: list[dict] = []
      for order, (pack, metadata, entries, dds_entries) in enumerate(parsed, 1):
          repairs = []
 +        case_patches = []
@@ -583,11 +691,17 @@ index fd384d8..7e95ce5
 +                # A copy in another format than the game's own is re-encoded
 +                # in the game's format, or, where it cannot be, left out.
 +                other_format = source_info.format_name != stock.format_name
++                larger = source_info.width > stock.width or source_info.height > stock.height
++                size_match = larger and key.replace("\\", "/").startswith(SIZE_MATCH_AREAS)
++                if larger and not size_match:
++                    larger_kept.append({"source_pack": str(pack), "path": entry.relative_path,
++                                        "size": f"{source_info.width}x{source_info.height}",
++                                        "game": f"{stock.width}x{stock.height}"})
 +                if (source_info.width < stock.width or source_info.height < stock.height
-+                        or source_info.effective_mips < stock.effective_mips or other_format):
-+                    jobs.append((entry, source_data, source_info, stock))
-+            for (entry, _, source_info, stock), (transformed, reason, error) in zip(jobs, run_dds_transforms(
-+                    [(job[1], job[3]) for job in jobs])):
++                        or source_info.effective_mips < stock.effective_mips or other_format or size_match):
++                    jobs.append((entry, source_data, source_info, stock, size_match))
++            for (entry, _, source_info, stock, _), (transformed, reason, error) in zip(jobs, run_dds_transforms(
++                    [(job[1], job[3], job[4]) for job in jobs])):
 +                if error is not None:
 +                    # No safe in-place promotion (for example 2048x2020 over a
 +                    # 2048x2048 stock texture). Disable the mod's override so
@@ -632,11 +746,11 @@ index fd384d8..7e95ce5
          plan.append({"order": order, "source": pack, "metadata": metadata, "entries": entries,
 -                     "repairs": repairs, "content_name": content_name, "overlay_name": overlay_name})
 +                     "repairs": repairs, "content_name": content_name, "overlay_name": overlay_name,
-+                     "case_patches": case_patches})
++                     "case_patches": case_patches, "larger_kept": larger_kept if order == len(parsed) else []})
      lua_winners: dict[str, tuple[Path, PackEntry]] = {}
      for pack, _, entries, _ in parsed:
          for entry in entries:
-@@ -873,15 +1398,77 @@ def write_overlay(path: Path, repairs: list[dict], timestamp: int) -> None:
+@@ -873,15 +1507,77 @@ def write_overlay(path: Path, repairs: list[dict], timestamp: int) -> None:
      os.chmod(path, 0o644)
  
  
@@ -717,7 +831,7 @@ index fd384d8..7e95ce5
              old, new = entry.internal_path.encode(), replacement.encode()
              if len(old) != len(new):
                  raise ToolError("disabled pack path changed byte length")
-@@ -890,7 +1477,18 @@ def write_content_clone(source: Path, destination: Path, metadata: dict, entries
+@@ -890,7 +1586,18 @@ def write_content_clone(source: Path, destination: Path, metadata: dict, entries
                  raise ToolError(f"pack index changed while patching {entry.internal_path}")
              stream.seek(entry.path_offset)
              stream.write(new)
@@ -736,7 +850,7 @@ index fd384d8..7e95ce5
          stream.flush()
          os.fsync(stream.fileno())
      os.chmod(destination, 0o644)
-@@ -911,7 +1509,7 @@ def load_state(state_dir: Path) -> dict:
+@@ -911,7 +1618,7 @@ def load_state(state_dir: Path) -> dict:
  
  
  def game_running() -> bool:
@@ -745,7 +859,7 @@ index fd384d8..7e95ce5
                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
      return result.returncode == 0
  
-@@ -954,6 +1552,8 @@ def prepare_isolated_home(state_dir: Path) -> Path:
+@@ -954,6 +1661,8 @@ def prepare_isolated_home(state_dir: Path) -> Path:
          link, target = isolated_vfs / name, real_vfs / name
          if link.is_symlink() and link.resolve() == target.resolve():
              continue
@@ -754,7 +868,7 @@ index fd384d8..7e95ce5
          if link.exists() or link.is_symlink():
              raise ToolError(f"unexpected isolated VFS path: {link}")
          link.symlink_to(target, target_is_directory=True)
-@@ -1055,55 +1655,462 @@ def profile_key(records: list[dict], compatibility_revision: str = PROFILE_COMPA
+@@ -1055,55 +1764,462 @@ def profile_key(records: list[dict], compatibility_revision: str = PROFILE_COMPA
      return sha256_bytes(json.dumps(value, separators=(",", ":"), ensure_ascii=False).encode())[:20]
  
  
@@ -1198,9 +1312,11 @@ index fd384d8..7e95ce5
 +            b'end'
 +        )
 +        if data.count(selected_old) != 1 or data.count(confirm_old) != 1 or data.count(timer_old) != 1:
-+            raise ToolError(
+             raise ToolError(
+-                "unexpected MK1212 slot script shape; refusing a partial Lua compatibility edit"
 +                "unexpected MK1212 buffer-state script shape; refusing a partial Lua compatibility edit"
-+            )
+             )
+-        data = data.replace(function_old, function_new)
 +        data = data.replace(selected_old, selected_new)
 +        data = data.replace(confirm_old, confirm_new)
 +        data = data.replace(timer_old, timer_new)
@@ -1245,22 +1361,21 @@ index fd384d8..7e95ce5
 +            b'end'
 +        )
 +        if data.count(dropper_old) != 1:
-             raise ToolError(
--                "unexpected MK1212 slot script shape; refusing a partial Lua compatibility edit"
++            raise ToolError(
 +                "unexpected MK1212 frontend disclaimer shape; refusing a partial Lua compatibility edit"
-             )
--        data = data.replace(function_old, function_new)
++            )
 +        data = data.replace(dropper_old, dropper_new)
          return data, [
              "replaced the Windows-only ten-slot executable call with a safe macOS no-op"
          ]
-@@ -1227,20 +2234,32 @@ def build_profile_cache(state_dir: Path, game_root: Path, records: list[dict],
+@@ -1227,20 +2343,33 @@ def build_profile_cache(state_dir: Path, game_root: Path, records: list[dict],
          for item in plan:
              source = item["source"]
              content = pack_dir / item["content_name"]
 -            write_content_clone(source, content, item["metadata"], item["entries"], item["repairs"])
 +            write_content_clone(source, content, item["metadata"], item["entries"], item["repairs"],
 +                                item.get("case_patches"))
++            profile.setdefault("larger_kept", []).extend(item.get("larger_kept") or [])
 +            profile.setdefault("texture_case_fixes", []).append({
 +                "pack": content.name, "models": len(item.get("case_patches") or []),
 +                "paths": sum(len(p) for _, p in item.get("case_patches") or [])})
@@ -1290,7 +1405,7 @@ index fd384d8..7e95ce5
                      profile["dds_repairs"].append({"source_pack": str(source),
                                                     "path": repair["entry"].relative_path,
                                                     "reason": repair["reason"],
-@@ -1251,6 +2270,14 @@ def build_profile_cache(state_dir: Path, game_root: Path, records: list[dict],
+@@ -1251,6 +2380,14 @@ def build_profile_cache(state_dir: Path, game_root: Path, records: list[dict],
              with source.open("rb") as stream:
                  data = read_entry(stream, entry)
              data, lua_repairs = apply_lua_compatibility(entry.relative_path, data)
@@ -1305,7 +1420,7 @@ index fd384d8..7e95ce5
              for reason in lua_repairs:
                  profile["lua_repairs"].append({"source_pack": str(source),
                                                 "path": entry.relative_path,
-@@ -1277,6 +2304,39 @@ def build_profile_cache(state_dir: Path, game_root: Path, records: list[dict],
+@@ -1277,6 +2414,53 @@ def build_profile_cache(state_dir: Path, game_root: Path, records: list[dict],
      return profile
  
  
@@ -1327,6 +1442,20 @@ index fd384d8..7e95ce5
 +                     f"disabled (the game's own used): {len(dropped)}")
 +        for r in converted[:500] + dropped[:200]:
 +            lines.append(f"  {Path(r['source_pack']).name}: {r['path']}: {r['reason']}")
++        resized = [r for r in dds if "the game's own size" in r.get("reason", "")]
++        lines.append(f"brought to the game's own size: {len(resized)}")
++        for r in resized[:500]:
++            lines.append(f"  {Path(r['source_pack']).name}: {r['path']}: {r['reason']}")
++        kept = profile.get("larger_kept", [])
++        lines.append(f"larger than the game's own, left as they are: {len(kept)}")
++        areas: dict[str, int] = {}
++        for r in kept:
++            area = "/".join(r["path"].replace(chr(92), "/").split("/")[:2])
++            areas[area] = areas.get(area, 0) + 1
++        for area, n in sorted(areas.items(), key=lambda kv: -kv[1]):
++            lines.append(f"  {area}: {n}")
++        for r in kept[:300]:
++            lines.append(f"  {Path(r['source_pack']).name}: {r['path']}: {r['size']} over {r['game']}")
 +        lines.append("")
 +        db = profile.get("db_repairs", [])
 +        lines.append(f"database files changed: {len(db)}")
@@ -1345,7 +1474,7 @@ index fd384d8..7e95ce5
  def records_for_names(state: dict, names: list[str]) -> list[dict]:
      wanted = {name.casefold() for name in names}
      result = [record for record in state["source_packs"] if record["name"].casefold() in wanted]
-@@ -1297,6 +2357,7 @@ def ensure_profile(state_dir: Path, state: dict, names: list[str]) -> dict:
+@@ -1297,6 +2481,7 @@ def ensure_profile(state_dir: Path, state: dict, names: list[str]) -> dict:
              raise ToolError("profile cache verification failed:\n  " + "\n  ".join(failures))
          return cached
      profile = build_profile_cache(state_dir, Path(state["game_root"]), records)
@@ -1353,7 +1482,7 @@ index fd384d8..7e95ce5
      state.setdefault("profiles", {})[key] = profile
      save_json(state_dir / "state.json", state)
      return profile
-@@ -1815,6 +2876,58 @@ def native_patch_command(args: argparse.Namespace) -> None:
+@@ -1815,6 +3000,58 @@ def native_patch_command(args: argparse.Namespace) -> None:
      print("The original Steam/Feral app remains unchanged and is still used for vanilla launches.")
  
  
@@ -1412,7 +1541,7 @@ index fd384d8..7e95ce5
  def launch_command(args: argparse.Namespace) -> None:
      if game_running():
          raise ToolError("ATTILA is already running; launch is refused")
-@@ -1851,17 +2964,49 @@ def launch_command(args: argparse.Namespace) -> None:
+@@ -1851,17 +3088,49 @@ def launch_command(args: argparse.Namespace) -> None:
      executable = original_executable
      if not executable.is_file():
          raise ToolError(f"selected ATTILA executable is missing: {executable}")
@@ -1464,7 +1593,7 @@ index fd384d8..7e95ce5
                 "profile_key": profile["key"], "pack_names": profile["pack_names"],
                 "optional_packs": picked, "dds_repairs": profile["dds_repairs"],
                 "lua_repairs": profile.get("lua_repairs", []),
-@@ -1870,6 +3015,8 @@ def launch_command(args: argparse.Namespace) -> None:
+@@ -1870,6 +3139,8 @@ def launch_command(args: argparse.Namespace) -> None:
      environment = os.environ.copy()
      environment["CFFIXED_USER_HOME"] = str(home)
      environment["MK1212_MAC_SLOT_LOG"] = str(log_dir / "slot-diagnostic.log")
@@ -1473,7 +1602,7 @@ index fd384d8..7e95ce5
      environment.setdefault("SteamAppId", APP_ID)
      environment.setdefault("SteamGameId", APP_ID)
      child = None
-@@ -1889,7 +3036,66 @@ def launch_command(args: argparse.Namespace) -> None:
+@@ -1889,7 +3160,66 @@ def launch_command(args: argparse.Namespace) -> None:
              child.wait()
          deactivate_profile(state_dir, state, activation)
      if return_code != 0:
@@ -1541,7 +1670,7 @@ index fd384d8..7e95ce5
  
  
  def make_parser() -> argparse.ArgumentParser:
-@@ -1904,6 +3110,9 @@ def make_parser() -> argparse.ArgumentParser:
+@@ -1904,6 +3234,9 @@ def make_parser() -> argparse.ArgumentParser:
      configure = sub.add_parser("configure"); configure.set_defaults(func=configure_command)
      native_patch = sub.add_parser("native-patch", help="build a locally signed ten-slot ATTILA clone")
      native_patch.set_defaults(func=native_patch_command)

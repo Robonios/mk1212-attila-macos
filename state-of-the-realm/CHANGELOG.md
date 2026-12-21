@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.0.3 — 21 December 2026
+
+From the 1.0.2 test (Sicily):
+
+- **The customs table, set out in rows.** Under the customs slider, each setting is a column and each effect a row, labelled once at the left: the share of each trade the crown takes (5% to 40%), the crown's trade income (-50% to +50%), public order in every province (+2 to -2), and the prosperity last turn's trade would have brought at that setting. The current setting's column is in the heading style. A line under the table gives the setting in force, its share and the prosperity trade brings this turn. In 1.0.2 each column carried its own labels and ran into its neighbours.
+- **A loaded save no longer moves the world's prices a second time.** The round of the world's goods (prices, their histories and demand following supply) was not saved, so loading a save ran that round's world pass again. It is now saved with the campaign.
+- **The world's charts, tidied.** The axis figures have a column of their own beside each chart; the supply-and-demand heading is shorter, with the detail in its tooltip; and a one-line note under each chart replaces the paragraph that ran over the chart's foot.
+- **Far trees larger than the game's own (launcher).** Some of MK1212's tree and shrub billboards are larger than the game's own textures of the same name (spruce at 1024x512 over 512x512, for example). The Mac game appears to read them at the game's own size, and the far trees on battle maps came out as dark, striped rectangles. For the battle map's vegetation, the launcher now brings such a texture to the game's own size when it builds: by its own smaller mip level where one is that size, otherwise by averaging its texels to that size. Other textures larger than the game's own are left as they are and listed in `launcher_report.txt`, until they are seen to need the same.
+
 ## 1.0.2 — 20 December 2026
 
 Changes to 1.0.1 before its test:
