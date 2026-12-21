@@ -17,7 +17,7 @@ import struct
 from dataclasses import dataclass
 
 SOTR_NAME = "State of the Realm"
-SOTR_VERSION = "1.0.3"
+SOTR_VERSION = "1.0.4"
 
 
 class PatchError(RuntimeError):
@@ -1957,6 +1957,32 @@ function sotr_rates_follow(factions, names)
   return #moved
 end
 
+-- 1.0.4: a luxury's demand follows supply only so far. No nobles' good is
+-- wanted at more than one and a half times the typical (median) nobles' good:
+-- furs, made in thousands in the north, had come to be wanted at four or five
+-- times any other luxury, more than the south could ever buy. A plentiful
+-- luxury grows cheap instead. A save past the cap is brought down at once.
+SOTR_RATE_LUX_CAP = 1.5
+function sotr_rates_cap()
+  local lux = {}
+  for good, cls in pairs(SOTR_PEOPLE_GOODS) do
+    if cls == 3 and (SOTR_RATE[good] or 0) > 0 then table.insert(lux, SOTR_RATE[good]) end
+  end
+  if #lux < 3 then return 0 end
+  table.sort(lux)
+  local cap = SOTR_RATE_LUX_CAP * lux[math.floor((#lux + 1) / 2)]
+  local capped = {}
+  for good, cls in pairs(SOTR_PEOPLE_GOODS) do
+    if cls == 3 and (SOTR_RATE[good] or 0) > cap * 1.0001 then
+      table.insert(capped, string.format("%s %.3g to %.3g", (string.gsub(good, "^res_%a+_", "")), SOTR_RATE[good], cap))
+      SOTR_RATE[good] = cap
+    end
+  end
+  table.sort(capped)
+  if #capped > 0 then sotr_goods_log("luxuries' demand capped at 1.5 times the typical luxury: " .. table.concat(capped, ", ")) end
+  return #capped
+end
+
 -- ---------------------------------------------------------------------------
 -- Frontier trade nodes (0.7.4): a merchant at a node brings its good to the
 -- capital, as the realm's own production, up to what the realm and its
@@ -2050,7 +2076,9 @@ function sotr_trade_allocate(factions, names, partners, missions)
     local out, seen = {}, {}
     for _, b in ipairs(partners[sname] or {}) do
       local db = factions[b]
-      if b ~= sname and db and not seen[b] and (db.bal[good] or 0) <= 0.01 then
+      -- 1.0.4: not a good the buyer's faith forbids (wine to a Muslim realm)
+      local forbidden = db and db.muslim and SOTR_GOODS_BASKET[good] and SOTR_GOODS_BASKET[good].halal == 0
+      if b ~= sname and db and not seen[b] and not forbidden and (db.bal[good] or 0) <= 0.01 then
         seen[b] = true
         table.insert(out, b)
       end
@@ -2283,6 +2311,8 @@ function sotr_goods_world(hold_prices)
     local okf, ferr = pcall(sotr_rates_follow, factions, names)
     if not okf then sotr_goods_log("demand following supply failed: " .. tostring(ferr)) end
   end
+  local okc, cerr = pcall(sotr_rates_cap)   -- 1.0.4
+  if not okc then sotr_goods_log("luxuries' cap failed: " .. tostring(cerr)) end
   -- the people's need, then buildings' and people's together
   for _, n in ipairs(names) do
     local d = factions[n]
@@ -2739,6 +2769,9 @@ function SotR_Goods_Turn(faction)
   local d = SOTR_GOODS[fname]
   local okh, human = pcall(function() return faction:is_human() end)
   human = okh and human
+  pcall(sotr_favour_hook)   -- 1.0.4
+  local okw, cwerr = pcall(sotr_cw_turn, fname, human)   -- 1.0.4: the nobles' oaths, every realm
+  if not okw then sotr_goods_log("oaths failed for " .. fname .. ": " .. tostring(cwerr)) end
   if not human and fname ~= "rebels" then pcall(sotr_customs_ai, faction, d) end
   local okp, prosp = pcall(sotr_prosperity_turn, faction, d)
   if not okp then sotr_goods_log("prosperity failed for " .. fname .. ": " .. tostring(prosp)) end
@@ -2759,6 +2792,7 @@ function SotR_Goods_Turn(faction)
   if not human then return end
   pcall(sotr_caravan_news, fname)   -- 0.8.30
   pcall(sotr_dec_turn_start, fname)  -- 1.0.0
+  pcall(sotr_favour_turn, fname)     -- 1.0.4
   pcall(sotr_block, fname, "goods", {}, true)   -- 0.8.14 and before could hide buildings for deficits
   sotr_goods_log(string.format("round %s %s: %s", tostring(round), fname, tostring(bonus_text)))
   if line then
@@ -7654,6 +7688,19 @@ function sotr_est_religious_tiers(faction_name, need)
   return n
 end
 
+-- 1.0.4: the end of one of the player's missions, in the log
+function sotr_mission_ended(context, how)
+  local fname = cm:get_local_faction()
+  local okf, who = pcall(function() return context:faction():name() end)
+  if okf and who and who ~= fname then return end
+  local key = context:mission():mission_record_key()
+  local l = SOTR_AGENT_MISSIONS[fname]
+  if l then l[key] = nil end
+  if string.match(string.lower(tostring(key)), "relig") then
+    sotr_goods_log(string.format("missions: %s: %s %s", fname, tostring(key), how))
+  end
+end
+
 function sotr_est_missions_check(faction_name, why)
   local list = SOTR_EST_MISSIONS[faction_name]
   if not list then return end
@@ -7745,6 +7792,7 @@ function SotR_Estates_Add_Listeners()
         pcall(function() cm:add_time_trigger("sotr_est_fx", 1.0) end)
         pcall(function() cm:add_time_trigger("sotr_est_fx", 2.5) end)
         pcall(function() sotr_est_missions_check(context:faction():name(), "turn start") end)
+        pcall(function() sotr_agent_missions_check(context:faction():name(), "turn start") end)   -- 1.0.4
       end
     end},
     {"MissionIssued", function(context)
@@ -7759,15 +7807,35 @@ function SotR_Estates_Add_Listeners()
         sotr_est_log(string.format("%s: mission %s issued; a religious estate of tier %d or more will count (%d now)",
           fname, key, need, SOTR_EST_MISSIONS[fname][key]))
       end
+      -- 1.0.4: the request to recruit a priest
+      local kind = ok and sotr_agent_mission(key)
+      if kind then
+        local had = sotr_agent_cqis(fname, kind)
+        SOTR_AGENT_MISSIONS[fname] = SOTR_AGENT_MISSIONS[fname] or {}
+        SOTR_AGENT_MISSIONS[fname][key] = had
+        local n = 0
+        for _ in pairs(had) do n = n + 1 end
+        sotr_goods_log(string.format("missions: %s: %s issued; a priest recruited from now counts (%d now)", fname, key, n))
+      end
+    end},
+    {"CharacterCreated", function(context)
+      -- 1.0.4: a new priest of the player's may meet the request to recruit one
+      local ok, f = pcall(function() return context:character():faction():name() end)
+      if ok and f == cm:get_local_faction() and SOTR_AGENT_MISSIONS[f] then
+        pcall(function() cm:add_time_trigger("sotr_agent_check", 0.5) end)
+      end
     end},
     {"MissionSucceeded", function(context)
       pcall(function() local l = SOTR_EST_MISSIONS[cm:get_local_faction()]; if l then l[context:mission():mission_record_key()] = nil end end)   -- 0.8.27
+      pcall(sotr_mission_ended, context, "succeeded")   -- 1.0.4
     end},
     {"MissionFailed", function(context)
       pcall(function() local l = SOTR_EST_MISSIONS[cm:get_local_faction()]; if l then l[context:mission():mission_record_key()] = nil end end)   -- 0.8.27
+      pcall(sotr_mission_ended, context, "failed")   -- 1.0.4
     end},
     {"MissionCancelled", function(context)
       pcall(function() local l = SOTR_EST_MISSIONS[cm:get_local_faction()]; if l then l[context:mission():mission_record_key()] = nil end end)   -- 0.8.27
+      pcall(sotr_mission_ended, context, "cancelled")   -- 1.0.4
     end},
     {"FactionTurnEnd", function(context)
       -- 0.8.12: every realm's building moves on at the end of its turn
@@ -7955,7 +8023,7 @@ end
 -- how many of them are close to defecting.
 function sotr_dec_nobles(fname)
   local f = sotr_dec_faction(fname)
-  local n, low = 0, 0
+  local n, low, dis = 0, 0, 0
   pcall(function()
     local list = f:character_list()
     for i = 0, list:num_items() - 1 do
@@ -7965,11 +8033,267 @@ function sotr_dec_nobles(fname)
       if okg and gen and not (okl and lead) then
         n = n + 1
         local oky, loy = pcall(function() return c:loyalty() end)
-        if oky and type(loy) == "number" and loy <= SOTR_DEC_DISLOYAL then low = low + 1 end
+        -- 1.0.4: counted without the oaths of fealty
+        if oky and type(loy) == "number" then
+          loy = loy - sotr_cw_oath(fname)
+          if loy <= SOTR_DEC_DISLOYAL then low = low + 1 end
+          if loy <= SOTR_CW_DISLOYAL then dis = dis + 1 end
+        end
       end
     end
   end)
-  return n, low
+  return n, low, dis
+end
+
+-- ---------------------------------------------------------------------------
+-- 1.0.4: the civil war threshold (v1.0 Governance, step 2). In the game a
+-- noble at loyalty 2 or less may defect (MK1212: 15% a turn at 2, 35% at 1,
+-- surely at 0), and one defection starts a civil war, so civil wars come
+-- often and small. While fewer than a third of a realm's nobles are disloyal
+-- (loyalty 2 or less, the oaths not counted), their oaths of fealty hold:
+-- every noble gains the loyalty that keeps the least loyal at 3 (up to +5),
+-- out of the game's reach. Once a third are disloyal, the oaths break, and the
+-- disloyal are left to the game's own chances together; the oaths hold again
+-- once fewer than a quarter are disloyal. Every realm, the AI's as well. The
+-- oaths are set at the start of the realm's turn, from loyalty as it stands.
+-- ---------------------------------------------------------------------------
+SOTR_CW = SOTR_CW or {}     -- faction -> {b = the oaths' loyalty now, broken = true, warned = true} (saved)
+SOTR_CW_SHARE = 1 / 3       -- the share of disloyal nobles that breaks the oaths
+SOTR_CW_RESTORE = 0.25      -- and the share below which they hold again
+SOTR_CW_DISLOYAL = 2        -- disloyal: at this loyalty or less, the oaths not counted (the game's own reach)
+SOTR_CW_SAFE = 3            -- the oaths keep the least loyal noble at this
+SOTR_CW_MAX = 5             -- the oaths' bundles: loyalty +1 to +5
+SOTR_CW_MIN = 2             -- the oaths never break over fewer disloyal nobles than this
+
+function sotr_cw_oath(fname)
+  local st = SOTR_CW[fname]
+  return (st and st.b) or 0
+end
+
+-- How many disloyal nobles break the oaths, and below how many they hold again.
+function sotr_cw_need(n)
+  return math.max(SOTR_CW_MIN, math.ceil(n * SOTR_CW_SHARE - 1e-9))
+end
+function sotr_cw_restore(n)
+  return math.max(1, math.ceil(n * SOTR_CW_RESTORE - 1e-9))
+end
+
+-- The nobles' loyalty without the oaths (the ruler not counted).
+function sotr_cw_loyalties(fname)
+  local f = sotr_dec_faction(fname)
+  local b = sotr_cw_oath(fname)
+  local list = {}
+  pcall(function()
+    local chars = f:character_list()
+    for i = 0, chars:num_items() - 1 do
+      local c = chars:item_at(i)
+      local okg, gen = pcall(function() return c:character_type("general") end)
+      local okl, lead = pcall(function() return c:is_faction_leader() end)
+      if okg and gen and not (okl and lead) then
+        local oky, loy = pcall(function() return c:loyalty() end)
+        if oky and type(loy) == "number" then table.insert(list, loy - b) end
+      end
+    end
+  end)
+  return list
+end
+
+function sotr_cw_set(fname, b)
+  local st = SOTR_CW[fname] or {b = 0}
+  SOTR_CW[fname] = st
+  if (st.b or 0) == b then return end
+  for i = 1, SOTR_CW_MAX do
+    if i ~= b then pcall(function() cm:remove_effect_bundle("sotr_bundle_oaths_" .. i, fname) end) end
+  end
+  if b > 0 then pcall(function() cm:apply_effect_bundle("sotr_bundle_oaths_" .. b, fname, 0) end) end
+  st.b = b
+end
+
+function sotr_cw_message(fname, which)
+  pcall(function()
+    cm:show_message_event(fname, "message_event_text_text_sotr_cw_title", "message_event_text_text_sotr_cw_" .. which,
+      "message_event_text_text_sotr_cw_" .. which .. "_secondary", true, 936)
+  end)
+end
+
+function sotr_cw_turn(fname, human)
+  if type(fname) ~= "string" or fname == "" or string.match(fname, "separatist") or string.match(fname, "rebel") then return end
+  local list = sotr_cw_loyalties(fname)
+  local st = SOTR_CW[fname] or {b = 0}
+  SOTR_CW[fname] = st
+  local n = #list
+  if n == 0 then
+    sotr_cw_set(fname, 0)
+    st.broken, st.warned = nil, nil
+    return
+  end
+  local dis, low, hist = 0, 99, {}
+  for _, u in ipairs(list) do
+    if u <= SOTR_CW_DISLOYAL then dis = dis + 1 end
+    if u < low then low = u end
+    hist[u] = (hist[u] or 0) + 1
+  end
+  local need, back = sotr_cw_need(n), sotr_cw_restore(n)
+  local was_broken = st.broken
+  if not st.broken and dis >= need then
+    st.broken = true
+  elseif st.broken and dis < back then
+    st.broken = nil
+  end
+  local b = 0
+  if not st.broken then b = math.max(0, math.min(SOTR_CW_MAX, SOTR_CW_SAFE - low)) end
+  sotr_cw_set(fname, b)
+  if not human then return end
+  local h = {}
+  for u = -SOTR_CW_MAX, 10 do if hist[u] then table.insert(h, tostring(u) .. ":" .. hist[u]) end end
+  sotr_goods_log(string.format("civil war: %d nobles, %d disloyal (the oaths break at %d, hold again below %d); the oaths %s; loyalty without the oaths %s",
+    n, dis, need, back, st.broken and "broken" or ("+" .. b), table.concat(h, " ")))
+  if st.broken and not was_broken then
+    sotr_cw_message(fname, "broken")
+    st.warned = nil
+  elseif was_broken and not st.broken then
+    sotr_cw_message(fname, "restored")
+  elseif not st.broken then
+    if dis >= need - 1 and dis > 0 then
+      if not st.warned then sotr_cw_message(fname, "warning"); st.warned = true end
+    else
+      st.warned = nil
+    end
+  end
+end
+
+-- saved: faction:b:broken:warned;...
+cm:register_saving_game_callback(function(context)
+  local out = {}
+  for fname, st in pairs(SOTR_CW) do
+    table.insert(out, string.format("%s:%d:%d:%d", fname, st.b or 0, st.broken and 1 or 0, st.warned and 1 or 0))
+  end
+  table.sort(out)
+  cm:save_value("SOTR_CW", table.concat(out, ";"), context)
+end)
+cm:register_loading_game_callback(function(context)
+  SOTR_CW = {}
+  for entry in string.gmatch(cm:load_value("SOTR_CW", "", context) or "", "[^;]+") do
+    local f, b, br, w = string.match(entry, "^([^:]+):(%d+):(%d):(%d)$")
+    if f then SOTR_CW[f] = {b = tonumber(b) or 0, broken = (br == "1") or nil, warned = (w == "1") or nil} end
+  end
+  pcall(sotr_favour_hook)
+end)
+
+-- ---------------------------------------------------------------------------
+-- 1.0.4: the religious request to recruit a priest (att_religious_*_
+-- recruit_agent_1). The game did not count a priest recruited for it, and the
+-- request ran out. A priest the realm did not have when the request came
+-- marks it done, when he appears or at the start of the turn.
+-- ---------------------------------------------------------------------------
+SOTR_AGENT_MISSIONS = SOTR_AGENT_MISSIONS or {}   -- faction -> mission key -> {cqi = true} at the request (saved)
+
+function sotr_agent_mission(key)
+  key = string.lower(tostring(key or ""))
+  if string.match(key, "^att_religious_") and string.match(key, "recruit_agent") then return "dignitary" end
+  return nil
+end
+
+function sotr_agent_cqis(fname, kind)
+  local out = {}
+  pcall(function()
+    local list = cm:model():world():faction_by_key(fname):character_list()
+    for i = 0, list:num_items() - 1 do
+      local c = list:item_at(i)
+      local okt, is = pcall(function() return c:character_type(kind) end)
+      local okq, q = pcall(function() return c:command_queue_index() end)
+      if okt and is and okq and q then out[tostring(q)] = true end
+    end
+  end)
+  return out
+end
+
+function sotr_agent_missions_check(fname, why)
+  local list = SOTR_AGENT_MISSIONS[fname]
+  if not list then return end
+  for key, had in pairs(list) do
+    local kind = sotr_agent_mission(key)
+    if kind then
+      local new = nil
+      for q, _ in pairs(sotr_agent_cqis(fname, kind)) do
+        if not had[q] then new = q; break end
+      end
+      if new then
+        local ok, err = pcall(function() cm:override_mission_succeeded_status(fname, key, true) end)
+        sotr_goods_log(string.format("missions: %s: %s %s by the new priest %s (%s)", fname, key,
+          ok and "marked done" or ("could not be marked done: " .. tostring(err)), new, tostring(why)))
+        list[key] = nil
+      end
+    else
+      list[key] = nil
+    end
+  end
+end
+
+cm:register_saving_game_callback(function(context)
+  local out = {}
+  for f, list in pairs(SOTR_AGENT_MISSIONS) do
+    for key, had in pairs(list) do
+      local q = {}
+      for c, _ in pairs(had) do table.insert(q, c) end
+      table.sort(q)
+      table.insert(out, f .. "|" .. key .. "|" .. table.concat(q, ","))
+    end
+  end
+  cm:save_value("SOTR_AGENT_MISSIONS", table.concat(out, ";"), context)
+end)
+cm:register_loading_game_callback(function(context)
+  SOTR_AGENT_MISSIONS = {}
+  for entry in string.gmatch(cm:load_value("SOTR_AGENT_MISSIONS", "", context) or "", "[^;]+") do
+    local f, key, qs = string.match(entry, "^([^|]+)|([^|]+)|(.*)$")
+    if f then
+      SOTR_AGENT_MISSIONS[f] = SOTR_AGENT_MISSIONS[f] or {}
+      local had = {}
+      for q in string.gmatch(qs or "", "[^,]+") do had[q] = true end
+      SOTR_AGENT_MISSIONS[f][key] = had
+    end
+  end
+end)
+
+-- ---------------------------------------------------------------------------
+-- 1.0.4: every change in the player's papal favour, with MK1212's reason, and
+-- the favour at the start of each of his turns, in the log: MK1212 keeps no
+-- record of it outside its test builds.
+-- ---------------------------------------------------------------------------
+SOTR_FAVOUR_HOOKED = false
+SOTR_FAVOUR_LAST = nil
+function sotr_favour_hook()
+  if SOTR_FAVOUR_HOOKED then return end
+  if type(Add_Pope_Favour) ~= "function" or type(Subtract_Pope_Favour) ~= "function" then return end
+  SOTR_FAVOUR_HOOKED = true
+  local add, sub = Add_Pope_Favour, Subtract_Pope_Favour
+  local function note(sign, faction_name, amount, reason)
+    pcall(function()
+      if faction_name == cm:get_local_faction() then
+        local now = FACTION_POPE_FAVOUR and FACTION_POPE_FAVOUR[faction_name]
+        sotr_goods_log(string.format("papal favour: %s%s (%s), now %s", sign, tostring(amount), tostring(reason), tostring(now)))
+        SOTR_FAVOUR_LAST = now
+      end
+    end)
+  end
+  Add_Pope_Favour = function(faction_name, amount, reason)
+    add(faction_name, amount, reason)
+    note("+", faction_name, amount, reason)
+  end
+  Subtract_Pope_Favour = function(faction_name, amount, reason)
+    sub(faction_name, amount, reason)
+    note("-", faction_name, amount, reason)
+  end
+end
+
+function sotr_favour_turn(fname)
+  local now = FACTION_POPE_FAVOUR and FACTION_POPE_FAVOUR[fname]
+  if now == nil then return end
+  if now ~= SOTR_FAVOUR_LAST then
+    sotr_goods_log(string.format("papal favour at the start of the turn: %s%s", tostring(now),
+      SOTR_FAVOUR_LAST and (" (was " .. tostring(SOTR_FAVOUR_LAST) .. ")") or ""))
+  end
+  SOTR_FAVOUR_LAST = now
 end
 
 function sotr_dec_charter_open(fname)
@@ -8200,8 +8524,20 @@ function sotr_dec_draw()
     SOTR_DEC_COST_TURNS, SOTR_DEC_REVOKE_TURNS, SOTR_DEC_GOLD_TAX, SOTR_DEC_GOLD_TURNS)
   sotr_ui_text(p, id("s1"), "light", string.format("Realm decrees in force: %d of %d.   Ruler's decree: %d of %d.",
     sotr_dec_count(st.realm), SOTR_DEC_REALM_MAX, sotr_dec_count(st.ruler), SOTR_DEC_RULER_MAX), X + 44, Y + 68, W - 88, nil, power_tip)
-  sotr_ui_text(p, id("s2"), "light", string.format("Each decree enacted spends power for %d turns.   Nobles: %d, of whom %d %s close to defecting.",
-    SOTR_DEC_COST_TURNS, nobles, low, low == 1 and "is" or "are"), X + 44, Y + 92, W - 88, nil, power_tip)
+  -- 1.0.4: the nobles, their oaths and the civil war threshold
+  local _, _, dis = sotr_dec_nobles(me)
+  local cw = SOTR_CW[me] or {}
+  local cw_tip = string.format("Civil war||A noble at loyalty %d or less may defect, and one defection starts a civil war. While fewer than a third of the nobles are disloyal, their oaths of fealty hold: every noble gains the loyalty that keeps the least loyal at %d or more (up to +%d), shown among the realm's effects. Once a third are disloyal, the oaths break, and the disloyal may rise together. They hold again once fewer than a quarter are disloyal. Loyalty here is counted without the oaths. Offices, marriages, victories and a charter of liberties raise it.",
+    SOTR_CW_DISLOYAL, SOTR_CW_SAFE, SOTR_CW_MAX)
+  local cw_line
+  if cw.broken then
+    cw_line = string.format("Nobles: %d.  Disloyal: %d, and their oaths are broken: they may rise.  The oaths hold again below %d.",
+      nobles, dis, sotr_cw_restore(nobles))
+  else
+    cw_line = string.format("Nobles: %d.  Disloyal: %d (a civil war needs %d); close to defecting: %d.  Oaths of fealty: loyalty +%d.",
+      nobles, dis, sotr_cw_need(nobles), low, cw.b or 0)
+  end
+  sotr_ui_text(p, id("s2"), "light", cw_line, X + 44, Y + 92, W - 88, nil, cw_tip)
   local px, py, pw = X + 33, Y + 122, W - 66
   sotr_ui_piece(p, id("parch"), "ptile", px, py, pw, 630)
   -- 1.0.1: the rows are gathered first, then laid out a page at a time
@@ -8378,7 +8714,9 @@ function SotR_Decrees_Add_Listeners()
       end
     end},
     {"TimeTrigger", function(context)
-      if context.string == "sotr_dec_poll" then
+      if context.string == "sotr_agent_check" then   -- 1.0.4
+        pcall(sotr_agent_missions_check, cm:get_local_faction(), "recruited")
+      elseif context.string == "sotr_dec_poll" then
         local ok, err = pcall(sotr_dec_place)
         if not ok then sotr_dec_log("button failed: " .. tostring(err)) end
         if SOTR_DEC_CLAN then pcall(function() cm:add_time_trigger("sotr_dec_poll", 0.5) end) end
@@ -13608,10 +13946,34 @@ def _decrees(t: _Tables):
     for kind, (title, text, effects) in DECREE_COSTS.items():
         for i in range(1, DECREE_COST_SLOTS + 1):
             add(f"sotr_decree_cost_{kind}_{i}", title, text, effects, "political_power_1.png")
+    # 1.0.4: the nobles' oaths of fealty, loyalty +1 to +5 (SOTR_CW_MAX)
+    for i in range(1, OATH_LEVELS + 1):
+        add(f"sotr_bundle_oaths_{i}", OATH_TITLE, OATH_TEXT, [(DEC_LOYALTY, i)], "political_power_5.png")
     t.append("effect_bundles", bundles, (0,), "decrees")
     t.append("effect_bundles_to_effects_junctions", rows, (0, 1, 2), "decrees")
 
 
+# 1.0.4: the civil war threshold (v1.0 Governance, step 2)
+OATH_LEVELS = 5
+OATH_TITLE = "Oaths of Fealty"
+OATH_TEXT = ("While fewer than a third of the realm's nobles are disloyal, their oaths of fealty hold: every noble gains the "
+             "loyalty that keeps the least loyal clear of defection (3 or more). Once a third are disloyal, the oaths break, and "
+             "the disloyal may rise together; they hold again once fewer than a quarter are disloyal.")
+LOCALISATION["message_event_text_text_sotr_cw_title"] = "Oaths of Fealty"
+LOCALISATION["message_event_text_text_sotr_cw_warning"] = "The nobles grow restless"
+LOCALISATION["message_event_text_text_sotr_cw_warning_secondary"] = (
+    "One more disloyal noble and their oaths of fealty will break. Until a third of your nobles are disloyal, no single "
+    "noble defects; once they are, the disloyal may rise together. Offices, marriages, victories and a charter of liberties "
+    "raise their loyalty. The Faction panel's Family tab shows the count, beside the Power bar.")
+LOCALISATION["message_event_text_text_sotr_cw_broken"] = "The nobles' oaths are broken"
+LOCALISATION["message_event_text_text_sotr_cw_broken_secondary"] = (
+    "A third of your nobles are disloyal. The oaths of fealty that held each of them from defecting no longer hold: the "
+    "disloyal may now rise against you, and others with them. Raise their loyalty until fewer than a quarter are disloyal, "
+    "and the oaths will hold again.")
+LOCALISATION["message_event_text_text_sotr_cw_restored"] = "The nobles' oaths hold again"
+LOCALISATION["message_event_text_text_sotr_cw_restored_secondary"] = (
+    "Fewer than a quarter of your nobles are disloyal, and their oaths of fealty hold again: no single noble will defect "
+    "while fewer than a third are disloyal.")
 LOCALISATION["message_event_text_text_sotr_decree_title"] = "Decrees"
 LOCALISATION["message_event_text_text_sotr_decree_ruler"] = "The ruler's decrees end with him"
 LOCALISATION["message_event_text_text_sotr_decree_ruler_secondary"] = (

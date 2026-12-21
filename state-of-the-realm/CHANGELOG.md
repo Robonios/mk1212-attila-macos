@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.0.4 — 21 December 2026
+
+v1.0 Governance, step 2, and changes from the 1.0.3 test (Sicily):
+
+- **The civil war threshold.** In the game a noble at loyalty 2 or less may defect (in MK1212, 15% a turn at 2, 35% at 1, and surely at 0), and one defection starts a civil war, so civil wars came often and small. While fewer than a third of a realm's nobles are disloyal (loyalty 2 or less, the oaths not counted), their oaths of fealty hold: every noble gains the loyalty that keeps the least loyal at 3 or more (up to +5), shown among the realm's effects as Oaths of Fealty. Once a third are disloyal, the oaths break, and the disloyal are left to the game's own chances together; the oaths hold again once fewer than a quarter are disloyal. Messages tell the player when one more disloyal noble would break the oaths, when they break, and when they hold again, and the decrees window in the Faction panel counts the nobles, the disloyal and the oaths. Every realm has them, the AI's as well. The charter of liberties counts loyalty without the oaths.
+- **The request to recruit a priest.** The game had not counted a priest recruited for the Pope's request (or another faith's), and the request ran out. A priest the realm did not have when the request came now marks it done, when he appears or at the start of the next turn.
+- **Papal favour in the log.** Every change in the player's papal favour is written to `sotr_goods_log.txt` with MK1212's reason (for example `relations_decay`, while the Papal States are hostile), and the favour at the start of each turn when it changed some other way.
+- **Furs no longer wanted in thousands.** Demand following supply (1.0.1) had raised furs to 2.41 per 1,000 nobles, four or five times any other luxury and more than the south could ever buy: Sicily needed 182. No nobles' good is now wanted at more than 1.5 times the typical one (about 0.79 per 1,000 nobles), and a save past that is brought down at once. Plentiful furs grow cheaper instead. Horses come down a little too (0.85 to 0.79).
+- **No wine for Muslim realms.** A realm's surplus is shared among its trading partners that lack the good, and a Muslim partner counted as lacking wine. It no longer takes a share.
+
 ## 1.0.3 — 21 December 2026
 
 From the 1.0.2 test (Sicily):

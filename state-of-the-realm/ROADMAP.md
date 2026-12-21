@@ -56,7 +56,8 @@ v0.1, v0.2 and the first v0.3 releases have shipped. Every release is in the [Gi
 
 | Version | Date | State | What it holds |
 | --- | --- | --- | --- |
-| 1.0.3 | 21 Dec 2026 | In testing | From the 1.0.2 test: the customs table set out in rows (each effect labelled once, each setting a column); a loaded save no longer moves the world's prices a second time; the world's charts tidied; far trees larger than the game's own brought to its size by the launcher; includes 0.8.17 to 1.0.2 |
+| 1.0.4 | 21 Dec 2026 | In testing | v1.0 Governance, step 2: the civil war threshold (the nobles' oaths of fealty hold each noble clear of defection until a third are disloyal; then they break, and the disloyal may rise together). From the 1.0.3 test: the request to recruit a priest marked done by a new priest; every change in papal favour logged with its reason; no nobles' good wanted at more than 1.5 times the typical one (furs); no wine for Muslim realms; includes 0.8.17 to 1.0.3 |
+| 1.0.3 | 21 Dec 2026 | Superseded (played, Sicily) | From the 1.0.2 test: the customs table set out in rows (each effect labelled once, each setting a column); a loaded save no longer moves the world's prices a second time; the world's charts tidied; far trees larger than the game's own brought to its size by the launcher; includes 0.8.17 to 1.0.2 |
 | 1.0.2 | 20 Dec 2026 | Superseded (played, Sicily) | Changes to 1.0.1 before its test: Venice's purse (5,000 more at the start) in place of its city guard; the land tax 1, 3, 5, 7 or 10% of prosperity by the setting; each customs setting's trade income, public order and prosperity under the slider; Market Charters back to +50%, its prosperity listed among the decree's effects; includes 0.8.17 to 1.0.1 |
 | 1.0.1 | 20 Dec 2026 | Superseded (not played) | From the first 1.0.0 campaign: MK1212's textures in another format re-encoded by the launcher (the purple and blue trees, shrubs and stones); land tax in step with the tax rate; customs as a five-step slider; Market Charters doubled and shown; decrees dated by the game's calendar, in pages; the world's charts on the Prices tab; demand catches up with plentiful goods; Verona coastal; Venice's city guard; Caravan Master slower and shown; the Explorers' Guild speeds agents; damaged estates demolished; research for every estate tier; the Bricklayer closed; includes 0.8.17 to 1.0.0 |
 | 1.0.0 | 20 Dec 2026 | Superseded | v1.0 Governance, step 1: decrees for hereditary realms, from the Faction panel's Family tab: eight realm decrees (up to three at once), three ruler's decrees (one at a time), the Charter of Liberties; each costs power (control and the ruler's influence); includes 0.8.17 to 0.8.31 |
@@ -709,7 +710,7 @@ One world price per good, from world supply against world demand. It sets what a
 
 - **Ivory.** The Ethiopian region names ivory as its trade good, but ivory cannot yet be traded there: it comes only from the trade nodes. A region that names it should make it.
 - **The AI and agents.** The AI rarely recruits agents of any kind; in the Sicily test the player had the only merchants. Possibly MK1212's own AI settings. Belongs with v1.2, AI behaviour.
-- **The priest mission.** A mission to recruit a priest was not recognised when one was recruited, and failed. Probably MK1212's College of Cardinals update changing what counts as a priest; to check against MK1212's mission data.
+- **The priest mission (1.0.4).** The Pope's request to recruit a priest was not recognised when one was recruited. MK1212's mission data asks for any priest (the agent type `dignitary`), as the base game does, and its scripts leave new priests alone, so the cause lies in the game itself. From 1.0.4 State of the Realm marks the request done when a priest the realm did not have appears, and logs every change in the player's papal favour with MK1212's reason.
 - **Trade across partners.** State of the Realm sells a surplus in equal shares to every partner without one, and its tooltips show each partner's share. The partner figures in the game's own Trade & Finance screen come from the game's trade, which spreads value by its own rules; a script cannot direct it.
 - **Leather as a good of its own.** The game's leather resource (`res_rom_leather`) is the one MK1212 names Furs, made by fur trappers. Leather from tanneries, from the hides of cattle and sheep farms, could be a good of its own: shoes, harness, saddles and armour.
 - **Blank construction pictures.** Some manufacturing buildings (the Water Mill) and the Brickmaker show no picture as construction options, though the building browser shows one. MK1212 gives 783 of its 904 buildings the same 139 KB large picture; whether that picture is the blank one is to check in the game.
@@ -738,7 +739,7 @@ Every faction runs the same politics today: a ruling family, rival nobles, candi
 
 Feasible on the HRE panel pattern, MK1212's best-proven template: persistent state, a custom panel, turn-end ticks, effects through bundles. The engine's family tree, loyalty and civil war stay underneath and cannot be replaced.
 
-**Revised 19 December 2026.** Step 1, decrees for hereditary realms, is built in 1.0.0 (20 December 2026); the rest is not built yet.
+**Revised 19 December 2026.** Step 1, decrees for hereditary realms, is built in 1.0.0 (20 December 2026), and step 2, the civil war threshold, in 1.0.4 (21 December 2026); the rest is not built yet.
 
 ### What the game already does
 
@@ -773,6 +774,8 @@ Not yet placed in a family: the Swiss Confederacy.
 ### Civil wars
 
 A civil war needs a share of the nobles (30% to 40%) to be disloyal together, not one. While fewer are disloyal, a realm-wide loyalty buffer keeps any single noble from reaching zero; once the share is reached, the buffer lifts and several defect at once, and the regions their governors hold go with them. Civil wars become rarer and larger. Before that point, discontent goes into faction-appropriate events, decisions and dilemmas: concessions, bribes, exile, purges and charters.
+
+**Built in 1.0.4.** The game lets a noble at loyalty 2 or less defect (MK1212: 15% a turn at 2, 35% at 1, surely at 0). While fewer than a third of a realm's nobles are at 2 or less (the oaths not counted), the Oaths of Fealty bundle gives every noble the loyalty that keeps the least loyal at 3 (+1 to +5, set at the start of the realm's turn). At a third the bundle comes off and the disloyal are left to the game's chances together; it returns once fewer than a quarter are disloyal. The player is warned one noble short of the threshold, and told when the oaths break and when they hold again. Not built: governors' regions going over with them (the game's own civil war decides what the rebels take).
 
 ### Money sinks
 
