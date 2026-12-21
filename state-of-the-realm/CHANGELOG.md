@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.0.5 — 21 December 2026
+
+v1.0 Governance, step 3: elective succession.
+
+- **Elective succession.** The republics (Venice, Genoa, Pisa, Milan, Bologna, Florence, Novgorod), the military orders (the Teutonic Order, the Hospitallers) and the slave dynasties (the Mamluks, the Ghurids) elect their ruler for life. When he dies the seat falls vacant: the heir the game names acts for a turn, and at the start of the realm's next turn the electors vote among its four most eminent nobles (men of 25 and over). Venice's Doge is elected by the Great Council's 41 electors; a republic's Consul by its Council (25); Novgorod's Posadnik by the Veche (31); a Grand Master by his order's Chapter (13); a Sultan by the emirs (12).
+- **Who stands, and who wins.** A man's support grows with his influence, rank, years and loyalty, each realm weighing them its own way: Venice favours its elders, the orders and sultanates their soldiers. Each elector votes by lot in proportion to each man's support, so the favourite usually but not always wins.
+- **The Election window.** In an elective realm the button beside the Power bar in the Faction panel's Family tab reads Election. It shows the ruler, the men who would stand at his death and the votes each can expect. Canvassing the electors for a man raises his support by half, up to three times in an election, for tax -10% for 5 turns each time (Gifts to the Electors). Canvassing can start before the ruler dies and ends with the election.
+- **Seating the elected.** The game lets a script make a new character heir but not an existing one, so the elected is seated as MK1212's College of Cardinals seats a Pope: a new character with his name and age, and a portrait of the realm's own nobles (or a neighbour's: Pisa's for Florence, Kiev's for Novgorod, Jerusalem's for the Hospitallers, the Ayyubids' for the Mamluks), is made heir and the acting ruler removed, then the elected man's own character. His traits are given to the new character and his rank restored with experience, where the game allows; the acting ruler returns to the council the same way. A man elected from command of an army leaves it for the seat. If the game will not seat him, nobody is removed and the acting ruler keeps the seat. Every election is written to `sotr_goods_log.txt`.
+- **Women and children are not nobles.** The game keeps wives in the family as generals; they and boys under 16 no longer count among the nobles for the oaths of fealty and the charter of liberties.
+- Florence is counted a republic: it no longer issues a hereditary realm's decrees.
+
 ## 1.0.4 — 21 December 2026
 
 v1.0 Governance, step 2, and changes from the 1.0.3 test (Sicily):

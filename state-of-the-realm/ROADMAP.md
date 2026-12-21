@@ -56,7 +56,8 @@ v0.1, v0.2 and the first v0.3 releases have shipped. Every release is in the [Gi
 
 | Version | Date | State | What it holds |
 | --- | --- | --- | --- |
-| 1.0.4 | 21 Dec 2026 | In testing | v1.0 Governance, step 2: the civil war threshold (the nobles' oaths of fealty hold each noble clear of defection until a third are disloyal; then they break, and the disloyal may rise together). From the 1.0.3 test: the request to recruit a priest marked done by a new priest; every change in papal favour logged with its reason; no nobles' good wanted at more than 1.5 times the typical one (furs); no wine for Muslim realms; includes 0.8.17 to 1.0.3 |
+| 1.0.5 | 21 Dec 2026 | In testing | v1.0 Governance, step 3: elective succession for the republics, military orders and slave dynasties (the seat falls vacant at the ruler's death; at the start of the next turn the electors vote among the four most eminent nobles; the player canvasses from the Election window; the elected seated as the College of Cardinals seats a Pope, his traits and rank carried over where the game allows); women and children no longer counted among the nobles; includes 0.8.17 to 1.0.4 |
+| 1.0.4 | 21 Dec 2026 | Superseded (not played) | v1.0 Governance, step 2: the civil war threshold (the nobles' oaths of fealty hold each noble clear of defection until a third are disloyal; then they break, and the disloyal may rise together). From the 1.0.3 test: the request to recruit a priest marked done by a new priest; every change in papal favour logged with its reason; no nobles' good wanted at more than 1.5 times the typical one (furs); no wine for Muslim realms; includes 0.8.17 to 1.0.3 |
 | 1.0.3 | 21 Dec 2026 | Superseded (played, Sicily) | From the 1.0.2 test: the customs table set out in rows (each effect labelled once, each setting a column); a loaded save no longer moves the world's prices a second time; the world's charts tidied; far trees larger than the game's own brought to its size by the launcher; includes 0.8.17 to 1.0.2 |
 | 1.0.2 | 20 Dec 2026 | Superseded (played, Sicily) | Changes to 1.0.1 before its test: Venice's purse (5,000 more at the start) in place of its city guard; the land tax 1, 3, 5, 7 or 10% of prosperity by the setting; each customs setting's trade income, public order and prosperity under the slider; Market Charters back to +50%, its prosperity listed among the decree's effects; includes 0.8.17 to 1.0.1 |
 | 1.0.1 | 20 Dec 2026 | Superseded (not played) | From the first 1.0.0 campaign: MK1212's textures in another format re-encoded by the launcher (the purple and blue trees, shrubs and stones); land tax in step with the tax rate; customs as a five-step slider; Market Charters doubled and shown; decrees dated by the game's calendar, in pages; the world's charts on the Prices tab; demand catches up with plentiful goods; Verona coastal; Venice's city guard; Caravan Master slower and shown; the Explorers' Guild speeds agents; damaged estates demolished; research for every estate tier; the Bricklayer closed; includes 0.8.17 to 1.0.0 |
@@ -739,7 +740,7 @@ Every faction runs the same politics today: a ruling family, rival nobles, candi
 
 Feasible on the HRE panel pattern, MK1212's best-proven template: persistent state, a custom panel, turn-end ticks, effects through bundles. The engine's family tree, loyalty and civil war stay underneath and cannot be replaced.
 
-**Revised 19 December 2026.** Step 1, decrees for hereditary realms, is built in 1.0.0 (20 December 2026), and step 2, the civil war threshold, in 1.0.4 (21 December 2026); the rest is not built yet.
+**Revised 19 December 2026.** Step 1, decrees for hereditary realms, is built in 1.0.0 (20 December 2026), step 2, the civil war threshold, in 1.0.4, and step 3, elective succession, in 1.0.5 (both 21 December 2026); the rest is not built yet.
 
 ### What the game already does
 
@@ -760,6 +761,8 @@ Each family shares one structure; each government type within it has its own dec
 | Steppe | Khanates | Every son of the khan, bastards included, is a candidate, and the nobles decide; the player can bribe them or have brothers killed. A khan who is not the nobles' choice faces his brother and that brother's backers turning disloyal |
 
 Not yet placed in a family: the Swiss Confederacy.
+
+**Elective succession, built in 1.0.5.** Venice (the Doge, the Great Council's 41 electors), Genoa, Pisa, Milan, Bologna and Florence (a Consul and the Council's 25), Novgorod (the Posadnik and the Veche's 31), the Teutonic Order and the Hospitallers (a Grand Master and the Chapter's 13), the Mamluks and the Ghurids (a Sultan and the emirs' 12). At the ruler's death the seat falls vacant; the game's heir acts for a turn; at the start of the next the electors vote by lot among the four most eminent nobles, in proportion to each man's support (influence, rank, years and loyalty, weighed by the kind of realm). The player canvasses from the Election window (support +50%, up to three times an election; tax -10% for 5 turns each). The elected is seated as the College seats a Pope, his traits and rank carried over where the game allows; the acting ruler returns to the council. Not built: the electors' own politics (parties, the ruling family's share of the council), patronage of the families as a money sink, and the election's effect on the losers' loyalty.
 
 ### Decrees
 
