@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.6 — 22 December 2026
+
+From the first Venice campaign with 1.0.5:
+
+- **The Election panel, as the College of Cardinals shows a conclave.** 1.0.5's election window was the decrees window's list, with lines that ran into each other. The Election panel is now built as MK1212 builds its Conclave and crusade panels, from the College's own layouts: a title plaque (Election of the Doge), the Doge or the vacancy on the header parchment with the rules beneath, and a scrolling list with a card for each candidate (the College's cardinal card: the realm's flag; Name, Post, Age and Influence; the expected votes on its top line) and a tick at its right. Tick a man and Canvass (Confirm) to canvass for him; Close (Decline) closes it. After the vote the panel shows each man's votes, most first, with the elected marked. It opens by itself on the vacancy turn and after the vote, and from the Election button beside the Power bar, whose tooltip also gives the nobles and their oaths of fealty. It never opens over one of the College's own panels.
+- **The vote waits for the vacancy turn.** A Doge who dies between turns (the game's old men die at the start of a turn) left no turn to canvass in: the vote came at once, and the message saying it would come next turn arrived after it. The realm now has that whole turn, with the panel open, and the vote comes at the start of the next. A ruler who dies during the realm's own turn (in battle) is still followed by the vote at the next turn's start.
+
 ## 1.0.5 — 21 December 2026
 
 v1.0 Governance, step 3: elective succession.

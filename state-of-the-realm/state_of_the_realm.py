@@ -17,7 +17,7 @@ import struct
 from dataclasses import dataclass
 
 SOTR_NAME = "State of the Realm"
-SOTR_VERSION = "1.0.5"
+SOTR_VERSION = "1.0.6"
 
 
 class PatchError(RuntimeError):
@@ -2769,6 +2769,7 @@ function SotR_Goods_Turn(faction)
   local d = SOTR_GOODS[fname]
   local okh, human = pcall(function() return faction:is_human() end)
   human = okh and human
+  SOTR_EL_ACTIVE = fname   -- 1.0.6: the realm whose turn it is
   pcall(sotr_favour_hook)   -- 1.0.4
   local okw, cwerr = pcall(sotr_cw_turn, fname, human)   -- 1.0.4: the nobles' oaths, every realm
   if not okw then sotr_goods_log("oaths failed for " .. fname .. ": " .. tostring(cwerr)) end
@@ -8325,11 +8326,11 @@ end
 -- stays.
 -- ---------------------------------------------------------------------------
 SOTR_EL_KINDS = {
-  venice = {title = "Doge", council = "the Great Council", electors = 41, w = {infl = 2, rank = 1, sen = 1.5, loy = 0.5}},
-  republic = {title = "Consul", council = "the Council", electors = 25, w = {infl = 2, rank = 1, sen = 1, loy = 0.5}},
-  novgorod = {title = "Posadnik", council = "the Veche", electors = 31, w = {infl = 2, rank = 1, sen = 1, loy = 0.5}},
-  order = {title = "Grand Master", council = "the Chapter", electors = 13, w = {infl = 1, rank = 2, sen = 1, loy = 0.5}},
-  sultanate = {title = "Sultan", council = "the emirs", electors = 12, w = {infl = 1, rank = 2.5, sen = 0.5, loy = 0.5}},
+  venice = {title = "Doge", council = "the Great Council", of = "the Great Council's", electors = 41, w = {infl = 2, rank = 1, sen = 1.5, loy = 0.5}},
+  republic = {title = "Consul", council = "the Council", of = "the Council's", electors = 25, w = {infl = 2, rank = 1, sen = 1, loy = 0.5}},
+  novgorod = {title = "Posadnik", council = "the Veche", of = "the Veche's", electors = 31, w = {infl = 2, rank = 1, sen = 1, loy = 0.5}},
+  order = {title = "Grand Master", council = "the Chapter", of = "the Chapter's", electors = 13, w = {infl = 1, rank = 2, sen = 1, loy = 0.5}},
+  sultanate = {title = "Sultan", council = "the emirs", of = "the emirs'", electors = 12, w = {infl = 1, rank = 2.5, sen = 0.5, loy = 0.5}},
 }
 SOTR_EL_REALMS = {
   mk_fact_venice = "venice", mk_fact_genoa = "republic", mk_fact_pisa = "republic", mk_fact_milan = "republic",
@@ -8394,6 +8395,7 @@ function sotr_el_candidates(fname, include_leader)
           infl = sotr_el_num(function() return c:gravitas() end), loy = sotr_el_num(function() return c:loyalty() end) - oath}
         local oka, army = pcall(function() return c:has_military_force() end)
         e.army = oka and army == true
+        e.post = lead and ("Acting " .. spec.title) or (e.army and "General" or "At court")   -- 1.0.6
         if e.age >= SOTR_EL_MIN_AGE then
           e.name = sotr_el_name(c)
           table.insert(all, e)
@@ -8581,7 +8583,13 @@ function sotr_el_vacancy(context)
   local q = sotr_el_num(function() return c:command_queue_index() end)
   if SOTR_EL_SEATING or (st.seated and st.seated == q) then return end
   local first = not st.vac
-  if first then st.vac = sotr_dec_turn() end
+  if first then
+    st.vac = sotr_dec_turn()
+    -- 1.0.6: a ruler who dies between turns (the game's old men die at the
+    -- turn's start) leaves the realm its whole next turn to canvass: that turn
+    -- start is passed over, and the vote comes at the one after
+    st.wait = (SOTR_EL_ACTIVE == fname) and 0 or 1
+  end
   st.acting = q
   local okh, human = pcall(function() return c:faction():is_human() end)
   if okh and human then
@@ -8596,6 +8604,12 @@ function sotr_el_turn(fname, human)
   local st = SOTR_EL[fname]
   if not spec or not st or not st.vac then return end
   local turn = sotr_dec_turn()
+  if (st.wait or 0) > 0 then
+    -- 1.0.6: the vacancy turn, to canvass in; the Election panel opens
+    st.wait = st.wait - 1
+    if human then pcall(function() cm:add_time_trigger("sotr_el_open", 1.5) end) end
+    return
+  end
   if turn <= st.vac then return end
   st.vac = nil
   local acting = nil
@@ -8604,10 +8618,21 @@ function sotr_el_turn(fname, human)
   local win = acting and sotr_el_ballot(fname, cands)
   if not win then st.sway = {}; return end
   local aq = sotr_el_num(function() return acting:command_queue_index() end)
+  local acting_name = sotr_el_name(acting)
   local tally = {}
   for _, e in ipairs(cands) do table.insert(tally, string.format("%s %d", e.name, e.votes)) end
   local seated = win.cqi == aq or sotr_el_seat(fname, win, acting)
   st.last = {turn = turn, votes = win.votes, of = spec.electors, ok = seated and 1 or 0, name = win.name}
+  -- 1.0.6: the result, for the Election panel
+  local rows = {}
+  for _, e in ipairs(cands) do table.insert(rows, {name = e.name, post = e.post or "", votes = e.votes or 0, won = (e == win)}) end
+  table.sort(rows, function(a, b)
+    if a.votes ~= b.votes then return a.votes > b.votes end
+    return a.won and not b.won
+  end)
+  st.result = {rows = rows, name = win.name, votes = win.votes, of = spec.electors, seated = seated, confirmed = (win.cqi == aq),
+    acting = acting_name}
+  if human then pcall(function() cm:add_time_trigger("sotr_el_result", 1.5) end) end
   st.sway = {}
   sotr_el_log(fname, string.format("%s votes: %s; %s %s", spec.council, table.concat(tally, ", "), win.name,
     seated and (win.cqi == aq and "confirmed" or "elected") or "elected but not seated"))
@@ -8635,6 +8660,315 @@ function sotr_el_canvass(fname, cqi)
   sotr_dec_cost(fname, "elect", SOTR_EL_COST_TURNS)
   sotr_el_log(fname, string.format("canvassed for %s (%d of %d)", k, n + 1, SOTR_EL_SWAY_MAX))
   return true
+end
+
+-- ---------------------------------------------------------------------------
+-- 1.0.6: the Election panel, as MK1212's College of Cardinals shows a
+-- conclave (mechanics_pope_ui.lua): the College's own layouts, in a holder of
+-- State of the Realm's so that neither touches the other's panel. A card for
+-- each candidate with a tick; Canvass (Confirm) for the ticked man, Close
+-- (Decline). After the vote: each man's votes, most first, and OK.
+-- ---------------------------------------------------------------------------
+SOTR_EL_PANEL = nil      -- "canvass" or "result" while open
+SOTR_EL_ROWS = {}        -- tick row -> the candidate's cqi
+SOTR_EL_TICKED = nil
+SOTR_EL_ACTIVE = nil     -- the realm whose turn it is
+-- Where a card's labels and values go, as the College places them (x from the
+-- card's left edge, width): the values move right of their labels. Influence
+-- is a longer label than the College's Nature (about 75 pixels from 328), so
+-- its value starts at 412; both values are short and end before the tick at 448.
+SOTR_EL_ROW_FIELDS = {
+  {"tx_cardinal_age", 328}, {"tx_cardinal_level", 328},
+  {"dy_cardinal_name", 152, 172}, {"dy_cardinal_faction", 152, 172},
+  {"dy_cardinal_age", 388, 56}, {"dy_cardinal_level", 412, 34},
+  {"dy_cardinal_rank"}, {"tx_cardinal_name"}, {"tx_cardinal_faction"}
+}
+
+function sotr_el_ui(parent, id)
+  local ok, f = pcall(function() return parent:Find(id) end)
+  if ok and f then return UIComponent(f) end
+  return nil
+end
+function sotr_el_ui_text(parent, id, text)
+  local u = sotr_el_ui(parent, id)
+  if u then u:SetStateText(text) end
+  return u
+end
+function sotr_el_ui_show(parent, id, vis)
+  local u = sotr_el_ui(parent, id)
+  if u then u:SetVisible(vis) end
+  return u
+end
+
+function sotr_el_close()
+  pcall(function()
+    local h = cm:ui_root():Find("sotr_election_holder")
+    if h then UIComponent(h):DestroyChildren() end
+  end)
+  SOTR_EL_PANEL, SOTR_EL_TICKED, SOTR_EL_ROWS = nil, nil, {}
+end
+
+-- A value cut to fit before the Age and Influence labels (the College's rule).
+function sotr_el_fit(text)
+  text = tostring(text or "")
+  if string.len(text) <= 20 then return text end
+  return string.sub(text, 1, 17) .. "..."
+end
+
+function sotr_el_flag(fname)
+  local key = "mk_fact_unknown"
+  if type(Get_Flag_Key_Pope_UI) == "function" then
+    local ok, k = pcall(Get_Flag_Key_Pope_UI, sotr_el_base(fname))
+    if ok and type(k) == "string" and k ~= "" then key = k end
+  end
+  return "UI/new/faction_flags/" .. key .. "_flag_big"
+end
+
+function sotr_el_cap(text)
+  text = tostring(text or "")
+  return string.upper(string.sub(text, 1, 1)) .. string.sub(text, 2)
+end
+
+-- One candidate's card, as the College's Add_Cardinal_Row_Pope_UI lays it out.
+function sotr_el_card(list_box, rid, fname, name, post, age, infl, top, tip)
+  list_box:CreateComponent(rid, "UI/new/cardinal_template")
+  local row = UIComponent(list_box:Find(rid))
+  local rx, ry = row:Position()
+  row:SetInteractive(true)
+  for _, fld in ipairs(SOTR_EL_ROW_FIELDS) do
+    local u = sotr_el_ui(row, fld[1])
+    if u then
+      if fld[2] then
+        local _, fy = u:Position()
+        u:SetMoveable(true)
+        u:MoveTo(rx + fld[2], fy)
+        u:SetMoveable(false)
+      end
+      if fld[3] then
+        local _, fh = u:Bounds()
+        u:Resize(fld[3], fh)
+      end
+      u:SetInteractive(false)
+    end
+  end
+  sotr_el_ui_text(row, "tx_cardinal_name", "Name:")
+  sotr_el_ui_text(row, "dy_cardinal_name", sotr_el_fit(name))
+  sotr_el_ui_text(row, "tx_cardinal_faction", "Post:")
+  sotr_el_ui_text(row, "dy_cardinal_faction", sotr_el_fit(post))
+  sotr_el_ui_text(row, "tx_cardinal_age", "Age:")
+  sotr_el_ui_text(row, "dy_cardinal_age", tostring(age))
+  sotr_el_ui_text(row, "tx_cardinal_level", "Influence:")
+  sotr_el_ui_text(row, "dy_cardinal_level", tostring(infl))
+  sotr_el_ui_text(row, "dy_cardinal_rank", top)
+  if tip then pcall(function() row:SetTooltipText(tip) end) end
+  pcall(function()
+    row:CreateComponent("faction_logo", sotr_el_flag(fname))
+    local logo = UIComponent(row:Find("faction_logo"))
+    logo:Resize(64, 64)
+    logo:SetMoveable(true)
+    logo:MoveTo(rx, ry + 22)
+    logo:SetMoveable(false)
+    logo:SetInteractive(false)
+  end)
+  return row
+end
+
+function sotr_el_tick(i)
+  local h = sotr_el_ui(cm:ui_root(), "sotr_election_holder")
+  return h and sotr_el_ui(h, "sotr_el_tick_" .. tostring(i)) or nil
+end
+
+-- The ticked row: the ticks are toggles, so their state is read; the last
+-- clicked breaks a tie (as the College reads its ticks).
+function sotr_el_ticked()
+  local sel = nil
+  for i, _ in pairs(SOTR_EL_ROWS) do
+    local t = sotr_el_tick(i)
+    if t then
+      local ok, state = pcall(function() return tostring(t:CurrentState()) end)
+      if ok and string.find(state, "selected") and (sel == nil or i == SOTR_EL_TICKED) then sel = i end
+    end
+  end
+  return sel or SOTR_EL_TICKED
+end
+
+function sotr_el_in_panel(component)
+  local ok, inside = pcall(function()
+    local u = UIComponent(component)
+    for _ = 1, 20 do
+      if u:Id() == "sotr_election_holder" then return true end
+      local p = u:Parent()
+      if not p then return false end
+      u = UIComponent(p)
+    end
+    return false
+  end)
+  return ok and inside
+end
+
+function sotr_el_build(me, spec, mode)
+  local root = cm:ui_root()
+  if not root:Find("sotr_election_holder") then root:CreateComponent("sotr_election_holder", "UI/campaign ui/script_dummy") end
+  local holder = UIComponent(root:Find("sotr_election_holder"))
+  holder:DestroyChildren()
+  holder:CreateComponent("sotr_election_panel", "ui/new/pope_election_panel")
+  local panel = UIComponent(holder:Find("sotr_election_panel"))
+  -- left over from the recruitment panel the College's layout was copied from
+  sotr_el_ui_show(panel, "button_hire", false)
+  sotr_el_ui_show(panel, "button_confirm", false)
+  -- the text box holds two and a half lines; the College makes it 20 taller for three
+  local tp = sotr_el_ui(panel, "textpanel")
+  if tp then
+    local w, h = tp:Bounds()
+    tp:Resize(w, h + 20)
+  end
+  sotr_el_ui_text(panel, "tx_title", "Election of the " .. spec.title)
+  local st = SOTR_EL[me] or {}
+  local list_box = sotr_el_ui(panel, "list_box")
+  list_box:DestroyChildren()
+  SOTR_EL_ROWS, SOTR_EL_TICKED = {}, nil
+  local lead = nil
+  pcall(function() lead = sotr_dec_faction(me):faction_leader() end)
+  local lname = lead and sotr_el_name(lead) or "-"
+  local council = sotr_el_cap(spec.council)
+  if mode == "result" and st.result then
+    local r = st.result
+    local text
+    if r.seated and r.confirmed then
+      sotr_el_ui_text(panel, "dy_pope_name", string.format("%s confirmed as %s", r.name, spec.title))
+      text = string.format("%s has confirmed %s as %s, with %d of %d votes. He reigns for life; at his death %s will vote again.",
+        council, r.name, spec.title, r.votes or 0, r.of or spec.electors, spec.council)
+    elseif r.seated then
+      sotr_el_ui_text(panel, "dy_pope_name", string.format("%s elected %s", r.name, spec.title))
+      text = string.format("%s has elected %s %s, with %d of %d votes. He keeps his name and age, his traits and rank are carried over where the game allows, and %s returns to the council.",
+        council, r.name, spec.title, r.votes or 0, r.of or spec.electors, r.acting or "the acting ruler")
+    else
+      sotr_el_ui_text(panel, "dy_pope_name", "The election could not be carried out")
+      text = string.format("%s elected %s, with %d of %d votes, but the game would not seat him: %s keeps the seat.",
+        council, r.name, r.votes or 0, r.of or spec.electors, r.acting or "the acting ruler")
+    end
+    sotr_el_ui_text(panel, "textpanel", text)
+    sotr_el_ui_text(panel, "tx_preferati", "The votes")
+    for i, e in ipairs(r.rows or {}) do
+      local id = "sotr_el_result_" .. tostring(i)
+      list_box:CreateComponent(id, "UI/new/tx_votes")
+      UIComponent(list_box:Find(id)):SetStateText(string.format("%s (%s): %d %s%s", e.name, e.post, e.votes,
+        e.votes == 1 and "vote" or "votes", e.won and (r.seated and " - elected" or " - elected, not seated") or ""))
+    end
+    list_box:Layout()
+  else
+    mode = "canvass"
+    local vacant = st.vac ~= nil
+    local cands = sotr_el_candidates(me, vacant)
+    local rules = string.format("each by lot, in proportion to a man's support. Tick a man and Canvass: support +50%%, up to %d times (tax -%d%%, %d turns).",
+      SOTR_EL_SWAY_MAX, SOTR_EL_TAX, SOTR_EL_COST_TURNS)
+    if vacant then
+      sotr_el_ui_text(panel, "dy_pope_name", "The seat is vacant")
+      sotr_el_ui_text(panel, "textpanel", string.format("The %s is dead; %s governs. %s %d electors vote at the start of your next turn, %s",
+        spec.title, lname, sotr_el_cap(spec.of), spec.electors, rules))
+    else
+      local age = lead and sotr_el_num(function() return lead:age() end) or 0
+      sotr_el_ui_text(panel, "dy_pope_name", string.format("%s %s, %d", spec.title, lname, age))
+      sotr_el_ui_text(panel, "textpanel", string.format("He reigns for life. At his death %s %d electors choose among these %d, %s",
+        spec.of, spec.electors, #cands, rules))
+    end
+    sotr_el_ui_text(panel, "tx_preferati", "Candidates")
+    local rows, meta = {}, {}   -- the cards, and what each is for (a game component takes no fields of ours)
+    for i, e in ipairs(cands) do
+      local top = string.format("Expected %d of %d votes (%d%%)", e.expect, spec.electors, math.floor(e.share * 100 + 0.5))
+      if e.sway > 0 then top = top .. string.format(", canvassed %d of %d", e.sway, SOTR_EL_SWAY_MAX) end
+      local tip = string.format("%s||%s; rank %d, loyalty %d. Support grows with a man's influence, rank, years and loyalty, as %s weighs them%s.%s",
+        e.name, e.post, e.rank, math.max(0, e.loy), spec.council,
+        e.sway > 0 and string.format(", and by half for each time he is canvassed (%d of %d)", e.sway, SOTR_EL_SWAY_MAX) or "",
+        e.army and " If elected he leaves his army for the seat." or "")
+      rows[i] = sotr_el_card(list_box, "sotr_el_row_" .. tostring(i), me, e.name, e.post, e.age, e.infl, top, tip)
+      meta[i] = {cqi = e.cqi, max = e.sway >= SOTR_EL_SWAY_MAX, name = e.name}
+    end
+    list_box:Layout()
+    for i, row in ipairs(rows) do
+      if not meta[i].max then
+        local rx, ry = row:Position()
+        list_box:CreateComponent("sotr_el_tick_" .. tostring(i), "UI/new/basic_toggle_accept")
+        local tick = UIComponent(list_box:Find("sotr_el_tick_" .. tostring(i)))
+        tick:SetMoveable(true)
+        tick:MoveTo(rx + 448, ry + 30)
+        tick:SetMoveable(false)
+        tick:SetTooltipText(string.format("Tick to canvass for %s, then Canvass.", meta[i].name))
+        tick:SetState("active")
+        SOTR_EL_ROWS[i] = meta[i].cqi
+      end
+    end
+  end
+  -- canvassing: Canvass and Close; the result: only OK
+  sotr_el_ui_show(panel, "button_set", true)
+  local ad = sotr_el_ui_show(panel, "accept_decline", mode == "canvass")
+  local ok = sotr_el_ui_show(panel, "accept", mode ~= "canvass")
+  if ad then
+    local a = sotr_el_ui_show(ad, "button_accept", mode == "canvass")
+    local d = sotr_el_ui_show(ad, "button_decline", mode == "canvass")
+    if a then a:SetTooltipText(string.format("Canvass||Gifts to %s electors for the ticked man: his support +50%%, up to %d times in an election. Gifts to the Electors: tax -%d%% for %d turns.",
+      spec.of, SOTR_EL_SWAY_MAX, SOTR_EL_TAX, SOTR_EL_COST_TURNS)) end
+    if d then d:SetTooltipText("Close") end
+  end
+  if ok then
+    local a = sotr_el_ui_show(ok, "button_accept", mode ~= "canvass")
+    if a then a:SetTooltipText("Close") end
+  end
+  panel:LockPriority(60)
+  SOTR_EL_PANEL = mode
+end
+
+-- Opens the panel; not while one of the College's own panels is open.
+function sotr_el_open(mode)
+  local me = cm:get_local_faction()
+  local spec = sotr_el_realm(me)
+  if not spec then return false end
+  if POPE_ELECTION_PANEL_OPEN == true or CRUSADE_PANEL_OPEN == true then
+    sotr_el_log(me, "the Election panel waits: one of the College's panels is open")
+    return false
+  end
+  pcall(function()
+    local p = sotr_dec_host():Find("SotR_Dec_Panel")
+    if p then UIComponent(p):SetVisible(false) end
+  end)
+  SOTR_DEC_OPEN = false
+  local ok, err = pcall(sotr_el_build, me, spec, mode or "canvass")
+  if not ok then
+    sotr_el_log(me, "the Election panel failed: " .. tostring(err))
+    sotr_el_close()
+    return false
+  end
+  return true
+end
+
+function SotR_El_Clicked(context)
+  if not SOTR_EL_PANEL or POPE_ELECTION_PANEL_OPEN == true or CRUSADE_PANEL_OPEN == true then return end
+  local id = tostring(context.string or "")
+  local row = tonumber(string.match(id, "^sotr_el_tick_(%d+)$") or "")
+  if row then
+    SOTR_EL_TICKED = row
+    for i, _ in pairs(SOTR_EL_ROWS) do
+      if i ~= row then
+        local t = sotr_el_tick(i)
+        if t then pcall(function() t:SetState("active") end) end
+      end
+    end
+    return
+  end
+  if (id == "button_accept" or id == "button_decline") and sotr_el_in_panel(context.component) then
+    local me = cm:get_local_faction()
+    if SOTR_EL_PANEL == "result" or id == "button_decline" then
+      pcall(function() cm:add_time_trigger("sotr_el_close", 0.1) end)
+      return
+    end
+    local sel = sotr_el_ticked()
+    if sel and SOTR_EL_ROWS[sel] then
+      sotr_el_canvass(me, SOTR_EL_ROWS[sel])
+      pcall(function() cm:add_time_trigger("sotr_el_redraw", 0.1) end)
+    else
+      sotr_el_log(me, "Canvass clicked with nobody ticked")
+    end
+  end
 end
 
 -- The decrees window's rows for an elective realm: the candidates.
@@ -8686,6 +9020,7 @@ cm:register_saving_game_callback(function(context)
     table.sort(sw)
     local e = fname .. "~s=" .. table.concat(sw, ",")
     if st.vac then e = e .. "~v=" .. tostring(st.vac) end
+    if st.wait then e = e .. "~w=" .. tostring(st.wait) end
     if st.acting then e = e .. "~a=" .. tostring(st.acting) end
     if st.seated then e = e .. "~q=" .. tostring(st.seated) end
     if st.last then
@@ -8705,6 +9040,7 @@ cm:register_loading_game_callback(function(context)
       local st = {sway = {}}
       for k, v in string.gmatch(entry, "~(%a)=([^~]*)") do
         if k == "v" then st.vac = tonumber(v)
+        elseif k == "w" then st.wait = tonumber(v)
         elseif k == "a" then st.acting = tonumber(v)
         elseif k == "q" then st.seated = tonumber(v)
         elseif k == "s" then
@@ -8906,8 +9242,12 @@ function sotr_dec_place()
     b:DestroyChildren()
     local tip = "Decrees||Issue and revoke the realm's decrees. Enacting one spends power: control and the ruler's influence."
     if elective then
-      tip = string.format("Election||%s elects the %s for life. See who would stand at his death, and canvass the electors.",
-        elective.council, elective.title)
+      local _, _, dis = sotr_dec_nobles(me)
+      local nobles = sotr_dec_nobles(me)
+      local cw = SOTR_CW[me] or {}
+      tip = string.format("Election||%s elects the %s for life. See who would stand at his death, and canvass the electors." ..
+        " Nobles: %d, disloyal %d (a civil war needs %d); oaths of fealty: loyalty +%d.",
+        sotr_el_cap(elective.council), elective.title, nobles, dis, sotr_cw_need(nobles), cw.b or 0)
     end
     sotr_ui_piece(b, "SotR_Dec_Open", "tab", bx, by, 136, 34, tip)
     sotr_ui_text(b, "SotR_Dec_Open~t", "head", elective and "Election" or "Decrees", bx + 4, by + 9, 128, "center", tip)
@@ -9105,6 +9445,10 @@ function SotR_Dec_Clicked(context)
   local me = cm:get_local_faction()
   local acted = false
   if s == "SotR_Dec_Open" then
+    if sotr_el_realm(me) then   -- 1.0.6: an elective realm's button opens the Election panel
+      if SOTR_EL_PANEL then sotr_el_close() else sotr_el_open("canvass") end
+      return
+    end
     if SOTR_DEC_OPEN then
       local host = sotr_dec_host()
       local p = host:Find("SotR_Dec_Panel")
@@ -9139,7 +9483,7 @@ end
 
 function SotR_Decrees_Add_Listeners()
   local events = {
-    {"ComponentLClickUp", function(context) pcall(SotR_Dec_Clicked, context) end},
+    {"ComponentLClickUp", function(context) pcall(SotR_Dec_Clicked, context); pcall(SotR_El_Clicked, context) end},
     {"PanelOpenedCampaign", function(context)
       if context.string == "clan" then
         SOTR_DEC_CLAN = true
@@ -9155,6 +9499,14 @@ function SotR_Decrees_Add_Listeners()
     {"TimeTrigger", function(context)
       if context.string == "sotr_agent_check" then   -- 1.0.4
         pcall(sotr_agent_missions_check, cm:get_local_faction(), "recruited")
+      elseif context.string == "sotr_el_open" then   -- 1.0.6: the Election panel
+        sotr_el_open("canvass")
+      elseif context.string == "sotr_el_result" then
+        sotr_el_open("result")
+      elseif context.string == "sotr_el_redraw" then
+        if SOTR_EL_PANEL then sotr_el_open(SOTR_EL_PANEL) end
+      elseif context.string == "sotr_el_close" then
+        sotr_el_close()
       elseif context.string == "sotr_dec_poll" then
         local ok, err = pcall(sotr_dec_place)
         if not ok then sotr_dec_log("button failed: " .. tostring(err)) end
@@ -9165,8 +9517,9 @@ function SotR_Decrees_Add_Listeners()
       end
     end},
     {"FactionTurnEnd", function(context)
+      SOTR_EL_ACTIVE = nil   -- 1.0.6
       local ok, human = pcall(function() return context:faction():is_human() end)
-      if ok and human then SOTR_DEC_CLAN = false; pcall(sotr_dec_hide) end
+      if ok and human then SOTR_DEC_CLAN = false; pcall(sotr_dec_hide); pcall(sotr_el_close) end
     end},
     {"CharacterBecomesFactionLeader", function(context)
       local ok, err = pcall(sotr_el_vacancy, context)   -- 1.0.5
@@ -14450,8 +14803,8 @@ for _k, (_title, _council, _realm) in ELECT_KINDS.items():
     LOCALISATION[f"message_event_text_text_sotr_el_{_k}_vacant"] = f"The {_title} is dead"
     LOCALISATION[f"message_event_text_text_sotr_el_{_k}_vacant_secondary"] = (
         f"{_council} will elect his successor at the start of your next turn, from the realm's most eminent nobles; "
-        f"until then the heir governs. See the candidates and canvass the electors from the Faction panel's Family tab "
-        f"(Election, beside the Power bar).")
+        f"until then the heir governs. The Election panel shows the candidates, and canvassing the electors can win "
+        f"a man support; it is also beside the Power bar, in the Faction panel's Family tab.")
     LOCALISATION[f"message_event_text_text_sotr_el_{_k}_elected_secondary"] = (
         f"{_council} has elected him {_title} of {_realm}, for life. He keeps his name and age; his traits and rank "
         f"are carried over where the game allows.")
