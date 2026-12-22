@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.7 — 22 December 2026
+
+- **The Election panel in front of the Faction panel.** 1.0.6 put the Election panel at the top of the interface, as MK1212 puts the College's panels over the campaign map. Opened from the Election button, it was drawn behind the Faction panel, and its hold on input only dimmed the screen. While the Faction panel is open the Election panel now goes inside it, as the decrees window does, with no hold on input; opened by itself on the map it stays at the top with the College's hold. It closes with the Faction panel, moves into the Faction panel when that opens, and releases its hold when it closes. Where it opens, its place and its number of entries are written to `sotr_goods_log.txt`.
+
 ## 1.0.6 — 22 December 2026
 
 From the first Venice campaign with 1.0.5:

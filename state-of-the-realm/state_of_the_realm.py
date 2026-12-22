@@ -17,7 +17,7 @@ import struct
 from dataclasses import dataclass
 
 SOTR_NAME = "State of the Realm"
-SOTR_VERSION = "1.0.6"
+SOTR_VERSION = "1.0.7"
 
 
 class PatchError(RuntimeError):
@@ -8700,12 +8700,25 @@ function sotr_el_ui_show(parent, id, vis)
   return u
 end
 
+-- 1.0.7: two holders: in the Faction panel while it is open (so the panel is
+-- drawn in front of it, as the decrees window is), else at the top of the
+-- interface (as the College's panels, over the map).
+SOTR_EL_HOLDERS = {"sotr_election_holder_clan", "sotr_election_holder"}
+SOTR_EL_HOST = nil      -- "clan" or "root" while open
+
 function sotr_el_close()
-  pcall(function()
-    local h = cm:ui_root():Find("sotr_election_holder")
-    if h then UIComponent(h):DestroyChildren() end
-  end)
-  SOTR_EL_PANEL, SOTR_EL_TICKED, SOTR_EL_ROWS = nil, nil, {}
+  for _, hid in ipairs(SOTR_EL_HOLDERS) do
+    pcall(function()
+      local h = cm:ui_root():Find(hid)
+      if h then
+        h = UIComponent(h)
+        local p = h:Find("sotr_election_panel")
+        if p then pcall(function() UIComponent(p):UnLockPriority() end) end
+        h:DestroyChildren()
+      end
+    end)
+  end
+  SOTR_EL_PANEL, SOTR_EL_TICKED, SOTR_EL_ROWS, SOTR_EL_HOST = nil, nil, {}, nil
 end
 
 -- A value cut to fit before the Age and Influence labels (the College's rule).
@@ -8774,8 +8787,12 @@ function sotr_el_card(list_box, rid, fname, name, post, age, infl, top, tip)
 end
 
 function sotr_el_tick(i)
-  local h = sotr_el_ui(cm:ui_root(), "sotr_election_holder")
-  return h and sotr_el_ui(h, "sotr_el_tick_" .. tostring(i)) or nil
+  for _, hid in ipairs(SOTR_EL_HOLDERS) do
+    local h = sotr_el_ui(cm:ui_root(), hid)
+    local t = h and sotr_el_ui(h, "sotr_el_tick_" .. tostring(i)) or nil
+    if t then return t end
+  end
+  return nil
 end
 
 -- The ticked row: the ticks are toggles, so their state is read; the last
@@ -8796,7 +8813,8 @@ function sotr_el_in_panel(component)
   local ok, inside = pcall(function()
     local u = UIComponent(component)
     for _ = 1, 20 do
-      if u:Id() == "sotr_election_holder" then return true end
+      local uid = u:Id()
+      if uid == "sotr_election_holder" or uid == "sotr_election_holder_clan" then return true end
       local p = u:Parent()
       if not p then return false end
       u = UIComponent(p)
@@ -8807,9 +8825,16 @@ function sotr_el_in_panel(component)
 end
 
 function sotr_el_build(me, spec, mode)
+  sotr_el_close()
   local root = cm:ui_root()
-  if not root:Find("sotr_election_holder") then root:CreateComponent("sotr_election_holder", "UI/campaign ui/script_dummy") end
-  local holder = UIComponent(root:Find("sotr_election_holder"))
+  local host, hid, where = root, "sotr_election_holder", "root"
+  if SOTR_DEC_CLAN then
+    local clan, in_clan = sotr_dec_host()
+    if in_clan then host, hid, where = clan, "sotr_election_holder_clan", "clan" end
+  end
+  if not host:Find(hid) then host:CreateComponent(hid, "UI/campaign ui/script_dummy") end
+  local holder = UIComponent(host:Find(hid))
+  holder:SetVisible(true)
   holder:DestroyChildren()
   holder:CreateComponent("sotr_election_panel", "ui/new/pope_election_panel")
   local panel = UIComponent(holder:Find("sotr_election_panel"))
@@ -8914,8 +8939,16 @@ function sotr_el_build(me, spec, mode)
     local a = sotr_el_ui_show(ok, "button_accept", mode ~= "canvass")
     if a then a:SetTooltipText("Close") end
   end
-  panel:LockPriority(60)
-  SOTR_EL_PANEL = mode
+  -- on the map, a hold on input as the College's panels have; in the Faction
+  -- panel none, as the decrees window has none (the hold put it behind)
+  if where == "root" then panel:LockPriority(60) end
+  SOTR_EL_PANEL, SOTR_EL_HOST = mode, where
+  local px, py = panel:Position()
+  local pw, ph = panel:Bounds()
+  local n = 0
+  pcall(function() n = sotr_el_ui(panel, "list_box"):ChildCount() end)
+  sotr_el_log(me, string.format("the Election panel (%s) shown %s at %d,%d, %dx%d, %d entries",
+    mode, where == "clan" and "in the Faction panel" or "over the map", px, py, pw, ph, n))
 end
 
 -- Opens the panel; not while one of the College's own panels is open.
@@ -9488,12 +9521,15 @@ function SotR_Decrees_Add_Listeners()
       if context.string == "clan" then
         SOTR_DEC_CLAN = true
         pcall(function() cm:add_time_trigger("sotr_dec_poll", 0.3) end)
+        -- 1.0.7: an Election panel open over the map moves into the Faction panel
+        if SOTR_EL_PANEL and SOTR_EL_HOST == "root" then pcall(function() cm:add_time_trigger("sotr_el_redraw", 0.3) end) end
       end
     end},
     {"PanelClosedCampaign", function(context)
       if context.string == "clan" then
         SOTR_DEC_CLAN = false
         pcall(sotr_dec_hide)
+        if SOTR_EL_HOST == "clan" then pcall(sotr_el_close) end   -- 1.0.7
       end
     end},
     {"TimeTrigger", function(context)
