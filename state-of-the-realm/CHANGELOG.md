@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.10 — 22 December 2026
+
+- **A loaded save keeps the turn's own figures.** Until now, loading a save worked the goods out again at once, from the world as it stood when the game was saved (part way through the round), and set the results on the realm straight away: the goods kept for each realm's own use (region bundles that take them out of the game's trade), the player's goods bundles, the estates' wealth and every province's prosperity level. The game counted those changes in its income forecast, and the next turn's start put the round's own figures back, so the income was off for the first turn after every load. All of these effects are in the save already, as the round left them. A load now changes none of them and only works out the figures the panels show; the goods kept Fulfilled stay as the round left them, and the panels show the goods kept for own use as the save's bundles keep them.
+
 ## 1.0.9 — 22 December 2026
 
 - **The Doge's portrait.** The Election panel shows the Doge as MK1212's College of Cardinals shows the Pope: his figure in the Doge's cap before the Venetian flag, his name on the plate above him and his house below, standing to the left of the panel. It is a copy of the College's own panel with the figure and pose MK1212's campaign menu shows for Venice (`ui/new/sotr_doge_panel`, made at launch); only its portrait, flag and plate are shown. While the seat is vacant the plate says so and the figure is hidden, as the College hides the Pope's while the See is vacant. The portrait's tooltip gives his house's terms.

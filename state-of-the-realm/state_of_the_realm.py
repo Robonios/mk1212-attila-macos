@@ -17,7 +17,7 @@ import struct
 from dataclasses import dataclass
 
 SOTR_NAME = "State of the Realm"
-SOTR_VERSION = "1.0.9"
+SOTR_VERSION = "1.0.10"
 
 
 class PatchError(RuntimeError):
@@ -2278,6 +2278,12 @@ function sotr_goods_world(hold_prices)
   if ncut > 0 then sotr_goods_log(string.format("supply lines: %d regions cut off this round", ncut)) end
   local factions, names, supply, demand = {}, {}, {}, {}
   local pop_regions, nopop_regions = 0, 0
+  -- 1.0.10: on load the figures only; the goods kept Fulfilled stay as the round left them
+  local fulfilled_round = nil
+  if hold_prices then
+    fulfilled_round = {}
+    for k, v in pairs(SOTR_FULFILLED) do fulfilled_round[k] = v end
+  end
   for i = 0, list:num_items() - 1 do
     local f = list:item_at(i)
     local ok, alive = pcall(function() return f:region_list():num_items() > 0 end)
@@ -2402,8 +2408,20 @@ function sotr_goods_world(hold_prices)
   end
   local oka, aerr = pcall(sotr_trade_allocate, factions, names, partners, missions)
   if not oka then sotr_goods_log("trade failed: " .. tostring(aerr)) end
-  local okk, kerr = pcall(sotr_keep_apply, factions, names)   -- 0.8.31
-  if not okk then sotr_goods_log("own use failed: " .. tostring(kerr)) end
+  if not hold_prices then
+    local okk, kerr = pcall(sotr_keep_apply, factions, names)   -- 0.8.31
+    if not okk then sotr_goods_log("own use failed: " .. tostring(kerr)) end
+  else
+    -- 1.0.10: on load the save's own-use bundles stay as the round set them,
+    -- and the panels show what they keep
+    for _, n in ipairs(names) do
+      local d = factions[n]
+      d.keep = {}
+      for r, _ in pairs(d.rprod or {}) do
+        for good, q in pairs(SOTR_KEEP_ON[r] or {}) do d.keep[good] = (d.keep[good] or 0) + q end
+      end
+    end
+  end
   local okc2, cerr = pcall(sotr_money_calibrate, factions, names)
   if not okc2 then sotr_goods_log("florins failed: " .. tostring(cerr)) end
   local okt, terr = pcall(sotr_trade_money, factions, names)
@@ -2433,6 +2451,7 @@ function sotr_goods_world(hold_prices)
   -- into a later faction's turn can point at nothing)
   for _, fd in pairs(factions) do fd.obj = nil end
   SOTR_GOODS, SOTR_GOODS_SUPPLY, SOTR_GOODS_DEMAND = factions, supply, demand
+  if fulfilled_round then SOTR_FULFILLED = fulfilled_round end   -- 1.0.10
   if not hold_prices then pcall(sotr_market_push_history) end
   local links, flows, value = 0, 0, 0
   for _, l in pairs(partners) do links = links + #l end
@@ -2446,11 +2465,14 @@ end
 -- staples' shortage penalties, and its customs' public order.
 -- ---------------------------------------------------------------------------
 SOTR_GOODS_APPLIED = {}   -- faction -> bundle -> on (this session)
-function sotr_goods_apply_bundles(fname, d)
+-- 1.0.10: dry: what would be set, for the log, and nothing set (on load: the
+-- save carries the round's bundles; the realm's next turn sets them afresh)
+function sotr_goods_apply_bundles(fname, d, dry)
   local on = SOTR_GOODS_APPLIED[fname]
   local fresh = on == nil
+  if dry then on, fresh = {}, false end
   local failed, first_error = 0, nil
-  if fresh then
+  if fresh and not dry then
     on = {}
     SOTR_GOODS_APPLIED[fname] = on
     -- 0.8.14's bundles a save can carry: great surpluses, shortages, luxuries, coinage
@@ -2463,6 +2485,7 @@ function sotr_goods_apply_bundles(fname, d)
   end
   local function set(key, want)
     if not key then return end
+    if dry then on[key] = want; return end
     if not fresh and (on[key] or false) == want then return end
     if want then
       local ok, err = pcall(function() cm:apply_effect_bundle(key, fname, 0) end)
@@ -2830,8 +2853,10 @@ function SotR_Goods_Turn(faction)
   pcall(sotr_goods_ledger2, fname, d, round)
 end
 
--- On loading a save: the goods worked out at once, prices held; the player's
--- bundles set again.
+-- On loading a save: the goods worked out at once, prices held, for the
+-- panels. 1.0.10: no effect is set again: the save carries the round's own
+-- (setting them from the world as it was saved, part way through the round,
+-- moved the game's forecast until the next turn put them back).
 function SotR_Goods_Load()
   local ok, err = pcall(sotr_goods_world, true)
   if not ok then sotr_goods_log("world pass on load failed: " .. tostring(err)); return end
@@ -2839,25 +2864,17 @@ function SotR_Goods_Load()
   if not okl or type(me) ~= "string" then sotr_goods_log("on load: no local faction"); return end
   local d = SOTR_GOODS[me]
   if not d then sotr_goods_log("on load: no goods data for " .. me); return end
-  local okb, bonus_text = pcall(sotr_goods_apply_bundles, me, d)
-  sotr_goods_log("on load " .. me .. ": " .. tostring(okb and bonus_text or ("bundles failed: " .. tostring(bonus_text))))
+  local okb, bonus_text = pcall(sotr_goods_apply_bundles, me, d, true)
+  sotr_goods_log("on load " .. me .. ": the round's bundles kept as saved (now: " .. tostring(okb and bonus_text or ("failed: " .. tostring(bonus_text))) .. ")")
   pcall(function() sotr_growth_turn(cm:model():world():faction_by_key(me)) end)
   local okt, line = pcall(sotr_trade_line, me, d, true)
   if okt and line then
     sotr_goods_log(string.format("on load: customs %s, the game's trade income %+d%%", SOTR_CUSTOMS_NAMES[line.level], line.tariff))
   end
-  -- 0.8.16: the estates' wealth in place from the first turn
-  pcall(function()
-    local rl = cm:model():world():faction_by_key(me):region_list()
-    for i = 0, rl:num_items() - 1 do pcall(sotr_est_wealth_apply, rl:item_at(i), sotr_est_region_wealth(rl:item_at(i):name())) end
-  end)
   -- 0.8.14's town wealth bundles off at once (they would show in this turn's
-  -- forecast), and every province's level bundle again, the player's own
+  -- forecast). 1.0.10: the estates' wealth and the provinces' prosperity
+  -- levels are not set again: the save has them as the round set them.
   pcall(sotr_prosp_cleanup_old, sotr_region_call_global and sotr_region_call_global())
-  pcall(function()
-    local rl = cm:model():world():faction_by_key(me):region_list()
-    for i = 0, rl:num_items() - 1 do pcall(sotr_prosp_apply, rl:item_at(i):name()) end
-  end)
   local okr, round = pcall(function() return cm:model():turn_number() end)
   pcall(sotr_goods_ledger2, me, d, okr and round or "?")
 end
