@@ -17,7 +17,7 @@ import struct
 from dataclasses import dataclass
 
 SOTR_NAME = "State of the Realm"
-SOTR_VERSION = "1.0.8"
+SOTR_VERSION = "1.0.9"
 
 
 class PatchError(RuntimeError):
@@ -2775,6 +2775,8 @@ function SotR_Goods_Turn(faction)
   if not okw then sotr_goods_log("oaths failed for " .. fname .. ": " .. tostring(cwerr)) end
   local oke, elerr = pcall(sotr_el_turn, fname, human)   -- 1.0.5: an election, where the seat is vacant
   if not oke then sotr_goods_log("election failed for " .. fname .. ": " .. tostring(elerr)) end
+  local okhs, hserr = pcall(sotr_house_turn, fname, human)   -- 1.0.9: the houses of Venice
+  if not okhs then sotr_goods_log("houses failed for " .. fname .. ": " .. tostring(hserr)) end
   if not human and fname ~= "rebels" then pcall(sotr_customs_ai, faction, d) end
   local okp, prosp = pcall(sotr_prosperity_turn, faction, d)
   if not okp then sotr_goods_log("prosperity failed for " .. fname .. ": " .. tostring(prosp)) end
@@ -8555,6 +8557,7 @@ function sotr_el_seat(fname, win, acting)
   end
   local cq = sotr_el_num(function() return copy:command_queue_index() end)
   st.seated = cq
+  pcall(sotr_house_copy, w.cqi, cq)   -- 1.0.9: his house goes with him
   sotr_el_log(fname, string.format("seating %s: the new character %d made; the acting ruler %d removed", w.name, cq, a.cqi))   -- 1.0.8
   local killed = sotr_el_kill(a.cqi)
   local lead = sotr_el_leader(fname)
@@ -8573,6 +8576,7 @@ function sotr_el_seat(fname, win, acting)
     if killed then
       local c2 = sotr_el_spawn(fname, a, false)
       back = c2 and ("; " .. a.name .. " back in the council") or ""
+      if c2 then pcall(sotr_house_copy, a.cqi, sotr_el_num(function() return c2:command_queue_index() end)) end   -- 1.0.9
     end
     SOTR_EL_SEATING = false
     sotr_el_log(fname, string.format("the elected %s was not seated (the acting ruler %s, the leader now %s)%s", w.name,
@@ -8583,6 +8587,7 @@ function sotr_el_seat(fname, win, acting)
   local got = sotr_el_restore(cq, w)
   sotr_el_kill(w.cqi)
   local back, why = sotr_el_spawn(fname, a, false)
+  if back then pcall(sotr_house_copy, a.cqi, sotr_el_num(function() return back:command_queue_index() end)) end   -- 1.0.9
   local got2 = back and sotr_el_restore(sotr_el_num(function() return back:command_queue_index() end), a) or tostring(why)
   SOTR_EL_SEATING = false
   sotr_el_log(fname, string.format("%s seated as %s (portrait %s; %s); %s returns to the council (%s)", w.name,
@@ -8612,6 +8617,7 @@ function sotr_el_vacancy(context)
   local first = not st.vac
   if first then
     st.vac = sotr_dec_turn()
+    pcall(sotr_house_end, fname, "the " .. spec.title .. " has died")   -- 1.0.9
     -- 1.0.6: a ruler who dies between turns (the game's old men die at the
     -- turn's start) leaves the realm its whole next turn to canvass: that turn
     -- start is passed over, and the vote comes at the one after
@@ -8651,16 +8657,22 @@ function sotr_el_turn(fname, human)
   local tally = {}
   for _, e in ipairs(cands) do table.insert(tally, string.format("%s %d", e.name, e.votes)) end
   local seated = win.cqi == aq or sotr_el_seat(fname, win, acting)
+  local okhs, hserr = true, nil
+  if seated then okhs, hserr = pcall(sotr_house_sync, fname, true) end   -- 1.0.9: the elected's house's terms
+  if not okhs then sotr_el_log(fname, "the houses failed: " .. tostring(hserr)) end
   st.last = {turn = turn, votes = win.votes, of = spec.electors, ok = seated and 1 or 0, name = win.name}
   -- 1.0.6: the result, for the Election panel
   local rows = {}
-  for _, e in ipairs(cands) do table.insert(rows, {name = e.name, post = e.post or "", votes = e.votes or 0, won = (e == win)}) end
+  local houses = sotr_house_on(fname)   -- 1.0.9: Venice's cards and lines show the house
+  for _, e in ipairs(cands) do
+    table.insert(rows, {name = e.name, post = (houses and sotr_house_label(e.cqi)) or e.post or "", votes = e.votes or 0, won = (e == win)})
+  end
   table.sort(rows, function(a, b)
     if a.votes ~= b.votes then return a.votes > b.votes end
     return a.won and not b.won
   end)
   st.result = {rows = rows, name = win.name, votes = win.votes, of = spec.electors, seated = seated, confirmed = (win.cqi == aq),
-    acting = acting_name}
+    acting = acting_name, house = houses and sotr_house_label(win.cqi) or nil}
   if human then pcall(function() cm:add_time_trigger("sotr_el_result", 1.5) end) end
   st.sway = {}
   sotr_el_log(fname, string.format("%s votes: %s; %s %s", spec.council, table.concat(tally, ", "), win.name,
@@ -8773,7 +8785,7 @@ function sotr_el_cap(text)
 end
 
 -- One candidate's card, as the College's Add_Cardinal_Row_Pope_UI lays it out.
-function sotr_el_card(list_box, rid, fname, name, post, age, infl, top, tip)
+function sotr_el_card(list_box, rid, fname, name, post, age, infl, top, tip, plabel)
   list_box:CreateComponent(rid, "UI/new/cardinal_template")
   local row = UIComponent(list_box:Find(rid))
   local rx, ry = row:Position()
@@ -8796,7 +8808,7 @@ function sotr_el_card(list_box, rid, fname, name, post, age, infl, top, tip)
   end
   sotr_el_ui_text(row, "tx_cardinal_name", "Name:")
   sotr_el_ui_text(row, "dy_cardinal_name", sotr_el_fit(name))
-  sotr_el_ui_text(row, "tx_cardinal_faction", "Post:")
+  sotr_el_ui_text(row, "tx_cardinal_faction", plabel or "Post:")
   sotr_el_ui_text(row, "dy_cardinal_faction", sotr_el_fit(post))
   sotr_el_ui_text(row, "tx_cardinal_age", "Age:")
   sotr_el_ui_text(row, "dy_cardinal_age", tostring(age))
@@ -8866,6 +8878,12 @@ function sotr_el_build(me, spec, mode)
   local holder = UIComponent(host:Find(hid))
   holder:SetVisible(true)
   holder:DestroyChildren()
+  local fig, fig_note = nil, ""
+  local fig_layout = SOTR_EL_FIGURES[sotr_el_base(me)]
+  if fig_layout then   -- 1.0.9: the Doge's portrait, as the College shows the Pope's
+    local okf, made = pcall(sotr_el_figure_make, holder, fig_layout)
+    if okf then fig = made else fig_note = "; the portrait failed: " .. tostring(made) end
+  end
   holder:CreateComponent("sotr_election_panel", "ui/new/pope_election_panel")
   local panel = UIComponent(holder:Find("sotr_election_panel"))
   -- left over from the recruitment panel the College's layout was copied from
@@ -8893,7 +8911,7 @@ function sotr_el_build(me, spec, mode)
       text = string.format("%s has confirmed %s as %s, with %d of %d votes. He reigns for life; at his death %s will vote again.",
         council, r.name, spec.title, r.votes or 0, r.of or spec.electors, spec.council)
     elseif r.seated then
-      sotr_el_ui_text(panel, "dy_pope_name", string.format("%s elected %s", r.name, spec.title))
+      sotr_el_ui_text(panel, "dy_pope_name", string.format("%s elected %s", r.name, spec.title) .. (r.house and (", of the " .. r.house) or ""))
       text = string.format("%s has elected %s %s, with %d of %d votes. He keeps his name and age, his traits and rank are carried over where the game allows, and %s returns to the council.",
         council, r.name, spec.title, r.votes or 0, r.of or spec.electors, r.acting or "the acting ruler")
     else
@@ -8935,7 +8953,14 @@ function sotr_el_build(me, spec, mode)
         e.name, e.post, e.rank, math.max(0, e.loy), spec.council,
         e.sway > 0 and string.format(", and by half for each time he is canvassed (%d of %d)", e.sway, SOTR_EL_SWAY_MAX) or "",
         e.army and " If elected he leaves his army for the seat." or "")
-      rows[i] = sotr_el_card(list_box, "sotr_el_row_" .. tostring(i), me, e.name, e.post, e.age, e.infl, top, tip)
+      local hs = sotr_house_on(me) and sotr_house_of(e.cqi) or nil   -- 1.0.9: his house
+      if hs then
+        local H = SOTR_HOUSES[hs]
+        if e.lead then top = e.post .. ". " .. top end
+        tip = tip .. string.format(" Of %s%s: if elected, %s.", H.of, H.party and (", " .. H.party) or "", H.terms)
+      end
+      rows[i] = sotr_el_card(list_box, "sotr_el_row_" .. tostring(i), me, e.name, hs and SOTR_HOUSES[hs].name or e.post, e.age, e.infl,
+        top, tip, hs and "House:" or nil)
       meta[i] = {cqi = e.cqi, max = e.sway >= SOTR_EL_SWAY_MAX, name = e.name}
     end
     list_box:Layout()
@@ -8972,12 +8997,16 @@ function sotr_el_build(me, spec, mode)
   -- panel none, as the decrees window has none (the hold put it behind)
   if where == "root" then panel:LockPriority(60) end
   SOTR_EL_PANEL, SOTR_EL_HOST = mode, where
+  if fig then
+    local okp, note = pcall(sotr_el_figure_place, fig, panel, me, spec, mode, st)
+    fig_note = "; " .. (okp and tostring(note) or ("the portrait failed: " .. tostring(note)))
+  end
   local px, py = panel:Position()
   local pw, ph = panel:Bounds()
   local n = 0
   pcall(function() n = sotr_el_ui(panel, "list_box"):ChildCount() end)
-  sotr_el_log(me, string.format("the Election panel (%s) shown %s at %d,%d, %dx%d, %d entries",
-    mode, where == "clan" and "in the Faction panel" or "over the map", px, py, pw, ph, n))
+  sotr_el_log(me, string.format("the Election panel (%s) shown %s at %d,%d, %dx%d, %d entries%s",
+    mode, where == "clan" and "in the Faction panel" or "over the map", px, py, pw, ph, n, fig_note))
 end
 
 -- Opens the panel; not while one of the College's own panels is open.
@@ -9047,6 +9076,7 @@ function sotr_el_items(me, spec, header, row)
   for _, e in ipairs(cands) do
     local status = e.lead and ("Acting " .. spec.title) or nil
     local does = string.format("Age %d, rank %d, influence %d, loyalty %d", e.age, e.rank, e.infl, math.max(0, e.loy))
+    if sotr_house_on(me) then does = sotr_house_label(e.cqi) .. "; a" .. string.sub(does, 2) end   -- 1.0.9
     local cost = string.format("Expected votes: %d of %d (%d%%)", e.expect, spec.electors, math.floor(e.share * 100 + 0.5))
     if e.sway > 0 then cost = cost .. string.format(";  canvassed %d of %d times", e.sway, SOTR_EL_SWAY_MAX) end
     local can = e.sway < SOTR_EL_SWAY_MAX
@@ -9070,6 +9100,432 @@ function sotr_el_line(me, spec)
   local age = lead and sotr_el_num(function() return lead:age() end) or 0
   return string.format("%s %s, %d. At his death %s's %d electors choose his successor from these men.",
     spec.title, lead and sotr_el_name(lead) or "-", age, spec.council, spec.electors)
+end
+
+-- ---------------------------------------------------------------------------
+-- 1.0.9: the houses of Venice. Every Venetian noble belongs to one of three
+-- houses of the Great Council, and while a Doge reigns his house's terms hold:
+--   Case Vecchie (the Longhi): wealth +10% from all sources; the nobles of the
+--     other two houses out of favour (a trait, loyalty -1, a level on again at
+--     the reign's end: SOTR_HOUSE_TRAIT_LEVELS);
+--   Case Nuove (the Curti): sea trade wealth +10%; land armies' upkeep -10%;
+--     the realms holding coasts on the Adriatic, Ionian and Aegean grow
+--     unfriendly. Attila has no effect for relations with one realm, so their
+--     AI is pushed towards an unfriendly stance to Venice, as MK1212's College
+--     pushes its goodwill;
+--   Case fatte per soldo: 10,000 florins to the treasury when one of theirs is
+--     elected; corruption +5%.
+-- A noble's house is drawn once from his character number and kept; a seated
+-- man's new character keeps his house. The terms end at the Doge's death, and
+-- the vote brings in the next Doge's.
+-- ---------------------------------------------------------------------------
+SOTR_HOUSES = {
+  {key = "vecchie", name = "Case Vecchie", of = "the Case Vecchie", party = "the Longhi", share = 40, bundle = "sotr_house_vecchie",
+   terms = "wealth +10% from all sources; the nobles of the other two houses out of favour (loyalty -1)"},
+  {key = "nuove", name = "Case Nuove", of = "the Case Nuove", party = "the Curti", share = 35, bundle = "sotr_house_nuove",
+   terms = "sea trade wealth +10%; land armies' upkeep -10%; the realms on the Adriatic, Ionian and Aegean grow unfriendly"},
+  {key = "soldo", name = "Case fatte per soldo", of = "the Case fatte per soldo", share = 25, bundle = "sotr_house_soldo", gift = 10000,
+   terms = "10,000 florins to the treasury on his election; corruption +5%"},
+}
+SOTR_HOUSE_REALMS = {mk_fact_venice = true}
+SOTR_HOUSE = SOTR_HOUSE or {}              -- a noble's character number (text) -> his house, 1 to 3 (saved)
+SOTR_HOUSE_REIGN = SOTR_HOUSE_REIGN or {}  -- faction -> {h = house, q = the Doge's number, snub = {number = true}, sea = {faction = true}} (saved)
+SOTR_HOUSE_TRAIT = "sotr_trait_house_out_of_favour"
+SOTR_HOUSE_TRAIT_OK = SOTR_HOUSE_TRAIT_OK or false   -- set by the launcher's database data once the trait is there
+-- Attila's scripts can add a trait but not take one away, so the trait's levels
+-- alternate: odd levels Out of Favour (loyalty -1), even levels Back in Favour
+-- (nothing); each step is one level on, out of favour and back in five times.
+SOTR_HOUSE_TRAIT_LEVELS = 10
+SOTR_HOUSE_FAVOUR = SOTR_HOUSE_FAVOUR or {}   -- a noble's number (text) -> the steps he has had (saved)
+SOTR_HOUSE_STANCE = "CAI_STRATEGIC_STANCE_UNFRIENDLY"
+-- the coastal regions on the Adriatic, the Ionian and the Aegean (MK1212's map)
+SOTR_HOUSE_SEA_REGIONS = {
+  "att_reg_venetia_aquileia", "att_reg_venetia_ravenna", "att_reg_venetia_verona", "att_reg_dalmatia_salona",
+  "att_reg_macedonia_dyrrhachium", "att_reg_magna_graecia_tarentum",
+  "att_reg_magna_graecia_rhegium", "att_reg_magna_graecia_syracusae", "att_reg_macedonia_corinthus",
+  "att_reg_macedonia_thessalonica", "att_reg_thracia_trimontium", "att_reg_thracia_constantinopolis", "att_reg_asia_cyzicus",
+  "att_reg_asia_ephesus", "att_reg_mediterraneus_orientalis_gortyna", "att_reg_mediterraneus_orientalis_rhodes",
+}
+
+function sotr_house_log(fname, text) pcall(sotr_goods_log, "houses: " .. tostring(fname) .. ": " .. text) end
+
+function sotr_house_on(fname) return SOTR_HOUSE_REALMS[sotr_el_base(fname)] == true end
+
+-- A noble's house: drawn once from his number (so in the same proportions,
+-- 40, 35 and 25 in a hundred, and the same on every machine), then kept.
+function sotr_house_of(q)
+  q = tonumber(q)
+  if not q then return nil end
+  local k = tostring(q)
+  local h = SOTR_HOUSE[k]
+  if not h then
+    local r = (q * 7919 + 13) % 100
+    local acc = 0
+    h = #SOTR_HOUSES
+    for i, H in ipairs(SOTR_HOUSES) do
+      acc = acc + H.share
+      if r < acc then h = i; break end
+    end
+    SOTR_HOUSE[k] = h
+  end
+  return h
+end
+
+function sotr_house_label(q)
+  local h = sotr_house_of(q)
+  return h and SOTR_HOUSES[h].name or nil
+end
+
+-- A seated man's new character, or the acting ruler's return to the council: the same house.
+function sotr_house_copy(from, to)
+  local h = sotr_house_of(from)
+  if h and tonumber(to) then SOTR_HOUSE[tostring(tonumber(to))] = h end
+end
+
+-- The realm's living nobles: {c, q, k}.
+function sotr_house_nobles(fname)
+  local out = {}
+  pcall(function()
+    local list = sotr_dec_faction(fname):character_list()
+    for i = 0, list:num_items() - 1 do
+      local c = list:item_at(i)
+      local okg, gen = pcall(function() return c:character_type("general") end)
+      if okg and gen and sotr_noble_ok(c) then
+        local q = sotr_el_num(function() return c:command_queue_index() end)
+        if q > 0 then table.insert(out, {c = c, q = q, k = tostring(q)}) end
+      end
+    end
+  end)
+  return out
+end
+
+-- One step of the trait: out of favour (an odd number of steps) or back in
+-- favour (even). Given only when the launcher has put the trait in the
+-- database (SOTR_HOUSE_TRAIT_OK): the game is never asked for a trait it does
+-- not have. on: out of favour (only from even), else back (only from odd).
+function sotr_house_trait(q, on)
+  if SOTR_HOUSE_TRAIT_OK ~= true then return false end
+  local k = tostring(q)
+  local steps = SOTR_HOUSE_FAVOUR[k] or 0
+  if on and (steps % 2 == 1 or steps >= SOTR_HOUSE_TRAIT_LEVELS - 1) then return false end
+  if not on and steps % 2 == 0 then return false end
+  local ok = pcall(function() cm:force_add_trait("character_cqi:" .. k, SOTR_HOUSE_TRAIT, false) end)
+  if ok then SOTR_HOUSE_FAVOUR[k] = steps + 1 end
+  return ok
+end
+
+-- What the game says the trait's level is (for the log).
+function sotr_house_trait_level(c)
+  local ok, l = pcall(function() return c:trait_level(SOTR_HOUSE_TRAIT) end)
+  return (ok and type(l) == "number") and l or -1
+end
+
+-- The realms that hold a coast on the three seas (not the realm itself, its
+-- allies, its enemies at war, the Papacy whose stance MK1212's College keeps,
+-- rebels or players).
+function sotr_house_sea_realms(fname)
+  local want, me = {}, sotr_dec_faction(fname)
+  local papacy = (type(PAPAL_STATES_KEY) == "string" and PAPAL_STATES_KEY) or "mk_fact_papacy"
+  for _, key in ipairs(SOTR_HOUSE_SEA_REGIONS) do
+    pcall(function()
+      local region = cm:model():world():region_manager():region_by_key(key)
+      if not region then return end
+      local okn, null = pcall(function() return region:is_null_interface() end)
+      if okn and null then return end
+      local oka, abandoned = pcall(function() return region:is_abandoned() end)
+      if oka and abandoned then return end
+      local of = region:owning_faction()
+      if not of then return end
+      local okf, fnull = pcall(function() return of:is_null_interface() end)
+      if okf and fnull then return end
+      local name = of:name()
+      if name == fname or name == papacy or name == "rebels" or string.find(name, "separatist") then return end
+      if sotr_el_base(name) == sotr_el_base(fname) then return end
+      local okh, human = pcall(function() return of:is_human() end)
+      if okh and human then return end
+      if me then
+        local okw, war = pcall(function() return of:at_war_with(me) end)
+        if okw and war then return end
+        local okl, ally = pcall(function() return of:allied_with(me) end)
+        if okl and ally then return end
+      end
+      want[name] = true
+    end)
+  end
+  return want
+end
+
+function sotr_house_seas(fname, r, on)
+  local want = on and sotr_house_sea_realms(fname) or {}
+  local added, cleared = {}, {}
+  for f, _ in pairs(r.sea) do
+    if not want[f] then
+      pcall(function() cm:cai_strategic_stance_manager_clear_all_promotions_between_factions(f, fname) end)
+      r.sea[f] = nil
+      table.insert(cleared, f)
+    end
+  end
+  for f, _ in pairs(want) do
+    if not r.sea[f] then
+      local ok = pcall(function() cm:cai_strategic_stance_manager_promote_specified_stance_towards_target_faction(f, fname, SOTR_HOUSE_STANCE) end)
+      if ok then r.sea[f] = true; table.insert(added, f) end
+    end
+  end
+  table.sort(added)
+  table.sort(cleared)
+  return added, cleared
+end
+
+-- What the reign's house does each turn: the out of favour, and the seas.
+function sotr_house_upkeep(fname, r)
+  local H = SOTR_HOUSES[r.h]
+  if not H then return "" end
+  local notes = {}
+  local alive = {}
+  local nobles = sotr_house_nobles(fname)
+  for _, n in ipairs(nobles) do alive[n.k] = true end
+  if H.key == "vecchie" then
+    local given = 0
+    for _, n in ipairs(nobles) do
+      if n.q ~= r.q and sotr_house_of(n.q) ~= r.h and not r.snub[n.k] then
+        if (SOTR_HOUSE_FAVOUR[n.k] or 0) % 2 == 1 then r.snub[n.k] = true   -- out of favour already
+        elseif sotr_house_trait(n.q, true) then r.snub[n.k] = true; given = given + 1 end
+      end
+    end
+    if given > 0 then table.insert(notes, string.format("%d nobles of the other houses out of favour", given)) end
+    if not r.seen and next(r.snub) then
+      -- the turn after: the levels the game gives them (odd: out of favour)
+      local levels = {}
+      for _, n in ipairs(nobles) do
+        if r.snub[n.k] then table.insert(levels, string.format("%s %d", sotr_el_name(n.c), sotr_house_trait_level(n.c))) end
+      end
+      table.sort(levels)
+      if given == 0 then r.seen = true; table.insert(notes, "out of favour, the trait's levels: " .. table.concat(levels, ", ")) end
+    end
+    if SOTR_HOUSE_TRAIT_OK ~= true then table.insert(notes, "the out of favour trait is not in the database: no loyalty penalty") end
+  end
+  for k, _ in pairs(r.snub) do if not alive[k] then r.snub[k] = nil end end
+  if H.key == "nuove" then
+    local added, cleared = sotr_house_seas(fname, r, true)
+    if #added > 0 then table.insert(notes, "unfriendly now: " .. table.concat(added, ", ")) end
+    if #cleared > 0 then table.insert(notes, "no longer pushed: " .. table.concat(cleared, ", ")) end
+  end
+  return table.concat(notes, "; ")
+end
+
+function sotr_house_end(fname, why)
+  local r = SOTR_HOUSE_REIGN[fname]
+  if not r then return end
+  for _, H in ipairs(SOTR_HOUSES) do pcall(function() cm:remove_effect_bundle(H.bundle, fname) end) end
+  local n, levels = 0, {}
+  local alive = {}
+  for _, nb in ipairs(sotr_house_nobles(fname)) do alive[nb.k] = nb end
+  for k, _ in pairs(r.snub or {}) do
+    local lv = alive[k] and sotr_house_trait_level(alive[k].c) or -1
+    if alive[k] and sotr_house_trait(k, false) then
+      n = n + 1
+      table.insert(levels, string.format("%s %d", sotr_el_name(alive[k].c), lv))
+    end
+  end
+  table.sort(levels)
+  local _, cleared = sotr_house_seas(fname, r, false)
+  SOTR_HOUSE_REIGN[fname] = nil
+  local H = SOTR_HOUSES[r.h]
+  sotr_house_log(fname, string.format("%s: the terms of %s end (%d nobles back in favour, %d realms no longer pushed)%s", tostring(why),
+    H and H.of or "the house", n, #cleared, #levels > 0 and ("; the trait's levels before: " .. table.concat(levels, ", ")) or ""))
+end
+
+function sotr_house_start(fname, lead, q, h, elected)
+  local H = SOTR_HOUSES[h]
+  if not H then return end
+  local r = {h = h, q = q, snub = {}, sea = {}}
+  SOTR_HOUSE_REIGN[fname] = r
+  for _, other in ipairs(SOTR_HOUSES) do
+    if other.bundle ~= H.bundle then pcall(function() cm:remove_effect_bundle(other.bundle, fname) end) end
+  end
+  local okb = pcall(function() cm:apply_effect_bundle(H.bundle, fname, 0) end)
+  local notes = {okb and ("bundle " .. H.bundle) or ("bundle " .. H.bundle .. " refused")}
+  if elected and H.gift then
+    local okg = pcall(function() cm:treasury_mod(fname, H.gift) end)
+    table.insert(notes, okg and string.format("%d florins to the treasury", H.gift) or "the florins refused")
+  end
+  local more = sotr_house_upkeep(fname, r)
+  if more ~= "" then table.insert(notes, more) end
+  sotr_house_log(fname, string.format("%s %s of %s %s: %s (%s)", sotr_el_realm(fname).title, sotr_el_name(lead), H.of,
+    elected and "elected" or "reigns", H.terms, table.concat(notes, "; ")))
+end
+
+-- The reign's house as it should be now: none while the seat is vacant, else
+-- the ruling Doge's (elected: when the vote has just seated him).
+function sotr_house_sync(fname, elected)
+  if not sotr_house_on(fname) then return end
+  local st = SOTR_EL[fname] or {}
+  local lead = (not st.vac) and sotr_el_lead(fname) or nil
+  local r = SOTR_HOUSE_REIGN[fname]
+  if not lead then
+    if r then sotr_house_end(fname, st.vac and "the seat is vacant" or "the realm has no ruler") end
+    return
+  end
+  local q = sotr_el_num(function() return lead:command_queue_index() end)
+  local h = sotr_house_of(q)
+  if r and r.q == q and r.h == h then return end
+  if r then sotr_house_end(fname, "a new " .. sotr_el_realm(fname).title) end
+  sotr_house_start(fname, lead, q, h, elected)
+end
+
+-- At the start of the realm's turn, after any vote: the terms, and the houses
+-- of nobles no longer living forgotten.
+function sotr_house_turn(fname, human)
+  if not sotr_house_on(fname) then return end
+  sotr_house_sync(fname, false)
+  local r = SOTR_HOUSE_REIGN[fname]
+  if r then
+    local note = sotr_house_upkeep(fname, r)
+    if note ~= "" then sotr_house_log(fname, note) end
+  end
+  local alive = {}
+  for f, _ in pairs(SOTR_HOUSE_REALMS) do
+    for _, n in ipairs(sotr_house_nobles(f)) do alive[n.k] = true; sotr_house_of(n.q) end
+  end
+  for k, _ in pairs(SOTR_HOUSE) do if not alive[k] then SOTR_HOUSE[k] = nil end end
+  for k, _ in pairs(SOTR_HOUSE_FAVOUR) do if not alive[k] then SOTR_HOUSE_FAVOUR[k] = nil end end
+end
+
+-- saved: SOTR_HOUSE "number:house,..."; SOTR_HOUSE_REIGN "faction~h=house~q=number~n=number,...~s=faction,...;..."
+cm:register_saving_game_callback(function(context)
+  local hs = {}
+  for k, h in pairs(SOTR_HOUSE) do table.insert(hs, k .. ":" .. tostring(h)) end
+  table.sort(hs)
+  cm:save_value("SOTR_HOUSE", table.concat(hs, ","), context)
+  local fv = {}
+  for k, n in pairs(SOTR_HOUSE_FAVOUR) do table.insert(fv, k .. ":" .. tostring(n)) end
+  table.sort(fv)
+  cm:save_value("SOTR_HOUSE_FAVOUR", table.concat(fv, ","), context)
+  local out = {}
+  for fname, r in pairs(SOTR_HOUSE_REIGN) do
+    local sn, se = {}, {}
+    for k, _ in pairs(r.snub or {}) do table.insert(sn, k) end
+    for f, _ in pairs(r.sea or {}) do table.insert(se, f) end
+    table.sort(sn)
+    table.sort(se)
+    table.insert(out, string.format("%s~h=%d~q=%d~n=%s~s=%s", fname, r.h or 0, r.q or 0, table.concat(sn, ","), table.concat(se, ",")))
+  end
+  table.sort(out)
+  cm:save_value("SOTR_HOUSE_REIGN", table.concat(out, ";"), context)
+end)
+cm:register_loading_game_callback(function(context)
+  SOTR_HOUSE, SOTR_HOUSE_REIGN, SOTR_HOUSE_FAVOUR = {}, {}, {}
+  for k, h in string.gmatch(cm:load_value("SOTR_HOUSE", "", context) or "", "(%d+):(%d)") do SOTR_HOUSE[k] = tonumber(h) end
+  for k, n in string.gmatch(cm:load_value("SOTR_HOUSE_FAVOUR", "", context) or "", "(%d+):(%d+)") do SOTR_HOUSE_FAVOUR[k] = tonumber(n) end
+  for entry in string.gmatch(cm:load_value("SOTR_HOUSE_REIGN", "", context) or "", "[^;]+") do
+    local fname = string.match(entry, "^([^~]+)")
+    if fname then
+      local r = {snub = {}, sea = {}}
+      for k, v in string.gmatch(entry, "~(%a)=([^~]*)") do
+        if k == "h" then r.h = tonumber(v)
+        elseif k == "q" then r.q = tonumber(v)
+        elseif k == "n" then for q in string.gmatch(v, "%d+") do r.snub[q] = true end
+        elseif k == "s" then for f in string.gmatch(v, "[^,]+") do r.sea[f] = true end
+        end
+      end
+      if r.h and SOTR_HOUSES[r.h] then SOTR_HOUSE_REIGN[fname] = r end
+    end
+  end
+end)
+
+-- ---------------------------------------------------------------------------
+-- 1.0.9: the Doge's portrait beside the Election panel, as the College shows
+-- the Pope's: a copy of the College's panel (ui/new/sotr_doge_panel, made at
+-- launch) with the figure and flag MK1212's campaign menu shows for Venice. Only
+-- its portrait, flag and name plate are shown; it stands left of the panel.
+-- ---------------------------------------------------------------------------
+SOTR_EL_FIGURES = {mk_fact_venice = "ui/new/sotr_doge_panel"}
+SOTR_EL_FIGURE_GAP = 16
+SOTR_EL_FIGURE_HIDE = {"parchment", "listview", "button_ok", "header_frame", "dog_model", "minspec_model_image", "regency_label"}
+
+-- Moves a component; if its children do not follow, each is moved with it.
+function sotr_el_move(u, x, y)
+  local ox, oy = u:Position()
+  local dx, dy = x - ox, y - oy
+  if dx == 0 and dy == 0 then return true end
+  local kids = {}
+  pcall(function()
+    for i = 0, u:ChildCount() - 1 do
+      local k = UIComponent(u:Find(i))
+      local kx, ky = k:Position()
+      table.insert(kids, {k, kx, ky})
+    end
+  end)
+  u:SetMoveable(true)
+  u:MoveTo(x, y)
+  u:SetMoveable(false)
+  local followed = true
+  for _, e in ipairs(kids) do
+    local kx, ky = e[1]:Position()
+    if kx ~= e[2] + dx or ky ~= e[3] + dy then followed = false end
+  end
+  if not followed then
+    for _, e in ipairs(kids) do sotr_el_move(e[1], e[2] + dx, e[3] + dy) end
+  end
+  return followed
+end
+
+function sotr_el_figure_make(holder, layout)
+  holder:CreateComponent("sotr_el_figure", layout)
+  local fig = UIComponent(holder:Find("sotr_el_figure"))
+  for _, id in ipairs(SOTR_EL_FIGURE_HIDE) do sotr_el_ui_show(fig, id, false) end
+  fig:SetInteractive(false)
+  for _, id in ipairs({"main", "tab_child", "fe_flag_background", "mon", "fe_floor", "3D_window", "title_plaque_pope", "tx_pope"}) do
+    local u = sotr_el_ui(fig, id)
+    if u then u:SetInteractive(false) end
+  end
+  return fig
+end
+
+function sotr_el_figure_place(fig, panel, me, spec, mode, st)
+  local pf = sotr_el_ui(fig, "portrait_frame")
+  if not pf then return "no portrait frame in the layout" end
+  local px, py = panel:Position()
+  local pw, ph = panel:Bounds()
+  local fx, fy = pf:Position()
+  local fw, fh = pf:Bounds()
+  local gap = SOTR_EL_FIGURE_GAP
+  local left = px + math.floor(pw / 2) - math.floor((fw + gap + pw) / 2)
+  if left < 4 then left = 4 end
+  local top = py + math.floor((ph - fh) / 2)
+  local cx, cy = fig:Position()
+  local whole = sotr_el_move(fig, cx + left - fx, cy + top - fy)
+  sotr_el_move(panel, left + fw + gap, py)
+  local vacant = st.vac ~= nil and mode ~= "result"
+  local lead = sotr_el_lead(me)
+  local plaque, label, tip
+  if vacant or not lead then
+    plaque = "The seat is vacant"
+    label = lead and (sotr_el_name(lead) .. " governs") or ""
+    sotr_el_ui_show(fig, "3D_window", false)
+  else
+    local q = sotr_el_num(function() return lead:command_queue_index() end)
+    plaque = spec.title .. " " .. sotr_el_name(lead)
+    local h = sotr_house_on(me) and sotr_house_of(q) or nil
+    label = h and SOTR_HOUSES[h].name or ""
+    if h then
+      local H = SOTR_HOUSES[h]
+      tip = string.format("%s||%s %s is of %s%s. While he reigns: %s.", H.name, spec.title, sotr_el_name(lead), H.of,
+        H.party and (", " .. H.party) or "", H.terms)
+    end
+  end
+  sotr_el_ui_text(fig, "tx_pope", plaque)
+  local rl = sotr_el_ui_text(fig, "regency_label", label)
+  if rl then rl:SetVisible(label ~= "") end
+  if tip then
+    pcall(function() pf:SetInteractive(true) end)
+    pcall(function() pf:SetTooltipText(tip) end)
+  end
+  local nx, ny = pf:Position()
+  local wx, wy = 0, 0
+  pcall(function() wx, wy = sotr_el_ui(fig, "3D_window"):Position() end)
+  return string.format("the %s's portrait at %d,%d, %dx%d (figure at %d,%d; %s); the panel at %d,%d", spec.title, nx, ny, fw, fh, wx, wy,
+    whole and "moved whole" or "moved part by part", left + fw + gap, py)
 end
 
 -- saved: faction~v=turn~a=cqi~q=cqi~s=cqi:n,cqi:n~l=turn:votes:of:ok:name;...
@@ -14565,12 +15021,115 @@ def _button_layout(data: bytes, icon: str) -> bytes:
     return out
 
 
+# 1.0.9: the Doge's portrait in the Election panel, as the College of Cardinals
+# shows the Pope's: a copy of MK1212's College panel with the figure and pose
+# MK1212's campaign menu shows for Venice (its frontend_faction_leaders table,
+# 22 December 2026: the campaign general mk_campaign_ven_t1_general_01, in the
+# Doge's cap, in the Alamanni leader's pose) and Venice's flag in place of the
+# Papacy's, the College's outer frame and bar drawn clear, and fresh ids for
+# every component, state and image of the copy. The script shows only the
+# portrait, its flag and its name plate.
+DOGE_TEMPLATE = "ui/new/college_of_cardinals_panel"
+DOGE_LAYOUT = "ui/new/sotr_doge_panel"
+DOGE_SWAPS = (
+    ("VariantMeshes/VariantMeshDefinitions/mk_pap_t1_pope_chair.VariantMeshDefinition",
+     "VariantMeshes/VariantMeshDefinitions/mk_campaign_ven_t1_general_01.VariantMeshDefinition"),
+    ("animations/ROME2/human/front_end/att_faction_leader_bel_vandals_01.anim",
+     "animations/ROME2/human/front_end/att_alamanni_01.anim"),
+    ("ui/skins/default/flag_papacy_256.png", "ui/skins/default/sotr_flag_venice_256.png"),
+)
+DOGE_CLEAR = "ui/skins/default/sotr_clear.png"
+DOGE_CLEARED = ("ui/skins/default/tooltip_double_frame.png", "ui/skins/default/panel_h_bar_unmerged_2.png")
+DOGE_FLAG_SOURCE = "ui/flags/venice/mon_256.png"   # MK1212's Venetian flag, as its campaign menu shows it
+DOGE_FLAG_FILE = "ui/skins/default/sotr_flag_venice_256.png"
+DOGE_COMPONENTS = ("root", "college_of_cardinals_panel", "main", "tab_child", "parchment", "listview", "list_clip", "list_box",
+                   "vslider", "frame_top", "frame_bottom", "bottom", "handle", "top", "portrait_frame", "fe_flag_background",
+                   "mon", "fe_floor", "3D_window", "minspec_model_image", "regency_label", "dog_model", "title_plaque_pope",
+                   "tx_pope", "button_ok", "holder", "header_frame", "dy_heading_text")
+DOGE_STATES = ("NewState", "hover", "inactive", "active", "down", "down_off")
+
+
+def _s16(text: str) -> bytes:
+    raw = text.encode("ascii")
+    return struct.pack("<H", len(raw)) + raw
+
+
+def _doge_layout(data: bytes) -> bytes:
+    def fail(why):
+        raise PatchError(f"{SOTR_NAME} {SOTR_VERSION}: the Doge's portrait: MK1212's College panel has changed ({why}); refusing to copy it")
+    if not data.startswith(b"Version09"):
+        fail("version")
+    # the ids: the four bytes before each component's name (in file order),
+    # each state's name and each image's path
+    at, uids = 10, []
+    for name in DOGE_COMPONENTS:
+        i = data.find(_s16(name), at)
+        if i < 4:
+            fail("component " + name)
+        uids.append(data[i - 4:i])
+        at = i + 1
+    for name in DOGE_STATES:
+        i = data.find(_s16(name))
+        while i >= 4:
+            uids.append(data[i - 4:i])
+            i = data.find(_s16(name), i + 1)
+    for marker in (b"ui/skins/", b"ui" + bytes([92]) + b"skins" + bytes([92])):
+        i = data.find(marker)
+        while i >= 6:
+            n = struct.unpack("<H", data[i - 2:i])[0]
+            path = data[i:i + n]
+            if path.endswith(b".png") and all(32 <= c < 127 for c in path):
+                uids.append(data[i - 6:i - 2])
+            i = data.find(marker, i + 1)
+    out = data
+    for old, new in DOGE_SWAPS:
+        if out.count(_s16(old)) != 1:
+            fail(old)
+        out = out.replace(_s16(old), _s16(new))
+    # the College's outer frame and its bar, drawn clear: only the portrait shows
+    main = out.find(_s16("main"))
+    tab = out.find(_s16("tab_child"), main)
+    for img in DOGE_CLEARED:
+        i = out.find(_s16(img), main, tab)
+        if main < 0 or i < 0:
+            fail("frame " + img)
+        out = out[:i] + _s16(DOGE_CLEAR) + out[i + len(_s16(img)):]
+    seen = []
+    for u in uids:
+        if u not in seen and u != bytes(4) and u != bytes([255]) * 4:
+            seen.append(u)
+    for k, u in enumerate(seen):
+        fresh = b"D" + bytes([0x47, 0x30 + k // 40, 0x30 + k % 40])
+        if fresh in data or out.count(u) < 1:
+            fail("ids")
+        out = out.replace(u, fresh)
+    return out
+
+
+def _doge_files(relative_paths, read):
+    hit = next((rel for rel in relative_paths if rel.replace(chr(92), "/").casefold() == DOGE_TEMPLATE), None)
+    if hit is None:
+        return []
+    return [(DOGE_LAYOUT, _doge_layout(read(hit)), f"{SOTR_NAME} {SOTR_VERSION}: the Doge's portrait (a copy of MK1212's College panel)"),
+            (DOGE_CLEAR, _solid_png((0, 0, 0, 0)), f"{SOTR_NAME} {SOTR_VERSION}: a clear image (the portrait's outer frame)")]
+
+
+def _doge_flag(relative_paths, read):
+    """1.0.9: MK1212's Venetian flag, copied into our skin folder for the portrait."""
+    hit = next((rel for rel in relative_paths if rel.replace(chr(92), "/").casefold() == DOGE_FLAG_SOURCE), None)
+    if hit is None:
+        return [("text/db/sotr_missing_doge_flag.txt", (DOGE_FLAG_SOURCE + chr(10)).encode(),
+                 f"{SOTR_NAME} {SOTR_VERSION}: the Doge's flag not found")]
+    return [(DOGE_FLAG_FILE, read(hit), f"{SOTR_NAME} {SOTR_VERSION}: the Doge's flag (MK1212's Venetian flag)")]
+
+
 def _style_files(relative_paths, read):
+    doge = _doge_files(relative_paths, read)   # 1.0.9
     template = next((rel for rel in relative_paths if rel.replace("\\", "/").casefold() == STYLE_TEMPLATE), None)
     if template is None:
-        return []
+        return doge
     data = read(template)
-    files = []
+    files = doge
     for index, (layout, (image, width, height, rgba)) in enumerate(STYLE_LAYOUTS.items()):
         files.append((layout, _style_layout(data, index, image, width, height),
                       f"{SOTR_NAME} {SOTR_VERSION}: market table styling ({layout})"))
@@ -14876,6 +15435,106 @@ for _k, (_title, _council, _realm) in ELECT_KINDS.items():
     LOCALISATION[f"message_event_text_text_sotr_el_{_k}_failed_secondary"] = (
         f"The game would not seat the man {_council.lower()} elected, and the acting ruler keeps the seat. "
         f"State of the Realm's log (sotr_goods_log.txt) has the details.")
+
+
+# 1.0.9: the houses of Venice (SOTR_HOUSES in the script): the terms of the
+# Doge's house while he reigns, a bundle for each house. The out of favour (a
+# trait), the seas' stance and the florins are the script's own; the bundles
+# list them with the game's effects.
+HOUSE_WEALTH = ("att_effect_economy_gdp_mod_all", "faction_to_region_own")
+HOUSE_SEA_TRADE = ("att_effect_economy_gdp_mod_commerce_sea", "faction_to_region_own")
+HOUSE_UPKEEP = ("att_effect_force_army_campaign_upkeep_land", "faction_to_force_own")
+HOUSE_RIVALS = ("sotr_effect_house_rivals", "faction_to_faction_own")
+HOUSE_SEAS = ("sotr_effect_house_seas", "faction_to_faction_own")
+HOUSE_GIFT = ("sotr_effect_house_gift", "faction_to_faction_own")
+HOUSE_SHOWN_EFFECTS = {   # effect: (icon, negative icon, description)
+    HOUSE_RIVALS[0]: ("dignitary_negative.png", "dignitary_negative.png", "Nobles of the other houses: loyalty %+n (out of favour)"),
+    HOUSE_SEAS[0]: ("dignitary_negative.png", "dignitary_negative.png",
+                    "The realms on the Adriatic, Ionian and Aegean grow unfriendly towards us"),
+    HOUSE_GIFT[0]: ("wealth_positive.png", "wealth_negative.png", "On his election: 10,000 florins to the treasury"),
+}
+HOUSE_BUNDLES = {   # bundle: (title, description, effects)
+    "sotr_house_vecchie": ("Doge of the Case Vecchie",
+                           "The Doge is of the Case Vecchie, the old houses of the Great Council (the Longhi). The oldest families "
+                           "put the state's affairs in order and the realm prospers; the newer houses resent their hold on the Council.",
+                           [(HOUSE_WEALTH, 10), (HOUSE_RIVALS, -1)]),
+    "sotr_house_nuove": ("Doge of the Case Nuove",
+                         "The Doge is of the Case Nuove, the new houses of the Great Council (the Curti). Their galleys and "
+                         "counting houses are the city's fortune, and they keep the army lean; the realms that share Venice's "
+                         "seas grow wary of her.",
+                         [(HOUSE_SEA_TRADE, 10), (HOUSE_UPKEEP, -10), (HOUSE_SEAS, 1)]),
+    "sotr_house_soldo": ("Doge of the Case fatte per soldo",
+                         "The Doge is of the houses that bought their seats in the Great Council. They paid the state handsomely "
+                         "for his election; while he reigns, offices are bought and sold.",
+                         [(HOUSE_GIFT, 1), (DEC_CORRUPTION, 5)]),
+}
+
+
+# The Out of Favour trait (SOTR_HOUSE_TRAIT in the script), made as the base
+# game makes Spurned (att_trait_general_status_all_spurned: loyalty from
+# att_effect_character_loyalty_mod_characters on the general himself). The
+# game's scripts can add a trait but not take one away, so its ten levels
+# alternate: odd levels Out of Favour (loyalty -1), even levels Back in Favour
+# (nothing); each step is one point, one level.
+HOUSE_TRAIT = "sotr_trait_house_out_of_favour"
+HOUSE_TRAIT_LEVELS = 10
+HOUSE_TRAIT_LOYALTY = ("att_effect_character_loyalty_mod_characters", "general_to_character_own")
+HOUSE_TRAIT_TEXT = {
+    True: ("Out of Favour", "His house is out of favour: a Doge of the Case Vecchie reigns, and the old houses keep the Great "
+                            "Council's offices for their own."),
+    False: ("Back in Favour", "His house was out of favour while a Doge of the Case Vecchie reigned; that reign is over."),
+}
+# the base game's tables' headers (GUID, version) and their layouts, as its own
+# files have them (data.pack, 22 December 2026)
+NEW_TABLE_HEADS["character_traits"] = ("74ef55de-3346-41f6-adda-27b394d74df2", 1, "SIBISBBB")
+NEW_TABLE_HEADS["character_trait_levels"] = ("4aedfa8d-d13d-4d3e-a24a-095218db078b", 0, "SISI")
+NEW_TABLE_HEADS["trait_level_effects"] = ("6e83a797-aaa5-4824-ad32-e67cabeed8f2", 0, "SSSF")
+NEW_TABLE_HEADS["trait_to_included_agents"] = ("2fceac46-93fd-4783-aa38-778663d11479", 0, "SS")
+NEW_TABLE_HEADS["trait_info"] = ("bb9d83ac-d983-4991-bb7c-68475428faa3", 0, "SS")
+
+
+def _house_trait(t: _Tables):
+    global GOODS_LUA_DATA
+    known = {r[0] for r in t.get("effects")}
+    if HOUSE_TRAIT_LOYALTY[0] not in known:
+        raise PatchError(f"{SOTR_NAME} {SOTR_VERSION}: effect {HOUSE_TRAIT_LOYALTY[0]} no longer exists in MK1212")
+    levels = [[f"{HOUSE_TRAIT}_{i}", i, HOUSE_TRAIT, i] for i in range(1, HOUSE_TRAIT_LEVELS + 1)]
+    effects = [[f"{HOUSE_TRAIT}_{i}", HOUSE_TRAIT_LOYALTY[0], HOUSE_TRAIT_LOYALTY[1], -1.0]
+               for i in range(1, HOUSE_TRAIT_LEVELS + 1) if i % 2 == 1]
+    tables = {
+        "character_traits": [[HOUSE_TRAIT, 1, False, 1, "status_bad", True, False, False]],
+        "character_trait_levels": levels,
+        "trait_level_effects": effects,
+        "trait_to_included_agents": [[HOUSE_TRAIT, "general"]],
+        "trait_info": [[HOUSE_TRAIT, "agent"]],
+    }
+    for table, rows in tables.items():
+        NEW_TABLES[f"db/{table}_tables/sotr_state_of_the_realm"] = (_new_table(table, rows), "the Out of Favour trait (the houses of Venice)")
+    for i in range(1, HOUSE_TRAIT_LEVELS + 1):
+        name, text = HOUSE_TRAIT_TEXT[i % 2 == 1]
+        LOCALISATION[f"character_trait_levels_onscreen_name_{HOUSE_TRAIT}_{i}"] = name
+        LOCALISATION[f"character_trait_levels_colour_text_{HOUSE_TRAIT}_{i}"] = text
+    GOODS_LUA_DATA = GOODS_LUA_DATA + (chr(10) + "-- 1.0.9: the Out of Favour trait is in the database" + chr(10)
+                                       + "SOTR_HOUSE_TRAIT_OK = true" + chr(10)).encode()
+
+
+def _houses(t: _Tables):
+    t.append("effects", [[k, icon, 1, neg] for k, (icon, neg, _) in HOUSE_SHOWN_EFFECTS.items()], label="the houses' own effects")
+    for k, (_, _, text) in HOUSE_SHOWN_EFFECTS.items():
+        LOCALISATION[f"effects_description_{k}"] = text
+    known = {r[0] for r in t.get("effects")}
+    bundles, rows = [], []
+    for key, (title, text, effects) in HOUSE_BUNDLES.items():
+        bundles.append([key, text, title, "political_power_5.png", "faction"])
+        for (effect, scope), value in effects:
+            if effect not in known:
+                raise PatchError(f"{SOTR_NAME} {SOTR_VERSION}: effect {effect} no longer exists in MK1212")
+            rows.append([key, effect, scope, float(value), "start_turn_completed"])
+        LOCALISATION[f"effect_bundles_localised_title_{key}"] = title
+        LOCALISATION[f"effect_bundles_localised_description_{key}"] = text
+    t.append("effect_bundles", bundles, (0,), "the houses of Venice")
+    t.append("effect_bundles_to_effects_junctions", rows, (0, 1, 2), "the houses of Venice")
+    _house_trait(t)
 
 
 def _elect_data(t: _Tables):
@@ -15437,6 +16096,7 @@ def pack_changes(relative_paths: set[str], read, extra_file=None, stock_read=Non
     _explorers_agents(t)   # 1.0.1
     _rank_data(t)
     _elect_data(t)     # 1.0.5
+    _houses(t)         # 1.0.9
     edits = t.edits() + layout_edits
     try:   # 1.0.1: any other upgrade table in this pack
         main_ups = table_path("building_upgrades_junction", relative_paths)
@@ -15454,6 +16114,7 @@ def pack_changes(relative_paths: set[str], read, extra_file=None, stock_read=Non
         edits.append((path, write_loc(entries), f"{SOTR_NAME} {SOTR_VERSION}: renamed {len(changes)} texts"))
     additions = _estate_art(relative_paths, read)
     additions += _icon_copies(relative_paths, read, extra_file, stock_read)
+    additions += _doge_flag(relative_paths, read)   # 1.0.9
     additions += [("text/db/sotr_state_of_the_realm.loc", write_loc(LOCALISATION),
                   f"{SOTR_NAME} {SOTR_VERSION}: localisation")]
     for path, (data, label) in NEW_TABLES.items():
