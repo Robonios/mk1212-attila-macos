@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.8 — 22 December 2026
+
+- **The crash in an AI realm's election.** The game crashed in the Ghurids' turn (Venice campaign, 22 December): the first AI election that seated a man other than the acting ruler. Right after the acting ruler was removed, State of the Realm asked the realm for its leader; for that moment the Ghurids had none, the game returned an empty character, and reading it crashed the game, past anything a script can catch. MK1212's College asks `has_faction_leader()` before every `faction_leader()`; State of the Realm now does too, wherever it reads a ruler (the elections and the 1.0.0 decrees). If a realm has no ruler right after the acting one is removed, the seating stops there and the game names the ruler (the new character is its heir). Each step of a seating, and AI realms' vacancies, are written to `sotr_goods_log.txt` before they are taken.
+
 ## 1.0.7 — 22 December 2026
 
 - **The Election panel in front of the Faction panel.** 1.0.6 put the Election panel at the top of the interface, as MK1212 puts the College's panels over the campaign map. Opened from the Election button, it was drawn behind the Faction panel, and its hold on input only dimmed the screen. While the Faction panel is open the Election panel now goes inside it, as the decrees window does, with no hold on input; opened by itself on the map it stays at the top with the College's hold. It closes with the Faction panel, moves into the Faction panel when that opens, and releases its hold when it closes. Where it opens, its place and its number of entries are written to `sotr_goods_log.txt`.

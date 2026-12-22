@@ -17,7 +17,7 @@ import struct
 from dataclasses import dataclass
 
 SOTR_NAME = "State of the Realm"
-SOTR_VERSION = "1.0.7"
+SOTR_VERSION = "1.0.8"
 
 
 class PatchError(RuntimeError):
@@ -8017,9 +8017,27 @@ function sotr_dec_faction(fname)
   return nil
 end
 
-function sotr_dec_leader(fname)
+-- 1.0.8: a realm's ruler, or nil: has_faction_leader() first, as MK1212's
+-- College asks it, and never an empty character (reading one crashes the
+-- game, past any pcall).
+function sotr_el_lead(fname)
   local f = sotr_dec_faction(fname)
-  local ok, q = pcall(function() return f:faction_leader():command_queue_index() end)
+  if not f then return nil end
+  local okn, null = pcall(function() return f:is_null_interface() end)
+  if okn and null then return nil end
+  local okh, has = pcall(function() return f:has_faction_leader() end)
+  if not okh or has ~= true then return nil end
+  local okl, lead = pcall(function() return f:faction_leader() end)
+  if not okl or not lead then return nil end
+  local okc, cnull = pcall(function() return lead:is_null_interface() end)
+  if okc and cnull then return nil end
+  return lead
+end
+
+function sotr_dec_leader(fname)
+  local lead = sotr_el_lead(fname)   -- 1.0.8
+  if not lead then return nil end
+  local ok, q = pcall(function() return lead:command_queue_index() end)
   return (ok and type(q) == "number") and q or nil
 end
 
@@ -8520,9 +8538,7 @@ function sotr_el_kill(q)
 end
 
 function sotr_el_leader(fname)
-  local q = nil
-  pcall(function() q = sotr_dec_faction(fname):faction_leader():command_queue_index() end)
-  return q
+  return sotr_dec_leader(fname)   -- 1.0.8: nil when the realm has no ruler
 end
 
 -- The elected takes the seat. Returns whether he sits on it.
@@ -8530,6 +8546,7 @@ function sotr_el_seat(fname, win, acting)
   local w, a = sotr_el_snapshot(win.c), sotr_el_snapshot(acting)
   local st = SOTR_EL[fname]
   SOTR_EL_SEATING = true
+  sotr_el_log(fname, string.format("seating %s in place of %s: a new character, the heir", w.name, a.name))   -- 1.0.8
   local copy, art = sotr_el_spawn(fname, w, true)
   if not copy then
     SOTR_EL_SEATING = false
@@ -8538,8 +8555,17 @@ function sotr_el_seat(fname, win, acting)
   end
   local cq = sotr_el_num(function() return copy:command_queue_index() end)
   st.seated = cq
+  sotr_el_log(fname, string.format("seating %s: the new character %d made; the acting ruler %d removed", w.name, cq, a.cqi))   -- 1.0.8
   local killed = sotr_el_kill(a.cqi)
   local lead = sotr_el_leader(fname)
+  if killed and lead == nil then
+    -- 1.0.8: no ruler for the moment (the Ghurids, 22 December): nothing more is
+    -- done; the game names the ruler, most likely the new character, its heir
+    SOTR_EL_SEATING = false
+    sotr_el_log(fname, string.format("the elected %s: the acting ruler %s removed, and the realm has no ruler for the moment; the game will name him (the new character is the heir)",
+      w.name, a.name))
+    return false
+  end
   if not killed or lead ~= cq then
     -- not seated: the new character goes, and the realm keeps its ruler
     sotr_el_kill(cq)
@@ -8553,6 +8579,7 @@ function sotr_el_seat(fname, win, acting)
       killed and "removed" or "could not be removed", tostring(lead), back))
     return false
   end
+  sotr_el_log(fname, string.format("seating %s: he rules; his traits and rank given, his own character %d removed", w.name, w.cqi))   -- 1.0.8
   local got = sotr_el_restore(cq, w)
   sotr_el_kill(w.cqi)
   local back, why = sotr_el_spawn(fname, a, false)
@@ -8592,6 +8619,9 @@ function sotr_el_vacancy(context)
   end
   st.acting = q
   local okh, human = pcall(function() return c:faction():is_human() end)
+  if not (okh and human) and first then   -- 1.0.8: AI realms too, in the log
+    sotr_el_log(fname, string.format("the seat is vacant; %s acts (the vote waits %d turn start)", sotr_el_name(c), st.wait or 0))
+  end
   if okh and human then
     sotr_el_log(fname, string.format("the seat is vacant; %s acts until %s votes", sotr_el_name(c), spec.council))
     if first then sotr_el_message(fname, kind, "vacant") end
@@ -8612,8 +8642,7 @@ function sotr_el_turn(fname, human)
   end
   if turn <= st.vac then return end
   st.vac = nil
-  local acting = nil
-  pcall(function() acting = sotr_dec_faction(fname):faction_leader() end)
+  local acting = sotr_el_lead(fname)   -- 1.0.8
   local cands = sotr_el_candidates(fname, true)
   local win = acting and sotr_el_ballot(fname, cands)
   if not win then st.sway = {}; return end
@@ -8639,7 +8668,8 @@ function sotr_el_turn(fname, human)
   if human then
     if seated then
       local fore = nil
-      pcall(function() fore = sotr_dec_faction(fname):faction_leader():get_forename() end)
+      local nl = sotr_el_lead(fname)   -- 1.0.8
+      if nl then pcall(function() fore = nl:get_forename() end) end
       sotr_el_message(fname, kind, "elected", fore)
     else
       sotr_el_message(fname, kind, "failed")
@@ -8852,8 +8882,7 @@ function sotr_el_build(me, spec, mode)
   local list_box = sotr_el_ui(panel, "list_box")
   list_box:DestroyChildren()
   SOTR_EL_ROWS, SOTR_EL_TICKED = {}, nil
-  local lead = nil
-  pcall(function() lead = sotr_dec_faction(me):faction_leader() end)
+  local lead = sotr_el_lead(me)   -- 1.0.8
   local lname = lead and sotr_el_name(lead) or "-"
   local council = sotr_el_cap(spec.council)
   if mode == "result" and st.result then
@@ -9033,8 +9062,7 @@ end
 function sotr_el_line(me, spec)
   local st = SOTR_EL[me] or {}
   local f = sotr_dec_faction(me)
-  local lead = nil
-  pcall(function() lead = f:faction_leader() end)
+  local lead = sotr_el_lead(me)   -- 1.0.8
   if st.vac then
     return string.format("The seat is vacant: %s governs until %s votes, at the start of your next turn.",
       lead and sotr_el_name(lead) or "the heir", spec.council)
