@@ -17,7 +17,7 @@ import struct
 from dataclasses import dataclass
 
 SOTR_NAME = "State of the Realm"
-SOTR_VERSION = "1.0.14"
+SOTR_VERSION = "1.0.15"
 
 
 class PatchError(RuntimeError):
@@ -1511,6 +1511,13 @@ def _gw_effects(kind, key, rows):
         _local(rows, key, po, "province_to_province_own", 4)
         _scale(rows, "att_effect_economy_gdp_culture", 1.5)
         _wide(rows, key, po, "province_to_province_own_factionwide", 1)
+    elif kind == "shrine":   # 1.0.15: the religious branches' great works
+        _local(rows, key, po, "province_to_province_own", 4)
+        for r in list(rows):
+            conv = r[1].startswith(("att_effect_religion_conversion_", "mk_effect_religion_conversion_"))
+            if conv and not r[1].endswith(("_state", "_faction")) and r[2] == "region_to_region_own":
+                r[3], r[4] = r[3] + 4, r[4] + 4
+                _wide(rows, key, r[1], "region_to_region_own_factionwide", 1)
     for r in rows:   # 0.6.5: a great work feeds more people than the tier IV it replaces
         if r[1] == "att_effect_food_consumption":
             r[3], r[4] = r[3] + 20, r[4] + 10
@@ -1600,6 +1607,598 @@ def _great_works(t: _Tables):
         row[LEVEL_RESOURCE] = TIMBER
     t.note("building_levels", f"[timber-ports] tier III and IV trade and military ports need timber ({len(PORT_TIMBER)} levels)")
 
+
+
+# --- 1.0.15: branches of the religious buildings ----------------------------------
+# The church, mosque or temple line of a settlement splits at tier II into
+# branches, each a copy of MK1212's line with one more effect that grows by tier.
+# Each Christian realm one can play has three saints of its own: other realms of
+# its faith cannot start them, and the realm itself no longer starts the plain
+# church. Every other faith's branches are open to all its realms, and MK1212's
+# own line can no longer be started (those already standing keep upgrading).
+# One branch of each faith, or each realm's starred saint (the Sunni realms: a
+# great madrasa of their own), rises to a great work at tier V: public order +4
+# and conversion +4 in its province, conversion +1 in every region of the realm.
+# (Monasteries and khanqahs are estates, not settlement buildings: their orders
+# come with the estates.)
+REL_EFFECTS = {
+    # effect: (effect key, scope, values at tiers II-IV, sentence)
+    "order": ("att_effect_public_order_base", "province_to_province_own", (1, 2, 3),
+              "More public order in the province."),
+    "faith": (None, "region_to_region_own", (1, 2, 3), "More religious influence in the region."),
+    "growth": ("att_effect_province_growth_building", "province_to_province_own", (1, 2, 3),
+               "More growth in the province."),
+    "learning": ("att_effect_technology_research_points", "faction_to_faction_own", (1, 2, 3),
+                 "Faster research across the realm."),
+    "probity": ("att_effect_building_corruption", "province_to_province_own", (-2, -3, -5),
+                "Less corruption."),
+    "health": ("att_effect_sanitation_buildings", "region_to_region_own", (1, 2, 3), "Better sanitation in the region."),
+    "charity": ("att_effect_force_all_campaign_replenishment_rate", "province_to_army_own", (2, 3, 4),
+                "Armies in the province replenish faster."),
+    "markets": ("att_effect_economy_gdp_trade_local", "building_to_building_own", (50, 100, 150),
+                "Wealth from commerce."),
+    "seafarers": ("att_effect_economy_gdp_trade_sea", "building_to_building_own", (50, 100, 150),
+                  "Wealth from maritime commerce."),
+    "crafts": ("att_effect_economy_gdp_industry", "building_to_building_own", (50, 100, 150), "Wealth from industry."),
+    "valour": ("att_effect_unit_training_morale_all", "province_to_province_own", (5, 10, 15),
+               "Units recruited in the province have more morale."),
+    "veterans": ("att_effect_force_all_campaign_experience_base_all", "province_to_province_own", (1, 2, 3),
+                 "Units recruited in the province start with experience."),
+    "bulwark": ("att_effect_force_army_campaign_siege_defend_holdout_time",
+                "region_to_character_when_commanding_army_own_regionwide", (1, 2, 3),
+                "The settlement holds out longer under siege."),
+}
+REL_LINES = {
+    # line: (tier I, MK1212's line at tiers II-IV, religion, closed to new building)
+    "catholic": ("att_bld_religion_catholic_major_1", tuple(f"att_bld_religion_catholic_major_church_{n}" for n in (2, 3, 4)),
+                 "att_rel_chr_catholic", False),
+    "orthodox": ("att_bld_religion_orthodox_major_1", tuple(f"att_bld_religion_orthodox_major_church_{n}" for n in (2, 3, 4)),
+                 "att_rel_chr_orthodox", False),
+    "eastern": ("mk_bld_religion_eastern_major_generic", tuple(f"mk_bld_religion_eastern_major_church_{n}" for n in (1, 2, 3)),
+                "att_rel_church_east", False),
+    "sunni": ("mk_bld_religion_sunni_major_1", tuple(f"mk_bld_religion_sunni_major_{n}" for n in (2, 3, 4)),
+              "att_rel_semitic_paganism", True),
+    "shia": ("mk_bld_religion_shia_major_1", tuple(f"mk_bld_religion_shia_major_{n}" for n in (2, 3, 4)), None, True),
+    "ibadi": ("mk_bld_religion_ibadi_major_1", tuple(f"mk_bld_religion_ibadi_major_{n}" for n in (2, 3, 4)), None, True),
+    "cathar": ("mk_bld_religion_cathar_major_1", tuple(f"mk_bld_religion_cathar_major_church_{n}" for n in (2, 3, 4)), None, True),
+    "bogomil": ("mk_bld_religion_bogomilism_major_1",
+                tuple(f"mk_bld_religion_bogomilism_major_church_{n}" for n in (2, 3, 4)), None, True),
+    "tengri": ("mk_bld_religion_tengri_temple_major_1", tuple(f"mk_bld_religion_tengri_temple_major_{n}" for n in (2, 3, 4)),
+               None, True),
+    "baltic": ("mk_bld_religion_baltic_temple_major_1", tuple(f"mk_bld_religion_baltic_temple_major_{n}" for n in (2, 3, 4)),
+               None, True),
+    "zoro": ("mk_bld_religion_zoro_temple_major_1", tuple(f"mk_bld_religion_zoro_temple_major_{n}" for n in (2, 3, 4)),
+             None, True),
+    "jewish": ("mk_bld_religion_jewish_major_synagogue_1",
+               tuple(f"mk_bld_religion_jewish_major_synagogue_{n}" for n in (2, 3, 4)), None, True),
+}
+# The saints of each Christian realm one can play: (dedication, effect, great work).
+SAINTS = {
+    "catholic": {
+        "france": [("Notre-Dame", "order", True), ("St Denis", "valour", False), ("St John the Baptist", "growth", False)],
+        "england": [("St Crispin", "valour", False), ("St George", "order", True), ("St Anselm", "learning", False)],
+        "scotland": [("St Andrew", "order", True), ("St Columba", "faith", False), ("St Margaret", "charity", False)],
+        "wales": [("St David", "order", True), ("St Winefride", "health", False), ("St Teilo", "faith", False)],
+        "toulouse": [("St Sernin", "order", True), ("St Dominic", "faith", False), ("Our Lady of La Daurade", "growth", False)],
+        "burgundy": [("St Andrew", "valour", False), ("St Bernard", "learning", False), ("St Mary Magdalene", "faith", True)],
+        "flanders": [("St Donatian", "markets", True), ("St Bavo", "crafts", False), ("the Holy Blood", "faith", False)],
+        "brabant": [("St Gudula", "growth", True), ("St Rumbold", "order", False), ("Our Lady of Antwerp", "markets", False)],
+        "lorraine": [("St Nicholas", "markets", True), ("St Arnulf of Metz", "probity", False),
+                     ("St Stephen the Martyr", "order", False)],
+        "castile": [("Our Lady of Sorrows", "growth", False), ("Christ the King", "order", False), ("Santiago", "valour", True)],
+        "aragon": [("the Holy Family", "growth", True), ("Sant Jordi", "veterans", False), ("Sant Jaume", "valour", False)],
+        "navarre": [("San Fermín", "markets", True), ("Mary, Queen of Heaven", "order", False), ("Donejakue", "valour", False)],
+        "portugal": [("St Vincent", "seafarers", True), ("Our Lady of the Conception", "growth", False),
+                     ("São Tiago", "valour", False)],
+        "venice": [("St Mark", "seafarers", True), ("St Anthony", "charity", False), ("St Joseph", "crafts", False)],
+        "sicily": [("St Leo", "order", True), ("St Luke", "learning", False), ("St Joseph", "crafts", False)],
+        "genoa": [("St George", "markets", False), ("St John the Baptist", "order", True), ("St Joseph", "crafts", False)],
+        "pisa": [("St Ranieri", "seafarers", False), ("Our Lady of the Assumption", "order", True), ("St Joseph", "crafts", False)],
+        "milan": [("St Ambrose", "probity", True), ("St Peter Martyr", "faith", False), ("St Joseph", "crafts", False)],
+        "hre": [("St Maurice", "valour", False), ("Our Lady of Aachen", "order", True), ("St Henry II", "probity", False)],
+        "austria": [("St Coloman", "order", False), ("St Florian", "health", False), ("St Stephen the Martyr", "faith", True)],
+        "trier": [("St Matthias", "faith", False), ("St Helena", "charity", False), ("St Peter", "order", True)],
+        "schwyz": [("Our Lady of Einsiedeln", "growth", True), ("St Martin", "order", False),
+                   ("Sts Felix and Regula", "charity", False)],
+        "teutonicorder": [("Our Lady", "faith", True), ("St George", "valour", False), ("St Elizabeth", "charity", False)],
+        "bohemia": [("St Wenceslas", "valour", True), ("St Ludmila", "growth", False), ("St Procopius", "learning", False)],
+        "hungary": [("St Stephen", "probity", True), ("St Ladislaus", "valour", False), ("St Elizabeth", "charity", False)],
+        "lesserpoland": [("St Adalbert", "faith", False), ("St Florian", "health", False), ("St Stanislaus", "order", True)],
+        "croatia": [("St Domnius", "order", True), ("St Blaise", "markets", False), ("St Jerome", "learning", False)],
+        "denmark": [("St Canute", "valour", True), ("St Ansgar", "faith", False), ("St Lucius", "order", False)],
+        "sweden": [("St Eric", "order", True), ("St Sigfrid", "faith", False), ("St Bridget", "charity", False)],
+        "jerusalem": [("the Holy Sepulchre", "faith", True), ("St George", "valour", False), ("St Barnabas", "order", False)],
+        "antioch": [("St Peter", "order", True), ("the Holy Lance", "valour", False), ("St Luke the Evangelist", "learning", False)],
+        "latinempire": [("St Helena", "faith", False), ("Holy Wisdom", "order", True), ("St Andrew", "valour", False)],
+        "armenia": [("St Gregory the Illuminator", "faith", True), ("St Nerses the Gracious", "learning", False),
+                    ("St Sarkis", "valour", False)],
+    },
+    "orthodox": {
+        "nicaea": [("the Theotokos", "bulwark", True), ("St John Chrysostom", "order", False), ("St Basil", "health", False)],
+        "epirus": [("St Demetrius", "valour", False), ("St Theodora of Arta", "charity", False),
+                   ("Panagia Parigoritissa", "order", True)],
+        "trebizond": [("St Eugenios", "bulwark", True), ("Panagia Soumela", "growth", False), ("Holy Wisdom", "order", False)],
+        "georgia": [("St Nino", "faith", True), ("St George", "valour", False), ("Holy Queen Tamar", "probity", False)],
+        "serbia": [("St Simeon", "order", True), ("St George", "valour", False), ("St Sava", "faith", False)],
+        "bulgaria": [("St John of Rila", "order", True), ("St Demetrius", "valour", False), ("St Petka", "growth", False)],
+        "wallachia": [("St Nicholas", "order", True), ("St George", "valour", False), ("St Nicodemus of Tismana", "learning", False)],
+        "kiev": [("Holy Wisdom", "order", True), ("St Vladimir", "faith", False), ("Sts Boris and Gleb", "valour", False)],
+    },
+    "eastern": {
+        "makuria": [("St Michael", "valour", True), ("St Mena", "markets", False), ("St Mark the Evangelist", "faith", False)],
+        "zagwe": [("St Lalibela", "order", True), ("St Yared", "learning", False), ("St Tekle Haymanot", "faith", False)],
+    },
+}
+SAINT_TIERS = ("Church of {}", "Basilica of {}", "Cathedral of {}")
+SAINT_GREAT = {"catholic": "Great Cathedral of {}", "orthodox": "Great Church of {}", "eastern": "Great Church of {}"}
+SAINT_GREAT_NAMES = {"jerusalem": "Church of the Holy Sepulchre", "latinempire": "Hagia Sophia",
+                     "zagwe": "Rock Churches of Lalibela", "burgundy": "Great Abbey of Vézelay"}
+# The other faiths' branches: (line, tag, effect, names at tiers II-IV, text, great work or None)
+REL_BRANCHES = [
+    ("sunni", "hanafi", "probity", ("Hanafi Mosque", "Hanafi Madrasa", "Great Hanafi Madrasa"),
+     "The Hanafi school of law, favoured by the Turkish sultans.", None),
+    ("sunni", "maliki", "order", ("Maliki Mosque", "Maliki Madrasa", "Great Maliki Madrasa"),
+     "The Maliki school of law, the law of the Maghreb and al-Andalus.", None),
+    ("sunni", "shafii", "learning", ("Shafi'i Mosque", "Shafi'i Madrasa", "Great Shafi'i Madrasa"),
+     "The Shafi'i school of law, taught in the great madrasas of Baghdad and Cairo.", None),
+    ("sunni", "hanbali", "faith", ("Hanbali Mosque", "Hanbali Madrasa", "Great Hanbali Madrasa"),
+     "The Hanbali school of law, strict and close to the word of the hadith.", None),
+    ("shia", "twelver", "learning", ("Twelver Mosque", "Twelver Madrasa", "Great Twelver Madrasa"),
+     "The Twelver scholars, who await the hidden imam.", "Hawza of Hilla"),
+    ("shia", "ismaili", "bulwark", ("Ismaili Mosque", "Ismaili Da'wa House", "Great Ismaili Da'wa House"),
+     "The Ismaili mission, preached from mountain strongholds.", None),
+    ("shia", "zaydi", "valour", ("Zaydi Mosque", "Zaydi Madrasa", "Great Zaydi Madrasa"),
+     "The Zaydi imams, who must rise and fight for their right.", None),
+    ("ibadi", "imamate", "probity", ("Imamate Mosque", "Imamate Madrasa", "Great Imamate Madrasa"),
+     "The imamate of Oman, chosen by its scholars and bound by their law.", "Imamate of Nizwa"),
+    ("ibadi", "nafusa", "valour", ("Nafusa Mosque", "Nafusa Madrasa", "Great Nafusa Madrasa"),
+     "The Ibadi Berbers of the Jabal Nafusa.", None),
+    ("ibadi", "djerba", "seafarers", ("Djerba Mosque", "Djerba Madrasa", "Great Djerba Madrasa"),
+     "The Ibadi merchants and sailors of Djerba.", None),
+    ("cathar", "bishopric", "faith", ("Bishop's House", "Cathar Bishopric", "Cathar Episcopal See"),
+     "The Cathar bishops and their deacons, who preach from town to town.", None),
+    ("cathar", "perfect", "crafts", ("House of the Perfect", "Great House of the Perfect", "Mother House of the Perfect"),
+     "The Perfect work as weavers and tradesmen, and teach as they work.", None),
+    ("cathar", "castrum", "bulwark", ("Castrum Refuge", "Fortified Castrum", "Great Castrum"),
+     "A fortified village where the believers shelter.", "Montségur"),
+    ("bogomil", "bosnian", "order", ("Bosnian Church", "Great Bosnian Church", "Mother Church of Bosnia"),
+     "The Bosnian Church, led by its djed.", "Seat of the Djed, Moštre"),
+    ("bogomil", "dragovitsa", "faith", ("Dragovitsan Church", "Great Dragovitsan Church", "Dragovitsan See"),
+     "The Dragovitsan church, oldest of the Bogomil churches.", None),
+    ("bogomil", "krstjani", "charity", ("Krstjani House", "Krstjani Hiža", "Great Krstjani Hiža"),
+     "The house of the krstjani, the Christians of the Bosnian Church.", None),
+    ("tengri", "altar", "order", ("Altar of the Blue Sky", "Great Altar of the Blue Sky", "Altar of the Eternal Blue Sky"),
+     "Offerings to Tengri, the Eternal Blue Sky.", "The Khan's Altar of the Sky"),
+    ("tengri", "umay", "growth", ("Shrine of Umay", "Great Shrine of Umay", "Temple of Umay"),
+     "Umay, mother goddess, guardian of women and children.", None),
+    ("tengri", "kurgan", "valour", ("Ancestors' Kurgan", "Great Kurgan", "Royal Kurgan"),
+     "The barrows of the ancestors, watched over by their stone warriors.", None),
+    ("baltic", "perkunas", "valour", ("Shrine of Perkūnas", "Temple of Perkūnas", "Great Temple of Perkūnas"),
+     "Perkūnas, the thunder god, and his eternal fire.", "Sanctuary of Perkūnas, Vilnius"),
+    ("baltic", "dievas", "order", ("Shrine of Dievas", "Temple of Dievas", "Great Temple of Dievas"),
+     "Dievas, the sky father, who keeps the order of the world.", None),
+    ("baltic", "zemyna", "growth", ("Shrine of Žemyna", "Temple of Žemyna", "Great Temple of Žemyna"),
+     "Žemyna, the earth mother, who makes the fields grow.", None),
+    ("zoro", "behram", "order", ("Fire Temple", "Atash Adaran", "Atash Behram"),
+     "The sacred fire, fed day and night by its priests.", "Atash Behram of Yazd"),
+    ("zoro", "daremehr", "learning", ("Dar-e Mehr", "Great Dar-e Mehr", "Dar-e Mehr College"),
+     "Where priests are taught the Avesta and its rites.", None),
+    ("zoro", "dakhma", "health", ("Dakhma", "Great Dakhma", "Tower of Silence"),
+     "The towers where the dead are laid out, far from earth, fire and water.", None),
+    ("jewish", "synagogue", "order", ("Synagogue", "Large Synagogue", "Great Synagogue"),
+     "The house of prayer and assembly of the community.", None),
+    ("jewish", "yeshiva", "learning", ("Study House", "Yeshiva", "Large Yeshiva"),
+     "The school of the Talmud and its commentaries.", "Great Yeshiva"),
+    ("jewish", "kahal", "probity", ("Kahal", "Kahal Council", "Great Kahal Council"),
+     "The council of the community, which keeps its laws and its accounts.", None),
+]
+# The Sunni realms one can play: their great madrasa, on one school's tier IV.
+SUNNI_GREAT = {
+    "abbasids": ("shafii", "Nizamiyya of Baghdad"), "ayyubids": ("shafii", "Salahiyya of Cairo"),
+    "ghurids": ("shafii", "Shah-i Mashhad"), "seljuks": ("hanafi", "Karatay Madrasa"),
+    "khwarazm": ("hanafi", "Madrasa of Gurganj"), "zengids": ("hanafi", "Nuriyya of Damascus"),
+    "ildegizids": ("hanafi", "Madrasa of Hamadan"), "volga": ("hanafi", "Madrasa of Bolghar"),
+    "almohads": ("maliki", "Qarawiyyin of Fez"), "hafsids": ("maliki", "Zaytuna of Tunis"),
+    "marinids": ("maliki", "Bou Inania of Fez"),
+}
+REL_GW_TEXT = "A great work of faith, known across the realm and beyond."
+
+
+def _rel_level(tag, n):
+    return f"sotr_bld_religion_{tag}_{n}"
+
+
+def _rel_gw(tag):
+    return f"sotr_gw_shrine_{tag}"
+
+
+REL_OWN, REL_OWN_RELIGION, REL_HIDE, REL_HIDE_RELIGION = {}, {}, {}, {}
+for _line, _realms in SAINTS.items():
+    for _realm, _saints in _realms.items():
+        _fn = "mk_fact_" + _realm
+        REL_HIDE[_fn], REL_HIDE_RELIGION[_fn] = REL_LINES[_line][1][0], REL_LINES[_line][2]
+        for _i, (_d, _e, _star) in enumerate(_saints, 1):
+            for _key in [_rel_level(f"saint_{_realm}_{_i}", 2)] + ([_rel_gw(f"saint_{_realm}")] if _star else []):
+                REL_OWN[_key], REL_OWN_RELIGION[_key] = _fn, REL_LINES[_line][2]
+                if _key.startswith("sotr_gw_"):
+                    GREAT_WORK_LEVELS[_key] = "shrine"
+for _realm, (_school, _name) in SUNNI_GREAT.items():
+    _key = _rel_gw(f"sunni_{_realm}")
+    REL_OWN[_key], REL_OWN_RELIGION[_key] = "mk_fact_" + _realm, REL_LINES["sunni"][2]
+    GREAT_WORK_LEVELS[_key] = "shrine"
+for _b in REL_BRANCHES:
+    if _b[5]:
+        GREAT_WORK_LEVELS[_rel_gw(_b[1])] = "shrine"
+REL_MADE = {}   # tag -> (line, names, effect) once built, for the checks
+
+
+def _rel_conversion(rows):
+    found = [r[1] for r in rows if r[1].startswith(("att_effect_religion_conversion_", "mk_effect_religion_conversion_"))
+             and not r[1].endswith(("_state", "_faction")) and r[2] == "region_to_region_own"]
+    return found[0] if len(found) == 1 else None
+
+
+def _rel_names(names, old, new, value):
+    prefix = "building_culture_variants_name_"
+    found = False
+    for key in names:
+        if key.startswith(prefix + old):
+            suffix = key[len(prefix + old):]
+            if suffix == "" or suffix.startswith(("att_", "mk_")):
+                LOCALISATION[prefix + new + suffix] = value
+                found = True
+    if not found:
+        LOCALISATION[prefix + new] = value
+
+
+def _rel_branch(t, names, line, tag, effect, tier_names, text):
+    parent, sources, religion, _ = REL_LINES[line]
+    levels = {r[0]: r for r in t.get("building_levels")}
+    for old in (parent,) + sources:
+        if old not in levels:
+            raise PatchError(f"{SOTR_NAME} {SOTR_VERSION}: {old} no longer exists in MK1212")
+    if religion and any(levels[old][15] != religion for old in sources):
+        raise PatchError(f"{SOTR_NAME} {SOTR_VERSION}: {sources[0]} is no longer a {religion} building")
+    fx_by = {}
+    for r in t.get("building_effects_junction"):
+        fx_by.setdefault(r[0], []).append(r)
+    key, scope, values, sentence = REL_EFFECTS[effect]
+    mapping = {old: _rel_level(tag, n) for old, n in zip(sources, (2, 3, 4))}
+    adds = {}
+    for i, (old, new) in enumerate(mapping.items()):
+        effect_key = key or _rel_conversion(fx_by.get(old, []))
+        if effect_key is None:
+            raise PatchError(f"{SOTR_NAME} {SOTR_VERSION}: {old} has no single conversion effect to raise")
+        adds[new] = (effect_key, values[i])
+
+    def effects(row):
+        add = adds.get(row[0])
+        if add and row[1] == add[0]:
+            row[3], row[4] = row[3] + add[1], row[4] + add[1]
+        return row
+
+    variants = _copy_levels(t, mapping, effects=effects, label="religious branches")
+    for row in variants:
+        row[10] = row[11] = row[0]
+    have = {(r[0], r[1]) for r in t.get("building_effects_junction") if r[0] in adds}
+    extra = []
+    for new, (effect_key, value) in adds.items():
+        if (new, effect_key) not in have:
+            damaged = value / 4 if effect_key.startswith("att_effect_economy_gdp") else value
+            extra.append([new, effect_key, scope, float(value), float(damaged), 0.0])
+    if extra:
+        t.append("building_effects_junction", extra, (0, 1, 2), "religious branches")
+    for (old, new), name in zip(mapping.items(), tier_names):
+        _rel_names(names, old, new, name)
+        LOCALISATION[f"building_short_description_texts_short_description_{new}"] = text + " " + sentence
+    REL_MADE[tag] = (line, tier_names, effect)
+    return mapping
+
+
+def _rel_great_work(t, names, base, key, name):
+    levels = {r[0]: r for r in t.get("building_levels")}
+    ups, downs = t.get("building_upgrades_junction"), t.get("building_downgrade_junctions")
+    if any(a == base and not b.startswith("sotr_gw_") for a, b in ups):   # several realms' great madrasas may share one
+        raise PatchError(f"{SOTR_NAME} {SOTR_VERSION}: {base} is not the top of its branch")
+    fx_rows = [[key, *r[1:]] for r in t.get("building_effects_junction") if r[0] == base]
+    variants = _copy_levels(t, {base: key}, effects=lambda row: None, label="religious great works")
+    ups[:] = [u for u in ups if key not in u] + [[base, key]]
+    downs[:] = [d for d in downs if key not in d] + [[key, base]]
+    row = next(r for r in t.get("building_levels") if r[0] == key)
+    row[2] = levels[base][2] + 1
+    row[3] = max(GW_TURNS, levels[base][3] + 4)
+    row[4] = levels[base][4] * GW_COST
+    row[5] = levels[base][5] * GW_UPKEEP
+    row[LEVEL_RESOURCE] = GLASS
+    t.append("building_effects_junction", _gw_effects("shrine", key, fx_rows), (0, 1, 2), "religious great works")
+    for v in variants:
+        v[10] = v[11] = key
+    LOCALISATION[f"building_short_description_texts_short_description_{key}"] = REL_GW_TEXT
+    _rel_names(names, COPY_SOURCE.get(base, base), key, name)
+
+
+def _rel_branches(t: _Tables):
+    names = read_loc(t.read("text/db/building_culture_variants.loc"))
+    made, works = 0, 0
+    for line, realms in SAINTS.items():
+        for realm, saints in realms.items():
+            if sum(1 for s in saints if s[2]) != 1:
+                raise PatchError(f"{SOTR_NAME} {SOTR_VERSION}: {realm} needs exactly one great work among its saints")
+            for i, (dedication, effect, star) in enumerate(saints, 1):
+                tag = f"saint_{realm}_{i}"
+                mapping = _rel_branch(t, names, line, tag, effect, [form.format(dedication) for form in SAINT_TIERS],
+                                      f"Dedicated to {dedication}.")
+                made += 3
+                if star:
+                    great = SAINT_GREAT_NAMES.get(realm) or SAINT_GREAT[line].format(dedication)
+                    _rel_great_work(t, names, mapping[REL_LINES[line][1][2]], _rel_gw(f"saint_{realm}"), great)
+                    works += 1
+    tops = {}
+    for line, tag, effect, tier_names, text, great in REL_BRANCHES:
+        mapping = _rel_branch(t, names, line, tag, effect, tier_names, text)
+        tops[tag] = mapping[REL_LINES[line][1][2]]
+        made += 3
+        if great:
+            _rel_great_work(t, names, tops[tag], _rel_gw(tag), great)
+            works += 1
+    for realm, (school, great) in SUNNI_GREAT.items():
+        _rel_great_work(t, names, tops[school], _rel_gw(f"sunni_{realm}"), great)
+        works += 1
+    ups = t.get("building_upgrades_junction")
+    closed = 0
+    for line, (parent, sources, religion, close) in REL_LINES.items():
+        if not close:
+            continue
+        before = len(ups)
+        ups[:] = [u for u in ups if not (u[0] == parent and u[1] == sources[0])]
+        if before - len(ups) != 1:
+            raise PatchError(f"{SOTR_NAME} {SOTR_VERSION}: {parent} no longer leads to {sources[0]}")
+        closed += 1
+    t.note("building_levels", f"[religious-branches] {made} branch levels, {works} great works; "
+           f"{closed} of MK1212's lines can no longer be started")
+
+
+def _own_lua() -> str:
+    nl = chr(10)
+    def table(name, mapping):
+        return name + " = {" + nl + ("," + nl).join(f'  ["{k}"] = "{v}"' for k, v in sorted(mapping.items())) + nl + "};" + nl
+    return ("-- State of the Realm 1.0.15: the saints and the great works of one realm. Other realms of the" + nl
+            + "-- same faith cannot start them; a realm with saints no longer starts the plain church." + nl
+            + table("SOTR_OWN_LEVELS", REL_OWN) + table("SOTR_OWN_RELIGION", REL_OWN_RELIGION)
+            + table("SOTR_OWN_HIDE", REL_HIDE) + table("SOTR_OWN_HIDE_REL", REL_HIDE_RELIGION) + """SOTR_OWN_LOGGED = {}
+function sotr_own_set(fname, rel)
+  local set = {}
+  for level, owner in pairs(SOTR_OWN_LEVELS) do
+    if owner ~= fname and SOTR_OWN_RELIGION[level] == rel then set[level] = true end
+  end
+  if SOTR_OWN_HIDE[fname] and SOTR_OWN_HIDE_REL[fname] == rel then set[SOTR_OWN_HIDE[fname]] = true end
+  return set
+end
+function sotr_own_turn(faction)
+  local fname = faction:name()
+  local okr, rel = pcall(function() return faction:state_religion() end)
+  if not okr then rel = nil end
+  local set = sotr_own_set(fname, rel)
+  local okh, human = pcall(function() return faction:is_human() end)
+  local changed, failed = sotr_block(fname, "own", set, okh and human)
+  if okh and human and not SOTR_OWN_LOGGED[fname] then
+    SOTR_OWN_LOGGED[fname] = true
+    local n = 0
+    for _ in pairs(set) do n = n + 1 end
+    local note = ""
+    if SOTR_OWN_HIDE[fname] and SOTR_OWN_HIDE_REL[fname] ~= rel then
+      note = "; its saints need " .. tostring(SOTR_OWN_HIDE_REL[fname]) .. ", its faith is " .. tostring(rel)
+    end
+    pcall(sotr_gw_log, "own " .. fname .. " (" .. tostring(rel) .. "): " .. n .. " levels of other realms hidden, "
+          .. tostring(changed) .. " calls, " .. tostring(failed) .. " failed" .. note)
+  end
+end
+""")
+
+
+# --- 1.0.15: the Jewish Quarter ----------------------------------------------------
+# Tiers I and II stay shared; at tier III the quarter splits into three branches:
+# the Moneylenders (MK1212's own line: banking wealth, interest on the treasury,
+# unrest in every province; one to a realm), the Charter of protection (commerce
+# wealth, a little unrest and squalor in its own province) and the Jewellers
+# (more commerce, more unrest and squalor in its own province). Unrest at tiers I
+# and II falls on the quarter's own province only, and every quarter converts in
+# its own region only. Poland's quarters keep their rule of no unrest at all.
+# Each quarter earns more for each quarter in its realm and for every five in the
+# world (by script, as the estates' wealth is paid).
+JQ_LINES = {   # line: (tiers I-IV), Poland's own
+    "": tuple(f"mk_bld_religion_jewish_community_major_{n}" for n in (1, 2, 3, 4)),
+    "pol": tuple(f"mk_bld_religion_jewish_community_major_pol_{n}" for n in (1, 2, 3, 4)),
+}
+JQ_BANKING, JQ_COMMERCE = "mk_effect_economy_gdp_trade_banking", "att_effect_economy_gdp_trade_local"
+JQ_INTEREST, JQ_ORDER = "mk_effect_jewish_income_from_interest", "att_effect_public_order_base"
+JQ_SQUALOR, JQ_CONVERSION = "att_effect_sanitation_squalor_buildings", "att_effect_religion_conversion_judaism"
+JQ_BRANCHES = {
+    # branch: (wealth factor, unrest at III-IV, squalor at III-IV, names at III-IV, text)
+    "charter": (1.0, (-1, -2), (1, 2), ("Chartered Community", "Chartered Jewish Quarter"),
+                "Jews living under a charter of the crown's protection, trading in the town's markets."),
+    "jewellers": (1.3, (-3, -4), (2, 3), ("Jewish Jewellers", "Jewellers' Quarter"),
+                  "Jewish goldsmiths and jewellers, whose workshops draw buyers from afar."),
+}
+JQ_LENDER_NAMES = ("Jewish Moneylenders", "Moneylenders' Quarter")
+JQ_OWN, JQ_WORLD, JQ_OWN_MAX, JQ_WORLD_MAX = 5, 2, 50, 20   # % per quarter in the realm, per five in the world
+JQ_WEALTH_EFFECT = "sotr_effect_economy_gdp_mod_jewry"
+JQ_MADE = {}
+
+
+def _jq_level(line, branch, n):
+    return f"sotr_bld_religion_jewish_community_major_{line + '_' if line else ''}{branch}_{n}"
+
+
+def _jewish_quarter(t: _Tables):
+    levels = {r[0]: r for r in t.get("building_levels")}
+    fx = t.get("building_effects_junction")
+    names = read_loc(t.read("text/db/building_culture_variants.loc"))
+    for line, tiers in JQ_LINES.items():
+        for k in tiers:
+            if k not in levels:
+                raise PatchError(f"{SOTR_NAME} {SOTR_VERSION}: {k} no longer exists in MK1212")
+        moved = 0
+        for r in fx:
+            if r[0] in tiers and r[1] == JQ_CONVERSION and r[2] == "region_to_region_own_factionwide":
+                r[2] = "region_to_region_own"; moved += 1
+            elif r[0] in tiers[:2] and r[1] == JQ_ORDER and r[2] == "province_to_province_own_factionwide":
+                r[2] = "province_to_province_own"; moved += 1
+        if moved != (4 if line else 6):
+            raise PatchError(f"{SOTR_NAME} {SOTR_VERSION}: the Jewish Quarter{' (' + line + ')' if line else ''} "
+                             f"no longer has its realm-wide effects as expected ({moved})")
+        for branch, (factor, unrest, squalor, tier_names, text) in JQ_BRANCHES.items():
+            mapping = {tiers[2]: _jq_level(line, branch, 3), tiers[3]: _jq_level(line, branch, 4)}
+            order = dict(zip(mapping.values(), unrest))
+
+            def effects(row, factor=factor, order=order, line=line):
+                if row[1] == JQ_INTEREST:
+                    return None
+                if row[1] == JQ_BANKING:
+                    row[1] = JQ_COMMERCE
+                    row[3], row[4] = float(round(row[3] * factor)), float(round(row[4] * factor))
+                elif row[1] == JQ_ORDER:
+                    row[2] = "province_to_province_own"
+                    row[3] = row[4] = row[5] = float(order[row[0]])
+                return row
+
+            variants = _copy_levels(t, mapping, effects=effects, label="Jewish Quarter branches")
+            for row in variants:
+                row[10] = row[11] = row[0]
+            t.append("building_effects_junction", [[new, JQ_SQUALOR, "region_to_region_own", float(v), float(v), 0.0]
+                                                   for new, v in zip(mapping.values(), squalor)], (0, 1, 2),
+                     "Jewish Quarter squalor")
+            for (old, new), name in zip(mapping.items(), tier_names):
+                _rel_names(names, old, new, name)
+                LOCALISATION[f"building_short_description_texts_short_description_{new}"] = text
+            JQ_MADE.update({new: branch for new in mapping.values()})
+        overrides = LOC_OVERRIDES["text/db/building_culture_variants.loc"]
+        prefix = "building_culture_variants_name_"
+        for old, name in zip(tiers[2:], JQ_LENDER_NAMES):
+            for key in names:
+                if key.startswith(prefix + old):
+                    suffix = key[len(prefix + old):]
+                    if suffix == "" or suffix.startswith(("att_", "mk_")):
+                        overrides[key] = name
+    for r in fx:   # the branches earn from commerce, not banking
+        if r[0] in JQ_MADE and r[1] == JQ_BANKING:
+            raise PatchError(f"{SOTR_NAME} {SOTR_VERSION}: {r[0]} still has banking wealth")
+    t.note("building_levels", f"[jewish-quarter] {len(JQ_MADE)} branch levels (Charter of protection, Jewellers); "
+           "unrest at tiers I-II and conversion local")
+
+
+def _jq_lua() -> str:
+    nl = chr(10)
+    lenders = [JQ_LINES[line][k] for line in JQ_LINES for k in (2, 3)]
+    entries = [JQ_LINES[line][2] for line in JQ_LINES]
+    return ("-- State of the Realm 1.0.15: the Jewish Quarter's network, and one Moneylenders to a realm." + nl
+            + "SOTR_JQ_LENDERS = {" + ", ".join(f'["{k}"] = true' for k in lenders) + "}" + nl
+            + "SOTR_JQ_ENTRY = {" + ", ".join(f'["{k}"] = true' for k in entries) + "}" + nl
+            + f"SOTR_JQ_OWN, SOTR_JQ_WORLD_STEP, SOTR_JQ_OWN_MAX, SOTR_JQ_WORLD_MAX = {JQ_OWN}, {JQ_WORLD}, {JQ_OWN_MAX}, {JQ_WORLD_MAX}" + nl
+            + """SOTR_JQ_WON = SOTR_JQ_WON or {}   -- region -> wealth share applied (saved)
+SOTR_JQ_WORLD, SOTR_JQ_ROUND = 0, nil
+SOTR_JQ_SEEN = {}   -- faction -> {own = n, pct = n, lender = bool}, for the panels and the log
+function sotr_jq_is(level) return string.find(level, "jewish_community") ~= nil end
+function sotr_jq_count_world()
+  local n = 0
+  local factions = cm:model():world():faction_list()
+  for f = 0, factions:num_items() - 1 do
+    local regions = factions:item_at(f):region_list()
+    for i = 0, regions:num_items() - 1 do
+      local ok, b = pcall(function() return regions:item_at(i):garrison_residence():buildings() end)
+      if ok and b then
+        for j = 0, b:num_items() - 1 do if sotr_jq_is(b:item_at(j):name()) then n = n + 1 end end
+      end
+    end
+  end
+  return n
+end
+function sotr_jq_bonus(own, world)
+  return math.min(SOTR_JQ_OWN_MAX, SOTR_JQ_OWN * own) + math.min(SOTR_JQ_WORLD_MAX, SOTR_JQ_WORLD_STEP * math.floor(world / 5))
+end
+function sotr_jq_apply(region, wealth)
+  local rname = region:name()
+  local call = sotr_region_call_global and sotr_region_call_global()
+  local pct = 0
+  if wealth > 0 then pct = sotr_est_wealth_step(100 * wealth / math.max(SOTR_ESTW_MIN_BASE, sotr_region_base_wealth(region))) end
+  local had = SOTR_JQ_WON[rname] or 0
+  if call and had ~= pct then
+    if had ~= 0 then pcall(call.remove, call.obj, "sotr_bundle_jqwealth_" .. had, rname) end
+    if pct ~= 0 then pcall(call.apply, call.obj, "sotr_bundle_jqwealth_" .. pct, rname, 0) end
+  end
+  SOTR_JQ_WON[rname] = pct ~= 0 and pct or nil
+  return pct
+end
+function sotr_jq_turn(faction)
+  local fname = faction:name()
+  local okr, round = pcall(function() return cm:model():turn_number() end)
+  if okr and round ~= SOTR_JQ_ROUND then
+    SOTR_JQ_ROUND = round
+    local ok, n = pcall(sotr_jq_count_world)
+    if ok then SOTR_JQ_WORLD = n end
+  end
+  local quarters, own, lender = {}, 0, false
+  local regions = faction:region_list()
+  for i = 0, regions:num_items() - 1 do
+    local region = regions:item_at(i)
+    local w = 0
+    local ok, b = pcall(function() return region:garrison_residence():buildings() end)
+    if ok and b then
+      for j = 0, b:num_items() - 1 do
+        local name = b:item_at(j):name()
+        if sotr_jq_is(name) then
+          own = own + 1
+          w = w + ((SOTR_BLD_GDP or {})[name] or 0)
+          if SOTR_JQ_LENDERS[name] then lender = true end
+        end
+      end
+    end
+    table.insert(quarters, {region, w})
+  end
+  local pct = sotr_jq_bonus(own, SOTR_JQ_WORLD)
+  for _, q in ipairs(quarters) do
+    if q[2] > 0 or SOTR_JQ_WON[q[1]:name()] then pcall(sotr_jq_apply, q[1], q[2] * pct / 100) end
+  end
+  local okh, human = pcall(function() return faction:is_human() end)
+  sotr_block(fname, "jq", lender and SOTR_JQ_ENTRY or nil, okh and human)
+  SOTR_JQ_SEEN[fname] = {own = own, pct = own > 0 and pct or 0, lender = lender}
+  return own, pct, lender
+end
+""")
+
+
+# --- 1.0.15: loans of the crown ---------------------------------------------------
+LO_BUTTON_ID = "SotR_Loans_Button"
+LO_TEXTS = {
+    "title": "Loans of the Crown",
+    "missed": ("An instalment missed", "The treasury could not pay an instalment of the crown's loans. It is owed with a tenth more; "
+               "while it is owed the people resent the debt, and neither the Banking House nor the Jewish communities will lend."),
+    "repaid": ("A loan repaid", "The crown has repaid a loan in full: its last instalment is paid."),
+}
+
+
+def _loans(t: _Tables):
+    known = {r[0] for r in t.get("effects")}
+    if "att_effect_public_order_base" not in known:
+        raise PatchError(f"{SOTR_NAME} {SOTR_VERSION}: MK1212's public order effect is gone")
+    bundles, rows = [], []
+    for n in range(1, 6):
+        key = f"sotr_bundle_loans_{n}"
+        text = (f"The crown owes {n} loan{'s' if n > 1 else ''} (a missed instalment counts as one more): "
+                "the people resent the debt.")
+        bundles.append([key, text, "Crown Debts", "wealth_negative.png", "faction"])
+        rows.append([key, "att_effect_public_order_base", F_PROVINCE, float(-n), "start_turn_completed"])
+        LOCALISATION[f"effect_bundles_localised_title_{key}"] = "Crown Debts"
+        LOCALISATION[f"effect_bundles_localised_description_{key}"] = text
+    t.append("effect_bundles", bundles, (0,), "the crown's loans")
+    t.append("effect_bundles_to_effects_junctions", rows, (0, 1, 2), "the crown's loans")
+    LOCALISATION["uied_component_texts_localised_string_sotr_loans_button_Tooltip"] = (
+        "Loans||Borrow from the realm's Banking House and from its Jewish communities.")
+    LOCALISATION["message_event_text_text_sotr_lo_title"] = LO_TEXTS["title"]
+    for kind in ("missed", "repaid"):
+        head, body = LO_TEXTS[kind]
+        LOCALISATION[f"message_event_text_text_sotr_lo_{kind}"] = head
+        LOCALISATION[f"message_event_text_text_sotr_lo_{kind}_secondary"] = body
 
 
 # --- 0.8.13: pieces at the sizes they are drawn ----------------------------------
@@ -2983,6 +3582,7 @@ cm:register_saving_game_callback(
     cm:save_value("SOTR_TMOD", SOTR_PACK(SOTR_TMOD), context)
     cm:save_value("SOTR_TBASE", SOTR_PACK(sotr_pack_numbers(SOTR_TBASE)), context)
     cm:save_value("SOTR_EST_WON", SOTR_PACK(SOTR_EST_WON), context)
+    cm:save_value("SOTR_JQ_WON", SOTR_PACK(SOTR_JQ_WON), context)   -- 1.0.15
     if SOTR_TLINE_OFF then cm:save_value("SOTR_TLINE_OFF", "1", context) end
     cm:save_value("SOTR_ECONOMY", "0.8.15", context)
   end
@@ -3049,6 +3649,7 @@ cm:register_loading_game_callback(
     SOTR_UNPACK(cm:load_value("SOTR_TMOD", "", context), SOTR_TMOD, true)
     SOTR_UNPACK(cm:load_value("SOTR_TBASE", "", context), SOTR_TBASE, true)
     SOTR_UNPACK(cm:load_value("SOTR_EST_WON", "", context), SOTR_EST_WON, true)
+    SOTR_UNPACK(cm:load_value("SOTR_JQ_WON", "", context), SOTR_JQ_WON, true)   -- 1.0.15
     if cm:load_value("SOTR_TLINE_OFF", "", context) == "1" then SOTR_TLINE_OFF = true end
     if economy == "" then
       -- a 0.8.14 campaign: its trade tax, its towns' wealth bundles (to take
@@ -3379,6 +3980,7 @@ end
 -- not inside the game's own button bar, which the engine lays out itself.
 SOTR_MARKET_TIP = "Market||The realm's goods, customs, trade and prosperity, and the world's prices."
 SOTR_RANK_TIP = "Rankings||How the realms compare: territory, population, armies, treasury, trade and town wealth, over the campaign."
+SOTR_LO_TIP = "Loans||Borrow from the realm's Banking House and from its Jewish communities."   -- 1.0.15
 
 function sotr_market_button()
   local root = cm:ui_root()
@@ -3396,8 +3998,8 @@ function sotr_market_button()
     local okg, group = pcall(function() return UIComponent(own:Parent()) end)
     if okg and group then
       local seen, visible, hidden = {}, {}, {}
-      local ours = {SotR_Market_Button = true, SotR_Rank_Button = true}
-      local rank = nil
+      local ours = {SotR_Market_Button = true, SotR_Rank_Button = true, SotR_Loans_Button = true}
+      local rank, loans = nil, nil
       local ox, oy = own:Position()
       local ow = own:Bounds()
       for i = 0, group:ChildCount() - 1 do
@@ -3406,6 +4008,7 @@ function sotr_market_button()
         local x, y = c:Position()
         table.insert(seen, string.format("%s%s@%d,%d", id, c:Visible() and "" or "(hidden)", x, y))
         if id == "SotR_Rank_Button" then rank = c end
+        if id == "SotR_Loans_Button" then loans = c end   -- 1.0.15
         if not ours[id] then
           if c:Visible() then table.insert(visible, x) else table.insert(hidden, x) end
         end
@@ -3443,6 +4046,13 @@ function sotr_market_button()
         sotr_move(rank, rx, oy)
         pcall(function() rank:SetTooltipText(SOTR_RANK_TIP) end)
         rank_note = "rankings button at " .. rx
+      end
+      if loans then   -- 1.0.15: the Loans button, next
+        local lx = next_free()
+        table.insert(used, lx)
+        sotr_move(loans, lx, oy)
+        pcall(function() loans:SetTooltipText(SOTR_LO_TIP) end)
+        rank_note = rank_note .. "; loans button at " .. lx
       end
       sotr_market_log("button bar: " .. table.concat(seen, " ") .. "; market button moved to " .. target .. "," .. oy .. "; " .. rank_note)
     end
@@ -5287,6 +5897,12 @@ function sotr_est_allowed(key, region_name, faction, slot_type)
   local info = SOTR_EST_REGIONS[region_name] or {z = "W", c = 0}
   if c.coastal and (info.c or 0) == 0 then return false end
   if c.muslim ~= nil and faction and c.muslim ~= sotr_est_muslim(faction) then return false end
+  if (c.faiths or c.nf) and faction then   -- 1.0.15: the estates of one faith, and its orders
+    local okr, rel = pcall(function() return faction:state_religion() end)
+    if not okr then rel = nil end
+    if c.faiths and not c.faiths[rel] then return false end
+    if c.nf and rel and c.nf[rel] then return false end
+  end
   if c.zones or c.res then
     if not ((c.zones and c.zones[info.z]) or (c.res and info.r and c.res[info.r])) then return false end
   end
@@ -5634,6 +6250,15 @@ function sotr_est_branch_tier(key)
   return low or 99
 end
 
+-- 1.0.15: a foundation that always grows into a branch at tier II (the
+-- monastery, the khanqah, a faith's sacred site) is not converted into above tier I
+function sotr_est_rooted_only(key, tier)
+  local tree = SOTR_EST_TREE and SOTR_EST_TREE[key .. ":1"]
+  if not tree or (tier or 1) < 2 then return false end
+  for _, k in ipairs(tree) do if k == key then return false end end
+  return true
+end
+
 function sotr_est_conversions(region_name, faction, idx)
   local s = (SOTR_EST[region_name] or {})[idx]
   local kind = sotr_est_layout(region_name)[idx]
@@ -5641,7 +6266,8 @@ function sotr_est_conversions(region_name, faction, idx)
   if not s or (s.t or 0) == 0 or (s.b or 0) > 0 or (s.x or 0) > 0 then return out end
   for _, key in ipairs(SOTR_EST_ORDER) do
     local c = SOTR_EST_CHAINS[key]
-    if key ~= s.c and c and c.cost[s.t] and sotr_est_branch_tier(key) <= s.t and sotr_est_allowed(key, region_name, faction, kind) then
+    if key ~= s.c and c and c.cost[s.t] and sotr_est_branch_tier(key) <= s.t and sotr_est_allowed(key, region_name, faction, kind)
+       and not sotr_est_rooted_only(key, s.t) then   -- 1.0.15
       table.insert(out, key)
     end
   end
@@ -7943,6 +8569,8 @@ function SotR_Estates_Add_Listeners()
   local okd, errd = pcall(SotR_Decrees_Add_Listeners)   -- 1.0.0
   if not okd then sotr_est_log("decrees listeners failed: " .. tostring(errd)) end
   local okco, errco = pcall(SotR_Companies_Add_Listeners)   -- 1.0.13
+  local oklo, errlo = pcall(SotR_Loans_Add_Listeners)   -- 1.0.15
+  if not oklo then sotr_est_log("loans listeners failed: " .. tostring(errlo)) end
   if not okco then sotr_est_log("companies listeners failed: " .. tostring(errco)) end
 end
 
@@ -10480,6 +11108,419 @@ cm:register_loading_game_callback(function(context)
 end)
 
 -- ---------------------------------------------------------------------------
+-- 1.0.15: loans of the crown, from the realm's Banking House and from its
+-- Jewish communities (a quarter of tier III or IV). Up to two loans from each.
+-- A loan is repaid in equal instalments over its term (5 to 20 turns), the
+-- interest simple, on the sum; repaid early, only the rest of the sum is owed.
+-- Each loan costs public order -1 in every province. An instalment is never
+-- taken if it would empty the treasury: missed, it is added to the debt with a
+-- tenth more, costs public order -1 more while it is owed, and neither lender
+-- lends until it is paid. AI realms at war with less than a turn's wealth in
+-- the treasury borrow too: half of what a lender offers, over 10 turns.
+-- ---------------------------------------------------------------------------
+SOTR_LO = SOTR_LO or {}            -- faction -> loans {l = lender, s = sum, r = rate (% a turn), n = term, k = turns left, a = arrears} (saved)
+SOTR_LO_TERM = SOTR_LO_TERM or {}  -- faction -> the term chosen in the window
+SOTR_LO_BUNDLE = SOTR_LO_BUNDLE or {}
+SOTR_LO_TERMS = {5, 10, 15, 20}
+SOTR_LO_MAX, SOTR_LO_LATE, SOTR_LO_AI_TERM, SOTR_LO_AI_SHARE = 2, 1.1, 10, 0.5
+SOTR_LO_BANK_CAP = {1, 1.5, 2, 3}
+SOTR_LO_BANK_RATE = {2, 1.5, 1.25, 1}
+SOTR_LO_JEW_STEP, SOTR_LO_JEW_CAP = 0.5, 2
+SOTR_LO_JEW_RATE, SOTR_LO_JEW_LESS, SOTR_LO_JEW_MIN = 2.5, 0.1, 1.5
+SOTR_LO_SHARES = {{0.25, "A quarter of what it lends"}, {0.5, "Half of what it lends"}, {0.75, "Three quarters of it"}, {1, "All it lends"}}
+SOTR_LO_NAMES = {bank = "The Banking House", jew = "The Jewish communities"}
+SOTR_LO_SHORT = {bank = "Banking House", jew = "Jewish communities"}
+SOTR_LO_LENDERS = {"bank", "jew"}
+SOTR_LO_BUTTON = "SotR_Loans_Button"
+
+function sotr_lo_log(text) pcall(sotr_goods_log, "loans: " .. text) end
+
+local function sotr_lo_regions(fname)
+  local ok, regions = pcall(function() return cm:model():world():faction_by_key(fname):region_list() end)
+  if ok and regions then return regions end
+  return {num_items = function() return 0 end}
+end
+
+-- the realm's wealth a turn: its buildings' and estates' wealth, before tax
+function sotr_lo_wealth(fname)
+  local w = 0
+  local regions = sotr_lo_regions(fname)
+  for i = 0, regions:num_items() - 1 do
+    local r = regions:item_at(i)
+    local okb, b = pcall(sotr_region_base_wealth, r)
+    if okb and b then w = w + b end
+    local oke, e = pcall(sotr_est_region_wealth, r:name())
+    if oke and e then w = w + e end
+  end
+  return math.floor(w)
+end
+
+-- the realm's Jewish communities: all of them, and those of tier III or IV
+function sotr_lo_quarters(fname)
+  local all, big = 0, 0
+  local regions = sotr_lo_regions(fname)
+  for i = 0, regions:num_items() - 1 do
+    local ok, b = pcall(function() return regions:item_at(i):garrison_residence():buildings() end)
+    if ok and b then
+      for j = 0, b:num_items() - 1 do
+        local name = b:item_at(j):name()
+        if sotr_jq_is(name) then
+          all = all + 1
+          local t = tonumber(string.match(name, "_(%d)$") or "")
+          if t and t >= 3 then big = big + 1 end
+        end
+      end
+    end
+  end
+  return all, big
+end
+
+-- what a lender lends: the most owed to it at once, its rate, or why it lends nothing
+function sotr_lo_terms(fname, lender)
+  if lender == "bank" then
+    local okt, tier = pcall(sotr_bank_tier, fname)
+    tier = okt and tier or 0
+    if tier < 1 then return 0, nil, "Your realm has no Banking House.", 0 end
+    tier = math.min(tier, 4)
+    return math.floor(sotr_lo_wealth(fname) * SOTR_LO_BANK_CAP[tier]), SOTR_LO_BANK_RATE[tier], nil, tier
+  end
+  local all, big = sotr_lo_quarters(fname)
+  if big < 1 then return 0, nil, "Your realm has no Jewish community of tier III or IV.", 0 end
+  local rate = math.max(SOTR_LO_JEW_MIN, SOTR_LO_JEW_RATE - SOTR_LO_JEW_LESS * all)
+  rate = math.floor(rate * 100 + 0.5) / 100
+  return math.floor(sotr_lo_wealth(fname) * math.min(SOTR_LO_JEW_CAP, SOTR_LO_JEW_STEP * big)), rate, nil, big
+end
+
+function sotr_lo_total(l) return l.s * (1 + l.r * l.n / 100) end
+function sotr_lo_instalment(l) return math.floor(sotr_lo_total(l) / l.n + 0.5) end
+function sotr_lo_rest(l) return math.floor(l.s * l.k / l.n + 0.5) + math.floor(l.a or 0) end
+function sotr_lo_rate_text(r)
+  if r == math.floor(r) then return string.format("%d%%", r) end
+  local t = string.format("%.2f", r)
+  t = string.gsub(t, "0$", "")
+  return t .. "%"
+end
+
+function sotr_lo_owed(fname, lender)
+  local o = 0
+  for _, l in ipairs(SOTR_LO[fname] or {}) do
+    if lender == nil or l.l == lender then o = o + l.s * l.k / l.n + (l.a or 0) end
+  end
+  return math.floor(o + 0.5)
+end
+function sotr_lo_count(fname, lender)
+  local n = 0
+  for _, l in ipairs(SOTR_LO[fname] or {}) do if lender == nil or l.l == lender then n = n + 1 end end
+  return n
+end
+function sotr_lo_arrears(fname)
+  local a = 0
+  for _, l in ipairs(SOTR_LO[fname] or {}) do a = a + (l.a or 0) end
+  return a
+end
+function sotr_lo_due(fname)
+  local d = 0
+  for _, l in ipairs(SOTR_LO[fname] or {}) do if l.k > 0 then d = d + sotr_lo_instalment(l) end end
+  return d
+end
+
+-- how much a lender will lend now (whole hundreds), at what rate, or why not
+function sotr_lo_available(fname, lender)
+  local cap, rate, why = sotr_lo_terms(fname, lender)
+  if why then return 0, rate, why, cap end
+  if sotr_lo_count(fname, lender) >= SOTR_LO_MAX then return 0, rate, "You already owe it two loans.", cap end
+  if sotr_lo_arrears(fname) > 0 then return 0, rate, "Neither lender lends while you owe a missed instalment.", cap end
+  local room = cap - sotr_lo_owed(fname, lender)
+  if room < 100 then return 0, rate, "You already owe it all it lends.", cap end
+  return math.floor(room / 100) * 100, rate, nil, cap
+end
+
+function sotr_lo_want(fname)
+  local n = #(SOTR_LO[fname] or {})
+  if sotr_lo_arrears(fname) > 0 then n = n + 1 end
+  n = math.min(n, 5)
+  return n > 0 and ("sotr_bundle_loans_" .. n) or nil
+end
+function sotr_lo_bundle(fname)
+  local want, had = sotr_lo_want(fname), SOTR_LO_BUNDLE[fname]
+  if want == had then return end
+  if had then pcall(function() cm:remove_effect_bundle(had, fname) end) end
+  if want then pcall(function() cm:apply_effect_bundle(want, fname, 0) end) end
+  SOTR_LO_BUNDLE[fname] = want
+end
+
+function sotr_lo_news(fname, kind)
+  local okh, human = pcall(function() return cm:model():world():faction_by_key(fname):is_human() end)
+  if not (okh and human) then return end
+  local key = "message_event_text_text_sotr_lo_" .. kind
+  pcall(function() cm:show_message_event(fname, "message_event_text_text_sotr_lo_title", key, key .. "_secondary", true, 936) end)
+end
+
+function sotr_lo_borrow(fname, lender, sum, term)
+  local avail, rate, why = sotr_lo_available(fname, lender)
+  if why then return false, why end
+  sum = math.floor(math.min(sum, avail) / 100) * 100
+  if sum < 100 then return false, "too little to lend" end
+  local loan = {l = lender, s = sum, r = rate, n = term, k = term, a = 0}
+  SOTR_LO[fname] = SOTR_LO[fname] or {}
+  table.insert(SOTR_LO[fname], loan)
+  sotr_treasury_add(fname, sum)
+  sotr_lo_bundle(fname)
+  sotr_lo_log(string.format("%s borrows %d from the %s at %s a turn over %d turns: %d a turn", fname, sum,
+    SOTR_LO_SHORT[lender], sotr_lo_rate_text(rate), term, sotr_lo_instalment(loan)))
+  return true
+end
+
+function sotr_lo_repay(fname, i)
+  local list = SOTR_LO[fname] or {}
+  local l = list[i]
+  if not l then return false, "no such loan" end
+  local cost = sotr_lo_rest(l)
+  if sotr_co_treasury(fname) < cost then return false, "The treasury cannot pay it." end
+  sotr_treasury_add(fname, -cost)
+  table.remove(list, i)
+  sotr_lo_bundle(fname)
+  sotr_lo_log(string.format("%s repays its loan from the %s early: %d", fname, SOTR_LO_SHORT[l.l], cost))
+  return true
+end
+
+-- the start of a realm's turn: arrears first, then each loan's instalment
+function sotr_lo_turn(faction)
+  local fname = faction:name()
+  local list = SOTR_LO[fname]
+  if list and #list > 0 then
+    local tr = sotr_co_treasury(fname)
+    local keep, missed, done = {}, false, false
+    for _, l in ipairs(list) do
+      if (l.a or 0) > 0 and tr >= l.a then
+        tr = tr - l.a
+        sotr_treasury_add(fname, -l.a)
+        sotr_lo_log(string.format("%s pays its arrears to the %s: %d", fname, SOTR_LO_SHORT[l.l], l.a))
+        l.a = 0
+      end
+      if l.k > 0 then
+        local due = sotr_lo_instalment(l)
+        if tr - due >= 0 then
+          tr = tr - due
+          sotr_treasury_add(fname, -due)
+        else
+          l.a = (l.a or 0) + math.floor(due * SOTR_LO_LATE + 0.5)
+          missed = true
+          sotr_lo_log(string.format("%s misses an instalment of %d to the %s: %d now owed late", fname, due, SOTR_LO_SHORT[l.l], l.a))
+        end
+        l.k = l.k - 1
+      end
+      if l.k > 0 or (l.a or 0) > 0 then table.insert(keep, l) else done = true end
+    end
+    SOTR_LO[fname] = keep
+    if missed then sotr_lo_news(fname, "missed") elseif done then sotr_lo_news(fname, "repaid") end
+  end
+  pcall(sotr_lo_ai, faction)
+  sotr_lo_bundle(fname)
+end
+
+function sotr_lo_ai(faction)
+  local okh, human = pcall(function() return faction:is_human() end)
+  if okh and human then return end
+  local okw, war = pcall(function() return faction:at_war() end)
+  if not (okw and war) then return end
+  local fname = faction:name()
+  if sotr_co_treasury(fname) >= sotr_lo_wealth(fname) then return end
+  for _, lender in ipairs(SOTR_LO_LENDERS) do
+    if sotr_lo_count(fname, lender) == 0 then
+      local avail = sotr_lo_available(fname, lender)
+      if avail >= 1000 then sotr_lo_borrow(fname, lender, avail * SOTR_LO_AI_SHARE, SOTR_LO_AI_TERM) end
+    end
+  end
+end
+
+-- the window: two lines under its title, then its rows
+function sotr_lo_tip()
+  return string.format("Loans of the crown||Borrow from the realm's Banking House (the more it lends, the higher its tier) and from its Jewish communities (once one is of tier III or IV: the more of them, the more they lend, and the cheaper). Up to %d loans from each. A loan is repaid in equal instalments over its term, its interest on the sum; repaid early, only the rest of the sum is owed. Each loan costs public order -1 in every province. An instalment is never taken if it would empty the treasury: a missed one is owed with a tenth more, costs public order -1 more while it is owed, and neither lender lends until it is paid.", SOTR_LO_MAX)
+end
+
+function sotr_lo_lines(p, id, me, X, Y, W)
+  local tip = sotr_lo_tip()
+  sotr_ui_text(p, id("s1"), "light", string.format("Treasury: %s florins.   The realm's wealth: about %s florins a turn.",
+    sotr_house_florins(sotr_co_treasury(me)), sotr_house_florins(sotr_lo_wealth(me))), X + 44, Y + 68, W - 88, nil, tip)
+  local late = sotr_lo_arrears(me)
+  sotr_ui_text(p, id("s2"), "light", string.format("Loans: %d.   Owed: %s florins.   Due next turn: %s florins.%s", sotr_lo_count(me),
+    sotr_house_florins(sotr_lo_owed(me)), sotr_house_florins(sotr_lo_due(me)),
+    late > 0 and string.format("   Missed: %s florins.", sotr_house_florins(late)) or ""), X + 44, Y + 92, W - 88, nil, tip)
+end
+
+function sotr_lo_items(me, header, row)
+  local term = SOTR_LO_TERM[me] or 10
+  local tr = sotr_co_treasury(me)
+  local list = SOTR_LO[me] or {}
+  if #list > 0 then
+    header("Your loans", "Your loans||Each is repaid at the start of your turn. Repaid early, only the rest of the sum is owed, and any missed instalment.")
+    for i, l in ipairs(list) do
+      local rest = sotr_lo_rest(l)
+      local status = (l.a or 0) > 0 and ("Missed: " .. sotr_house_florins(l.a)) or (l.k .. (l.k == 1 and " turn left" or " turns left"))
+      row("LR_" .. i, sotr_house_florins(l.s) .. " florins",
+        string.format("%s: %s florins a turn at %s, over %d turns", SOTR_LO_SHORT[l.l], sotr_house_florins(sotr_lo_instalment(l)),
+          sotr_lo_rate_text(l.r), l.n),
+        string.format("Repaid now: %s florins", sotr_house_florins(rest)), status, "Repay", tr >= rest,
+        "Loan||" .. SOTR_LO_NAMES[l.l] .. " lent " .. sotr_house_florins(l.s) .. " florins.",
+        "Repay||" .. (tr >= rest and string.format("Pay %s florins now, and owe nothing more.", sotr_house_florins(rest)) or "The treasury cannot pay it."))
+    end
+  end
+  header("A new loan", sotr_lo_tip())
+  row("LT_term", "Term: " .. term .. " turns", "Repaid in equal instalments over its term", "5, 10, 15 or 20 turns",
+    nil, "Change", true, "Term||A new loan's term: the turns over which it is repaid. The longer the term, the smaller each instalment, and the more interest in all.",
+    "Change||The next term: 5, 10, 15 or 20 turns.")
+  for _, lender in ipairs(SOTR_LO_LENDERS) do
+    local avail, rate, why, cap = sotr_lo_available(me, lender)
+    local name = SOTR_LO_NAMES[lender]
+    local htip = lender == "bank"
+      and "The Banking House||It lends up to 1, 1.5, 2 or 3 turns of the realm's wealth (by its tier), at 2%, 1.5%, 1.25% or 1% a turn."
+      or "The Jewish communities||They lend half a turn of the realm's wealth for each community of tier III or IV, up to 2 turns, at 2.5% a turn, less 0.1% for each community in the realm (not below 1.5%)."
+    if not rate then
+      header(name .. ": " .. string.lower(string.sub(why, 1, 1)) .. string.sub(why, 2), htip)
+    else
+      header(string.format("%s: up to %s florins owed at once, at %s a turn", name, sotr_house_florins(cap), sotr_lo_rate_text(rate)), htip)
+      if why then
+        row("LX_" .. lender, "No loan now", why, string.format("Owed to it: %s florins", sotr_house_florins(sotr_lo_owed(me, lender))),
+          nil, "Borrow", false, htip, "Borrow||" .. why)
+      else
+        local last = -1
+        for i, share in ipairs(SOTR_LO_SHARES) do
+          local sum = math.floor(avail * share[1] / 100) * 100
+          if sum >= 100 and sum ~= last then
+            last = sum
+            local l = {s = sum, r = rate, n = term, k = term}
+            local inst = sotr_lo_instalment(l)
+            row("LB_" .. lender .. "_" .. i, sotr_house_florins(sum) .. " florins",
+              string.format("%s florins a turn for %d turns; public order -1 in every province", sotr_house_florins(inst), term),
+              string.format("Interest: %s florins in all", sotr_house_florins(math.floor(sotr_lo_total(l) - sum + 0.5))),
+              share[2], "Borrow", true, htip,
+              string.format("Borrow||%s florins now, repaid at %s florins a turn for %d turns.", sotr_house_florins(sum), sotr_house_florins(inst), term))
+          end
+        end
+      end
+    end
+  end
+end
+
+function sotr_lo_click(me, s)
+  if s == "SotR_Dec_LT_term" then
+    local cur, nxt = SOTR_LO_TERM[me] or 10, SOTR_LO_TERMS[1]
+    for i, v in ipairs(SOTR_LO_TERMS) do if v == cur then nxt = SOTR_LO_TERMS[i % #SOTR_LO_TERMS + 1] end end
+    SOTR_LO_TERM[me] = nxt
+    return true
+  end
+  local lender, i = string.match(s, "^SotR_Dec_LB_(%a+)_(%d)$")
+  if lender and SOTR_LO_NAMES[lender] then
+    local avail = sotr_lo_available(me, lender)
+    local share = SOTR_LO_SHARES[tonumber(i)]
+    if share and avail >= 100 then
+      local ok, why = sotr_lo_borrow(me, lender, math.floor(avail * share[1] / 100) * 100, SOTR_LO_TERM[me] or 10)
+      if not ok then sotr_lo_log("borrowing refused: " .. tostring(why)) end
+    end
+    return true
+  end
+  local r = tonumber(string.match(s, "^SotR_Dec_LR_(%d+)$") or "")
+  if r then
+    local ok, why = sotr_lo_repay(me, r)
+    if not ok then sotr_lo_log("repaying refused: " .. tostring(why)) end
+    return true
+  end
+  return false
+end
+
+function sotr_lo_button_state(state)
+  local found = cm:ui_root():Find(SOTR_LO_BUTTON)
+  if found then UIComponent(found):SetState(state) end
+end
+
+function sotr_lo_button_clicked()
+  if SOTR_DEC_OPEN and SOTR_DEC_VIEW == "loans" then
+    pcall(function() local p = sotr_dec_host():Find("SotR_Dec_Panel"); if p then UIComponent(p):SetVisible(false) end end)
+    SOTR_DEC_OPEN = false
+    pcall(sotr_lo_button_state, "active")
+    return
+  end
+  if SOTR_MARKET_OPEN then pcall(sotr_market_close) end
+  if SOTR_EL_PANEL then pcall(sotr_el_close) end
+  SOTR_DEC_VIEW, SOTR_DEC_PAGE = "loans", 1
+  local ok, err = pcall(sotr_dec_draw)
+  if not ok then sotr_lo_log("the window failed: " .. tostring(err)) end
+  pcall(sotr_lo_button_state, "selected")
+end
+
+function SotR_Loans_Add_Listeners()
+  cm:add_listener("SotR_Loans_Click", "ComponentLClickUp", true, function(context)
+    if context.string == SOTR_LO_BUTTON then pcall(sotr_lo_button_clicked) end
+  end, true)
+end
+
+cm:register_saving_game_callback(function(context)
+  local out = {}
+  for f, list in pairs(SOTR_LO) do
+    local parts = {}
+    for _, l in ipairs(list) do
+      table.insert(parts, table.concat({l.l, l.s, l.r, l.n, l.k, math.floor(l.a or 0)}, ","))
+    end
+    if #parts > 0 then table.insert(out, f .. "=" .. table.concat(parts, "+")) end
+  end
+  table.sort(out)
+  cm:save_value("SOTR_LO", table.concat(out, ";"), context)
+end)
+cm:register_loading_game_callback(function(context)
+  SOTR_LO, SOTR_LO_BUNDLE = {}, {}
+  for entry in string.gmatch(cm:load_value("SOTR_LO", "", context) or "", "[^;]+") do
+    local f, rest = string.match(entry, "^([^=]+)=(.*)$")
+    if f then
+      SOTR_LO[f] = {}
+      for part in string.gmatch(rest, "[^+]+") do
+        local l, s, r, n, k, a = string.match(part, "^(%a+),([%d.]+),([%d.]+),(%d+),(%d+),(%d+)$")
+        if l then table.insert(SOTR_LO[f], {l = l, s = tonumber(s), r = tonumber(r), n = tonumber(n), k = tonumber(k), a = tonumber(a)}) end
+      end
+      SOTR_LO_BUNDLE[f] = sotr_lo_want(f)   -- the bundle the game saved with it
+    end
+  end
+end)
+
+
+-- ---------------------------------------------------------------------------
+-- 1.0.15: research from the realm's learned orders (estates): a realm bundle
+-- ---------------------------------------------------------------------------
+SOTR_LEARN_BUNDLE = SOTR_LEARN_BUNDLE or {}
+function sotr_learn_count(faction)
+  local n = 0
+  local regions = faction:region_list()
+  for i = 0, regions:num_items() - 1 do
+    for _, s in pairs(SOTR_EST[regions:item_at(i):name()] or {}) do
+      local v = SOTR_EST_LEARN[s.c]
+      if v and (s.t or 0) > 0 and (s.x or 0) == 0 then n = n + (v[s.t] or 0) end
+    end
+  end
+  return math.min(n, SOTR_LEARN_MAX)
+end
+function sotr_learn_turn(faction)
+  local fname = faction:name()
+  local n = sotr_learn_count(faction)
+  local want = n > 0 and ("sotr_bundle_est_learning_" .. n) or nil
+  local had = SOTR_LEARN_BUNDLE[fname]
+  if want == had then return n end
+  if had then pcall(function() cm:remove_effect_bundle(had, fname) end) end
+  if want then pcall(function() cm:apply_effect_bundle(want, fname, 0) end) end
+  SOTR_LEARN_BUNDLE[fname] = want
+  return n
+end
+cm:register_saving_game_callback(function(context)
+  local out = {}
+  for f, b in pairs(SOTR_LEARN_BUNDLE) do if b then table.insert(out, f .. "=" .. b) end end
+  table.sort(out)
+  cm:save_value("SOTR_LEARN", table.concat(out, ";"), context)
+end)
+cm:register_loading_game_callback(function(context)
+  SOTR_LEARN_BUNDLE = {}
+  for f, b in string.gmatch(cm:load_value("SOTR_LEARN", "", context) or "", "([^;=]+)=([^;]+)") do SOTR_LEARN_BUNDLE[f] = b end
+end)
+
+-- ---------------------------------------------------------------------------
 -- 1.0.9: the Doge's portrait beside the Election panel, as the College shows
 -- the Pope's: a copy of the College's panel (ui/new/sotr_doge_panel, made at
 -- launch) with the figure and flag MK1212's campaign menu shows for Venice. Only
@@ -10890,14 +11931,18 @@ function sotr_dec_draw()
   sotr_ui_piece(p, id("plate"), "plate", X + math.floor(W / 2) - 210, Y - 16, 420, 50)
   local el = sotr_el_realm(me)   -- 1.0.5
   local co = SOTR_DEC_VIEW == "companies"   -- 1.0.13: the Free Companies
+  local lo = SOTR_DEC_VIEW == "loans"   -- 1.0.15: the crown's loans
+  pcall(sotr_lo_button_state, lo and "selected" or "active")
   if SOTR_DEC_VIEW ~= "election" then el = nil end   -- 1.0.14: an elective realm's decrees (the Election panel has its election)
-  sotr_ui_text(p, id("title"), "sect", co and "Free Companies" or (el and ("Election of the " .. el.title) or "Decrees of the Realm"), X + math.floor(W / 2) - 190, Y - 2, 380, "center")
+  sotr_ui_text(p, id("title"), "sect", lo and "Loans of the Crown" or co and "Free Companies" or (el and ("Election of the " .. el.title) or "Decrees of the Realm"), X + math.floor(W / 2) - 190, Y - 2, 380, "center")
   local st = sotr_dec_state(me)
   local open, nobles, low = sotr_dec_charter_open(me)
   local power_tip = string.format("Power||Enacting a realm decree spends power: control -%d, and the ruler's influence -%d a turn, for %d turns. A ruler's decree: control -%d and influence -%d a turn, for %d turns. Revoking one: control -2 for %d turns. Some cost the crown's outlay too: tax -%d%% for %d turns. The costs of several decrees add up. Raise your power before you enact.",
     SOTR_DEC_POWER.realm.control, SOTR_DEC_POWER.realm.influence, SOTR_DEC_COST_TURNS, SOTR_DEC_POWER.ruler.control, SOTR_DEC_POWER.ruler.influence,
     SOTR_DEC_COST_TURNS, SOTR_DEC_REVOKE_TURNS, SOTR_DEC_GOLD_TAX, SOTR_DEC_GOLD_TURNS)
-  if co then
+  if lo then
+    sotr_lo_lines(p, id, me, X, Y, W)   -- 1.0.15
+  elseif co then
     sotr_co_lines(p, id, me, X, Y, W)   -- 1.0.13
   elseif el then
     sotr_ui_text(p, id("s1"), "light", sotr_el_line(me, el), X + 44, Y + 68, W - 88, nil,
@@ -10919,7 +11964,7 @@ function sotr_dec_draw()
     cw_line = string.format("Nobles: %d.  Disloyal: %d (a civil war needs %d); close to defecting: %d.  Oaths of fealty: loyalty +%d.",
       nobles, dis, sotr_cw_need(nobles), low, cw.b or 0)
   end
-  if not co then sotr_ui_text(p, id("s2"), "light", cw_line, X + 44, Y + 92, W - 88, nil, cw_tip) end
+  if not co and not lo then sotr_ui_text(p, id("s2"), "light", cw_line, X + 44, Y + 92, W - 88, nil, cw_tip) end
   local px, py, pw = X + 33, Y + 122, W - 66
   sotr_ui_piece(p, id("parch"), "ptile", px, py, pw, 630)
   -- 1.0.1: the rows are gathered first, then laid out a page at a time
@@ -10939,7 +11984,9 @@ function sotr_dec_draw()
     end
     return string.format("Control -%d and the ruler's influence -%d a turn, for %d turns", pw2.control, pw2.influence, SOTR_DEC_COST_TURNS)
   end
-  if co then
+  if lo then
+    sotr_lo_items(me, header, row)   -- 1.0.15
+  elseif co then
     sotr_co_items(me, header, row)   -- 1.0.13
   elseif el then
     sotr_el_items(me, el, header, row)   -- 1.0.5
@@ -11086,6 +12133,7 @@ function SotR_Dec_Clicked(context)
     end
   elseif s == "SotR_Dec_close" or s == "SotR_Dec_Close" then
     pcall(sotr_co_button_state, "active")   -- 1.0.14
+    pcall(sotr_lo_button_state, "active")   -- 1.0.15
     local host = sotr_dec_host()
     local p = host:Find("SotR_Dec_Panel")
     if p then UIComponent(p):SetVisible(false) end
@@ -11104,6 +12152,8 @@ function SotR_Dec_Clicked(context)
     elseif r then acted = sotr_dec_revoke(me, r) or true
     elseif s == "SotR_Dec_C_charter" then acted = sotr_dec_charter(me) or true
     elseif string.match(s, "^SotR_Dec_V_%d+$") then acted = sotr_el_canvass(me, tonumber(string.match(s, "(%d+)$"))) or true
+    elseif string.match(s, "^SotR_Dec_L[BTRX]_") then   -- 1.0.15: the loans' buttons
+      acted = sotr_lo_click(me, s) or true
     elseif string.match(s, "^SotR_Dec_[QKSB]_[%a_]+$") then   -- 1.0.13: the companies' buttons
       acted = sotr_co_click(me, string.sub(s, 10, 10), string.sub(s, 12)) or true
     end
@@ -11795,7 +12845,7 @@ def _great_works_lua() -> bytes:
 SOTR_GW_LEVELS = {
 ''' + entries + '''
 };
-SOTR_GW_PENDING_TURNS = ''' + str(GW_TURNS + 2) + ''';
+''' + _own_lua() + _jq_lua() + '''SOTR_GW_PENDING_TURNS = ''' + str(GW_TURNS + 2) + ''';
 SOTR_GW_SEEN = SOTR_GW_SEEN or {};       -- region|kind -> faction that held it when first seen (its builder)
 SOTR_GW_PENDING = SOTR_GW_PENDING or {}; -- faction -> turns left on a great work the player has started
 SOTR_GW_RESTRICTED = {};                 -- not saved: restrictions are re-applied after a load
@@ -11887,6 +12937,10 @@ end
 -- the player has one under construction.
 function SotR_Great_Works_Turn(faction)
   pcall(SotR_Trace, "great works turn: " .. tostring(faction:name()))
+  pcall(sotr_own_turn, faction)   -- 1.0.15: the saints and great works of one realm
+  pcall(sotr_jq_turn, faction)    -- 1.0.15: the Jewish Quarter's network; one Moneylenders to a realm
+  pcall(sotr_lo_turn, faction)    -- 1.0.15: the crown's loans
+  pcall(sotr_learn_turn, faction) -- 1.0.15: research from the learned orders
   local faction_name = faction:name()
   local own, found = false, 0
   local regions = faction:region_list()
@@ -15282,6 +16336,234 @@ EST_WORDS = {
 EST_SUMMARY = {}
 
 
+# --- 1.0.15: the orders of the religious estates ------------------------------------
+# The religious slot of a province's estates grows, at tier II, into one of its
+# faith's orders: the monastery into the Benedictines, Cistercians or Franciscans
+# (and the Orthodox, Coptic, Cathar and Bogomil orders), the khanqah into the
+# Sufi orders (and the Shia orders and the Ibadi councils). The Tengri, Baltic,
+# Zoroastrian and Jewish realms found estates of their own faith, which grow
+# into its three. Each order adds one effect that grows by tier. A monastery or
+# khanqah already standing at tier II or more can be converted to an order.
+ORD_FX = {   # effect: (effect, scope, values at tiers I-IV) or the wealth it adds
+    "order": ("att_effect_public_order_base", "province_to_province_own", (0, 1, 2, 3)),
+    "faith": ("att_effect_religion_conversion_state", "region_to_region_own", (0, 1, 2, 3)),
+    "growth": ("att_effect_province_growth_building", "province_to_province_own", (0, 1, 2, 3)),
+    "probity": ("att_effect_building_corruption", "province_to_province_own", (0, -2, -3, -5)),
+    "health": ("att_effect_sanitation_buildings", "region_to_region_own", (0, 1, 2, 3)),
+    "charity": ("att_effect_force_all_campaign_replenishment_rate", "province_to_army_own", (0, 2, 3, 4)),
+    "valour": ("att_effect_unit_training_morale_all", "province_to_province_own", (0, 5, 10, 15)),
+    "bulwark": ("att_effect_force_army_campaign_siege_defend_holdout_time",
+                "region_to_character_when_commanding_army_own_regionwide", (0, 1, 2, 3)),
+    "markets": ((0, 50, 100, 150), "commerce"),
+    "learning": (0, 1, 2, 3),   # research across the realm, by script
+}
+ORD_REL = {"catholic": "att_rel_chr_catholic", "orthodox": "att_rel_chr_orthodox", "coptic": "att_rel_church_east",
+           "cathar": "mk_rel_chr_cathar", "bogomil": "mk_rel_chr_bogomilist", "sunni": "att_rel_semitic_paganism",
+           "shia": "mk_rel_shia_islam", "ibadi": "mk_rel_ibadi_islam", "tengri": "att_rel_pag_tengri",
+           "baltic": "att_rel_pag_slavic", "zoro": "att_rel_east_zoroastrian", "jewish": "att_rel_judaism"}
+_MON = ("mk_bld_religion_catholic_monastery_2", "mk_bld_religion_catholic_monastery_3", "mk_bld_religion_catholic_monastery_4")
+_ORT = ("mk_bld_religion_orthodox_monastery_2", "mk_bld_religion_orthodox_monastery_3", "mk_bld_religion_orthodox_monastery_4")
+_KHA = ("mk_bld_religion_sunni_khanqah_2", "mk_bld_religion_sunni_khanqah_3", "mk_bld_religion_sunni_khanqah_4")
+# The faiths' own foundations (tier I) where they have no monastery: (name, tier names, text, icons I-IV, faith)
+ORD_BASES = {
+    "tengri_site": ("Sacred Site", ("Sacred Site", "Shrine", "Great Shrine", "Holy Sanctuary"),
+                    "A sacred place of Tengri and the spirits in the countryside.",
+                    tuple(f"mk_bld_religion_tengri_temple_{n}" for n in (1, 2, 3, 4)), "tengri"),
+    "baltic_site": ("Sacred Site", ("Sacred Site", "Shrine", "Great Shrine", "Holy Sanctuary"),
+                    "A sacred place of the old gods in the countryside.",
+                    tuple(f"mk_bld_religion_baltic_temple_{n}" for n in (1, 2, 3, 4)), "baltic"),
+    "fire_altar": ("Fire Altar", ("Fire Altar", "Fire Temple", "Great Fire Temple", "Atash Adaran"),
+                   "A sacred fire kept by the priests for the villages around it.",
+                   tuple(f"mk_bld_religion_zoro_temple_{n}" for n in (1, 2, 3, 4)), "zoro"),
+    "prayer_house": ("Prayer House", ("Prayer House", "Synagogue", "Large Synagogue", "Great Synagogue"),
+                     "A Jewish community's house of prayer in the countryside.",
+                     tuple(f"mk_bld_religion_jewish_synagogue_{n}" for n in (1, 2, 3, 4)), "jewish"),
+}
+# The orders: key: (grows from, faith, effect, name, tiers II-IV, text, icons II-IV)
+ORD_ORDERS = {
+    "ord_benedictine": ("monastery", "catholic", "learning", "Benedictines",
+                        ("Benedictine Priory", "Benedictine Abbey", "Great Benedictine Abbey"),
+                        "Monks under the Rule of St Benedict: prayer, work and the copying of books.", _MON),
+    "ord_cistercian": ("monastery", "catholic", "growth", "Cistercians",
+                       ("Cistercian Grange", "Cistercian Abbey", "Great Cistercian Abbey"),
+                       "The white monks, who clear the wilderness and farm it.", _MON),
+    "ord_franciscan": ("monastery", "catholic", "charity", "Franciscans",
+                       ("Franciscan Friary", "Franciscan Convent", "Great Franciscan Convent"),
+                       "Friars vowed to poverty, who tend the poor and the sick.", _MON),
+    "ord_coenobitic": ("monastery", "orthodox", "learning", "Coenobium", ("Coenobium", "Coenobitic Monastery", "Great Lavra"),
+                       "Monks living in common under one abbot, with a school for clerks.", _ORT),
+    "ord_idiorhythmic": ("monastery", "orthodox", "markets", "Idiorhythmic Monastery",
+                         ("Idiorhythmic Skete", "Idiorhythmic Monastery", "Idiorhythmic Lavra"),
+                         "Monks who each keep their own rule and purse: a monastery rich in trade.", _ORT),
+    "ord_eremitic": ("monastery", "orthodox", "faith", "Hermits", ("Hermits' Cells", "Hermit Colony", "Great Hermitage"),
+                     "Hermits in cells and caves, whose holiness draws pilgrims and converts.", _ORT),
+    "ord_pachomian": ("monastery", "coptic", "learning", "Pachomians",
+                      ("Pachomian House", "Pachomian Monastery", "Great Pachomian Monastery"),
+                      "Monks living in common under the rule of St Pachomius, with a school.", _ORT),
+    "ord_macarian": ("monastery", "coptic", "markets", "Macarians",
+                     ("Macarian Skete", "Macarian Monastery", "Great Macarian Monastery"),
+                     "The desert monasteries of St Macarius, rich in pilgrims and trade.", _ORT),
+    "ord_antonian": ("monastery", "coptic", "faith", "Antonians",
+                     ("Antonian Cells", "Antonian Monastery", "Great Antonian Monastery"),
+                     "Hermits who follow St Antony into the desert.", _ORT),
+    "ord_deacon": ("monastery", "cathar", "order", "Deacon's House", ("Deacon's House", "Deaconry", "Great Deaconry"),
+                   "A deacon who keeps the believers of the countryside in the faith.", _MON),
+    "ord_perfectae": ("monastery", "cathar", "charity", "House of the Perfectae",
+                      ("House of the Perfectae", "Great House of the Perfectae", "Mother House of the Perfectae"),
+                      "Women of the Perfect, who teach girls and care for the sick and the poor.", _MON),
+    "ord_refuge": ("monastery", "cathar", "bulwark", "Mountain Refuge", ("Mountain Refuge", "Fortified Refuge", "Great Refuge"),
+                   "A refuge in the hills where the believers shelter.", _MON),
+    "ord_preachers": ("monastery", "bogomil", "faith", "Wandering Preachers",
+                      ("Preachers' Lodge", "Preachers' House", "Great Preachers' House"),
+                      "Bogomil preachers who walk from village to village.", _ORT),
+    "ord_hiza": ("monastery", "bogomil", "charity", "Krstjani Hiža", ("Krstjani Hiža", "Great Krstjani Hiža", "Mother Hiža"),
+                 "A house of the krstjani, where travellers and the poor are taken in.", _ORT),
+    "ord_elders": ("monastery", "bogomil", "order", "Village Elders", ("Elders' House", "Elders' Council", "Great Elders' Council"),
+                   "The elders of the believers, who settle the villages' disputes.", _ORT),
+    "ord_qadiriyya": ("khanqah", "sunni", "charity", "Qadiriyya", None,
+                      "The order of Abd al-Qadir of Baghdad: alms and care for the poor.", _KHA),
+    "ord_suhrawardiyya": ("khanqah", "sunni", "probity", "Suhrawardiyya", None,
+                          "The Suhrawardi order, close to the court and its officers.", _KHA),
+    "ord_rifaiyya": ("khanqah", "sunni", "health", "Rifa'iyya", None,
+                     "The Rifa'i dervishes, healers famed for their wonders.", _KHA),
+    "ord_yasawiyya": ("khanqah", "sunni", "faith", "Yasawiyya", None,
+                      "The order of Ahmad Yasawi, preaching to the Turks of the steppe.", _KHA),
+    "ord_kubrawiyya": ("khanqah", "sunni", "learning", "Kubrawiyya", None,
+                       "The Kubrawi order of Khwarazm, whose masters write and teach.", _KHA),
+    "ord_shadhiliyya": ("khanqah", "sunni", "markets", "Shadhiliyya", None,
+                        "The Shadhili order, whose members keep to their trades in the world.", _KHA),
+    "ord_mevlevi": ("khanqah", "sunni", "order", "Mevlevi", None,
+                    "The followers of Rumi, the whirling dervishes.", _KHA),
+    "ord_badawiyya": ("khanqah", "sunni", "growth", "Badawiyya", None,
+                      "The order of Ahmad al-Badawi, whose great fairs follow the harvest.", _KHA),
+    "ord_bektashi": ("khanqah", "sunni", "valour", "Bektashi", None,
+                     "The Bektashi dervishes, beloved of soldiers and frontier warriors.", _KHA),
+    "ord_nimatullahi": ("khanqah", "shia", "order", "Ni'matullahi", None, "The Ni'matullahi order of Persia.", _KHA),
+    "ord_safawiyya": ("khanqah", "shia", "valour", "Safawiyya", None,
+                      "The order of the shaykhs of Ardabil, whose disciples are warriors.", _KHA),
+    "ord_nurbakhshiyya": ("khanqah", "shia", "faith", "Nurbakhshiyya", None,
+                          "The Nurbakhshi order, preaching in the mountains of the east.", _KHA),
+    "ord_azzaba": ("khanqah", "ibadi", "order", "'Azzaba Council", ("'Azzaba Circle", "'Azzaba Council", "Great 'Azzaba Council"),
+                   "The council of scholars who govern the Ibadi community.", _KHA),
+    "ord_teaching": ("khanqah", "ibadi", "learning", "Teaching Circle", ("Teaching Circle", "Great Teaching Circle", "Halqa College"),
+                     "A halqa of students around their teacher.", _KHA),
+    "ord_village": ("khanqah", "ibadi", "growth", "Village Council",
+                    ("Village Council", "Great Village Council", "Council of the Valley"),
+                    "The council of the Ibadi village, which shares out its water and land.", _KHA),
+    "ord_ovoo": ("tengri_site", "tengri", "order", "Ovoo Cairn", ("Ovoo Cairn", "Great Ovoo", "Ovoo of the Khans"),
+                 "A cairn on the heights, where offerings are made to the sky and the spirits.", None),
+    "ord_shaman": ("tengri_site", "tengri", "health", "Shaman's Tent", ("Shaman's Tent", "Shamans' Camp", "Great Shamans' Camp"),
+                   "Shamans who heal the sick and speak with the spirits.", None),
+    "ord_balbal": ("tengri_site", "tengri", "valour", "Balbal Stones", ("Balbal Stones", "Field of Balbals", "Great Field of Balbals"),
+                   "Stone warriors raised over the graves of heroes.", None),
+    "ord_grove": ("baltic_site", "baltic", "faith", "Sacred Grove", ("Sacred Grove", "Great Sacred Grove", "Holy Forest"),
+                  "A grove where no tree may be cut: the gods' own.", None),
+    "ord_gabija": ("baltic_site", "baltic", "health", "Hearth of Gabija", ("Hearth of Gabija", "Great Hearth", "Eternal Hearth"),
+                   "Gabija, goddess of the hearth fire, who keeps the household well.", None),
+    "ord_laima": ("baltic_site", "baltic", "growth", "Spring of Laima", ("Spring of Laima", "Great Spring", "Holy Spring of Laima"),
+                  "Laima, who spins each life's fate, honoured at a sacred spring.", None),
+    "ord_dadgah": ("fire_altar", "zoro", "growth", "Atash Dadgah", ("Atash Dadgah", "Great Atash Dadgah", "Atash Adaran"),
+                   "A village fire temple, to which households bring their fires.", None),
+    "ord_daremehr": ("fire_altar", "zoro", "learning", "Dar-e Mehr", ("Dar-e Mehr", "Great Dar-e Mehr", "Dar-e Mehr College"),
+                     "Where priests are taught the Avesta and its rites.", None),
+    "ord_dakhma": ("fire_altar", "zoro", "health", "Dakhma", ("Dakhma", "Great Dakhma", "Tower of Silence"),
+                   "The towers where the dead are laid out, far from earth, fire and water.", None),
+    "ord_synagogue": ("prayer_house", "jewish", "order", "Synagogue", ("Synagogue", "Large Synagogue", "Great Synagogue"),
+                      "The community's house of prayer and assembly.", None),
+    "ord_studyhouse": ("prayer_house", "jewish", "learning", "Study House", ("Study House", "Beit Midrash", "Yeshiva"),
+                       "Where the community's men study the Law.", None),
+    "ord_mikveh": ("prayer_house", "jewish", "health", "Mikveh", ("Mikveh", "Bathhouse and Mikveh", "Great Mikveh"),
+                   "The ritual bath, kept clean and fed by living water.", None),
+}
+ORD_SHORT = {"ord_idiorhythmic": "Idiorhythmic", "ord_perfectae": "Perfectae", "ord_preachers": "Preachers",
+             "ord_refuge": "Refuge", "ord_azzaba": "'Azzaba", "ord_teaching": "Halqa", "ord_village": "Village",
+             "ord_gabija": "Gabija", "ord_laima": "Laima", "ord_suhrawardiyya": "Suhrawardi", "ord_nurbakhshiyya": "Nurbakhshi",
+             "ord_deacon": "Deacons", "ord_elders": "Elders", "ord_hiza": "Krstjani", "ord_balbal": "Balbals",
+             "ord_shaman": "Shamans"}   # the cards' short names, where the name is long
+ORD_LEARN, ORD_LEARN_MAX = {}, 40   # estate -> research by tier; the most a realm's bundle gives
+
+
+def _ord_spec(base, extra_key, effect):
+    spec = {k: (list(v) if k == "extra" else v) for k, v in EST_CHAINS[base].items()}
+    spec["extra"] = list(EST_CHAINS[base].get("extra", ()))
+    fx = ORD_FX[effect]
+    if effect == "learning":
+        spec["lines"] = [[]] + [[(f"Research: +{v} across the realm", "technology_positive.png")] for v in fx[1:]]
+        ORD_LEARN[extra_key] = list(fx)
+    elif effect == "markets":
+        spec["add_wealth"] = fx
+    elif effect == "health" and base != "khanqah":   # as the monastery's own sanitation, so the two add up
+        spec["extra"].append((fx[0], "province_to_region_own", fx[2]))
+    else:
+        spec["extra"].append(fx)
+    return spec
+
+
+def _ord_setup():
+    if "monastery" not in EST_CHAINS or "khanqah" not in EST_CHAINS:
+        raise PatchError(f"{SOTR_NAME} {SOTR_VERSION}: the monastery and khanqah estates are gone")
+    own_bases = {ORD_REL[b[4]] for b in ORD_BASES.values()}
+    for key, (name, tiers, text, icons, faith) in ORD_BASES.items():
+        spec = dict(EST_CHAINS["monastery"])
+        spec.update(name=name, tiers=tiers, text=text, goods={}, faiths=(ORD_REL[faith],))
+        EST_CHAINS[key] = spec
+        EST_ICONS[key] = icons
+        EST_SHORT[key] = name
+    EST_CHAINS["monastery"]["nf"] = tuple(sorted(own_bases))
+    with_orders = {}
+    for key, (base, faith, effect, name, tiers, text, icons) in ORD_ORDERS.items():
+        b = EST_CHAINS[base]
+        if tiers is None:   # the Sufi and Shia orders: zawiya, khanqah, great khanqah
+            tiers = (f"{name} Zawiya", f"{name} Khanqah", f"Great {name} Khanqah")
+        spec = _ord_spec(base, key, effect)
+        spec.update(name=name, tiers=(b["tiers"][0],) + tuple(tiers), text=text, faiths=(ORD_REL[faith],))
+        spec.pop("nf", None)
+        EST_CHAINS[key] = spec
+        EST_BRANCH_ONLY.add(key)
+        EST_ICONS[key] = (EST_ICONS[base][0],) + tuple(icons or EST_ICONS[base][1:])
+        EST_SHORT[key] = ORD_SHORT.get(key, name)
+        if len(EST_SHORT[key]) > 12:
+            raise PatchError(f"{SOTR_NAME} {SOTR_VERSION}: the estate {key} needs a short name")
+        EST_TREE.setdefault((base, 1), [])
+        EST_TREE[(base, 1)] = tuple(EST_TREE[(base, 1)]) + (key,)
+        with_orders.setdefault(base, set()).add(ORD_REL[faith])
+    # a plain monastery or khanqah grows on for the faiths that have no orders
+    for base in ("monastery", "khanqah"):
+        plain = base + "_plain"
+        spec = dict(EST_CHAINS[base])
+        spec["nf"] = tuple(sorted(with_orders[base] | (own_bases if base == "monastery" else set())))
+        EST_CHAINS[plain] = spec
+        EST_BRANCH_ONLY.add(plain)
+        EST_ICONS[plain] = EST_ICONS[base]
+        EST_SHORT[plain] = EST_SHORT.get(base, spec["name"])
+        EST_TREE[(base, 1)] = (plain,) + tuple(EST_TREE[(base, 1)])
+    for key in ORD_BASES:
+        EST_TREE[(key, 1)] = tuple(EST_TREE[(key, 1)])
+
+
+_ord_setup()
+
+
+def _ord_bundles(t: _Tables):
+    global GOODS_LUA_DATA
+    nl = chr(10)
+    GOODS_LUA_DATA = GOODS_LUA_DATA + ("-- 1.0.15: research from the realm's learned orders (estates)" + nl
+        + "SOTR_EST_LEARN = {" + ", ".join(f'["{k}"] = {{{", ".join(str(x) for x in v)}}}' for k, v in sorted(ORD_LEARN.items()))
+        + "}" + nl + f"SOTR_LEARN_MAX = {ORD_LEARN_MAX}" + nl).encode()
+    bundles, rows = [], []
+    for n in range(1, ORD_LEARN_MAX + 1):
+        key = f"sotr_bundle_est_learning_{n}"
+        text = "Scholars taught by the religious orders and schools in the realm's provinces."
+        bundles.append([key, text, "Learned Orders", "technology_positive.png", "faction"])
+        rows.append([key, "att_effect_technology_research_points", "faction_to_faction_own", float(n), "start_turn_completed"])
+        LOCALISATION[f"effect_bundles_localised_title_{key}"] = "Learned Orders"
+        LOCALISATION[f"effect_bundles_localised_description_{key}"] = text
+    t.append("effect_bundles", bundles, (0,), "the orders' learning")
+    t.append("effect_bundles_to_effects_junctions", rows, (0, 1, 2), "the orders' learning")
+
+
+
+
 def _est_lua(v):
     if isinstance(v, bool):
         return "true" if v else "false"
@@ -15394,6 +16676,10 @@ def _estates(t: _Tables):
             for effect, scope, values in spec.get("extra", ()):
                 if values[i]:
                     effects_here[(effect, scope)] = effects_here.get((effect, scope), 0) + values[i]
+            if spec.get("add_wealth") and spec["add_wealth"][0][i]:   # 1.0.15: an order's trade
+                rich += spec["add_wealth"][0][i]
+                rich_lines.append(f"Wealth: {int(spec['add_wealth'][0][i])} from {spec['add_wealth'][1]}")
+                rich_icons.append("wealth_positive.png")
             if "goods" in spec:
                 made = {g: v[i] for g, v in spec["goods"].items() if v[i]}
             if "wealth" in spec:
@@ -15464,6 +16750,10 @@ def _estates(t: _Tables):
             entry["res"] = {r: 1 for r in spec["resources"]}
         if "muslim" in spec:
             entry["muslim"] = spec["muslim"]
+        if spec.get("faiths"):   # 1.0.15: an estate of one faith
+            entry["faiths"] = {f: 1 for f in spec["faiths"]}
+        if spec.get("nf"):       # 1.0.15: not for the faiths with estates of their own
+            entry["nf"] = {f: 1 for f in spec["nf"]}
         if spec.get("coastal"):
             entry["coastal"] = True
         if "stage" in spec:
@@ -15720,7 +17010,31 @@ def _layout_market_button(data: bytes) -> bytes:
         fresh2 += 1
     for old, new in mapping2.items():
         rank = rank.replace(old, new)
-    out = data[:first - 4] + struct.pack("<I", 9) + data[first:end] + copy + rank + data[end:]
+    # 1.0.15: a third copy for the Loans, after the rankings'
+    loans = bytearray(block)
+    loans_uid = struct.pack("<I", 0x4C4F5452)  # "RTOL"
+    if data.count(loans_uid) or copy.count(loans_uid) or rank.count(loans_uid):
+        fail("the loans button's id is already in use")
+    loans[0:4] = loans_uid
+    loans = bytes(loans)
+    loans = loans.replace(_u16s("button_decisions"), _u16s(LO_BUTTON_ID), 1)
+    sep = chr(92)
+    loans = loans.replace(icon_old, _u16s(sep.join(("ui", "skins", "default", "icon_treasury.png"))), 1)
+    if loans.count(tip_old) == 1:
+        loans = loans.replace(tip_old, _w16s("Loans||Borrow from the realm's Banking House and from its Jewish communities."), 1)
+    loans = loans.replace(key_old, _w16s("sotr_loans_button_Tooltip"), 1)
+    fresh3 = 0x53580000
+    mapping3 = {}
+    for old in ids:
+        if old in mapping3 or old in (bytes(4), bytes([255]) * 4) or old == uid:
+            continue
+        while any(struct.pack("<I", fresh3) in x for x in (data, copy, rank, loans)):
+            fresh3 += 1
+        mapping3[old] = struct.pack("<I", fresh3)
+        fresh3 += 1
+    for old, new in mapping3.items():
+        loans = loans.replace(old, new)
+    out = data[:first - 4] + struct.pack("<I", 10) + data[first:end] + copy + rank + loans + data[end:]
     return out
 
 
@@ -17298,6 +18612,7 @@ def _trade_prosperity(t: _Tables):
     effects = [(PROSP_WEALTH_EFFECT, "wealth", "gdp_mod_all", "Wealth: %+n% from prosperity"),
                (PROSP_GROWTH_EFFECT, "growth", "province_development_growth_added_other", "Growth: %+n from prosperity"),
                (EST_WEALTH_EFFECT, "wealth", "gdp_mod_all", "Wealth: %+n% from the province's estates"),
+               (JQ_WEALTH_EFFECT, "wealth", "gdp_mod_all", "Wealth: %+n% from the Jewish communities"),   # 1.0.15
                (CUSTOMS_ORDER_EFFECT, "public_order", "province_public_order_happiness_building_positive_factor",
                 "Public order: %+n from customs"),
                (STAPLE_ORDER_EFFECT, "public_order", "province_public_order_happiness_building_positive_factor",
@@ -17357,6 +18672,9 @@ def _trade_prosperity(t: _Tables):
     for v in ESTW_STEPS:
         bundle(f"sotr_bundle_estwealth_{v}", "Estates", "The wealth the province's estates make, counted in the region's wealth.",
                "wealth_positive.png", "region", [(EST_WEALTH_EFFECT, "region_to_region_own", v)])
+    for v in ESTW_STEPS:   # 1.0.15
+        bundle(f"sotr_bundle_jqwealth_{v}", "Jewish Communities", "Every Jewish community earns more for each one in its realm "
+               "and for every five in the world.", "wealth_positive.png", "region", [(JQ_WEALTH_EFFECT, "region_to_region_own", v)])
     t.append("effect_bundles", bundles, (0,), "trade and prosperity")
     t.append("effect_bundles_to_effects_junctions", rows, (0, 1, 2), "trade and prosperity")
 
@@ -17515,6 +18833,8 @@ def pack_changes(relative_paths: set[str], read, extra_file=None, stock_read=Non
     _ivory(t)
     _chain_variants(t)
     _variants_closed(t)
+    _rel_branches(t)   # 1.0.15
+    _jewish_quarter(t)   # 1.0.15
     _great_works(t)
     _propagate_requirements(t)
     _monastery_bees(t)
@@ -17552,6 +18872,8 @@ def pack_changes(relative_paths: set[str], read, extra_file=None, stock_read=Non
     _elect_data(t)     # 1.0.5
     _houses(t)         # 1.0.9
     _companies(t)      # 1.0.13
+    _loans(t)          # 1.0.15
+    _ord_bundles(t)    # 1.0.15
     edits = t.edits() + layout_edits
     try:   # 1.0.1: any other upgrade table in this pack
         main_ups = table_path("building_upgrades_junction", relative_paths)

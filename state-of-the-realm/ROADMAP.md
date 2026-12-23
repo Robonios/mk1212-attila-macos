@@ -56,7 +56,8 @@ v0.1, v0.2 and the first v0.3 releases have shipped. Every release is in the [Gi
 
 | Version | Date | State | What it holds |
 | --- | --- | --- | --- |
-| 1.0.14 | 23 Dec 2026 | In testing | Free companies hired by an army standing in their lands (own or enemy), from a button beside Mercenaries in the army panel; decrees for the republics and other elective realms beside their Election; includes 0.8.17 to 1.0.13 |
+| 1.0.15 | 23 Dec 2026 | In testing | v1.3 Religious flavour, built early: three saints for each Christian realm one can play, the Sunni schools of law and the other faiths' branches, each with a great work; the orders of the religious estates; the Jewish Quarter's three branches and its network; loans of the crown from the Banking House and the Jewish communities |
+| 1.0.14 | 23 Dec 2026 | Superseded (not played) | Free companies hired by an army standing in their lands (own or enemy), from a button beside Mercenaries in the army panel; decrees for the republics and other elective realms beside their Election; includes 0.8.17 to 1.0.13 |
 | 1.0.13 | 23 Dec 2026 | Superseded (not played) | v1.0 Governance, step 6: free companies (15 companies of MK1212's mercenary units, hired in their own lands and years; leaving an employer who cannot pay, to be bought by his enemies; a promised sack); includes 0.8.17 to 1.0.12 |
 | 1.0.12 | 23 Dec 2026 | Superseded (not played) | No sede vacante: the acting Doge shown in the Election panel; the Case fatte per soldo pay 2,000 florins a region (at least 10,000); bought offices: +4% corruption for each of their elections, -1% for each of the other houses', 0 to 30%; includes 0.8.17 to 1.0.11 |
 | 1.0.11 | 23 Dec 2026 | Superseded (not played) | The Election panel's portrait cleaned up; a man of every house at each election; the Province Effects row looked at by name; the game's figures logged at a save, a load and a turn |
@@ -795,7 +796,7 @@ Late-game money stops mattering, so governance gives it uses:
 
 - **Loyalty, by government type:** a fief or iqta (a noble takes an estate's income in return for loyalty), patronage of the families in a republic, bribes to electors, gifts to the khan's nobles.
 - **Decrees:** some cost gold; others cost control, influence or loyalty.
-- **Loans from the realm's Banking House:** a Treasury section in the Market panel; one loan at a time, its size set by the bank's tier, repaid automatically over ten turns with interest that falls as the tier rises; early repayment saves interest; a missed payment costs control and the nobles' loyalty.
+- **Loans from the realm's Banking House:** a Treasury section in the Market panel; one loan at a time, its size set by the bank's tier, repaid automatically over ten turns with interest that falls as the tier rises; early repayment saves interest; a missed payment costs control and the nobles' loyalty. **Built in 1.0.15 (agreed 23 December 2026), as:** a Loans button in the top bar; loans from the Banking House (up to 1, 1.5, 2 or 3 turns of the realm's wealth by its tier, at 2%, 1.5%, 1.25% or 1% a turn) and from the Jewish communities (half a turn for each of tier III or IV, up to 2, at 2.5% less 0.1% for each community, not below 1.5%); two from each; a term of 5 to 20 turns; public order -1 in every province for each loan; a missed instalment owed with a tenth more, public order -1 more, no new loans until paid; AI realms at war and short of money borrow.
 - **Mercenary companies**, below.
 - Gifts to the Church are left to MK1212's College of Cardinals update.
 
@@ -858,6 +859,8 @@ Sweden, Ireland and Scotland rarely act. Which personality a faction starts with
 The Reconquista pattern repeated elsewhere: a Kalmar Union for the Scandinavian crowns, Rus' unification, Irish high kingship, Scottish independence, an Italian league. A territorial condition triggers a historic payoff, and passive factions gain a reason to move. The MK1212 team is already working in this area, so this comes last and should be coordinated with them. The Reconquista is a confirmed template: its script only detects completion and flips a mission, while the rewards are mission payload data. Roughly 60 lines of script and four data rows per event.
 
 ## v1.3 — Religious flavour
+
+**Built in 1.0.15 (agreed 23 December 2026).** The design agreed in chat replaces the tables below: three saints for each of the 43 Christian realms one can play, with no dates and no heartlands; one effect each from a menu of thirteen (public order, faith, growth, learning, probity, health, charity, markets, seafarers, crafts, valour, veterans, bulwark), growing by tier; one great work a realm. The Sunni schools on the mosque line, the Sufi orders (Qadiriyya, Suhrawardiyya, Rifa'iyya, Yasawiyya, Kubrawiyya, Shadhiliyya, Mevlevi, Badawiyya, Bektashi) on the khanqah estate; Shia, Ibadi, monastic and minor-faith branches in the settlement and in the estates; the Jewish Quarter as a civic chain with three branches. Monasteries and khanqahs are estates (since 0.8), so their orders grow there.
 
 The last planned release turns each faith's generic tree into choices with a history: which saint a church is dedicated to, which order runs a monastery, which school teaches in a madrasa, which god a temple serves. Options differ by faction and region, and some only appear as history produces them. Effects stay small: they flavour a build, never decide it.
 
