@@ -17,7 +17,7 @@ import struct
 from dataclasses import dataclass
 
 SOTR_NAME = "State of the Realm"
-SOTR_VERSION = "1.0.10"
+SOTR_VERSION = "1.0.11"
 
 
 class PatchError(RuntimeError):
@@ -2851,6 +2851,7 @@ function SotR_Goods_Turn(faction)
   if #cut_lines > 0 then sotr_goods_log("supply lines cut: " .. table.concat(cut_lines, "; ")) end
   pcall(function() cm:add_time_trigger("sotr_hide_bundles", 0.3) end)
   pcall(sotr_goods_ledger2, fname, d, round)
+  pcall(sotr_figures_log, "turn start, after State of the Realm's work")   -- 1.0.11
 end
 
 -- On loading a save: the goods worked out at once, prices held, for the
@@ -2864,6 +2865,7 @@ function SotR_Goods_Load()
   if not okl or type(me) ~= "string" then sotr_goods_log("on load: no local faction"); return end
   local d = SOTR_GOODS[me]
   if not d then sotr_goods_log("on load: no goods data for " .. me); return end
+  pcall(sotr_figures_log, "loaded")   -- 1.0.11
   local okb, bonus_text = pcall(sotr_goods_apply_bundles, me, d, true)
   sotr_goods_log("on load " .. me .. ": the round's bundles kept as saved (now: " .. tostring(okb and bonus_text or ("failed: " .. tostring(bonus_text))) .. ")")
   pcall(function() sotr_growth_turn(cm:model():world():faction_by_key(me)) end)
@@ -7292,7 +7294,51 @@ function sotr_fx_list(root)
     if c and sotr_fx_at_bottom_left(c) then return c, "its names, kept from before", nil, notes end
     SOTR_FX_PATH = nil
   end
-  return nil, nil, nil, {"not looked for (the interface is not walked)"}
+  -- 1.0.11: the game's row by its own name, as the top bar's list is found
+  local okr, row = pcall(function() return root:Find("effects_row") end)
+  if okr and row then
+    local c = UIComponent(row)
+    local x, y, w, h = sotr_fx_rect(c)
+    local okn, n = pcall(function() return c:ChildCount() end)
+    if sotr_fx_at_bottom_left(c) then return c, "its name (effects_row)", nil, notes end
+    table.insert(notes, string.format("effects_row at %s,%s %sx%s, %s icons: not at the bottom left", tostring(x), tostring(y),
+      tostring(w), tostring(h), tostring(okn and n or "?")))
+  else
+    table.insert(notes, "no effects_row")
+  end
+  return nil, nil, nil, notes
+end
+
+-- 1.0.11: what an icon of the row says of itself (its name, size and tooltip
+-- where the game gives it), and the row's holders, once a session
+SOTR_FX_DESCRIBED = false
+function sotr_fx_describe(l)
+  if SOTR_FX_DESCRIBED then return end
+  SOTR_FX_DESCRIBED = true
+  local up, c = {}, l
+  for _ = 1, 8 do
+    local okp, p = pcall(function() return c:Parent() end)
+    if not okp or not p then break end
+    c = UIComponent(p)
+    local okid, id = pcall(function() return c:Id() end)
+    table.insert(up, okid and tostring(id) or "?")
+  end
+  local icons = {}
+  local okn, n = pcall(function() return l:ChildCount() end)
+  for i = 0, math.min(29, (okn and n or 0) - 1) do
+    pcall(function()
+      local k = UIComponent(l:Find(i))
+      local id = tostring(k:Id())
+      local x, y, w, h = sotr_fx_rect(k)
+      local okt, tip = pcall(function() return k:GetTooltipText() end)
+      local oks, st = pcall(function() return k:GetStateText() end)
+      local text = (okt and type(tip) == "string" and tip ~= "") and tip or ((oks and type(st) == "string") and st or "")
+      text = string.gsub(text, "[%c|]", " ")
+      table.insert(icons, string.format("%s %sx%s%s%s", id, tostring(w), tostring(h), k:Visible() and "" or " (hidden)",
+        text ~= "" and (" [" .. string.sub(text, 1, 40) .. "]") or ""))
+    end)
+  end
+  sotr_est_log(string.format("province effects row: in %s; %d icons: %s", table.concat(up, " < "), okn and n or -1, table.concat(icons, "; ")))
 end
 
 function sotr_est_tidy_effects(why)
@@ -7304,6 +7350,7 @@ function sotr_est_tidy_effects(why)
       .. (#notes > 0 and ("; " .. table.concat(notes, "; ")) or ""))
   end
   if not l then return end
+  pcall(sotr_fx_describe, l)   -- 1.0.11
   local ours, kept, ids, iw = 0, {}, {}, nil
   for i = 0, l:ChildCount() - 1 do
     local c = UIComponent(l:Find(i))
@@ -7331,6 +7378,14 @@ function sotr_est_tidy_effects(why)
   end
   iw = (iw and iw > 4 and iw < 80) and iw or 24
   local k, pitch = #kept, iw + 2
+  if ours == 0 then   -- 1.0.11: none of ours named in the row: the game's row left as the game laid it
+    if SOTR_FX_LOGGED < 6 then
+      SOTR_FX_LOGGED = SOTR_FX_LOGGED + 1
+      sotr_est_log(string.format("province effects (%s): none of State of the Realm's icons named in the row; %d icons left as they are; icons: %s",
+        tostring(why), k, table.concat(ids, " ")))
+    end
+    return
+  end
   if k > 1 and (k - 1) * pitch + iw > avail then pitch = math.max(math.floor(iw * 0.6), math.floor((avail - iw) / (k - 1))) end
   local cx0 = (lx and lw and lw > 0) and (lx + lw / 2) or (lx or 0) + avail / 2
   table.sort(kept, function(a, b) return a.x < b.x end)
@@ -8419,6 +8474,7 @@ function sotr_el_candidates(fname, include_leader)
   local sway = (SOTR_EL[fname] or {}).sway or {}
   local oath = sotr_cw_oath(fname)
   local all, mi, mr = {}, 0, 0
+  local houses, young = sotr_house_on(fname), {}   -- 1.0.11
   pcall(function()
     local list = f:character_list()
     for i = 0, list:num_items() - 1 do
@@ -8438,11 +8494,16 @@ function sotr_el_candidates(fname, include_leader)
           table.insert(all, e)
           if e.infl > mi then mi = e.infl end
           if e.rank > mr then mr = e.rank end
+        elseif houses then   -- 1.0.11: a house's sons, should it have no man of age
+          e.name = sotr_el_name(c)
+          e.young = true
+          table.insert(young, e)
         end
       end
     end
   end)
   local w = spec.w
+  for _, e in ipairs(young) do table.insert(all, e) end   -- 1.0.11: weighed as the others
   for _, e in ipairs(all) do
     local sen = math.max(0, math.min(1, (e.age - 40) / 30))
     e.base = 1 + w.infl * (mi > 0 and e.infl / mi or 0) + w.rank * (mr > 0 and e.rank / mr or 0) + w.sen * sen
@@ -8452,7 +8513,31 @@ function sotr_el_candidates(fname, include_leader)
   end
   table.sort(all, function(a, b) if a.w ~= b.w then return a.w > b.w end return a.cqi < b.cqi end)
   local out, sum = {}, 0
-  for i = 1, math.min(SOTR_EL_CANDIDATES, #all) do out[i] = all[i]; sum = sum + all[i].w end
+  if houses then
+    -- 1.0.11: each house with a noble puts up at least one man (its best of
+    -- age, else its eldest son), the rest by support
+    local taken = {}
+    for h = 1, #SOTR_HOUSES do
+      local pick = nil
+      for _, e in ipairs(all) do
+        if not e.young and sotr_house_of(e.cqi) == h then pick = e; break end
+      end
+      if not pick then
+        for _, e in ipairs(all) do
+          if e.young and sotr_house_of(e.cqi) == h and (not pick or e.age > pick.age) then pick = e end
+        end
+      end
+      if pick then table.insert(out, pick); taken[pick] = true end
+    end
+    for _, e in ipairs(all) do
+      if #out >= SOTR_EL_CANDIDATES then break end
+      if not taken[e] and not e.young then table.insert(out, e); taken[e] = true end
+    end
+    table.sort(out, function(a, b) if a.w ~= b.w then return a.w > b.w end return a.cqi < b.cqi end)
+    for _, e in ipairs(out) do sum = sum + e.w end
+  else
+    for i = 1, math.min(SOTR_EL_CANDIDATES, #all) do out[i] = all[i]; sum = sum + all[i].w end
+  end
   for _, e in ipairs(out) do
     e.share = sum > 0 and e.w / sum or 0
     e.expect = math.floor(spec.electors * e.share + 0.5)
@@ -9166,6 +9251,37 @@ SOTR_HOUSE_SEA_REGIONS = {
 
 function sotr_house_log(fname, text) pcall(sotr_goods_log, "houses: " .. tostring(fname) .. ": " .. text) end
 
+-- 1.0.11: the player's realm and provinces as the game reports them to
+-- scripts, at a save, a load and the turn's start (before and after State of
+-- the Realm's work): whether the game's own figures move when a save loads.
+function sotr_figures_log(why)
+  local me = cm:get_local_faction()
+  local f = sotr_dec_faction(me)
+  if not f then return end
+  local function get(fn)
+    local ok, v = pcall(fn)
+    if not ok or v == nil then return "?" end
+    if type(v) == "number" then return tostring(math.floor(v * 100 + 0.5) / 100) end
+    return tostring(v)
+  end
+  local parts = {"treasury " .. get(function() return f:treasury() end), "food shortage " .. get(function() return f:has_food_shortage() end),
+    "losing money " .. get(function() return f:losing_money() end), "trade value " .. get(function() return f:trade_value() end)}
+  local regs = {}
+  pcall(function()
+    local rl = f:region_list()
+    for i = 0, rl:num_items() - 1 do
+      local r = rl:item_at(i)
+      table.insert(regs, string.format("%s %s/%s/%s/%s", (string.gsub(r:name(), "^att_reg_", "")), get(function() return r:public_order() end),
+        get(function() return r:town_wealth_growth() end), get(function() return r:region_wealth_change_percent() end),
+        get(function() return r:squalor() end)))
+    end
+  end)
+  table.sort(regs)
+  pcall(sotr_goods_log, "figures (" .. why .. "): " .. table.concat(parts, ", ") .. "; provinces (order/wealth growth/wealth change/squalor): "
+    .. table.concat(regs, ", "))
+end
+cm:register_saving_game_callback(function(context) pcall(sotr_figures_log, "saving") end)
+
 function sotr_house_on(fname) return SOTR_HOUSE_REALMS[sotr_el_base(fname)] == true end
 
 -- A noble's house: drawn once from his number (so in the same proportions,
@@ -9457,8 +9573,12 @@ end)
 -- its portrait, flag and name plate are shown; it stands left of the panel.
 -- ---------------------------------------------------------------------------
 SOTR_EL_FIGURES = {mk_fact_venice = "ui/new/sotr_doge_panel"}
+-- 1.0.11: MK1212's painting of the realm's ruler (its campaign menu's), over the
+-- College's banner: the 3D figure drew nothing inside the Faction panel
+SOTR_EL_FIGURE_PORTS = {mk_fact_venice = "ui/new/sotr_doge_port"}
 SOTR_EL_FIGURE_GAP = 16
-SOTR_EL_FIGURE_HIDE = {"parchment", "listview", "button_ok", "header_frame", "dog_model", "minspec_model_image", "regency_label"}
+SOTR_EL_FIGURE_HIDE = {"parchment", "listview", "button_ok", "header_frame", "dog_model", "minspec_model_image", "regency_label",
+  "3D_window"}
 
 -- Moves a component; if its children do not follow, each is moved with it.
 function sotr_el_move(u, x, y)
@@ -9516,10 +9636,29 @@ function sotr_el_figure_place(fig, panel, me, spec, mode, st)
   local vacant = st.vac ~= nil and mode ~= "result"
   local lead = sotr_el_lead(me)
   local plaque, label, tip
+  -- 1.0.11: the painting, centred on the banner (drawn under the plate and the house)
+  local port, port_note = nil, "no painting"
+  local port_layout = SOTR_EL_FIGURE_PORTS[sotr_el_base(me)]
+  local fb = sotr_el_ui(fig, "fe_flag_background")
+  if port_layout and fb then
+    local okq, qerr = pcall(function()
+      fb:CreateComponent("sotr_el_figure_port", port_layout)
+      port = UIComponent(fb:Find("sotr_el_figure_port"))
+      local bx, by = fb:Position()
+      local bw, bh = fb:Bounds()
+      local qw, qh = port:Bounds()
+      sotr_el_move(port, bx + math.floor((bw - qw) / 2), by + math.floor((bh - qh) / 2))
+      port:SetInteractive(false)
+      local px2, py2 = port:Position()
+      port_note = string.format("painting at %d,%d, %dx%d", px2, py2, qw, qh)
+    end)
+    if not okq then port, port_note = nil, "the painting failed: " .. tostring(qerr) end
+  end
   if vacant or not lead then
     plaque = "The seat is vacant"
     label = lead and (sotr_el_name(lead) .. " governs") or ""
     sotr_el_ui_show(fig, "3D_window", false)
+    if port then pcall(function() port:SetVisible(false) end) end
   else
     local q = sotr_el_num(function() return lead:command_queue_index() end)
     plaque = spec.title .. " " .. sotr_el_name(lead)
@@ -9541,7 +9680,7 @@ function sotr_el_figure_place(fig, panel, me, spec, mode, st)
   local nx, ny = pf:Position()
   local wx, wy = 0, 0
   pcall(function() wx, wy = sotr_el_ui(fig, "3D_window"):Position() end)
-  return string.format("the %s's portrait at %d,%d, %dx%d (figure at %d,%d; %s); the panel at %d,%d", spec.title, nx, ny, fw, fh, wx, wy,
+  return string.format("the %s's portrait at %d,%d, %dx%d (%s; %s); the panel at %d,%d", spec.title, nx, ny, fw, fh, port_note,
     whole and "moved whole" or "moved part by part", left + fw + gap, py)
 end
 
@@ -15055,7 +15194,13 @@ DOGE_SWAPS = (
      "animations/ROME2/human/front_end/att_alamanni_01.anim"),
     ("ui/skins/default/flag_papacy_256.png", "ui/skins/default/sotr_flag_venice_256.png"),
 )
-DOGE_CLEAR = "ui/skins/default/sotr_clear.png"
+DOGE_CLEAR = "ui/skins/default/sotr_clear_{0}x{1}.png"   # 1.0.11: at the size the layout declares for the image it stands for
+# 1.0.11: MK1212's painting of Venice's ruler (ui/skins/default, 376x594 on 23
+# December 2026), drawn 416x657 to fill the College's banner (416x688) across
+DOGE_PORT_LAYOUT = "ui/new/sotr_doge_port"
+DOGE_PORT_IMAGE = "fe_porthole_mk_politics_venice_ruler.png"
+DOGE_PORT_NATIVE = (376, 594)
+DOGE_PORT_SIZE = (416, 657)
 DOGE_CLEARED = ("ui/skins/default/tooltip_double_frame.png", "ui/skins/default/panel_h_bar_unmerged_2.png")
 DOGE_FLAG_SOURCE = "ui/flags/venice/mon_256.png"   # MK1212's Venetian flag, as its campaign menu shows it
 DOGE_FLAG_FILE = "ui/skins/default/sotr_flag_venice_256.png"
@@ -15103,14 +15248,23 @@ def _doge_layout(data: bytes) -> bytes:
         if out.count(_s16(old)) != 1:
             fail(old)
         out = out.replace(_s16(old), _s16(new))
-    # the College's outer frame and its bar, drawn clear: only the portrait shows
+    # the College's outer frame and its bar, drawn clear: only the portrait
+    # shows. 1.0.11: each clear image has the size the layout declares for the
+    # image it replaces (a smaller one drew the game's image sheet around it)
     main = out.find(_s16("main"))
-    tab = out.find(_s16("tab_child"), main)
+    clears = []
     for img in DOGE_CLEARED:
+        tab = out.find(_s16("tab_child"), main)
         i = out.find(_s16(img), main, tab)
         if main < 0 or i < 0:
             fail("frame " + img)
-        out = out[:i] + _s16(DOGE_CLEAR) + out[i + len(_s16(img)):]
+        j = i + len(_s16(img))
+        w, h = struct.unpack("<II", out[j:j + 8])
+        if not (0 < w <= 4096 and 0 < h <= 4096):
+            fail("frame size " + img)
+        clear = DOGE_CLEAR.format(w, h)
+        clears.append((clear, w, h))
+        out = out[:i] + _s16(clear) + out[j:]
     seen = []
     for u in uids:
         if u not in seen and u != bytes(4) and u != bytes([255]) * 4:
@@ -15120,15 +15274,28 @@ def _doge_layout(data: bytes) -> bytes:
         if fresh in data or out.count(u) < 1:
             fail("ids")
         out = out.replace(u, fresh)
-    return out
+    return out, clears
+
+
+def _clear_png(w: int, h: int) -> bytes:
+    """1.0.11: a clear image of w by h."""
+    import zlib
+    def chunk(kind, body):
+        return struct.pack(">I", len(body)) + kind + body + struct.pack(">I", zlib.crc32(kind + body) & 0xFFFFFFFF)
+    raw = (bytes(1) + bytes(4 * w)) * h
+    return (bytes([137, 80, 78, 71, 13, 10, 26, 10]) + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 6, 0, 0, 0))
+            + chunk(b"IDAT", zlib.compress(raw, 9)) + chunk(b"IEND", b""))
 
 
 def _doge_files(relative_paths, read):
     hit = next((rel for rel in relative_paths if rel.replace(chr(92), "/").casefold() == DOGE_TEMPLATE), None)
     if hit is None:
         return []
-    return [(DOGE_LAYOUT, _doge_layout(read(hit)), f"{SOTR_NAME} {SOTR_VERSION}: the Doge's portrait (a copy of MK1212's College panel)"),
-            (DOGE_CLEAR, _solid_png((0, 0, 0, 0)), f"{SOTR_NAME} {SOTR_VERSION}: a clear image (the portrait's outer frame)")]
+    data, clears = _doge_layout(read(hit))
+    files = [(DOGE_LAYOUT, data, f"{SOTR_NAME} {SOTR_VERSION}: the Doge's portrait (a copy of MK1212's College panel)")]
+    for path, w, h in clears:
+        files.append((path, _clear_png(w, h), f"{SOTR_NAME} {SOTR_VERSION}: a clear image {w}x{h} (the portrait's outer frame)"))
+    return files
 
 
 def _doge_flag(relative_paths, read):
@@ -15195,6 +15362,10 @@ def _style_files(relative_paths, read):
         files.append((f"ui/new/sotr_port_{suffix}", _piece_layout(data, zi, f"fe_porthole_mk_politics_{suffix}_ruler.png", (372, 594),
                       (186, 297), 0, (0, 0, 0, 0)), f"{SOTR_NAME} {SOTR_VERSION}: portrait {suffix}"))
         zi += 1
+    # 1.0.11: the Doge's painting in the Election panel
+    files.append((DOGE_PORT_LAYOUT, _piece_layout(data, zi, DOGE_PORT_IMAGE, DOGE_PORT_NATIVE, DOGE_PORT_SIZE, 0, (0, 0, 0, 0)),
+                  f"{SOTR_NAME} {SOTR_VERSION}: the Doge's painting (MK1212's, of Venice's ruler)"))
+    zi += 1
     # each realm's flag at the rankings' two sizes, from MK1212's own flag layouts
     by_name = {rel.replace("\\", "/").casefold(): rel for rel in relative_paths}
     for rel_cf, rel in sorted(by_name.items()):

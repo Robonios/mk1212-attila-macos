@@ -56,7 +56,8 @@ v0.1, v0.2 and the first v0.3 releases have shipped. Every release is in the [Gi
 
 | Version | Date | State | What it holds |
 | --- | --- | --- | --- |
-| 1.0.10 | 22 Dec 2026 | In testing | A loaded save keeps the turn's own figures: no effect set again on load (the income was off for the first turn after a load); includes 0.8.17 to 1.0.9 |
+| 1.0.11 | 23 Dec 2026 | In testing | The Election panel's portrait cleaned up (clear images of the right size; MK1212's painting of the Doge for the 3D figure); a man of every house at each election; the Province Effects row looked at by name; the game's figures logged at a save, a load and a turn; includes 0.8.17 to 1.0.10 |
+| 1.0.10 | 22 Dec 2026 | Superseded (played, Venice: the portrait drew a jumble beside it) | A loaded save keeps the turn's own figures: no effect set again on load (the income was off for the first turn after a load); includes 0.8.17 to 1.0.9 |
 | 1.0.9 | 22 Dec 2026 | Superseded | The Doge's portrait in the Election panel, as the College shows the Pope's; the three houses of Venice and their terms while their Doge reigns; includes 0.8.17 to 1.0.8 |
 | 1.0.8 | 22 Dec 2026 | Superseded | The crash in an AI realm's election (an empty ruler read right after the acting one was removed): every ruler read guarded, as MK1212's College guards it; each step of a seating logged; includes 0.8.17 to 1.0.7 |
 | 1.0.7 | 22 Dec 2026 | Superseded (played, Venice: the Election panel shown; crash in the Ghurids' election) | The Election panel drawn in front of the Faction panel (inside it, as the decrees window; at the top of the interface only over the map); includes 0.8.17 to 1.0.6 |
