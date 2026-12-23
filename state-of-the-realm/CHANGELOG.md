@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.12 — 23 December 2026
+
+- **No sede vacante.** When the Doge dies, the heir the game names acts in his place until the Great Council votes. The Election panel now shows him under MK1212's painting as *Acting Doge*, with his house below, where it showed an empty banner and "The seat is vacant". The panel's text and the decrees window's first line name him too, in every elective realm. The houses' terms still wait for the vote.
+- **The Case fatte per soldo pay by the realm's size.** At their man's election they pay 2,000 florins for each region the realm holds, at least 10,000 (it was 10,000 whatever the realm's size). Each candidate's tooltip gives the sum the realm would receive now.
+- **Bought offices.** The +5% corruption while a Doge of the Case fatte per soldo reigns is gone. Instead, each election of one of theirs adds 4% corruption that outlasts his reign, and each election of a Doge of the Case Vecchie or the Case Nuove takes 1% away, from none to at most 30%. A realm bundle, *Bought Offices*, shows the level; candidates' tooltips show what their election would do to it.
+
 ## 1.0.11 — 23 December 2026
 
 - **The Election panel's portrait, cleaned up.** The copy of the College panel drew its outer frame and bar with a 4×4 clear image where the layout declares 662×390 and 282×19, so the game drew whatever lay beside that image in its image sheet: the jumble of icons left of the portrait (22 December). Each is now a clear image of the size the layout declares. The 3D figure drew nothing inside the Faction panel; in its place stands MK1212's own painting of Venice's ruler (the one its campaign menu shows: the Doge before the Venetian banner), over the College's banner. While the seat is vacant only the banner shows.
@@ -17,7 +23,7 @@
 - **The houses of Venice.** Every Venetian noble belongs to one of three houses of the Great Council, drawn once from his character number (40, 35 and 25 in a hundred) and kept; an elected man's new character keeps his house. While a Doge reigns, his house's terms hold, and they end at his death:
   - *Case Vecchie* (the Longhi): wealth +10% from all sources; the nobles of the other two houses out of favour (loyalty −1). This is a trait, *Out of Favour*, made as the base game makes *Spurned*. Attila's scripts can add a trait but cannot take one away, so its ten levels alternate: when the reign ends each of these nobles moves a level on, to *Back in Favour*, which does nothing. A noble can fall out of favour and back five times.
   - *Case Nuove* (the Curti): sea trade wealth +10%; land armies' upkeep −10%; the realms that hold a coast on the Adriatic, Ionian or Aegean grow unfriendly. Attila has no effect for relations with one realm, so their AI is pushed towards an unfriendly stance to Venice, as MK1212's College pushes its goodwill (not the Papacy, allies, realms at war with Venice or players).
-  - *Case fatte per soldo*: 10,000 florins to the treasury when one of theirs is elected; corruption +5%.
+  - *Case fatte per soldo*: 10,000 florins to the treasury when one of theirs is elected; corruption +5%. (1.0.12: 2,000 florins for each region, at least 10,000, and bought offices in place of the +5%.)
   Each house's terms are a bundle on the realm while its Doge reigns (*Doge of the Case Vecchie* and so on). The Doge reigning when you load a save under 1.0.9 brings in his house's terms at once, without the florins.
 - The candidates' cards show each man's house (*House:*), the acting Doge's post on his card's top line, and the house's terms in the tooltip; the result lists each man's house, and the decrees window's rows begin with it.
 

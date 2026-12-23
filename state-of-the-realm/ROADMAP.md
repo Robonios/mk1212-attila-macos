@@ -56,7 +56,8 @@ v0.1, v0.2 and the first v0.3 releases have shipped. Every release is in the [Gi
 
 | Version | Date | State | What it holds |
 | --- | --- | --- | --- |
-| 1.0.11 | 23 Dec 2026 | In testing | The Election panel's portrait cleaned up (clear images of the right size; MK1212's painting of the Doge for the 3D figure); a man of every house at each election; the Province Effects row looked at by name; the game's figures logged at a save, a load and a turn; includes 0.8.17 to 1.0.10 |
+| 1.0.12 | 23 Dec 2026 | In testing | No sede vacante: the acting Doge shown in the Election panel; the Case fatte per soldo pay 2,000 florins a region (at least 10,000); bought offices: +4% corruption for each of their elections, -1% for each of the other houses', 0 to 30%; includes 0.8.17 to 1.0.11 |
+| 1.0.11 | 23 Dec 2026 | Superseded (not played) | The Election panel's portrait cleaned up; a man of every house at each election; the Province Effects row looked at by name; the game's figures logged at a save, a load and a turn |
 | 1.0.10 | 22 Dec 2026 | Superseded (played, Venice: the portrait drew a jumble beside it) | A loaded save keeps the turn's own figures: no effect set again on load (the income was off for the first turn after a load); includes 0.8.17 to 1.0.9 |
 | 1.0.9 | 22 Dec 2026 | Superseded | The Doge's portrait in the Election panel, as the College shows the Pope's; the three houses of Venice and their terms while their Doge reigns; includes 0.8.17 to 1.0.8 |
 | 1.0.8 | 22 Dec 2026 | Superseded | The crash in an AI realm's election (an empty ruler read right after the acting one was removed): every ruler read guarded, as MK1212's College guards it; each step of a seating logged; includes 0.8.17 to 1.0.7 |

@@ -17,7 +17,7 @@ import struct
 from dataclasses import dataclass
 
 SOTR_NAME = "State of the Realm"
-SOTR_VERSION = "1.0.11"
+SOTR_VERSION = "1.0.12"
 
 
 class PatchError(RuntimeError):
@@ -9037,8 +9037,9 @@ function sotr_el_build(me, spec, mode)
     local rules = string.format("each by lot, in proportion to a man's support. Tick a man and Canvass: support +50%%, up to %d times (tax -%d%%, %d turns).",
       SOTR_EL_SWAY_MAX, SOTR_EL_TAX, SOTR_EL_COST_TURNS)
     if vacant then
-      sotr_el_ui_text(panel, "dy_pope_name", "The seat is vacant")
-      sotr_el_ui_text(panel, "textpanel", string.format("The %s is dead; %s governs. %s %d electors vote at the start of your next turn, %s",
+      local age = lead and sotr_el_num(function() return lead:age() end) or 0   -- 1.0.12: the acting ruler, shown
+      sotr_el_ui_text(panel, "dy_pope_name", lead and string.format("Acting %s %s, %d", spec.title, lname, age) or "The seat is vacant")
+      sotr_el_ui_text(panel, "textpanel", string.format("The %s is dead; %s acts for him. %s %d electors vote at the start of your next turn, %s",
         spec.title, lname, sotr_el_cap(spec.of), spec.electors, rules))
     else
       local age = lead and sotr_el_num(function() return lead:age() end) or 0
@@ -9059,7 +9060,7 @@ function sotr_el_build(me, spec, mode)
       if hs then
         local H = SOTR_HOUSES[hs]
         if e.lead then top = e.post .. ". " .. top end
-        tip = tip .. string.format(" Of %s%s: if elected, %s.", H.of, H.party and (", " .. H.party) or "", H.terms)
+        tip = tip .. string.format(" Of %s%s: if elected, %s.", H.of, H.party and (", " .. H.party) or "", sotr_house_offer(me, hs))
       end
       rows[i] = sotr_el_card(list_box, "sotr_el_row_" .. tostring(i), me, e.name, hs and SOTR_HOUSES[hs].name or e.post, e.age, e.infl,
         top, tip, hs and "House:" or nil)
@@ -9196,8 +9197,8 @@ function sotr_el_line(me, spec)
   local f = sotr_dec_faction(me)
   local lead = sotr_el_lead(me)   -- 1.0.8
   if st.vac then
-    return string.format("The seat is vacant: %s governs until %s votes, at the start of your next turn.",
-      lead and sotr_el_name(lead) or "the heir", spec.council)
+    return string.format("%s acts as %s until %s votes, at the start of your next turn.",   -- 1.0.12
+      lead and sotr_el_name(lead) or "The heir", spec.title, spec.council)
   end
   local age = lead and sotr_el_num(function() return lead:age() end) or 0
   return string.format("%s %s, %d. At his death %s's %d electors choose his successor from these men.",
@@ -9215,19 +9216,21 @@ end
 --     unfriendly. Attila has no effect for relations with one realm, so their
 --     AI is pushed towards an unfriendly stance to Venice, as MK1212's College
 --     pushes its goodwill;
---   Case fatte per soldo: 10,000 florins to the treasury when one of theirs is
---     elected; corruption +5%.
+--   Case fatte per soldo: when one of theirs is elected, 2,000 florins for each
+--     region the realm holds (at least 10,000), and corruption +4% from bought
+--     offices that outlasts his reign (1.0.12; each election of a Doge of the
+--     other houses takes 1% away; 0 to 30%, the bundle sotr_house_graft_N).
 -- A noble's house is drawn once from his character number and kept; a seated
 -- man's new character keeps his house. The terms end at the Doge's death, and
 -- the vote brings in the next Doge's.
 -- ---------------------------------------------------------------------------
 SOTR_HOUSES = {
   {key = "vecchie", name = "Case Vecchie", of = "the Case Vecchie", party = "the Longhi", share = 40, bundle = "sotr_house_vecchie",
-   terms = "wealth +10% from all sources; the nobles of the other two houses out of favour (loyalty -1)"},
+   graft = -1, terms = "wealth +10% from all sources; the nobles of the other two houses out of favour (loyalty -1)"},
   {key = "nuove", name = "Case Nuove", of = "the Case Nuove", party = "the Curti", share = 35, bundle = "sotr_house_nuove",
-   terms = "sea trade wealth +10%; land armies' upkeep -10%; the realms on the Adriatic, Ionian and Aegean grow unfriendly"},
-  {key = "soldo", name = "Case fatte per soldo", of = "the Case fatte per soldo", share = 25, bundle = "sotr_house_soldo", gift = 10000,
-   terms = "10,000 florins to the treasury on his election; corruption +5%"},
+   graft = -1, terms = "sea trade wealth +10%; land armies' upkeep -10%; the realms on the Adriatic, Ionian and Aegean grow unfriendly"},
+  {key = "soldo", name = "Case fatte per soldo", of = "the Case fatte per soldo", share = 25, bundle = "sotr_house_soldo", gift = 2000, gift_min = 10000,
+   graft = 4, terms = nil},
 }
 SOTR_HOUSE_REALMS = {mk_fact_venice = true}
 SOTR_HOUSE = SOTR_HOUSE or {}              -- a noble's character number (text) -> his house, 1 to 3 (saved)
@@ -9239,6 +9242,74 @@ SOTR_HOUSE_TRAIT_OK = SOTR_HOUSE_TRAIT_OK or false   -- set by the launcher's da
 -- (nothing); each step is one level on, out of favour and back in five times.
 SOTR_HOUSE_TRAIT_LEVELS = 10
 SOTR_HOUSE_FAVOUR = SOTR_HOUSE_FAVOUR or {}   -- a noble's number (text) -> the steps he has had (saved)
+SOTR_HOUSE_GRAFT = SOTR_HOUSE_GRAFT or {}     -- 1.0.12: faction -> corruption from bought offices, 0 to 30 (saved)
+SOTR_HOUSE_GRAFT_MAX = 30
+
+-- 1.0.12: the realm's regions, and the Case fatte per soldo's payment
+function sotr_house_regions(fname)
+  local n = 0
+  pcall(function() n = cm:model():world():faction_by_key(fname):region_list():num_items() end)
+  return n
+end
+
+-- florins as the game writes them: 14,000
+function sotr_house_florins(n)
+  local out, k = tostring(math.floor((n or 0) + 0.5)), 1
+  while k > 0 do out, k = string.gsub(out, "^(-?%d+)(%d%d%d)", "%1,%2") end
+  return out
+end
+
+function sotr_house_gift(fname, H)
+  if not H or not H.gift then return 0 end
+  return math.max(H.gift_min or 0, H.gift * sotr_house_regions(fname))
+end
+
+-- what a man's election brings, now
+function sotr_house_elect_terms(fname, h)
+  local H = SOTR_HOUSES[h]
+  if not H then return "" end
+  local g = SOTR_HOUSE_GRAFT[fname] or 0
+  local parts = {}
+  if H.gift then
+    table.insert(parts, string.format("%s florins to the treasury (%s for each of the realm's %d regions, at least %s)",
+      sotr_house_florins(sotr_house_gift(fname, H)), sotr_house_florins(H.gift), sotr_house_regions(fname), sotr_house_florins(H.gift_min)))
+  end
+  if (H.graft or 0) > 0 then
+    table.insert(parts, string.format("corruption +%d%% from bought offices, which outlasts his reign (now %d%%)", H.graft, g))
+  elseif (H.graft or 0) < 0 and g > 0 then
+    table.insert(parts, string.format("corruption from bought offices %d%% (now %d%%)", H.graft, g))
+  end
+  return table.concat(parts, ", and ")
+end
+
+-- what his reign brings
+function sotr_house_reign_terms(fname, h)
+  local H = SOTR_HOUSES[h]
+  if not H then return "" end
+  if H.terms then return "while he reigns: " .. H.terms end
+  return string.format("his house paid for his election, and the offices it bought outlast his reign (corruption from bought offices now %d%%)",
+    SOTR_HOUSE_GRAFT[fname] or 0)
+end
+
+-- a candidate's whole offer, if elected: his election's, then his reign's
+function sotr_house_offer(fname, h)
+  local e = sotr_house_elect_terms(fname, h)
+  local H = SOTR_HOUSES[h]
+  if not H or not H.terms then return e end
+  return (e ~= "" and (e .. "; ") or "") .. H.terms
+end
+
+-- the bought offices moved by an election: the realm bundle of that level
+function sotr_house_graft(fname, delta)
+  local old = SOTR_HOUSE_GRAFT[fname] or 0
+  local new = math.max(0, math.min(SOTR_HOUSE_GRAFT_MAX, old + (delta or 0)))
+  if new == old then return string.format("corruption from bought offices stays %d%%", old) end
+  if old > 0 then pcall(function() cm:remove_effect_bundle("sotr_house_graft_" .. old, fname) end) end
+  local ok = true
+  if new > 0 then ok = pcall(function() cm:apply_effect_bundle("sotr_house_graft_" .. new, fname, 0) end) end
+  SOTR_HOUSE_GRAFT[fname] = new > 0 and new or nil
+  return string.format("corruption from bought offices %d%% to %d%%%s", old, new, ok and "" or " (the bundle refused)")
+end
 SOTR_HOUSE_STANCE = "CAI_STRATEGIC_STANCE_UNFRIENDLY"
 -- the coastal regions on the Adriatic, the Ionian and the Aegean (MK1212's map)
 SOTR_HOUSE_SEA_REGIONS = {
@@ -9479,13 +9550,15 @@ function sotr_house_start(fname, lead, q, h, elected)
   local okb = pcall(function() cm:apply_effect_bundle(H.bundle, fname, 0) end)
   local notes = {okb and ("bundle " .. H.bundle) or ("bundle " .. H.bundle .. " refused")}
   if elected and H.gift then
-    local okg = pcall(function() cm:treasury_mod(fname, H.gift) end)
-    table.insert(notes, okg and string.format("%d florins to the treasury", H.gift) or "the florins refused")
+    local gift = sotr_house_gift(fname, H)   -- 1.0.12: by the realm's regions
+    local okg = pcall(function() cm:treasury_mod(fname, gift) end)
+    table.insert(notes, okg and string.format("%s florins to the treasury (%d regions)", sotr_house_florins(gift), sotr_house_regions(fname)) or "the florins refused")
   end
+  if elected and H.graft then table.insert(notes, sotr_house_graft(fname, H.graft)) end   -- 1.0.12
   local more = sotr_house_upkeep(fname, r)
   if more ~= "" then table.insert(notes, more) end
   sotr_house_log(fname, string.format("%s %s of %s %s: %s (%s)", sotr_el_realm(fname).title, sotr_el_name(lead), H.of,
-    elected and "elected" or "reigns", H.terms, table.concat(notes, "; ")))
+    elected and "elected" or "reigns", H.terms or sotr_house_reign_terms(fname, h), table.concat(notes, "; ")))
 end
 
 -- The reign's house as it should be now: none while the seat is vacant, else
@@ -9545,9 +9618,17 @@ cm:register_saving_game_callback(function(context)
   end
   table.sort(out)
   cm:save_value("SOTR_HOUSE_REIGN", table.concat(out, ";"), context)
+  local gr = {}   -- 1.0.12
+  for f, n in pairs(SOTR_HOUSE_GRAFT) do table.insert(gr, f .. ":" .. tostring(n)) end
+  table.sort(gr)
+  cm:save_value("SOTR_HOUSE_GRAFT", table.concat(gr, ","), context)
 end)
 cm:register_loading_game_callback(function(context)
   SOTR_HOUSE, SOTR_HOUSE_REIGN, SOTR_HOUSE_FAVOUR = {}, {}, {}
+  SOTR_HOUSE_GRAFT = {}   -- 1.0.12: the bundle itself stays as saved
+  for f, n in string.gmatch(cm:load_value("SOTR_HOUSE_GRAFT", "", context) or "", "([%w_]+):(%d+)") do
+    if tonumber(n) > 0 then SOTR_HOUSE_GRAFT[f] = tonumber(n) end
+  end
   for k, h in string.gmatch(cm:load_value("SOTR_HOUSE", "", context) or "", "(%d+):(%d)") do SOTR_HOUSE[k] = tonumber(h) end
   for k, n in string.gmatch(cm:load_value("SOTR_HOUSE_FAVOUR", "", context) or "", "(%d+):(%d+)") do SOTR_HOUSE_FAVOUR[k] = tonumber(n) end
   for entry in string.gmatch(cm:load_value("SOTR_HOUSE_REIGN", "", context) or "", "[^;]+") do
@@ -9654,11 +9735,21 @@ function sotr_el_figure_place(fig, panel, me, spec, mode, st)
     end)
     if not okq then port, port_note = nil, "the painting failed: " .. tostring(qerr) end
   end
-  if vacant or not lead then
+  if not lead then
     plaque = "The seat is vacant"
-    label = lead and (sotr_el_name(lead) .. " governs") or ""
+    label = ""
     sotr_el_ui_show(fig, "3D_window", false)
     if port then pcall(function() port:SetVisible(false) end) end
+  elseif vacant then
+    -- 1.0.12: no sede vacante: the heir acts in the dead man's place, shown
+    -- as the ruler is; his house's terms wait for the vote
+    local q = sotr_el_num(function() return lead:command_queue_index() end)
+    plaque = "Acting " .. spec.title .. " " .. sotr_el_name(lead)
+    local h = sotr_house_on(me) and sotr_house_of(q) or nil
+    label = h and SOTR_HOUSES[h].name or ""
+    tip = string.format("Acting %s||%s acts as %s until %s votes, at the start of your next turn.%s", spec.title,
+      sotr_el_name(lead), spec.title, spec.council,
+      h and string.format(" He is of %s; the houses' terms wait for the vote.", SOTR_HOUSES[h].of) or "")
   else
     local q = sotr_el_num(function() return lead:command_queue_index() end)
     plaque = spec.title .. " " .. sotr_el_name(lead)
@@ -9666,8 +9757,8 @@ function sotr_el_figure_place(fig, panel, me, spec, mode, st)
     label = h and SOTR_HOUSES[h].name or ""
     if h then
       local H = SOTR_HOUSES[h]
-      tip = string.format("%s||%s %s is of %s%s. While he reigns: %s.", H.name, spec.title, sotr_el_name(lead), H.of,
-        H.party and (", " .. H.party) or "", H.terms)
+      tip = string.format("%s||%s %s is of %s%s. %s.", H.name, spec.title, sotr_el_name(lead), H.of,
+        H.party and (", " .. H.party) or "", sotr_el_cap(sotr_house_reign_terms(me, h)))
     end
   end
   sotr_el_ui_text(fig, "tx_pope", plaque)
@@ -15635,27 +15726,42 @@ HOUSE_UPKEEP = ("att_effect_force_army_campaign_upkeep_land", "faction_to_force_
 HOUSE_RIVALS = ("sotr_effect_house_rivals", "faction_to_faction_own")
 HOUSE_SEAS = ("sotr_effect_house_seas", "faction_to_faction_own")
 HOUSE_GIFT = ("sotr_effect_house_gift", "faction_to_faction_own")
+HOUSE_GRAFT_UP = ("sotr_effect_house_graft_up", "faction_to_faction_own")       # 1.0.12, shown only
+HOUSE_GRAFT_DOWN = ("sotr_effect_house_graft_down", "faction_to_faction_own")   # 1.0.12, shown only
+HOUSE_GRAFT_MAX = 30
 HOUSE_SHOWN_EFFECTS = {   # effect: (icon, negative icon, description)
     HOUSE_RIVALS[0]: ("dignitary_negative.png", "dignitary_negative.png", "Nobles of the other houses: loyalty %+n (out of favour)"),
     HOUSE_SEAS[0]: ("dignitary_negative.png", "dignitary_negative.png",
                     "The realms on the Adriatic, Ionian and Aegean grow unfriendly towards us"),
-    HOUSE_GIFT[0]: ("wealth_positive.png", "wealth_negative.png", "On his election: 10,000 florins to the treasury"),
+    HOUSE_GIFT[0]: ("wealth_positive.png", "wealth_negative.png",
+                    "On his election: 2,000 florins for each region the realm holds (at least 10,000) to the treasury"),
+    HOUSE_GRAFT_UP[0]: ("wealth_negative.png", "wealth_negative.png",
+                        "On his election: corruption +4% from bought offices, which outlasts his reign"),
+    HOUSE_GRAFT_DOWN[0]: ("wealth_positive.png", "wealth_positive.png", "On his election: corruption from bought offices -1%"),
 }
 HOUSE_BUNDLES = {   # bundle: (title, description, effects)
     "sotr_house_vecchie": ("Doge of the Case Vecchie",
                            "The Doge is of the Case Vecchie, the old houses of the Great Council (the Longhi). The oldest families "
                            "put the state's affairs in order and the realm prospers; the newer houses resent their hold on the Council.",
-                           [(HOUSE_WEALTH, 10), (HOUSE_RIVALS, -1)]),
+                           [(HOUSE_WEALTH, 10), (HOUSE_RIVALS, -1), (HOUSE_GRAFT_DOWN, 1)]),
     "sotr_house_nuove": ("Doge of the Case Nuove",
                          "The Doge is of the Case Nuove, the new houses of the Great Council (the Curti). Their galleys and "
                          "counting houses are the city's fortune, and they keep the army lean; the realms that share Venice's "
                          "seas grow wary of her.",
-                         [(HOUSE_SEA_TRADE, 10), (HOUSE_UPKEEP, -10), (HOUSE_SEAS, 1)]),
+                         [(HOUSE_SEA_TRADE, 10), (HOUSE_UPKEEP, -10), (HOUSE_SEAS, 1), (HOUSE_GRAFT_DOWN, 1)]),
     "sotr_house_soldo": ("Doge of the Case fatte per soldo",
                          "The Doge is of the houses that bought their seats in the Great Council. They paid the state handsomely "
-                         "for his election; while he reigns, offices are bought and sold.",
-                         [(HOUSE_GIFT, 1), (DEC_CORRUPTION, 5)]),
+                         "for his election, and the offices they bought for their friends stay sold long after him.",
+                         [(HOUSE_GIFT, 1), (HOUSE_GRAFT_UP, 1)]),
 }
+# 1.0.12: Bought Offices, the corruption the Case fatte per soldo's elections
+# leave behind, one realm bundle for each level (the script keeps the level)
+for _n in range(1, HOUSE_GRAFT_MAX + 1):
+    HOUSE_BUNDLES[f"sotr_house_graft_{_n}"] = (
+        "Bought Offices",
+        f"Offices of the state bought and sold since Doges of the Case fatte per soldo were elected: corruption +{_n}%. Each "
+        "election of one of theirs adds 4%; each election of a Doge of the other two houses takes 1% away.",
+        [(DEC_CORRUPTION, _n)])
 
 
 # The Out of Favour trait (SOTR_HOUSE_TRAIT in the script), made as the base
@@ -15713,14 +15819,14 @@ def _houses(t: _Tables):
     known = {r[0] for r in t.get("effects")}
     bundles, rows = [], []
     for key, (title, text, effects) in HOUSE_BUNDLES.items():
-        bundles.append([key, text, title, "political_power_5.png", "faction"])
+        bundles.append([key, text, title, "wealth_negative.png" if key.startswith("sotr_house_graft_") else "political_power_5.png", "faction"])
         for (effect, scope), value in effects:
             if effect not in known:
                 raise PatchError(f"{SOTR_NAME} {SOTR_VERSION}: effect {effect} no longer exists in MK1212")
             rows.append([key, effect, scope, float(value), "start_turn_completed"])
         LOCALISATION[f"effect_bundles_localised_title_{key}"] = title
         LOCALISATION[f"effect_bundles_localised_description_{key}"] = text
-    t.append("effect_bundles", bundles, (0,), "the houses of Venice")
+    t.append("effect_bundles", bundles, (0,), "the houses of Venice and their bought offices")
     t.append("effect_bundles_to_effects_junctions", rows, (0, 1, 2), "the houses of Venice")
     _house_trait(t)
 
