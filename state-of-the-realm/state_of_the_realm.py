@@ -17,7 +17,7 @@ import struct
 from dataclasses import dataclass
 
 SOTR_NAME = "State of the Realm"
-SOTR_VERSION = "1.0.13"
+SOTR_VERSION = "1.0.14"
 
 
 class PatchError(RuntimeError):
@@ -8057,6 +8057,18 @@ function sotr_dec_hereditary(fname)
   return SOTR_DEC_OTHER[base] == nil
 end
 
+-- 1.0.14: the realms that issue decrees: the hereditary ones, the elective
+-- ones (republics, military orders, slave dynasties) and the confederation;
+-- not the Papacy, the khanates or the steppe confederations
+function sotr_dec_allowed(fname)
+  if sotr_dec_hereditary(fname) then return true end
+  if type(fname) ~= "string" or string.match(fname, "separatist") or string.match(fname, "rebel") then return false end
+  if sotr_el_realm(fname) then return true end
+  local base = string.gsub(fname, "_lvl%d+$", "")
+  local kind = SOTR_DEC_OTHER[base]
+  return kind == "a republic" or kind == "a confederation"
+end
+
 function sotr_dec_state(fname)
   local st = SOTR_DEC[fname]
   if not st then
@@ -9687,6 +9699,9 @@ SOTR_CO = SOTR_CO or {}           -- company key -> its state (saved)
 SOTR_CO_SNAP = SOTR_CO_SNAP or {} -- faction -> its treasury before a settlement's fate is chosen
 SOTR_CO_TOLD = SOTR_CO_TOLD or {} -- messages given
 SOTR_DEC_VIEW = SOTR_DEC_VIEW or "decrees"   -- the decrees window shows the decrees or the companies
+SOTR_CO_SEL = SOTR_CO_SEL or nil   -- 1.0.14: the player's selected army: {q = its general, f = realm}
+SOTR_CO_BUTTON = "SotR_Companies_Button"   -- 1.0.14: in the army panel, beside Mercenaries (the launcher's layout)
+SOTR_CO_LOGGED = SOTR_CO_LOGGED or {}
 
 function sotr_co_log(text) pcall(sotr_goods_log, "companies: " .. tostring(text)) end
 
@@ -9863,8 +9878,54 @@ function sotr_co_find(c)
   return nil
 end
 
--- a realm hires a company on offer in its lands, or buys one that has left an enemy
-function sotr_co_hire(fname, key, how)
+-- 1.0.14: an army where it stands: {key = region, x, y, q = its general}, or nil at sea
+function sotr_co_army_at(gen)
+  local at = {}
+  local ok = pcall(function()
+    at.q = gen:command_queue_index()
+    at.x, at.y = gen:logical_position_x(), gen:logical_position_y()
+    if gen:has_region() then at.key = gen:region():name() end
+  end)
+  if not ok or not at.key or not at.x then return nil end
+  return at
+end
+
+-- the realm's general by his number, now
+function sotr_co_char(fname, q)
+  local f = sotr_dec_faction(fname)
+  if not f or not q then return nil end
+  local found = nil
+  pcall(function()
+    local cl = f:character_list()
+    for i = 0, cl:num_items() - 1 do
+      local c = cl:item_at(i)
+      if c:command_queue_index() == q then found = c; break end
+    end
+  end)
+  return found
+end
+
+-- the player's selected army where it stands now
+function sotr_co_sel_at(me)
+  local sel = SOTR_CO_SEL
+  if not sel or sel.f ~= me then return nil end
+  local gen = sotr_co_char(me, sel.q)
+  return gen and sotr_co_army_at(gen) or nil
+end
+
+-- the companies on offer where an army stands
+function sotr_co_here(at, turn)
+  local out = {}
+  if not at or not at.key then return out end
+  for _, d in ipairs(SOTR_CO_DEFS) do
+    if sotr_co_on_offer(d, turn) and sotr_co_in_lands(d, at.key) then table.insert(out, d) end
+  end
+  return out
+end
+
+-- a realm hires a company on offer where one of its armies stands (army: its
+-- place), or buys one that has left an enemy
+function sotr_co_hire(fname, key, how, army)
   local d = sotr_co_def(key)
   local f = sotr_dec_faction(fname)
   if not d or not f then return false, "no such company or realm" end
@@ -9877,8 +9938,8 @@ function sotr_co_hire(fname, key, how)
     if c.reg and c.x and c.y then at = {key = c.reg, x = c.x, y = c.y} else at = sotr_co_muster(f, d) or sotr_co_home(f) end
   else
     if not sotr_co_on_offer(d, turn) then return false, "it is not on offer" end
-    at = sotr_co_muster(f, d)
-    if not at then return false, "the realm holds no region in its lands" end
+    if not army or not army.key or not sotr_co_in_lands(d, army.key) then return false, "no army of the realm stands in its lands" end
+    at = {key = army.key, x = army.x, y = army.y}   -- 1.0.14: it musters beside the army
     units = sotr_co_units(d, sotr_turn_year(turn))
     fee = sotr_co_fee(units)
   end
@@ -10052,16 +10113,31 @@ function sotr_co_turn(faction, fname, human)
       end
     end
   end
-  -- an AI realm at war: now and then a company on offer in its lands, once it
-  -- has been on offer for SOTR_CO_FIRST_LOOK turns (the players' first look)
+  -- an AI realm at war: now and then a company on offer where one of its
+  -- armies stands (1.0.14), once it has been on offer for SOTR_CO_FIRST_LOOK
+  -- turns (the players' first look)
   if not human and sotr_co_at_war(faction) and sotr_est_random(100) <= SOTR_CO_AI_CHANCE then
     local year = sotr_turn_year(turn)
-    for _, d in ipairs(SOTR_CO_DEFS) do
-      local cs = SOTR_CO[d.key]
-      if sotr_co_on_offer(d, turn) and turn >= ((cs and cs.back) or 1) + SOTR_CO_FIRST_LOOK and sotr_co_muster(faction, d) then
-        local fee = sotr_co_fee(sotr_co_units(d, year))
-        if fee > 0 and tr >= SOTR_CO_AI_SPARE * fee and sotr_co_hire(fname, d.key, "hires") then break end
+    local armies = {}
+    pcall(function()
+      local mfl = faction:military_force_list()
+      for i = 0, mfl:num_items() - 1 do
+        local mf = mfl:item_at(i)
+        local okg, gen = pcall(function() if mf:has_general() and mf:is_army() then return mf:general_character() end end)
+        local at = okg and gen and sotr_co_army_at(gen)
+        if at then table.insert(armies, at) end
       end
+    end)
+    local done = false
+    for _, at in ipairs(armies) do
+      for _, d in ipairs(sotr_co_here(at, turn)) do
+        local cs = SOTR_CO[d.key]
+        if turn >= ((cs and cs.back) or 1) + SOTR_CO_FIRST_LOOK then
+          local fee = sotr_co_fee(sotr_co_units(d, year))
+          if fee > 0 and tr >= SOTR_CO_AI_SPARE * fee and sotr_co_hire(fname, d.key, "hires", at) then done = true; break end
+        end
+      end
+      if done then break end
     end
   end
 end
@@ -10105,7 +10181,7 @@ function sotr_co_click(me, kind, key)
   local c, d = SOTR_CO[key], sotr_co_def(key)
   if not d then return false end
   if kind == "Q" or kind == "B" then
-    local ok, why = sotr_co_hire(me, key, kind == "B" and "buys" or "hires")
+    local ok, why = sotr_co_hire(me, key, kind == "B" and "buys" or "hires", sotr_co_sel_at(me))   -- 1.0.14: beside the selected army
     if not ok then sotr_co_log(string.format("%s could not hire %s: %s", me, d.name, tostring(why))) end
     return ok
   elseif kind == "K" then
@@ -10126,7 +10202,7 @@ function sotr_co_lines(p, id, me, X, Y, W)
     local c = SOTR_CO[d.key]
     if c and c.st == "hired" and c.emp == me then n = n + 1; up = up + sotr_co_upkeep(c.units) end
   end
-  local tip = string.format("Free Companies||A company serves whole, under a contract of %d turns, renewable in its last %d. Hiring it costs %d turns of its upkeep; the game then charges its upkeep with your other armies'. Only a realm that holds a region in a company's lands can hire it. A realm whose treasury is below zero at the start of its turn has not paid: its companies leave it, and its enemies may buy them where they stand. A company does not desert an empty treasury.",
+  local tip = string.format("Free Companies||A company serves whole, under a contract of %d turns, renewable in its last %d. Hiring it costs %d turns of its upkeep; the game then charges its upkeep with your other armies'. An army standing in a company's lands, your own or an enemy's, can hire it, and it musters beside the army. A realm whose treasury is below zero at the start of its turn has not paid: its companies leave it, and its enemies may buy them where they stand. A company does not desert an empty treasury.",
     SOTR_CO_TERM, SOTR_CO_RENEW, SOTR_CO_FEE_TURNS)
   sotr_ui_text(p, id("s1"), "light", string.format("Contracts of %d turns, renewable in the last %d. The fee: %d turns of a company's upkeep.",
     SOTR_CO_TERM, SOTR_CO_RENEW, SOTR_CO_FEE_TURNS), X + 44, Y + 68, W - 88, nil, tip)
@@ -10145,12 +10221,13 @@ function sotr_co_items(me, header, row)
     header("No companies: build again with the launcher", "Free Companies||The companies are made by the launcher from MK1212's tables; their data is missing.")
     return
   end
+  local army = sotr_co_sel_at(me)   -- 1.0.14: hired by the selected army, where it stands
   local mine, offered, here, away = {}, {}, {}, {}
   for _, d in ipairs(SOTR_CO_DEFS) do
     local c = SOTR_CO[d.key] or {}
     if c.st == "hired" and c.emp == me then table.insert(mine, d)
     elseif c.st == "adrift" and c.offer and c.offer[me] then table.insert(offered, d)
-    elseif f and sotr_co_on_offer(d, turn) and sotr_co_muster(f, d) then table.insert(here, d)
+    elseif army and sotr_co_on_offer(d, turn) and sotr_co_in_lands(d, army.key) then table.insert(here, d)
     elseif sotr_co_active(d, turn) then table.insert(away, d) end
   end
   local function tip_of(d, units)
@@ -10199,27 +10276,29 @@ function sotr_co_items(me, header, row)
     end
   end
   if #here > 0 then
-    header("On offer in your lands", "On offer||These companies are on offer in lands where you hold a region. Hired, a company musters at your settlement in its lands nearest your capital.")
+    header("On offer where this army stands: " .. sotr_co_rname(army.key), "On offer||These companies are on offer in the lands where the selected army stands, your own or an enemy's. Hired, a company musters beside the army.")
     for _, d in ipairs(here) do
       local units = sotr_co_units(d, year)
       local fee = sotr_co_fee(units)
-      local m = sotr_co_muster(f, d)
       row("Q_" .. d.key, d.short or d.name, sotr_co_summary(units), string.format("Fee %s florins; upkeep about %s florins a turn",
         sotr_house_florins(fee), sotr_house_florins(sotr_co_upkeep(units))), "On offer", "Hire", tr >= fee, tip_of(d, units),
-        "Hire||" .. (tr >= fee and string.format("It musters at %s for %d turns, for %s florins.", sotr_co_rname(m and m.key), SOTR_CO_TERM,
-        sotr_house_florins(fee)) or "The treasury cannot pay the fee."), "It musters at " .. sotr_co_rname(m and m.key))
+        "Hire||" .. (tr >= fee and string.format("It musters beside this army, in %s, for %d turns, for %s florins.", sotr_co_rname(army.key),
+        SOTR_CO_TERM, sotr_house_florins(fee)) or "The treasury cannot pay the fee."), "It musters beside this army")
     end
+  elseif not army then
+    header("Select an army to hire a company", "Free Companies||A company is hired by an army standing in its lands, your own or an enemy's: select the army, and the button beside its Mercenaries button.")
   end
   if #away > 0 then
-    header("Elsewhere", "Elsewhere||The companies of these years you cannot hire now: in another's pay, away, or on offer in lands where you hold no region.")
+    header("Elsewhere", "Elsewhere||The companies of these years this army cannot hire: in another's pay, away, or on offer in lands where it does not stand.")
     for _, d in ipairs(away) do
       local c = SOTR_CO[d.key] or {}
       local status = "On offer"
       if c.st == "hired" then status = "With " .. sotr_co_fname(c.emp)
+      elseif c.st ~= "adrift" and sotr_co_on_offer(d, turn) then status = "On offer"
       elseif c.st == "adrift" then status = "Left " .. sotr_co_fname(c.from)
       elseif c.st == "away" and turn < (c.back or 0) then status = "Back " .. sotr_turn_date(c.back) end
       row("X_" .. d.key, d.short or d.name, "Its lands: " .. (d.lands_text or ""), d.about or "", status, "Hire", false, tip_of(d, sotr_co_units(d, year)),
-        "Hire||Only a realm that holds a region in its lands can hire it, while it is on offer.")
+        "Hire||Only an army standing in its lands can hire it, while it is on offer.")
     end
   end
   if #mine + #offered + #here + #away == 0 then
@@ -10227,8 +10306,109 @@ function sotr_co_items(me, header, row)
   end
 end
 
+-- 1.0.14: the army panel's button applies to the selected army?
+function sotr_co_button_wanted(me)
+  local sel = SOTR_CO_SEL
+  if not SOTR_CO_DATA or not sel or sel.f ~= me then return false, "no army of yours selected" end
+  local turn = sotr_co_now()
+  local at = sotr_co_sel_at(me)
+  for _, d in ipairs(SOTR_CO_DEFS) do
+    local c = SOTR_CO[d.key] or {}
+    if c.st == "hired" and c.emp == me and c.gq and c.gq == sel.q then return true, "one of your companies" end
+    if c.st == "adrift" and c.offer and c.offer[me] then return true, "a company offered to you" end
+  end
+  if #sotr_co_here(at, turn) > 0 then return true, "a company on offer where it stands" end
+  return false, "no company here"
+end
+
+function sotr_co_button_update()
+  local okr, root = pcall(function() return cm:ui_root() end)
+  if not okr or not root then return end
+  local found = root:Find(SOTR_CO_BUTTON)
+  if not found then
+    if not SOTR_CO_LOGGED.button then SOTR_CO_LOGGED.button = true; sotr_co_log("no Free Companies button in the army panel (the launcher's layout)") end
+    return
+  end
+  local b = UIComponent(found)
+  local show, why = sotr_co_button_wanted(cm:get_local_faction())
+  pcall(function() b:SetVisible(show) end)
+  if not show then return end
+  pcall(function() b:SetState("active") end)
+  -- beside Mercenaries, or after Crusaders while that shows
+  local okm, mx, my, step, cv = pcall(function()
+    local merc = UIComponent(root:Find("button_mercenaries"))
+    local x1, y1 = merc:Position()
+    local st = 61
+    pcall(function()
+      local rx = UIComponent(root:Find("button_recruitment")):Position()
+      if x1 - rx > 20 and x1 - rx < 120 then st = x1 - rx end
+    end)
+    local vis = false
+    pcall(function() vis = UIComponent(root:Find("button_crusaders")):Visible() end)
+    return x1, y1, st, vis
+  end)
+  if okm and mx then
+    sotr_move(b, mx + step * (cv and 2 or 1), my)
+    local key = tostring(mx + step * (cv and 2 or 1)) .. "," .. tostring(my)
+    if SOTR_CO_LOGGED.at ~= key then
+      SOTR_CO_LOGGED.at = key
+      sotr_co_log(string.format("the Free Companies button at %s (%s; Mercenaries at %d,%d%s)", key, tostring(why), mx, my, cv and ", Crusaders showing" or ""))
+    end
+  end
+end
+
+-- a character selected: the player's own army's general is noted, and the button follows
+function sotr_co_selected(context)
+  local c = context:character()
+  local me = cm:get_local_faction()
+  local okf, fname = pcall(function() return c:faction():name() end)
+  local oka, army = pcall(function() return c:has_military_force() and c:military_force():is_army() end)
+  if okf and fname == me and oka and army then
+    SOTR_CO_SEL = {q = c:command_queue_index(), f = me}
+  else
+    SOTR_CO_SEL = nil
+  end
+  pcall(function() cm:add_time_trigger("sotr_co_button", 0.1) end)
+  if SOTR_DEC_OPEN and SOTR_DEC_VIEW == "companies" then pcall(function() cm:add_time_trigger("sotr_dec_redraw", 0.1) end) end
+end
+
+-- the button's look: selected while its window is open (the game's button
+-- group would otherwise leave it as the click left it)
+function sotr_co_button_state(state)
+  local found = cm:ui_root():Find(SOTR_CO_BUTTON)
+  if found then UIComponent(found):SetState(state) end
+end
+
+-- the button clicked: the Free Companies window, for the selected army
+function sotr_co_button_clicked()
+  if SOTR_DEC_OPEN and SOTR_DEC_VIEW == "companies" then
+    pcall(function() local p = sotr_dec_host():Find("SotR_Dec_Panel"); if p then UIComponent(p):SetVisible(false) end end)
+    SOTR_DEC_OPEN = false
+    pcall(sotr_co_button_state, "active")
+    return
+  end
+  if SOTR_EL_PANEL then pcall(sotr_el_close) end
+  SOTR_DEC_VIEW, SOTR_DEC_PAGE = "companies", 1
+  local ok, err = pcall(sotr_dec_draw)
+  if not ok then sotr_co_log("the window failed: " .. tostring(err)) end
+  pcall(sotr_co_button_state, "selected")
+end
+
 function SotR_Companies_Add_Listeners()
   local events = {
+    {"CharacterSelected", function(context)
+      local ok, err = pcall(sotr_co_selected, context)
+      if not ok then sotr_co_log("selection failed: " .. tostring(err)) end
+    end},
+    {"ComponentLClickUp", function(context)
+      if context.string == SOTR_CO_BUTTON then pcall(sotr_co_button_clicked) end
+    end},
+    {"TimeTrigger", function(context)
+      if context.string == "sotr_co_button" then
+        local ok, err = pcall(sotr_co_button_update)
+        if not ok then sotr_co_log("the button failed: " .. tostring(err)) end
+      end
+    end},
     {"FactionTurnEnd", function(context)
       local ok, human = pcall(function() return context:faction():is_human() end)
       if ok and human then
@@ -10502,7 +10682,7 @@ end
 function sotr_dec_can(fname, key)
   local d = sotr_dec_def(key)
   if not d then return false, "No such decree." end
-  if not sotr_dec_hereditary(fname) then return false, "Only hereditary realms issue these decrees." end
+  if not sotr_dec_allowed(fname) then return false, "This realm issues no decrees." end
   local st = sotr_dec_state(fname)
   if sotr_dec_has(fname, key) then return false, "Already in force." end
   if d.kind == "realm" and sotr_dec_count(st.realm) >= SOTR_DEC_REALM_MAX then
@@ -10549,7 +10729,7 @@ function sotr_dec_charter_can(fname)
     if cqi and cqi == st.charter.cqi then return false, "The ruler who granted it cannot revoke it; a successor can." end
     return true, nil
   end
-  if not sotr_dec_hereditary(fname) then return false, "Only hereditary realms grant one." end
+  if not sotr_dec_allowed(fname) then return false, "This realm grants no charter." end
   local open, n, low = sotr_dec_charter_open(fname)
   if not open then
     return false, string.format("Only when a quarter of the nobles are close to defecting (loyalty %d or less): now %d of %d.", SOTR_DEC_DISLOYAL, low, n)
@@ -10626,8 +10806,8 @@ end
 function sotr_dec_place()
   local me = cm:get_local_faction()
   local elective = sotr_el_realm(me)   -- 1.0.5
-  local decrees = sotr_dec_hereditary(me) or elective   -- 1.0.13: the companies' button for every realm
-  if not SOTR_DEC_CLAN or not (decrees or SOTR_CO_DATA) then sotr_dec_hide() return end
+  local decrees = sotr_dec_allowed(me)   -- 1.0.14: an elective realm has its decrees too
+  if not SOTR_DEC_CLAN or not (decrees or elective) then sotr_dec_hide() return end
   local root = cm:ui_root()
   local host, in_clan = sotr_dec_host()
   local shown = sotr_dec_family_shown(host)
@@ -10654,29 +10834,26 @@ function sotr_dec_place()
   if bx + 136 > sw - 10 then bx = x - 148 end
   -- drawn once, and again only if the Power bar has moved (the poll runs
   -- twice a second; a button made afresh each time would lose clicks)
-  local at = bx .. "," .. by .. (elective and "e" or "") .. (decrees and "d" or "") .. (SOTR_CO_DATA and "c" or "")
+  local at = bx .. "," .. by .. (elective and "e" or "") .. (decrees and "d" or "")
   if b:ChildCount() == 0 or SOTR_DEC_BTN_AT ~= at then
     b:DestroyChildren()
     local tip = "Decrees||Issue and revoke the realm's decrees. Enacting one spends power: control and the ruler's influence."
+    local ex = bx   -- 1.0.14: Election beside Decrees
+    if decrees then
+      sotr_ui_piece(b, "SotR_Dec_Open", "tab", bx, by, 136, 34, tip)
+      sotr_ui_text(b, "SotR_Dec_Open~t", "head", "Decrees", bx + 4, by + 9, 128, "center", tip)
+      ex = (bx > x) and (bx + 148) or (bx - 148)
+      if ex + 136 > sw - 10 then ex = bx - 148 end
+    end
     if elective then
       local _, _, dis = sotr_dec_nobles(me)
       local nobles = sotr_dec_nobles(me)
       local cw = SOTR_CW[me] or {}
-      tip = string.format("Election||%s elects the %s for life. See who would stand at his death, and canvass the electors." ..
+      local etip = string.format("Election||%s elects the %s for life. See who would stand at his death, and canvass the electors." ..
         " Nobles: %d, disloyal %d (a civil war needs %d); oaths of fealty: loyalty +%d.",
         sotr_el_cap(elective.council), elective.title, nobles, dis, sotr_cw_need(nobles), cw.b or 0)
-    end
-    local cx = bx   -- 1.0.13: the companies' button beside it
-    if decrees then
-      sotr_ui_piece(b, "SotR_Dec_Open", "tab", bx, by, 136, 34, tip)
-      sotr_ui_text(b, "SotR_Dec_Open~t", "head", elective and "Election" or "Decrees", bx + 4, by + 9, 128, "center", tip)
-      cx = (bx > x) and (bx + 148) or (bx - 148)
-      if cx + 136 > sw - 10 then cx = bx - 148 end
-    end
-    if SOTR_CO_DATA then
-      local ctip = "Free Companies||Whole armies of mercenaries, hired under contract where a company is on offer in your lands."
-      sotr_ui_piece(b, "SotR_Dec_Co", "tab", cx, by, 136, 34, ctip)
-      sotr_ui_text(b, "SotR_Dec_Co~t", "head", "Companies", cx + 4, by + 9, 128, "center", ctip)
+      sotr_ui_piece(b, "SotR_Dec_El", "tab", ex, by, 136, 34, etip)
+      sotr_ui_text(b, "SotR_Dec_El~t", "head", "Election", ex + 4, by + 9, 128, "center", etip)
     end
     SOTR_DEC_BTN_AT = at
   end
@@ -10713,7 +10890,7 @@ function sotr_dec_draw()
   sotr_ui_piece(p, id("plate"), "plate", X + math.floor(W / 2) - 210, Y - 16, 420, 50)
   local el = sotr_el_realm(me)   -- 1.0.5
   local co = SOTR_DEC_VIEW == "companies"   -- 1.0.13: the Free Companies
-  if co then el = nil end
+  if SOTR_DEC_VIEW ~= "election" then el = nil end   -- 1.0.14: an elective realm's decrees (the Election panel has its election)
   sotr_ui_text(p, id("title"), "sect", co and "Free Companies" or (el and ("Election of the " .. el.title) or "Decrees of the Realm"), X + math.floor(W / 2) - 190, Y - 2, 380, "center")
   local st = sotr_dec_state(me)
   local open, nobles, low = sotr_dec_charter_open(me)
@@ -10877,16 +11054,16 @@ function SotR_Dec_Clicked(context)
   pcall(SotR_Trace, "decrees click " .. s)
   local me = cm:get_local_faction()
   local acted = false
-  if s == "SotR_Dec_Open" then
-    if sotr_el_realm(me) then   -- 1.0.6: an elective realm's button opens the Election panel
-      if SOTR_DEC_OPEN then   -- 1.0.13: the companies' window gives way
-        pcall(function() local p = sotr_dec_host():Find("SotR_Dec_Panel"); if p then UIComponent(p):SetVisible(false) end end)
-        SOTR_DEC_OPEN = false
-      end
-      if SOTR_EL_PANEL then sotr_el_close() else sotr_el_open("canvass") end
-      return
+  if s == "SotR_Dec_El" then   -- 1.0.14: an elective realm's Election panel, beside its Decrees
+    if SOTR_DEC_OPEN then
+      pcall(function() local p = sotr_dec_host():Find("SotR_Dec_Panel"); if p then UIComponent(p):SetVisible(false) end end)
+      SOTR_DEC_OPEN = false
     end
-    if SOTR_DEC_OPEN and SOTR_DEC_VIEW ~= "companies" then
+    if SOTR_EL_PANEL then sotr_el_close() else sotr_el_open("canvass") end
+    return
+  elseif s == "SotR_Dec_Open" then
+    if SOTR_EL_PANEL then pcall(sotr_el_close) end   -- 1.0.14: the Election panel gives way
+    if SOTR_DEC_OPEN and SOTR_DEC_VIEW == "decrees" then
       local host = sotr_dec_host()
       local p = host:Find("SotR_Dec_Panel")
       if p then UIComponent(p):SetVisible(false) end
@@ -10896,7 +11073,7 @@ function SotR_Dec_Clicked(context)
       SOTR_DEC_PAGE = 1   -- 1.0.1: the first page each time it opens
       acted = true
     end
-  elseif s == "SotR_Dec_Co" then   -- 1.0.13: the Free Companies
+  elseif s == "SotR_Dec_Co" then   -- 1.0.13: the Free Companies (1.0.14: opened from an army's button)
     if SOTR_DEC_OPEN and SOTR_DEC_VIEW == "companies" then
       local host = sotr_dec_host()
       local p = host:Find("SotR_Dec_Panel")
@@ -10908,6 +11085,7 @@ function SotR_Dec_Clicked(context)
       acted = true
     end
   elseif s == "SotR_Dec_close" or s == "SotR_Dec_Close" then
+    pcall(sotr_co_button_state, "active")   -- 1.0.14
     local host = sotr_dec_host()
     local p = host:Find("SotR_Dec_Panel")
     if p then UIComponent(p):SetVisible(false) end
@@ -15546,6 +15724,81 @@ def _layout_market_button(data: bytes) -> bytes:
     return out
 
 
+# --- 1.0.14: the Free Companies button in MK1212's army panel -----------------
+# The army panel's round buttons (Recruit, Mercenaries, MK1212's Crusaders, ...)
+# are children of one button group, at fixed places 61 apart. The Free
+# Companies button is a copy of the Crusaders button's block (hidden until the
+# script shows it), named and pictured anew, placed after it (one place right);
+# the script moves it into the Crusaders' place while that button is hidden.
+# The group's child count goes from 7 to 8. Every step checks the bytes it
+# expects and refuses if MK1212's layout has changed.
+CO_BUTTON_ID = "SotR_Companies_Button"
+CO_BUTTON_ICON = "icon_satrapy_levy.png"   # the base game's, for a levy raised whole (Sassanid satrapies)
+CO_BUTTON_TIP = "Free Companies||Hire a whole company of mercenaries on offer where this army stands, and see your companies' contracts."
+LOCALISATION["uied_component_texts_localised_string_sotr_companies_button_Tooltip"] = CO_BUTTON_TIP
+
+
+def _layout_companies_button(data: bytes) -> bytes:
+    def fail(what):
+        raise PatchError(f"{SOTR_NAME} {SOTR_VERSION}: companies button: {what}; MK1212's layout has changed, refusing to edit it")
+    bs = chr(92)
+    if data.count(_u16s(CO_BUTTON_ID)):
+        fail("the button is already there")
+    crus = _u16s("button_crusaders") + _u16s("ButtonGroupButton")
+    after = _u16s("button_contained_army_panel") + _u16s("ButtonGroupButton")
+    first_b = _u16s("button_recruitment") + _u16s("ButtonGroupButton")
+    group = _u16s("button_group_army") + _u16s("ButtonGroup")
+    for marker in (crus, after, first_b, group):
+        if data.count(marker) != 1:
+            fail("expected one " + marker[2:].split(bytes([0]))[0].decode(errors="replace"))
+    start = data.index(crus) - 4
+    end = data.index(after) - 4
+    first = data.index(first_b) - 4
+    if not data.index(group) < first < start < end:
+        fail("the buttons are not where expected")
+    if data[first - 4:first] != struct.pack("<I", 7):
+        fail("the army buttons' group does not hold 7 buttons")
+    block = data[start:end]
+    icon_old = _u16s("ui" + bs + "skins" + bs + "default" + bs + "icon_crusaders.png")
+    tip_old = _w16s("Recruit Crusaders")
+    key_old = _w16s("button_confirm_Tooltip_2d0066")
+    if block.count(icon_old) != 1 or block.count(tip_old) != 1 or block.count(key_old) != 1:
+        fail("the Crusaders button is not as expected")
+    k = 4 + len(crus)
+    if struct.unpack("<ii", block[k:k + 8]) != (183, 0):
+        fail("the Crusaders button is not in its place")
+    uid = struct.pack("<I", 0x434F5452)   # "RTOC": a component id used nowhere else
+    if data.count(uid):
+        fail("the new button's id is already in use")
+    copy = uid + block[4:k] + struct.pack("<ii", 244, 0) + block[k + 8:]
+    copy = copy.replace(_u16s("button_crusaders"), _u16s(CO_BUTTON_ID), 1)
+    copy = copy.replace(icon_old, _u16s("ui" + bs + "skins" + bs + "default" + bs + CO_BUTTON_ICON), 1)
+    copy = copy.replace(tip_old, _w16s(CO_BUTTON_TIP), 1)
+    copy = copy.replace(key_old, _w16s("sotr_companies_button_Tooltip"), 1)
+    # the copy's image and state ids are shared with Crusaders (the game looks
+    # them up by id): each gets a new value of its own
+    ids = []
+    for m in re.finditer(b"(.{4})(.{2})ui" + bytes([92, 92]) + b"skins", copy, re.S):
+        ids.append(m.group(1))
+    states = (b"NewState", b"active", b"hover", b"down", b"down_off", b"selected", b"selected_hover",
+              b"selected_down", b"selected_down_off", b"inactive", b"selected_inactive")
+    for name in states:
+        for m in re.finditer(b"(.{4})" + re.escape(struct.pack("<H", len(name)) + name) + b"(?![A-Za-z_])", copy, re.S):
+            ids.append(m.group(1))
+    fresh = 0x53560000
+    mapping = {}
+    for old in ids:
+        if old in mapping or old in (bytes(4), bytes([255]) * 4) or old == uid:
+            continue
+        while struct.pack("<I", fresh) in data or struct.pack("<I", fresh) in copy:
+            fresh += 1
+        mapping[old] = struct.pack("<I", fresh)
+        fresh += 1
+    for old, new in mapping.items():
+        copy = copy.replace(old, new)
+    return data[:first - 4] + struct.pack("<I", 8) + data[first:end] + copy + data[end:]
+
+
 # --- v0.4.21: table styling for the market panel -------------------------------
 # Row shading and column lines for the goods table. Scripts cannot draw, so
 # these are three tiny interface layouts of our own: copies of MK1212's bullet
@@ -16597,14 +16850,14 @@ CO_ICON = "military_spending_positive.png"
 CO_MESSAGES = {   # kind: (primary, secondary)
     "unpaid": ("A company has not been paid",
                "Your treasury is empty, and a free company in your pay has not been paid. It leaves at the end of this turn, and "
-               "your enemies may buy it, unless you promise it a city to sack within two turns, the loot all its own: the Free "
-               "Companies, beside the Decrees in the Faction panel's Family tab."),
+               "your enemies may buy it, unless you promise it a city to sack within two turns, the loot all its own: select its "
+               "army, and the Free Companies button beside the Mercenaries button."),
     "left": ("A company has left your service",
              "Unpaid, a free company has left your pay. Your enemies may buy it where it stands until your next turn; unsold, it "
              "disbands, and will be on offer again."),
     "offered": ("A company offers its swords",
                 "A free company has left an enemy's pay for want of money. It is yours for the fee its employer paid, where it "
-                "stands, this turn only: the Free Companies, beside the Decrees in the Faction panel's Family tab."),
+                "stands, this turn only: select any of your armies, and the Free Companies button beside the Mercenaries button."),
     "ended": ("A contract has ended",
               "A free company's contract has run out and it has left your service. It will be on offer again in a few turns."),
     "lost": ("A company is lost",
@@ -17243,8 +17496,9 @@ def pack_changes(relative_paths: set[str], read, extra_file=None, stock_read=Non
         CO_NO_DESERTION_SEEN = CO_NO_DESERTION[0].encode() in read(mk_effects)
     layout = next((rel for rel in relative_paths if rel.replace("\\", "/").casefold() == LAYOUT_PATH), None)
     if layout is not None:
-        layout_edits.append((layout, _layout_market_button(read(layout)),
-                             f"{SOTR_NAME} {SOTR_VERSION}: Market and Rankings buttons in the button bar beside Decisions"))
+        layout_edits.append((layout, _layout_companies_button(_layout_market_button(read(layout))),   # 1.0.14
+                             f"{SOTR_NAME} {SOTR_VERSION}: Market and Rankings buttons in the button bar beside Decisions; "
+                             "the Free Companies button in the army panel, beside Mercenaries"))
     if BUILDING_LEVELS[0] not in relative_paths:
         return layout_edits + _mason_upgrades(relative_paths, read), _style_files(relative_paths, read)
     t = _Tables(relative_paths, read)

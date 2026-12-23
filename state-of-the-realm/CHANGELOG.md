@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.14 — 23 December 2026
+
+- **Free companies are hired by an army.** The Free Companies button is now in the army panel, beside the game's Mercenaries button (after MK1212's Crusaders button while that one shows): a copy of the Crusaders button in MK1212's interface layout, with the base game's levy icon. Like the Crusaders button, it shows only when it applies: when the selected army stands in the lands of a company on offer, when the selected army is one of your companies, or while a company leaving an enemy's pay is offered to you. It is no longer in the Faction panel.
+- **No region need be held.** An army standing in a company's lands, in your own region or an enemy's, can hire it, and it musters beside that army: an army campaigning in enemy country can hire companies there. AI realms hire the same way, by one of their armies in the lands.
+- **Decrees for the republics.** The republics, the Swiss, the military orders and the slave dynasties issue decrees as the hereditary realms do; their Family tab has both buttons, Decrees and Election. The Papacy, the khanates and the steppe confederations have none.
+
 ## 1.0.13 — 23 December 2026
 
 - **Free companies.** Fifteen mercenary companies of the period, each a whole army of 10 to 14 of MK1212's own mercenary units, on offer in their own lands and years: the Brabançons, the Routiers of Gascony, the Cuman Horde, the Genoese Crossbowmen, the Turkoman Bands and the Zenata Riders from 1212; the Gallowglass from 1259; the Almogavars from 1282; the Catalan Company from 1303; the Great Company from 1342; the White Company from 1361; the Company of St George from 1377; the Swiss from 1400; the Hussite Brotherhoods from 1420; the Stradioti from 1470. Each unit is taken at its time's tier (early before 1300, high before 1400, late after).
