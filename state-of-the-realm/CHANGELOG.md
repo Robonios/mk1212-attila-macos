@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.13 — 23 December 2026
+
+- **Free companies.** Fifteen mercenary companies of the period, each a whole army of 10 to 14 of MK1212's own mercenary units, on offer in their own lands and years: the Brabançons, the Routiers of Gascony, the Cuman Horde, the Genoese Crossbowmen, the Turkoman Bands and the Zenata Riders from 1212; the Gallowglass from 1259; the Almogavars from 1282; the Catalan Company from 1303; the Great Company from 1342; the White Company from 1361; the Company of St George from 1377; the Swiss from 1400; the Hussite Brotherhoods from 1420; the Stradioti from 1470. Each unit is taken at its time's tier (early before 1300, high before 1400, late after).
+  - *Hiring.* A realm that holds a region in a company's lands can hire it from the new **Companies** button beside the Decrees (or Election) button, in the Faction panel's Family tab. The fee is two turns of the company's upkeep; it musters at the realm's settlement in its lands nearest the capital, for a contract of 10 turns, renewable in its last 3 for the fee again. The game charges its upkeep. There is no limit on companies but the lands and the money.
+  - *Unpaid.* A realm whose treasury is below zero at the start of its turn has not paid. An AI realm's companies leave at once; a player's leave at the end of that turn, unless he promises one a city to sack within two turns, the loot all its own. A company that leaves is offered, where it stands and for the same fee, to its old employer's enemies until that employer's next turn; unsold, it disbands, and is on offer again from the turn after. Companies never turn rebel, and do not desert an empty treasury (MK1212's own effect for its pretenders' armies).
+  - *The AI.* An AI realm at war may hire a company on offer in its lands (10% a turn, with three fees in its treasury), once the company has been on offer for 2 turns; at a contract's end it renews half the time, while at war and with the money. AI enemies buy a company leaving its employer when they have one and a half fees.
+
 ## 1.0.12 — 23 December 2026
 
 - **No sede vacante.** When the Doge dies, the heir the game names acts in his place until the Great Council votes. The Election panel now shows him under MK1212's painting as *Acting Doge*, with his house below, where it showed an empty banner and "The seat is vacant". The panel's text and the decrees window's first line name him too, in every elective realm. The houses' terms still wait for the vote.

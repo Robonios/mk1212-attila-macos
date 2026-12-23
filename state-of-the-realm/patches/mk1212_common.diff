@@ -1,6 +1,6 @@
 --- a/campaigns/main_attila/common/mk1212_common.lua
 +++ b/campaigns/main_attila/common/mk1212_common.lua
-@@ -40,7 +40,18437 @@
+@@ -40,7 +40,20106 @@
  	end
  end
  
@@ -7920,6 +7920,987 @@
 +-- 1.0.9: the Out of Favour trait is in the database
 +SOTR_HOUSE_TRAIT_OK = true
 +
++-- 1.0.13: free companies (15 of 15)
++SOTR_CO_DEFS = {{key="brabancons",name="The Brabançons",short="The Brabançons",from=1212,to=1300,lands={"belgica","lugdunensis","britannia"},lands_text="Lotharingia, Francia, Anglia and Mercia",about="Footmen of Brabant and Flanders, who sold their pikes and crossbows to the kings of England and France and to the Emperor.",units={{"bra","brabanzonen_goedendag",3},{"bra","brabanzonen_voulgier",2},{"bra","flemish_pikemen",2},{"bra","brabanzonen_crossbowmen",3},{"bra","brabanzonen_cavalry",2}}},{key="routiers",name="The Routiers of Gascony",short="Gascon Routiers",from=1212,to=1380,lands={"aquitania","narbonensis","tarraconensis"},lands_text="Aquitania, Provincia, Castella et Aragonia",about="Gascon and Navarrese freebooters, who fought for whoever paid from the Albigensian wars to the Hundred Years' War.",units={{"fre","routiers_spearmen",3},{"fre","routiers_guisarmiers",2},{"fre","gascon_bideaux",3},{"fre","routiers_mounted",2}}},{key="cumans",name="The Cuman Horde",short="The Cuman Horde",from=1212,to=1300,lands={"pannonia","hercynia","dacia","thracia","dardania","sarmatia_europaea"},lands_text="Pannonia, Bohemia et Hungaria, Carpathia, Thracia, Balcania, Sarmatia",about="Steppe horsemen, who rode for the kings of Hungary, the tsars of Bulgaria and the emperors at Constantinople.",units={{"cuman","horse_archers",6},{"cuman","light_lancers",4}}},{key="genoese",name="The Genoese Crossbowmen",short="The Genoese",from=1212,to=1450,lands={"liguria","italia","narbonensis","lugdunensis","mediterraneus_occidentalis","syria","sarmatia_europaea"},lands_text="Lombardia, Italia, Provincia, Francia, Insulae Occidentalis, Syria, Sarmatia",about="The crossbowmen of Genoa and the Ligurian coast, hired by kings from Paris to the Black Sea.",units={{"gen","genoese_crossbowmen",6},{"ita","spearmen",4}}},{key="turkomans",name="The Turkoman Bands",short="Turkoman Bands",from=1212,to=1500,lands={"asia","bithynia","cappadocia","cilicia","osroene","syria","armenia"},lands_text="Asia, Bithynia, Cappadocia, Cilicia, Assyria, Syria, Armenia",about="Tribesmen of the Anatolian marches, who served sultans, emperors and atabegs alike.",units={{"tur","turkoman_horse_archer",5},{"tur","turkoman_lancers",3},{"tur","turkoman_archers",2},{"tur","spearmen",2}}},{key="zenata",name="The Zenata Riders",short="The Zenata Riders",from=1212,to=1492,lands={"mauretania","africa","baetica","carthaginensis","lusitania"},lands_text="Maghreb, Ifriqiya, Andalusia, Castella Nova, Lusitania",about="Berber light horse of the Zenata, who crossed the strait to fight for Granada, and even for Castile.",units={{"mag","berber_jinetes",6},{"mag","maghrebi_spearmen",3},{"mag","maghrebi_tribesmen",3}}},{key="gallowglass",name="The Gallowglass",short="The Gallowglass",from=1259,to=1500,lands={"caledonia_et_hibernia"},lands_text="Caledonia et Hibernia",about="Norse-Gaelic axemen of the Isles, who crossed to Ireland to fight for its kings from 1259.",units={{"gael","galloglaich",6},{"ire","kern",4},{"sco","highlanders",2}}},{key="almogavars",name="The Almogavars",short="The Almogavars",from=1282,to=1302,lands={"tarraconensis","magna_graecia","italia","mediterraneus_occidentalis"},lands_text="Castella et Aragonia, Calabria et Sicilia, Italia, Insulae Occidentalis",about="Light footmen of the Aragonese frontier, who won Sicily for Peter III after the Vespers of 1282.",units={{"ara","almogavar",8},{"ara","catalan_crossbowmen",3},{"his","farfanes",1}}},{key="catalans",name="The Catalan Company",short="Catalan Company",from=1303,to=1388,lands={"thracia","macedonia","asia","bithynia"},lands_text="Thracia, Achaia, Asia, Bithynia",about="Roger de Flor's almogavars, hired by Byzantium against the Turks in 1303; unpaid, they ravaged Thrace and took Athens.",units={{"ara","catalan_company",4},{"ara","almogavar",5},{"ara","catalan_crossbowmen",3},{"tur","turkoman_horse_archer",2}}},{key="great",name="The Great Company",short="Great Company",from=1342,to=1365,lands={"italia","liguria","venetia"},lands_text="Italia, Lombardia, Romagna",about="Werner of Urslingen's German horse, the first great company of Italy, who lived on the ransoms of its cities.",units={{"ger","knights",4},{"ger","cavalry",2},{"ger","crossbowmen",3},{"ger","halberdiers",3},{"ita","spearmen",2}}},{key="white",name="The White Company",short="White Company",from=1361,to=1394,lands={"italia","liguria","venetia","narbonensis"},lands_text="Italia, Lombardia, Romagna, Provincia",about="English veterans of the French wars under John Hawkwood, the most famous condottiere of his age.",units={{"eng","billmen",4},{"eng","longbowmen",5},{"eur","knights",3}}},{key="stgeorge",name="The Company of St George",short="San Giorgio",from=1377,to=1410,lands={"italia","liguria","venetia"},lands_text="Italia, Lombardia, Romagna",about="Alberico da Barbiano's company of Italians, who showed from 1379 that Italy need not hire foreigners.",units={{"ita","condottieri",4},{"ita","berrovieri",2},{"ita","ronconieri",3},{"ita","spearmen",2},{"gen","genoese_crossbowmen",2}}},{key="swiss",name="The Swiss Companies",short="Swiss Companies",from=1400,to=1500,lands={"maxima_sequanorum","liguria","raetia_et_noricum"},lands_text="Alamannia, Lombardia, Bavaria",about="Pikemen and halberdiers of the Confederacy, the most feared foot in Europe after Grandson and Morat.",units={{"swi","swiss_halberdiers",6},{"swi","swiss_pikemen",4}}},{key="hussites",name="The Hussite Brotherhoods",short="The Hussites",from=1420,to=1471,lands={"hercynia","gothiscandza","transcarpathia","pannonia"},lands_text="Bohemia et Hungaria, Pomerania, Ruthenia, Pannonia",about="Veterans of the Hussite wars and their war wagons, who sold their service to Poland and Hungary.",units={{"boh","warwagon",3},{"boh","flailmen",3},{"boh","pavise_spearmen",3},{"boh","crossbowmen",3}}},{key="stradioti",name="The Stradioti",short="The Stradioti",from=1470,to=1500,lands={"venetia","macedonia","dalmatia","magna_graecia"},lands_text="Romagna, Achaia, Dalmatia, Calabria et Sicilia",about="Albanian and Greek light horse of the Balkans, hired by Venice and then by every army in Italy.",units={{"alb","stradioti",8},{"serb","krajisnici",2}}}}
++SOTR_CO_UPKEEP = {
++  ["mk_merc_afg_t1_afghan_hillmen"]=153,
++  ["mk_merc_afg_t2_afghan_hillmen"]=158,
++  ["mk_merc_afg_t3_afghan_hillmen"]=163,
++  ["mk_merc_afr_t1_afar_tribesmen"]=152,
++  ["mk_merc_afr_t1_beja_camel_riders"]=207,
++  ["mk_merc_afr_t1_beja_tribesmen"]=152,
++  ["mk_merc_afr_t1_bukna_warband"]=152,
++  ["mk_merc_afr_t1_habesha_horsemen"]=177,
++  ["mk_merc_afr_t1_habesha_spearmen"]=147,
++  ["mk_merc_afr_t1_maya_bowmen"]=205,
++  ["mk_merc_afr_t1_nubian_archers"]=203,
++  ["mk_merc_afr_t2_nubian_archers"]=205,
++  ["mk_merc_afr_t3_nubian_archers"]=207,
++  ["mk_merc_alan_t1_horse_archers"]=206,
++  ["mk_merc_alan_t1_light_lancers"]=218,
++  ["mk_merc_alan_t2_horse_archers"]=211,
++  ["mk_merc_alan_t2_light_lancers"]=235,
++  ["mk_merc_alan_t3_horse_archers"]=216,
++  ["mk_merc_alan_t3_light_lancers"]=249,
++  ["mk_merc_alb_t3_stradioti"]=289,
++  ["mk_merc_andal_t1_andalusian_crossbowmen"]=219,
++  ["mk_merc_andal_t1_andalusian_mounted_crossbow"]=229,
++  ["mk_merc_andal_t2_andalusian_crossbowmen"]=227,
++  ["mk_merc_andal_t2_andalusian_mounted_crossbow"]=258,
++  ["mk_merc_andal_t3_andalusian_crossbowmen"]=239,
++  ["mk_merc_andal_t3_andalusian_mounted_crossbow"]=287,
++  ["mk_merc_ant_t1_armenian_archers"]=199,
++  ["mk_merc_ant_t1_armenian_knights"]=364,
++  ["mk_merc_ara_t1_almogavar"]=194,
++  ["mk_merc_ara_t1_catalan_crossbowmen"]=213,
++  ["mk_merc_ara_t2_almogavar"]=199,
++  ["mk_merc_ara_t2_catalan_company"]=199,
++  ["mk_merc_ara_t2_catalan_crossbowmen"]=228,
++  ["mk_merc_ara_t3_almogavar"]=204,
++  ["mk_merc_ara_t3_catalan_crossbowmen"]=258,
++  ["mk_merc_arab_t1_ayyarun"]=153,
++  ["mk_merc_arab_t1_bedouin_camel_riders"]=207,
++  ["mk_merc_arab_t1_bedouin_horsemen"]=215,
++  ["mk_merc_arab_t1_hillmen"]=147,
++  ["mk_merc_arab_t1_syrian_ashir_archers"]=206,
++  ["mk_merc_arab_t2_ayyarun"]=158,
++  ["mk_merc_arab_t2_bedouin_horsemen"]=218,
++  ["mk_merc_arab_t2_hillmen"]=151,
++  ["mk_merc_arab_t2_syrian_ashir_archers"]=211,
++  ["mk_merc_arab_t3_ayyarun"]=163,
++  ["mk_merc_arab_t3_bedouin_horsemen"]=222,
++  ["mk_merc_arab_t3_hillmen"]=154,
++  ["mk_merc_arab_t3_syrian_ashir_archers"]=216,
++  ["mk_merc_arm_t1_armenian_archers"]=206,
++  ["mk_merc_arm_t1_armenian_spearmen"]=163,
++  ["mk_merc_arm_t2_armenian_archers"]=211,
++  ["mk_merc_arm_t2_armenian_spearmen"]=190,
++  ["mk_merc_arm_t3_armenian_archers"]=216,
++  ["mk_merc_arm_t3_armenian_spearmen"]=218,
++  ["mk_merc_boh_t1_crossbowmen"]=199,
++  ["mk_merc_boh_t1_infantry"]=169,
++  ["mk_merc_boh_t1_spearmen"]=163,
++  ["mk_merc_boh_t2_crossbowmen"]=287,
++  ["mk_merc_boh_t2_infantry"]=198,
++  ["mk_merc_boh_t2_spearmen"]=209,
++  ["mk_merc_boh_t3_crossbowmen"]=314,
++  ["mk_merc_boh_t3_flailmen"]=148,
++  ["mk_merc_boh_t3_infantry"]=230,
++  ["mk_merc_boh_t3_pavise_spearmen"]=233,
++  ["mk_merc_boh_t3_warwagon"]=495,
++  ["mk_merc_bra_t1_brabanzonen_cavalry"]=234,
++  ["mk_merc_bra_t1_brabanzonen_crossbowmen"]=189,
++  ["mk_merc_bra_t1_brabanzonen_goedendag"]=141,
++  ["mk_merc_bra_t1_brabanzonen_voulgier"]=135,
++  ["mk_merc_bra_t1_flemish_pikemen"]=155,
++  ["mk_merc_cuman_t1_horse_archers"]=240,
++  ["mk_merc_cuman_t1_light_lancers"]=258,
++  ["mk_merc_cuman_t2_horse_archers"]=248,
++  ["mk_merc_cuman_t2_light_lancers"]=275,
++  ["mk_merc_cuman_t3_horse_archers"]=237,
++  ["mk_merc_cuman_t3_light_lancers"]=289,
++  ["mk_merc_eng_t1_billmen"]=145,
++  ["mk_merc_eng_t1_longbowmen"]=202,
++  ["mk_merc_eng_t1_reivers"]=200,
++  ["mk_merc_eng_t2_billmen"]=174,
++  ["mk_merc_eng_t2_longbowmen"]=234,
++  ["mk_merc_eng_t2_reivers"]=201,
++  ["mk_merc_eng_t3_billmen"]=199,
++  ["mk_merc_eng_t3_longbowmen"]=259,
++  ["mk_merc_eng_t3_reivers"]=207,
++  ["mk_merc_eur_t1_knights"]=396,
++  ["mk_merc_eur_t2_knights"]=463,
++  ["mk_merc_eur_t3_knights"]=488,
++  ["mk_merc_fre_t1_gascon_bideaux"]=153,
++  ["mk_merc_fre_t1_routiers_guisarmiers"]=145,
++  ["mk_merc_fre_t1_routiers_mounted"]=244,
++  ["mk_merc_fre_t1_routiers_spearmen"]=163,
++  ["mk_merc_fre_t2_gascon_bideaux"]=158,
++  ["mk_merc_fre_t2_routiers_mounted"]=273,
++  ["mk_merc_fre_t2_routiers_spearmen"]=163,
++  ["mk_merc_fre_t2_routiers_voulgiers"]=174,
++  ["mk_merc_fre_t3_ecorcheurs_mounted"]=293,
++  ["mk_merc_fre_t3_ecorcheurs_spear"]=163,
++  ["mk_merc_fre_t3_ecorcheurs_voulgiers"]=199,
++  ["mk_merc_fre_t3_gascon_bideaux"]=163,
++  ["mk_merc_gael_t1_galloglaich"]=203,
++  ["mk_merc_gael_t2_galloglaich"]=212,
++  ["mk_merc_gael_t3_galloglaich"]=232,
++  ["mk_merc_gen_t1_genoese_crossbowmen"]=251,
++  ["mk_merc_gen_t2_genoese_crossbowmen"]=337,
++  ["mk_merc_gen_t3_genoese_crossbowmen"]=367,
++  ["mk_merc_geo_t1_georgian_swordsmen"]=169,
++  ["mk_merc_geo_t2_georgian_swordsmen"]=198,
++  ["mk_merc_geo_t3_georgian_swordsmen"]=227,
++  ["mk_merc_ger_t1_knights"]=396,
++  ["mk_merc_ger_t2_cavalry"]=273,
++  ["mk_merc_ger_t2_crossbowmen"]=284,
++  ["mk_merc_ger_t2_halberdiers"]=174,
++  ["mk_merc_ger_t2_handgunners"]=237,
++  ["mk_merc_ger_t2_knights"]=463,
++  ["mk_merc_ger_t3_cavalry"]=302,
++  ["mk_merc_ger_t3_crossbowmen"]=310,
++  ["mk_merc_ger_t3_halberdiers"]=199,
++  ["mk_merc_ger_t3_handgunners"]=276,
++  ["mk_merc_ger_t3_knights"]=488,
++  ["mk_merc_his_t1_farfanes"]=396,
++  ["mk_merc_his_t1_vasque_skirmishers"]=153,
++  ["mk_merc_his_t2_farfanes"]=433,
++  ["mk_merc_his_t2_vasque_skirmishers"]=158,
++  ["mk_merc_his_t3_farfanes"]=477,
++  ["mk_merc_his_t3_vasque_skirmishers"]=163,
++  ["mk_merc_ind_t1_archers"]=181,
++  ["mk_merc_ind_t1_indian_elephants"]=484,
++  ["mk_merc_ind_t2_archers"]=181,
++  ["mk_merc_ind_t3_archers"]=186,
++  ["mk_merc_iran_t1_daylami_infantry"]=247,
++  ["mk_merc_iran_t1_daylami_skirmishers"]=204,
++  ["mk_merc_iran_t1_khwarazmian_horse_archers"]=206,
++  ["mk_merc_iran_t1_khwarazmian_savaran"]=311,
++  ["mk_merc_iran_t1_persian_archers"]=271,
++  ["mk_merc_iran_t2_daylami_skirmishers"]=209,
++  ["mk_merc_iran_t2_medium_lancers"]=342,
++  ["mk_merc_iran_t2_persian_archers"]=276,
++  ["mk_merc_iran_t2_sarbedaran"]=248,
++  ["mk_merc_iran_t3_daylami_skirmishers"]=214,
++  ["mk_merc_iran_t3_medium_lancers"]=381,
++  ["mk_merc_iran_t3_persian_archers"]=281,
++  ["mk_merc_iran_t3_sarbedaran"]=278,
++  ["mk_merc_ire_t1_kern"]=153,
++  ["mk_merc_ire_t2_kern"]=158,
++  ["mk_merc_ire_t3_kern"]=163,
++  ["mk_merc_ita_t1_berrovieri"]=219,
++  ["mk_merc_ita_t1_condottieri"]=396,
++  ["mk_merc_ita_t1_foot_berrovieri"]=159,
++  ["mk_merc_ita_t1_ronconieri"]=145,
++  ["mk_merc_ita_t1_spearmen"]=163,
++  ["mk_merc_ita_t2_berrovieri"]=219,
++  ["mk_merc_ita_t2_condottieri"]=463,
++  ["mk_merc_ita_t2_ronconieri"]=204,
++  ["mk_merc_ita_t2_spearmen"]=209,
++  ["mk_merc_ita_t3_berrovieri"]=226,
++  ["mk_merc_ita_t3_condottieri"]=500,
++  ["mk_merc_ita_t3_ronconieri"]=209,
++  ["mk_merc_ita_t3_targon_spearmen"]=233,
++  ["mk_merc_ita_t3_targon_swordsmen"]=227,
++  ["mk_merc_kurd_t1_kurdish_hillmen"]=153,
++  ["mk_merc_kurd_t1_kurdish_lancers"]=278,
++  ["mk_merc_kurd_t2_kurdish_hillmen"]=158,
++  ["mk_merc_kurd_t2_kurdish_lancers"]=295,
++  ["mk_merc_kurd_t3_kurdish_hillmen"]=163,
++  ["mk_merc_kurd_t3_kurdish_lancers"]=309,
++  ["mk_merc_mag_t1_berber_jinetes"]=177,
++  ["mk_merc_mag_t1_maghrebi_spearmen"]=140,
++  ["mk_merc_mag_t1_maghrebi_tribesmen"]=153,
++  ["mk_merc_mag_t1_tuareg_camel_riders"]=222,
++  ["mk_merc_mag_t2_berber_jinetes"]=181,
++  ["mk_merc_mag_t2_maghrebi_spearmen"]=154,
++  ["mk_merc_mag_t2_maghrebi_tribesmen"]=158,
++  ["mk_merc_mag_t3_berber_jinetes"]=184,
++  ["mk_merc_mag_t3_maghrebi_spearmen"]=147,
++  ["mk_merc_mag_t3_maghrebi_tribesmen"]=163,
++  ["mk_merc_rus_t1_bogatyri"]=364,
++  ["mk_merc_rus_t1_ushkuiniki"]=169,
++  ["mk_merc_rus_t2_bogatyri"]=400,
++  ["mk_merc_rus_t2_ushkuiniki"]=198,
++  ["mk_merc_rus_t3_bogatyri"]=433,
++  ["mk_merc_rus_t3_cossacks"]=249,
++  ["mk_merc_rus_t3_ushkuiniki"]=227,
++  ["mk_merc_sco_t1_highlanders"]=153,
++  ["mk_merc_sco_t2_highlanders"]=158,
++  ["mk_merc_sco_t3_highlanders"]=163,
++  ["mk_merc_serb_t1_krajisnici"]=153,
++  ["mk_merc_serb_t2_krajisnici"]=158,
++  ["mk_merc_serb_t3_hussar"]=289,
++  ["mk_merc_serb_t3_krajisnici"]=163,
++  ["mk_merc_siberia_t1_archers"]=173,
++  ["mk_merc_siberia_t1_skirmishers"]=177,
++  ["mk_merc_siberia_t1_spearmen"]=140,
++  ["mk_merc_siberia_t2_archers"]=178,
++  ["mk_merc_siberia_t2_skirmishers"]=181,
++  ["mk_merc_siberia_t2_spearmen"]=143,
++  ["mk_merc_siberia_t3_archers"]=183,
++  ["mk_merc_siberia_t3_skirmishers"]=184,
++  ["mk_merc_siberia_t3_spearmen"]=147,
++  ["mk_merc_steppe_t1_berendei_lancers"]=241,
++  ["mk_merc_steppe_t1_bulgar_horse_archers"]=200,
++  ["mk_merc_steppe_t1_bulgar_lancers"]=218,
++  ["mk_merc_steppe_t1_horse_archers"]=219,
++  ["mk_merc_steppe_t2_tatar_horse_archers"]=211,
++  ["mk_merc_steppe_t2_tatar_lancers"]=235,
++  ["mk_merc_steppe_t2_tatar_medium_lancers"]=282,
++  ["mk_merc_steppe_t3_tatar_horse_archers"]=216,
++  ["mk_merc_steppe_t3_tatar_lancers"]=249,
++  ["mk_merc_steppe_t3_tatar_medium_lancers"]=320,
++  ["mk_merc_swi_t1_swiss_halberdiers"]=145,
++  ["mk_merc_swi_t2_swiss_halberdiers"]=175,
++  ["mk_merc_swi_t3_swiss_halberdiers"]=228,
++  ["mk_merc_swi_t3_swiss_pikemen"]=282,
++  ["mk_merc_t3_targon_spearmen"]=233,
++  ["mk_merc_t3_targon_swordsmen"]=227,
++  ["mk_merc_transox_t1_qarakhanid_horse_archers"]=219,
++  ["mk_merc_transox_t1_qarakhanid_lancers"]=218,
++  ["mk_merc_transox_t2_chagatai_horse_archers"]=211,
++  ["mk_merc_transox_t2_chagatai_lancers"]=235,
++  ["mk_merc_transox_t3_chagatai_horse_archers"]=216,
++  ["mk_merc_transox_t3_chagatai_lancers"]=249,
++  ["mk_merc_tre_t1_georgian_lancers"]=366,
++  ["mk_merc_tre_t1_georgian_swordsmen"]=189,
++  ["mk_merc_tre_t1_latinikon"]=396,
++  ["mk_merc_tur_t1_spearmen"]=140,
++  ["mk_merc_tur_t1_swordsmen"]=159,
++  ["mk_merc_tur_t1_turkoman_archers"]=206,
++  ["mk_merc_tur_t1_turkoman_horse_archer"]=209,
++  ["mk_merc_tur_t1_turkoman_lancers"]=218,
++  ["mk_merc_tur_t2_spearmen"]=154,
++  ["mk_merc_tur_t2_swordsmen"]=198,
++  ["mk_merc_tur_t2_turkoman_archers"]=211,
++  ["mk_merc_tur_t2_turkoman_horse_archer"]=214,
++  ["mk_merc_tur_t2_turkoman_lancers"]=218,
++  ["mk_merc_tur_t3_spearmen"]=147,
++  ["mk_merc_tur_t3_swordsmen"]=163,
++  ["mk_merc_tur_t3_turkoman_archers"]=216,
++  ["mk_merc_tur_t3_turkoman_horse_archer"]=219,
++  ["mk_merc_tur_t3_turkoman_lancers"]=222,
++  ["mk_merc_vlach_t1_skirmishers"]=153,
++  ["mk_merc_vlach_t2_skirmishers"]=158,
++  ["mk_merc_vlach_t3_skirmishers"]=163,
++  ["mk_merc_wel_t1_longbowmen"]=199,
++  ["mk_merc_wel_t1_rhyfelwr"]=153,
++  ["mk_merc_wel_t1_spearmen"]=153,
++  ["mk_merc_wel_t2_longbowmen"]=210,
++  ["mk_merc_wel_t2_rhyfelwr"]=158,
++  ["mk_merc_wel_t2_spearmen"]=159,
++  ["mk_merc_wel_t3_longbowmen"]=189,
++  ["mk_merc_wel_t3_rhyfelwr"]=163,
++  ["mk_merc_wel_t3_welsh_billmen"]=199
++}
++SOTR_CO_UNIT_NAMES = {
++  ["mk_merc_afg_t1_afghan_hillmen"]="Afghan Tribesmen",
++  ["mk_merc_afg_t2_afghan_hillmen"]="Afghan Tribesmen",
++  ["mk_merc_afg_t3_afghan_hillmen"]="Afghan Tribesmen",
++  ["mk_merc_afr_t1_afar_tribesmen"]="Afar Tribesmen",
++  ["mk_merc_afr_t1_beja_camel_riders"]="Beja Camel Riders",
++  ["mk_merc_afr_t1_beja_tribesmen"]="Beja Tribesmen",
++  ["mk_merc_afr_t1_bukna_warband"]="Bukna Warband",
++  ["mk_merc_afr_t1_habesha_horsemen"]="Habesha Horsemen",
++  ["mk_merc_afr_t1_habesha_spearmen"]="Habesha Spearmen",
++  ["mk_merc_afr_t1_maya_bowmen"]="Maya Bowmen",
++  ["mk_merc_afr_t1_nubian_archers"]="Sudanese Archers",
++  ["mk_merc_afr_t2_nubian_archers"]="Sudanese Archers",
++  ["mk_merc_afr_t3_nubian_archers"]="Sudanese Archers",
++  ["mk_merc_alan_t1_horse_archers"]="Alan Horse Archers",
++  ["mk_merc_alan_t1_light_lancers"]="Alan Lancers",
++  ["mk_merc_alan_t2_horse_archers"]="Alan Horse Archers",
++  ["mk_merc_alan_t2_light_lancers"]="Alan Lancers",
++  ["mk_merc_alan_t3_horse_archers"]="Alan Horse Archers",
++  ["mk_merc_alan_t3_light_lancers"]="Alan Lancers",
++  ["mk_merc_alb_t3_stradioti"]="Stradioti",
++  ["mk_merc_andal_t1_andalusian_crossbowmen"]="Andalusian Crossbowmen",
++  ["mk_merc_andal_t1_andalusian_mounted_crossbow"]="Andalusian Mounted Crossbowmen",
++  ["mk_merc_andal_t2_andalusian_crossbowmen"]="Andalusian Crossbowmen",
++  ["mk_merc_andal_t2_andalusian_mounted_crossbow"]="Andalusian Mounted Crossbowmen",
++  ["mk_merc_andal_t3_andalusian_crossbowmen"]="Andalusian Crossbowmen",
++  ["mk_merc_andal_t3_andalusian_mounted_crossbow"]="Andalusian Mounted Crossbowmen",
++  ["mk_merc_ant_t1_armenian_archers"]="Armenian Archers",
++  ["mk_merc_ant_t1_armenian_knights"]="Armenian Knights",
++  ["mk_merc_ara_t1_almogavar"]="Almogavares",
++  ["mk_merc_ara_t1_catalan_crossbowmen"]="Catalan Crossbowmen",
++  ["mk_merc_ara_t2_almogavar"]="Almogavares",
++  ["mk_merc_ara_t2_catalan_company"]="Catalan Company Almogavars",
++  ["mk_merc_ara_t2_catalan_crossbowmen"]="Catalan Crossbowmen",
++  ["mk_merc_ara_t3_almogavar"]="Almogavares",
++  ["mk_merc_ara_t3_catalan_crossbowmen"]="Catalan Crossbowmen",
++  ["mk_merc_arab_t1_ayyarun"]="'Ayyarun",
++  ["mk_merc_arab_t1_bedouin_camel_riders"]="Bedouin Camel Riders",
++  ["mk_merc_arab_t1_bedouin_horsemen"]="Bedouin Horsemen",
++  ["mk_merc_arab_t1_hillmen"]="Shafalit al-Jabaliyyun",
++  ["mk_merc_arab_t1_syrian_ashir_archers"]="Syrian Asha'ir Archers",
++  ["mk_merc_arab_t2_ayyarun"]="'Ayyarun",
++  ["mk_merc_arab_t2_bedouin_horsemen"]="Bedouin Horsemen",
++  ["mk_merc_arab_t2_hillmen"]="Shafalit al-Jabaliyyun",
++  ["mk_merc_arab_t2_syrian_ashir_archers"]="Syrian Asha'ir Archers High)",
++  ["mk_merc_arab_t3_ayyarun"]="'Ayyarun",
++  ["mk_merc_arab_t3_bedouin_horsemen"]="Bedouin Horsemen",
++  ["mk_merc_arab_t3_hillmen"]="Shafalit al-Jabaliyyun",
++  ["mk_merc_arab_t3_syrian_ashir_archers"]="Syrian Asha'ir Archers",
++  ["mk_merc_arm_t1_armenian_archers"]="Armenian Archers",
++  ["mk_merc_arm_t1_armenian_spearmen"]="Armenian Spearmen",
++  ["mk_merc_arm_t2_armenian_archers"]="Armenian Archers",
++  ["mk_merc_arm_t2_armenian_spearmen"]="Armenian Spearmen",
++  ["mk_merc_arm_t3_armenian_archers"]="Armenian Archers",
++  ["mk_merc_arm_t3_armenian_spearmen"]="Armenian Spearmen",
++  ["mk_merc_boh_t1_crossbowmen"]="Bohemian Crossbowmen",
++  ["mk_merc_boh_t1_infantry"]="Bohemian Infantry",
++  ["mk_merc_boh_t1_spearmen"]="Bohemian Spearmen",
++  ["mk_merc_boh_t2_crossbowmen"]="Bohemian Crossbowmen",
++  ["mk_merc_boh_t2_infantry"]="Zebraci Trabanten",
++  ["mk_merc_boh_t2_spearmen"]="Bohemian Pavisiers",
++  ["mk_merc_boh_t3_crossbowmen"]="Zebraci Pavise Crossbowmen",
++  ["mk_merc_boh_t3_flailmen"]="Zebraci Trabanten Flailmen",
++  ["mk_merc_boh_t3_infantry"]="Zebraci Trabanten",
++  ["mk_merc_boh_t3_pavise_spearmen"]="Zebraci Pavisiers",
++  ["mk_merc_boh_t3_warwagon"]="Zebraci Vozova Hradba",
++  ["mk_merc_bra_t1_brabanzonen_cavalry"]="Brabanzonen Cavalry",
++  ["mk_merc_bra_t1_brabanzonen_crossbowmen"]="Brabanzonen Crossbowmen",
++  ["mk_merc_bra_t1_brabanzonen_goedendag"]="Brabanzonen Goedendag",
++  ["mk_merc_bra_t1_brabanzonen_voulgier"]="Brabanzonen Voulgiers",
++  ["mk_merc_bra_t1_flemish_pikemen"]="Flemish Geldon Pikemen",
++  ["mk_merc_cuman_t1_horse_archers"]="Cuman Horse Archers",
++  ["mk_merc_cuman_t1_light_lancers"]="Cuman Lancers",
++  ["mk_merc_cuman_t2_horse_archers"]="Cuman Horse Archers",
++  ["mk_merc_cuman_t2_light_lancers"]="Cuman Lancers",
++  ["mk_merc_cuman_t3_horse_archers"]="Cuman Horse Archers",
++  ["mk_merc_cuman_t3_light_lancers"]="Cuman Lancers",
++  ["mk_merc_eng_t1_billmen"]="Free Company Billmen",
++  ["mk_merc_eng_t1_longbowmen"]="Free Company Longbowmen",
++  ["mk_merc_eng_t1_reivers"]="Reivers",
++  ["mk_merc_eng_t2_billmen"]="Free Company Billmen",
++  ["mk_merc_eng_t2_longbowmen"]="Free Company Longbowmen",
++  ["mk_merc_eng_t2_reivers"]="Reivers",
++  ["mk_merc_eng_t3_billmen"]="Free Company Billmen",
++  ["mk_merc_eng_t3_longbowmen"]="Free Company Longbowmen",
++  ["mk_merc_eng_t3_reivers"]="Reivers",
++  ["mk_merc_eur_t1_knights"]="Free Company Man at Arms",
++  ["mk_merc_eur_t2_knights"]="Free Company Man at Arms",
++  ["mk_merc_eur_t3_knights"]="Free Company Man at Arms",
++  ["mk_merc_fre_t1_gascon_bideaux"]="Gascon Bideaux",
++  ["mk_merc_fre_t1_routiers_guisarmiers"]="Guisarme Routiers",
++  ["mk_merc_fre_t1_routiers_mounted"]="Mounted Routiers",
++  ["mk_merc_fre_t1_routiers_spearmen"]="Spear Routiers",
++  ["mk_merc_fre_t2_gascon_bideaux"]="Gascon Bideaux",
++  ["mk_merc_fre_t2_routiers_mounted"]="Mounted Routiers",
++  ["mk_merc_fre_t2_routiers_spearmen"]="Spear Routiers",
++  ["mk_merc_fre_t2_routiers_voulgiers"]="Voulge Routiers",
++  ["mk_merc_fre_t3_ecorcheurs_mounted"]="Mounted Ecorcheurs",
++  ["mk_merc_fre_t3_ecorcheurs_spear"]="Spear Ecorcheurs",
++  ["mk_merc_fre_t3_ecorcheurs_voulgiers"]="Voulge Ecorcheurs",
++  ["mk_merc_fre_t3_gascon_bideaux"]="Gascon Bideaux",
++  ["mk_merc_gael_t1_galloglaich"]="Galloglaich",
++  ["mk_merc_gael_t2_galloglaich"]="Galloglaich",
++  ["mk_merc_gael_t3_galloglaich"]="Galloglaich",
++  ["mk_merc_gen_t1_genoese_crossbowmen"]="Genoese Crossbowmen",
++  ["mk_merc_gen_t2_genoese_crossbowmen"]="Genoese Crossbowmen",
++  ["mk_merc_gen_t3_genoese_crossbowmen"]="Genoese Crossbowmen",
++  ["mk_merc_geo_t1_georgian_swordsmen"]="Georgian Swordsmen",
++  ["mk_merc_geo_t2_georgian_swordsmen"]="Georgian Swordsmen",
++  ["mk_merc_geo_t3_georgian_swordsmen"]="Georgian Swordsmen",
++  ["mk_merc_ger_t1_knights"]="Soldritter",
++  ["mk_merc_ger_t2_cavalry"]="Soldner Renner",
++  ["mk_merc_ger_t2_crossbowmen"]="Söldner Armbrustschützen",
++  ["mk_merc_ger_t2_halberdiers"]="Söldner Fussknechte",
++  ["mk_merc_ger_t2_handgunners"]="Söldner Büchsenschützen",
++  ["mk_merc_ger_t2_knights"]="Reisige Soldritter",
++  ["mk_merc_ger_t3_cavalry"]="Soldner Renner",
++  ["mk_merc_ger_t3_crossbowmen"]="Söldner Armbrustschützen",
++  ["mk_merc_ger_t3_halberdiers"]="Söldner Fussknechte",
++  ["mk_merc_ger_t3_handgunners"]="Söldner Büchsenschützen",
++  ["mk_merc_ger_t3_knights"]="Reisige Soldknechte",
++  ["mk_merc_his_t1_farfanes"]="Farfanes",
++  ["mk_merc_his_t1_vasque_skirmishers"]="Vasque Cotereli",
++  ["mk_merc_his_t2_farfanes"]="Farfanes",
++  ["mk_merc_his_t2_vasque_skirmishers"]="Vasque Cotereli",
++  ["mk_merc_his_t3_farfanes"]="Farfanes",
++  ["mk_merc_his_t3_vasque_skirmishers"]="Vasque Cotereli",
++  ["mk_merc_ind_t1_archers"]="Dhanuks",
++  ["mk_merc_ind_t1_indian_elephants"]="Indian Elephants",
++  ["mk_merc_ind_t2_archers"]="Dhanuks",
++  ["mk_merc_ind_t3_archers"]="Dhanuks",
++  ["mk_merc_iran_t1_daylami_infantry"]="Daylami Infantry",
++  ["mk_merc_iran_t1_daylami_skirmishers"]="Daylami Skirmishers",
++  ["mk_merc_iran_t1_khwarazmian_horse_archers"]="Khwarazmian Horse Archers",
++  ["mk_merc_iran_t1_khwarazmian_savaran"]="Khwarazmiyya",
++  ["mk_merc_iran_t1_persian_archers"]="Persian Archers",
++  ["mk_merc_iran_t2_daylami_skirmishers"]="Tabaristani Skirmishers",
++  ["mk_merc_iran_t2_medium_lancers"]="Savaran",
++  ["mk_merc_iran_t2_persian_archers"]="Persian Archers",
++  ["mk_merc_iran_t2_sarbedaran"]="Sarbedaran Infantry",
++  ["mk_merc_iran_t3_daylami_skirmishers"]="Tabaristani Skirmishers",
++  ["mk_merc_iran_t3_medium_lancers"]="Savaran",
++  ["mk_merc_iran_t3_persian_archers"]="Persian Archers",
++  ["mk_merc_iran_t3_sarbedaran"]="Sarbedaran Infantry",
++  ["mk_merc_ire_t1_kern"]="Irish Ceithern",
++  ["mk_merc_ire_t2_kern"]="Irish Ceithern",
++  ["mk_merc_ire_t3_kern"]="Irish Ceithern",
++  ["mk_merc_ita_t1_berrovieri"]="Berrovieri",
++  ["mk_merc_ita_t1_condottieri"]="Milites Stipendarii",
++  ["mk_merc_ita_t1_foot_berrovieri"]="Foot Berrovieri",
++  ["mk_merc_ita_t1_ronconieri"]="Ronconieri di Ventura",
++  ["mk_merc_ita_t1_spearmen"]="Targonieri di Ventura",
++  ["mk_merc_ita_t2_berrovieri"]="Berrovieri",
++  ["mk_merc_ita_t2_condottieri"]="Lanze Spezzate",
++  ["mk_merc_ita_t2_ronconieri"]="Ronconieri di Ventura",
++  ["mk_merc_ita_t2_spearmen"]="Targonieri di Ventura",
++  ["mk_merc_ita_t3_berrovieri"]="Berrovieri",
++  ["mk_merc_ita_t3_condottieri"]="Lanze Spezzate",
++  ["mk_merc_ita_t3_ronconieri"]="Ronconieri di Ventura",
++  ["mk_merc_ita_t3_targon_spearmen"]="Targonieri di Ventura",
++  ["mk_merc_ita_t3_targon_swordsmen"]="Rotulari di Ventura",
++  ["mk_merc_kurd_t1_kurdish_hillmen"]="Kurdish Infantry",
++  ["mk_merc_kurd_t1_kurdish_lancers"]="Kurdish Lancers",
++  ["mk_merc_kurd_t2_kurdish_hillmen"]="Kurdish Infantry",
++  ["mk_merc_kurd_t2_kurdish_lancers"]="Kurdish Lancers",
++  ["mk_merc_kurd_t3_kurdish_hillmen"]="Kurdish Infantry",
++  ["mk_merc_kurd_t3_kurdish_lancers"]="Kurdish Lancers",
++  ["mk_merc_mag_t1_berber_jinetes"]="Berber Jinetes",
++  ["mk_merc_mag_t1_maghrebi_spearmen"]="Maghrebi Spearmen",
++  ["mk_merc_mag_t1_maghrebi_tribesmen"]="Maghrebi Tribesmen",
++  ["mk_merc_mag_t1_tuareg_camel_riders"]="Tuareg Camel Riders",
++  ["mk_merc_mag_t2_berber_jinetes"]="Berber Jinetes",
++  ["mk_merc_mag_t2_maghrebi_spearmen"]="Maghrebi Spearmen",
++  ["mk_merc_mag_t2_maghrebi_tribesmen"]="Maghrebi Tribesmen",
++  ["mk_merc_mag_t3_berber_jinetes"]="Berber Jinetes",
++  ["mk_merc_mag_t3_maghrebi_spearmen"]="Maghrebi Spearmen",
++  ["mk_merc_mag_t3_maghrebi_tribesmen"]="Maghrebi Tribesmen",
++  ["mk_merc_rus_t1_bogatyri"]="Bogatyri",
++  ["mk_merc_rus_t1_ushkuiniki"]="Ushkuiniki",
++  ["mk_merc_rus_t2_bogatyri"]="Bogatyri",
++  ["mk_merc_rus_t2_ushkuiniki"]="Ushkuiniki",
++  ["mk_merc_rus_t3_bogatyri"]="Bogatyri",
++  ["mk_merc_rus_t3_cossacks"]="Cossack",
++  ["mk_merc_rus_t3_ushkuiniki"]="Ushkuiniki",
++  ["mk_merc_sco_t1_highlanders"]="Highland Ceathairne",
++  ["mk_merc_sco_t2_highlanders"]="Highland Ceathairne",
++  ["mk_merc_sco_t3_highlanders"]="Highland Ceathairne",
++  ["mk_merc_serb_t1_krajisnici"]="Krajisnici",
++  ["mk_merc_serb_t2_krajisnici"]="Krajisnici",
++  ["mk_merc_serb_t3_hussar"]="Hussars",
++  ["mk_merc_serb_t3_krajisnici"]="Krajisnici",
++  ["mk_merc_siberia_t1_archers"]="Khanty-Mantsy Archers",
++  ["mk_merc_siberia_t1_skirmishers"]="Mari Tribesmen",
++  ["mk_merc_siberia_t1_spearmen"]="Mordvin Spearmen",
++  ["mk_merc_siberia_t2_archers"]="Khanty-Mantsy Archers",
++  ["mk_merc_siberia_t2_skirmishers"]="Mari Tribesmen",
++  ["mk_merc_siberia_t2_spearmen"]="Mordvin Spearmen",
++  ["mk_merc_siberia_t3_archers"]="Khanty-Mantsy Archers",
++  ["mk_merc_siberia_t3_skirmishers"]="Mari Tribesmen",
++  ["mk_merc_siberia_t3_spearmen"]="Mordvin Spearmen",
++  ["mk_merc_steppe_t1_berendei_lancers"]="Berendei Lancers",
++  ["mk_merc_steppe_t1_bulgar_horse_archers"]="Bulgar Horse Archers",
++  ["mk_merc_steppe_t1_bulgar_lancers"]="Bulgar Lancers",
++  ["mk_merc_steppe_t1_horse_archers"]="Torkil Horse Archers",
++  ["mk_merc_steppe_t2_tatar_horse_archers"]="Tatar Horse Archers",
++  ["mk_merc_steppe_t2_tatar_lancers"]="Tatar Lancers",
++  ["mk_merc_steppe_t2_tatar_medium_lancers"]="Tatar Medium Lancers",
++  ["mk_merc_steppe_t3_tatar_horse_archers"]="Tatar Horse Archers",
++  ["mk_merc_steppe_t3_tatar_lancers"]="Tatar Lancers",
++  ["mk_merc_steppe_t3_tatar_medium_lancers"]="Tatar Medium Lancers",
++  ["mk_merc_swi_t1_swiss_halberdiers"]="Swiss Reislaufer",
++  ["mk_merc_swi_t2_swiss_halberdiers"]="Swiss Reislaufer Helmbarten",
++  ["mk_merc_swi_t3_swiss_halberdiers"]="Swiss Reislaufer Helmbarten",
++  ["mk_merc_swi_t3_swiss_pikemen"]="Swiss Reislaufer Langspiesser",
++  ["mk_merc_transox_t1_qarakhanid_horse_archers"]="Qarakhanid Horse Archers",
++  ["mk_merc_transox_t1_qarakhanid_lancers"]="Qarakhanid Lancers",
++  ["mk_merc_transox_t2_chagatai_horse_archers"]="Chagatai Horse Archers",
++  ["mk_merc_transox_t2_chagatai_lancers"]="Chagatai Lancers",
++  ["mk_merc_transox_t3_chagatai_horse_archers"]="Chagatai Horse Archers",
++  ["mk_merc_transox_t3_chagatai_lancers"]="Chagatai Lancers",
++  ["mk_merc_tre_t1_georgian_lancers"]="Georgian Lancers",
++  ["mk_merc_tre_t1_georgian_swordsmen"]="Georgian Swordsmen",
++  ["mk_merc_tre_t1_latinikon"]="Latinikon",
++  ["mk_merc_tur_t1_spearmen"]="Anatolian Spearmen",
++  ["mk_merc_tur_t1_swordsmen"]="Anatolian Infantry",
++  ["mk_merc_tur_t1_turkoman_archers"]="Turkoman Archers",
++  ["mk_merc_tur_t1_turkoman_horse_archer"]="Turkoman Horse Archers",
++  ["mk_merc_tur_t1_turkoman_lancers"]="Turkoman Lancers",
++  ["mk_merc_tur_t2_spearmen"]="Azap Spearmen",
++  ["mk_merc_tur_t2_swordsmen"]="Azap Swordsmen",
++  ["mk_merc_tur_t2_turkoman_archers"]="Turkoman Archers",
++  ["mk_merc_tur_t2_turkoman_horse_archer"]="Turkoman Horse Archers",
++  ["mk_merc_tur_t2_turkoman_lancers"]="Turkoman Lancers",
++  ["mk_merc_tur_t3_spearmen"]="Azap Spearmen",
++  ["mk_merc_tur_t3_swordsmen"]="Azap Swordsmen",
++  ["mk_merc_tur_t3_turkoman_archers"]="Turkoman Archers",
++  ["mk_merc_tur_t3_turkoman_horse_archer"]="Turkoman Horse Archers",
++  ["mk_merc_tur_t3_turkoman_lancers"]="Turkoman Lancers",
++  ["mk_merc_vlach_t1_skirmishers"]="Vlach Skirmishers",
++  ["mk_merc_vlach_t2_skirmishers"]="Vlach Skirmishers",
++  ["mk_merc_vlach_t3_skirmishers"]="Vlach Skirmishers",
++  ["mk_merc_wel_t1_longbowmen"]="Welsh Longbowmen",
++  ["mk_merc_wel_t1_rhyfelwr"]="Welsh Rhyfelwr",
++  ["mk_merc_wel_t1_spearmen"]="Welsh Spearmen",
++  ["mk_merc_wel_t2_longbowmen"]="Welsh Longbowmen",
++  ["mk_merc_wel_t2_rhyfelwr"]="Welsh Rhyfelwr",
++  ["mk_merc_wel_t2_spearmen"]="Welsh Spearmen",
++  ["mk_merc_wel_t3_longbowmen"]="Welsh Longbowmen",
++  ["mk_merc_wel_t3_rhyfelwr"]="Welsh Rhyfelwr",
++  ["mk_merc_wel_t3_welsh_billmen"]="Welsh Billmen"
++}
++SOTR_CO_FNAMES = {
++  ["mk_fact_abbasids"]="Abbasid Caliphate",
++  ["mk_fact_achaea"]="Principality of Achaea",
++  ["mk_fact_ahmadili"]="Maragheh Atabegate",
++  ["mk_fact_alania"]="Kingdom of Alania",
++  ["mk_fact_albania"]="Albanian League of Lezhe",
++  ["mk_fact_aleppo"]="Emirate of Aleppo",
++  ["mk_fact_almohads"]="Almohad Caliphate",
++  ["mk_fact_alodia"]="Kingdom of Alodia",
++  ["mk_fact_ancona"]="Republic of Ancona",
++  ["mk_fact_antioch"]="Principality of Antioch",
++  ["mk_fact_aq_qoyunlu"]="Aq Qoyunlu Confederacy",
++  ["mk_fact_aragon"]="Crown of Aragon",
++  ["mk_fact_armenia"]="Kingdom of Cilicia",
++  ["mk_fact_artuqids"]="Artuqid Beylik",
++  ["mk_fact_athens"]="Duchy of Athens",
++  ["mk_fact_austria"]="Duchy of Austria",
++  ["mk_fact_ayyubids"]="Ayyubid Sultanate",
++  ["mk_fact_bavandids"]="Bavandid Ispahbadate",
++  ["mk_fact_bavaria"]="Duchy of Bavaria",
++  ["mk_fact_bohemia"]="Kingdom of Bohemia",
++  ["mk_fact_bologna"]="Commune of Bologna",
++  ["mk_fact_bosnia"]="Banate of Bosnia",
++  ["mk_fact_brabant"]="Duchy of Brabant",
++  ["mk_fact_brandenburg"]="Margraviate of Brandenburg",
++  ["mk_fact_brittany"]="Duchy of Brittany",
++  ["mk_fact_bulgaria"]="Tsardom of Bulgaria",
++  ["mk_fact_burgundy"]="Duchy of Burgundy",
++  ["mk_fact_candar"]="Jandarid Beylik",
++  ["mk_fact_castile"]="Kingdom of Castile",
++  ["mk_fact_chagatai"]="Ulus of Chagatai",
++  ["mk_fact_chernigov"]="Grand Knyazate of Chernigov",
++  ["mk_fact_crimea"]="Crimean Khanate",
++  ["mk_fact_croatia"]="Kingdom of Croatia",
++  ["mk_fact_cumans"]="Cuman Confederacy",
++  ["mk_fact_dauphine"]="Dauphiné of Viennois",
++  ["mk_fact_denmark"]="Kingdom of Denmark",
++  ["mk_fact_earldoms"]="English Pretenders",
++  ["mk_fact_england"]="Kingdom of England",
++  ["mk_fact_epirus"]="Empire of Epirus",
++  ["mk_fact_flanders"]="County of Flanders",
++  ["mk_fact_florence"]="Republic of Florence",
++  ["mk_fact_france"]="Kingdom of France",
++  ["mk_fact_friesland"]="Upstalsboom League",
++  ["mk_fact_genoa"]="Republic of Genoa",
++  ["mk_fact_georgia"]="Kingdom of Georgia",
++  ["mk_fact_germiyan"]="Germiyanid Beylik",
++  ["mk_fact_ghurids"]="Ghurid Sultanate",
++  ["mk_fact_goldenhorde"]="Ulus of Jochi",
++  ["mk_fact_goldenhordecb"]="Golden Horde",
++  ["mk_fact_granada"]="Emirate of Granada",
++  ["mk_fact_greaterpoland"]="Duchy of Greater Poland",
++  ["mk_fact_hafsids"]="Hafsid Sultanate",
++  ["mk_fact_halych"]="Grand Knyazate of Halych-Volhynia",
++  ["mk_fact_hansa"]="Hanseatic League",
++  ["mk_fact_hazaraspids"]="Hazaraspid Atabegate",
++  ["mk_fact_homs"]="Emirate of Homs",
++  ["mk_fact_hospitaller"]="Knights of Rhodes",
++  ["mk_fact_hre"]="Holy Roman Empire",
++  ["mk_fact_hungary"]="Kingdom of Hungary",
++  ["mk_fact_ifat"]="Kingdom of Ifat",
++  ["mk_fact_ildegizids"]="Ildegizid Atabegate",
++  ["mk_fact_ilkhanate"]="Ulus of Tolui",
++  ["mk_fact_ilkhanatecb"]="Ilkhanate",
++  ["mk_fact_ireland"]="Kingdom of Connacht",
++  ["mk_fact_jerusalem"]="Kingdom of Jerusalem & Cyprus",
++  ["mk_fact_karaman"]="Karamanid Beylik",
++  ["mk_fact_kartids"]="Kartid Sultanate",
++  ["mk_fact_kazan"]="Khanate of Kazan",
++  ["mk_fact_khwarazm"]="Khwarazmian Empire",
++  ["mk_fact_kiev"]="Grand Knyazate of Kiev",
++  ["mk_fact_kipchaks"]="Kipchak Confederacy",
++  ["mk_fact_koln"]="Electorate of Koln",
++  ["mk_fact_konstanz"]="Prince-Bishopric of Konstanz",
++  ["mk_fact_latinempire"]="Latin Empire",
++  ["mk_fact_leon"]="Kingdom of Leon",
++  ["mk_fact_lesserpoland"]="Duchy of Lesser Poland",
++  ["mk_fact_lithuania"]="Grand Duchy of Lithuania",
++  ["mk_fact_lorraine"]="Duchy of Lorraine",
++  ["mk_fact_mainz"]="Electorate of Mainz",
++  ["mk_fact_makuria"]="Kingdom of Makuria",
++  ["mk_fact_mamluks"]="Mamluk Sultanate",
++  ["mk_fact_marinids"]="Marinid Sultanate",
++  ["mk_fact_mecca"]="Sharifate of Mecca",
++  ["mk_fact_mentese"]="Menteshe Beylik",
++  ["mk_fact_mercenary_aor_test"]="Mercenary and AoR Test",
++  ["mk_fact_mihrabanids"]="Mihrabanid Malikate",
++  ["mk_fact_milan"]="Commune of Milan",
++  ["mk_fact_moldavia"]="Principality of Moldavia",
++  ["mk_fact_muscovy"]="Grand Knyazate of Muscovy",
++  ["mk_fact_muzaffarids"]="Muzaffarid Shahdom",
++  ["mk_fact_naples"]="Kingdom of Naples",
++  ["mk_fact_navarre"]="Kingdom of Navarre",
++  ["mk_fact_nicaea"]="Empire of Nicaea",
++  ["mk_fact_nogai"]="Nogai Horde",
++  ["mk_fact_norway"]="Kingdom of Norway",
++  ["mk_fact_novgorod"]="Republic of Novgorod",
++  ["mk_fact_nuremberg"]="Nuremberg",
++  ["mk_fact_oman"]="Malikate of Oman",
++  ["mk_fact_ottoman"]="Ottoman Sultanate",
++  ["mk_fact_papacy"]="Papal States",
++  ["mk_fact_pereyaslavl"]="Principality of Pereyaslavl",
++  ["mk_fact_pisa"]="Republic of Pisa",
++  ["mk_fact_polotsk"]="Principality of Polotsk",
++  ["mk_fact_pomerania"]="Duchy of Pomerania",
++  ["mk_fact_portugal"]="Kingdom of Portugal",
++  ["mk_fact_provence"]="County of Provence",
++  ["mk_fact_prussians"]="Prussians",
++  ["mk_fact_qara_qoyunlu"]="Qara Qoyunlu Confederacy",
++  ["mk_fact_rasulids"]="Rasulid Sultanate",
++  ["mk_fact_rebels_african"]="African Rebels",
++  ["mk_fact_rebels_arabic"]="Arabian Rebels",
++  ["mk_fact_rebels_baltic"]="Baltic Rebels",
++  ["mk_fact_rebels_berber"]="Berber Rebels",
++  ["mk_fact_rebels_bulgar"]="Bulgarian Rebels",
++  ["mk_fact_rebels_caucasian"]="Caucasian Rebels",
++  ["mk_fact_rebels_dutch"]="Dutch Rebels",
++  ["mk_fact_rebels_english"]="English Rebels",
++  ["mk_fact_rebels_french"]="French Rebels",
++  ["mk_fact_rebels_gaelic"]="Gaelic Rebels",
++  ["mk_fact_rebels_german"]="German Rebels",
++  ["mk_fact_rebels_greek"]="Greek Rebels",
++  ["mk_fact_rebels_hungarian"]="Hungarian Rebels",
++  ["mk_fact_rebels_iranian"]="Iranian Rebels",
++  ["mk_fact_rebels_italians"]="Italian Rebels",
++  ["mk_fact_rebels_levantine"]="Levantine Rebels",
++  ["mk_fact_rebels_moorish"]="Andalusian Rebels",
++  ["mk_fact_rebels_nordic"]="Nordic Rebels",
++  ["mk_fact_rebels_north_italians"]="Lombard Rebels",
++  ["mk_fact_rebels_occitan"]="Occitan Rebels",
++  ["mk_fact_rebels_rus"]="Rus' Rebels",
++  ["mk_fact_rebels_south_slavic"]="South Slavic Rebels",
++  ["mk_fact_rebels_spanish"]="Spanish Rebels",
++  ["mk_fact_rebels_steppe"]="Steppe Rebels",
++  ["mk_fact_rebels_turk"]="Turkish Rebels",
++  ["mk_fact_rebels_vlach"]="Vlach Rebels",
++  ["mk_fact_rebels_west_slavic"]="West Slavic Rebels",
++  ["mk_fact_rheinland"]="Electorate of the Palatinate",
++  ["mk_fact_ryazan"]="Grand Knyazate of Ryazan",
++  ["mk_fact_salghurids"]="Salghurid Atabegate",
++  ["mk_fact_savoy"]="County of Savoy",
++  ["mk_fact_saxony"]="Duchy of Saxony",
++  ["mk_fact_schwyz"]="Canton of Schwyz",
++  ["mk_fact_scotland"]="Kingdom of Scotland",
++  ["mk_fact_seljuks"]="Seljuk Sultanate of Rûm",
++  ["mk_fact_separatists_abbasid"]="Abbasid Pretenders",
++  ["mk_fact_separatists_alania"]="Alan Pretenders",
++  ["mk_fact_separatists_albania"]="Albanian Separatists",
++  ["mk_fact_separatists_almohads"]="Almohad Pretenders",
++  ["mk_fact_separatists_alodia"]="Alodian Pretenders",
++  ["mk_fact_separatists_ancona"]="Anconese Famiglie Nobili",
++  ["mk_fact_separatists_andalusian"]="Andalusian Separatists",
++  ["mk_fact_separatists_antioch"]="Antiochian Pretenders",
++  ["mk_fact_separatists_arab"]="Arab Pretenders",
++  ["mk_fact_separatists_aragon"]="Aragonese Pretenders",
++  ["mk_fact_separatists_armenia"]="Cilician Pretenders",
++  ["mk_fact_separatists_austria"]="Austrian Pretenders",
++  ["mk_fact_separatists_ayyubids"]="Ayyubid Pretenders",
++  ["mk_fact_separatists_bohemia"]="Bohemian Pretenders",
++  ["mk_fact_separatists_bologna"]="Bolognese Famiglie Nobili",
++  ["mk_fact_separatists_bosnia"]="Bosnian Pretenders",
++  ["mk_fact_separatists_brabant"]="Brabant Pretenders",
++  ["mk_fact_separatists_brandenburg"]="Brandenburger Pretenders",
++  ["mk_fact_separatists_britons"]="Briton Pretenders",
++  ["mk_fact_separatists_brittany"]="Breton Pretenders",
++  ["mk_fact_separatists_bulgaria"]="Bulgarian Pretenders",
++  ["mk_fact_separatists_burgundy"]="Burgundian Pretenders",
++  ["mk_fact_separatists_castile"]="Castilian Pretenders",
++  ["mk_fact_separatists_chagatai"]="Chagatai Pretenders",
++  ["mk_fact_separatists_croatia"]="Croatian Pretenders",
++  ["mk_fact_separatists_cumans"]="Cuman Pretenders",
++  ["mk_fact_separatists_denmark"]="Danish Pretenders",
++  ["mk_fact_separatists_epirus"]="Epirote Pretenders",
++  ["mk_fact_separatists_flanders"]="Flemish Pretenders",
++  ["mk_fact_separatists_france"]="French Pretenders",
++  ["mk_fact_separatists_frankish"]="Frankish Pretenders",
++  ["mk_fact_separatists_french"]="French Pretenders",
++  ["mk_fact_separatists_genoa"]="Genoese Famiglie Nobili",
++  ["mk_fact_separatists_georgia"]="Georgian Pretenders",
++  ["mk_fact_separatists_german"]="German Pretenders",
++  ["mk_fact_separatists_ghurid"]="Ghurid Pretenders",
++  ["mk_fact_separatists_goldenhorde"]="Jochid Pretenders",
++  ["mk_fact_separatists_hafsids"]="Hafsid Pretenders",
++  ["mk_fact_separatists_hansa"]="Lubecker Nobles",
++  ["mk_fact_separatists_hre"]="Imperial Pretenders",
++  ["mk_fact_separatists_hungary"]="Hungarian Pretenders",
++  ["mk_fact_separatists_iberian"]="Iberian Pretenders",
++  ["mk_fact_separatists_ifat"]="Ifat Pretenders",
++  ["mk_fact_separatists_ildegizids"]="Ildegizid Pretenders",
++  ["mk_fact_separatists_ilkhanate"]="Toluid Pretenders",
++  ["mk_fact_separatists_iran"]="Iranian Pretenders",
++  ["mk_fact_separatists_ireland"]="Irish Pretenders",
++  ["mk_fact_separatists_jerusalem"]="Jerusalem Pretenders",
++  ["mk_fact_separatists_khwarazm"]="Khwarazmian Pretenders",
++  ["mk_fact_separatists_kiev"]="Kievan Pretenders",
++  ["mk_fact_separatists_kipchaks"]="Kipchak Pretenders",
++  ["mk_fact_separatists_konstanz"]="Konstanz Pretenders",
++  ["mk_fact_separatists_latinempire"]="Latin Pretenders",
++  ["mk_fact_separatists_leon"]="Leon Pretenders",
++  ["mk_fact_separatists_lesserpoland"]="Polish Pretenders",
++  ["mk_fact_separatists_lithuania"]="Lithuanian Pretenders",
++  ["mk_fact_separatists_lombards"]="Lombard Famiglie Nobili",
++  ["mk_fact_separatists_lorraine"]="Lorrainian Pretenders",
++  ["mk_fact_separatists_mainz"]="Mainz Pretenders",
++  ["mk_fact_separatists_makuria"]="Makurian Pretenders",
++  ["mk_fact_separatists_marinids"]="Marinid Pretenders",
++  ["mk_fact_separatists_mecca"]="Mamluk Usurpers",
++  ["mk_fact_separatists_milan"]="Milanese Famiglie Nobili",
++  ["mk_fact_separatists_moldavia"]="Moldavian Pretenders",
++  ["mk_fact_separatists_muscovy"]="Muscovite Pretenders",
++  ["mk_fact_separatists_navarre"]="Navarrese Pretenders",
++  ["mk_fact_separatists_nicaea"]="Nicaean Pretenders",
++  ["mk_fact_separatists_norway"]="Norwegian Pretenders",
++  ["mk_fact_separatists_novgorod"]="Novgorod Boyars",
++  ["mk_fact_separatists_nuremberg"]="Nuremberg Nobles",
++  ["mk_fact_separatists_oman"]="Omani Pretenders",
++  ["mk_fact_separatists_papacy"]="Roman Famiglie Nobili",
++  ["mk_fact_separatists_pereyaslavl"]="Pereyaslavl Pretenders",
++  ["mk_fact_separatists_pisa"]="Pisan Famiglie Nobili",
++  ["mk_fact_separatists_polotsk"]="Polotsk Pretenders",
++  ["mk_fact_separatists_portugal"]="Portuguese Pretenders",
++  ["mk_fact_separatists_prussian"]="Baltic Pretenders",
++  ["mk_fact_separatists_rasulids"]="Rasulid Pretenders",
++  ["mk_fact_separatists_rheinland"]="Palatinate Pretenders",
++  ["mk_fact_separatists_rus"]="Rus' Pretenders",
++  ["mk_fact_separatists_ryazan"]="Ryazan Pretenders",
++  ["mk_fact_separatists_schwyz"]="Swiss Nobles",
++  ["mk_fact_separatists_scotland"]="Scottish Pretenders",
++  ["mk_fact_separatists_seljuks"]="Seljuk Pretenders",
++  ["mk_fact_separatists_serbia"]="Serbian Pretenders",
++  ["mk_fact_separatists_sicily"]="Sicilian Pretenders",
++  ["mk_fact_separatists_smolensk"]="Smolensk Pretenders",
++  ["mk_fact_separatists_staufers"]="Hohenstaufen Pretenders",
++  ["mk_fact_separatists_swabia"]="Swabian Pretenders",
++  ["mk_fact_separatists_sweden"]="Swedish Pretenders",
++  ["mk_fact_separatists_tatars"]="Tatar Pretenders",
++  ["mk_fact_separatists_teutonic"]="Teutonic Deserters",
++  ["mk_fact_separatists_tlemcen"]="Zayyanid Pretenders",
++  ["mk_fact_separatists_toulouse"]="Toulousian Pretenders",
++  ["mk_fact_separatists_trebizond"]="Trebizondian Pretenders",
++  ["mk_fact_separatists_trier"]="Trierian Nobles",
++  ["mk_fact_separatists_turks"]="Turkoman Pretenders",
++  ["mk_fact_separatists_turov"]="Turov Pretenders",
++  ["mk_fact_separatists_tver"]="Tver Pretenders",
++  ["mk_fact_separatists_uyunids"]="Uyunid Pretenders",
++  ["mk_fact_separatists_venice"]="Venetian Famiglie Nobili",
++  ["mk_fact_separatists_volga"]="Bulgar Pretenders",
++  ["mk_fact_separatists_wallachia"]="Wallachian Pretenders",
++  ["mk_fact_separatists_wendish"]="Wendish Pretenders",
++  ["mk_fact_separatists_yaroslavl"]="Yaroslavl Pretenders",
++  ["mk_fact_separatists_zagwe"]="Ethiopian Pretenders",
++  ["mk_fact_separatists_zaydi"]="Zaydi Pretenders",
++  ["mk_fact_separatists_zengid"]="Zengid Pretenders",
++  ["mk_fact_serbia"]="Grand Duchy of Serbia",
++  ["mk_fact_shirvan"]="Shirvan Shahdom",
++  ["mk_fact_sicily"]="Kingdom of Sicily",
++  ["mk_fact_silesia"]="Duchy of Silesia",
++  ["mk_fact_smolensk"]="Principality of Smolensk",
++  ["mk_fact_staufers"]="Hohenstaufen Dynasty",
++  ["mk_fact_swabia"]="Duchy of Swabia",
++  ["mk_fact_sweden"]="Kingdom of Sweden",
++  ["mk_fact_teutonicorder"]="Teutonic Order",
++  ["mk_fact_thessalonica"]="Kingdom of Thessalonica",
++  ["mk_fact_timurids"]="Timurid Empire",
++  ["mk_fact_tlemcen"]="Zayyanid Sultanate",
++  ["mk_fact_toulouse"]="County of Toulouse",
++  ["mk_fact_trebizond"]="Empire of Trebizond",
++  ["mk_fact_trier"]="Electorate of Trier",
++  ["mk_fact_turov"]="Principality of Turov",
++  ["mk_fact_tver"]="Principality of Tver",
++  ["mk_fact_uyunids"]="Uyunid Emirate",
++  ["mk_fact_venice"]="Republic of Venice",
++  ["mk_fact_verona"]="Commune of Verona",
++  ["mk_fact_vladimir"]="Grand Knyazate of Vladimir",
++  ["mk_fact_volga"]="Khanate of Volga Bulgaria",
++  ["mk_fact_wales"]="Principality of Wales",
++  ["mk_fact_wallachia"]="Voivodeship of Wallachia",
++  ["mk_fact_yaroslavl"]="Principality of Yaroslavl",
++  ["mk_fact_yemen"]="Emirate of Yemen",
++  ["mk_fact_yotvingians"]="Yotvingians",
++  ["mk_fact_zagwe"]="Zagwe Kingdom",
++  ["mk_fact_zaydi"]="Zaydi Imamate",
++  ["mk_fact_zengids"]="Zengid Atabegate"
++}
++SOTR_CO_RNAMES = {
++  ["att_reg_aegyptus_alexandria"]="Alexandria",
++  ["att_reg_aegyptus_berenice"]="Aydhab",
++  ["att_reg_aegyptus_oxyrhynchus"]="Cairo",
++  ["att_reg_aethiopia_adulis"]="Massawa",
++  ["att_reg_aethiopia_aksum"]="Lalibela",
++  ["att_reg_aethiopia_pachoras"]="Dongola",
++  ["att_reg_africa_carthago"]="Tunis",
++  ["att_reg_africa_constantina"]="Qusantina",
++  ["att_reg_africa_hadrumentum"]="Al-Mahdiya",
++  ["att_reg_aquitania_avaricum"]="Orléans",
++  ["att_reg_aquitania_burdigala"]="Bordeaux",
++  ["att_reg_aquitania_elusa"]="Toulouse",
++  ["att_reg_arabia_felix_eudaemon"]="Aden",
++  ["att_reg_arabia_felix_omana"]="Bahla",
++  ["att_reg_arabia_felix_zafar"]="Ma'rib",
++  ["att_reg_arabia_magna_dumatha"]="Al-Jawf",
++  ["att_reg_arabia_magna_hira"]="Kufah",
++  ["att_reg_arabia_magna_yathrib"]="Mecca",
++  ["att_reg_armenia_duin"]="Dvin",
++  ["att_reg_armenia_payttakaran"]="Ardabil",
++  ["att_reg_armenia_tosp"]="Van",
++  ["att_reg_asia_cyzicus"]="Cyzicus",
++  ["att_reg_asia_ephesus"]="Smyrna",
++  ["att_reg_asia_synnada"]="Dorylaion",
++  ["att_reg_asorstan_arbela"]="Erbil",
++  ["att_reg_asorstan_ctesiphon"]="Baghdad",
++  ["att_reg_asorstan_meshan"]="Basra",
++  ["att_reg_baetica_corduba"]="Cordoba",
++  ["att_reg_baetica_hispalis"]="Seville",
++  ["att_reg_baetica_malaca"]="Granada",
++  ["att_reg_belgica_augusta_treverorum"]="Trier",
++  ["att_reg_belgica_colonia_agrippina"]="Antwerp",
++  ["att_reg_belgica_durocorterum"]="Tournai",
++  ["att_reg_bithynia_amasea"]="Sinope",
++  ["att_reg_bithynia_ancyra"]="Ancyra",
++  ["att_reg_bithynia_nicomedia"]="Nicaea",
++  ["att_reg_britannia_inferior_eboracum"]="York",
++  ["att_reg_britannia_inferior_lindum"]="Nottingham",
++  ["att_reg_britannia_inferior_segontium"]="Caernarvon",
++  ["att_reg_britannia_superior_camulodunon"]="Colchester",
++  ["att_reg_britannia_superior_corinium"]="Bristol",
++  ["att_reg_britannia_superior_londinium"]="London",
++  ["att_reg_caledonia_et_hibernia_eblana"]="Dublin",
++  ["att_reg_caledonia_et_hibernia_eildon"]="Edinburgh",
++  ["att_reg_caledonia_et_hibernia_tuesis"]="Inverness",
++  ["att_reg_cappadocia_caesarea_eusebia"]="Kayseri",
++  ["att_reg_cappadocia_melitene"]="Malatya",
++  ["att_reg_cappadocia_trapezus"]="Trebizond",
++  ["att_reg_carthaginensis_carthago_nova"]="Murcia",
++  ["att_reg_carthaginensis_segobriga"]="Valencia",
++  ["att_reg_carthaginensis_toletum"]="Toledo",
++  ["att_reg_caucasia_gabala"]="Baku",
++  ["att_reg_caucasia_kotais"]="Kutaisi",
++  ["att_reg_caucasia_mtskheta"]="Tbilisi",
++  ["att_reg_cilicia_iconium"]="Iconion",
++  ["att_reg_cilicia_myra"]="Attaleia",
++  ["att_reg_cilicia_tarsus"]="Sis",
++  ["att_reg_dacia_apulum"]="Gyulafehervar",
++  ["att_reg_dacia_petrodava"]="Suceava",
++  ["att_reg_dacia_romula"]="Targoviste",
++  ["att_reg_dalmatia_domavia"]="Ras",
++  ["att_reg_dalmatia_salona"]="Split",
++  ["att_reg_dalmatia_siscia"]="Zagreb",
++  ["att_reg_dardania_scupi"]="Scopie",
++  ["att_reg_dardania_serdica"]="Sredets",
++  ["att_reg_dardania_viminacium"]="Nis",
++  ["att_reg_frisia_angulus"]="Hamburg",
++  ["att_reg_frisia_flevum"]="Groningen",
++  ["att_reg_frisia_tulifurdum"]="Braunschweig",
++  ["att_reg_gallaecia_asturica"]="Leon",
++  ["att_reg_gallaecia_bracara"]="Braga",
++  ["att_reg_gallaecia_brigantium"]="Santiago",
++  ["att_reg_germania_aregelia"]="Wittenberg",
++  ["att_reg_germania_lupfurdum"]="Brandenburg",
++  ["att_reg_germania_uburzis"]="Frankfurt",
++  ["att_reg_germano_sarmatia_duna"]="Riga",
++  ["att_reg_germano_sarmatia_oium"]="Gardinas",
++  ["att_reg_germano_sarmatia_palteskja"]="Vilnius",
++  ["att_reg_gothiscandza_ascaucalis"]="Poznan",
++  ["att_reg_gothiscandza_gothiscandza"]="Gdansk",
++  ["att_reg_gothiscandza_rugion"]="Stralsund",
++  ["att_reg_hercynia_budorgis"]="Wroclaw",
++  ["att_reg_hercynia_casurgis"]="Prague",
++  ["att_reg_hercynia_nitrahwa"]="Esztergom",
++  ["att_reg_hyperborea_kariskos"]="Chernigov",
++  ["att_reg_hyperborea_moramar"]="Ryazan",
++  ["att_reg_hyperborea_sylis"]="Kursk",
++  ["att_reg_italia_fiorentia"]="Pisa",
++  ["att_reg_italia_neapolis"]="Naples",
++  ["att_reg_italia_roma"]="Rome",
++  ["att_reg_khwarasan_abarshahr"]="Nishapur",
++  ["att_reg_khwarasan_harey"]="Herat",
++  ["att_reg_khwarasan_merv"]="Merv",
++  ["att_reg_libya_augila"]="Awjila",
++  ["att_reg_libya_paraetonium"]="Mersa Matruh",
++  ["att_reg_libya_ptolemais"]="Barca",
++  ["att_reg_liguria_genua"]="Genoa",
++  ["att_reg_liguria_mediolanum"]="Milan",
++  ["att_reg_liguria_segusio"]="Turin",
++  ["att_reg_lugdunensis_lugdunum"]="Lyon",
++  ["att_reg_lugdunensis_rotomagus"]="Rouen",
++  ["att_reg_lugdunensis_turonum"]="Paris",
++  ["att_reg_lusitania_emerita_augusta"]="Badajoz",
++  ["att_reg_lusitania_olisipo"]="Lisbon",
++  ["att_reg_lusitania_pax_augusta"]="Evora",
++  ["att_reg_macedonia_corinthus"]="Mystras",
++  ["att_reg_macedonia_dyrrhachium"]="Dyrrhachium",
++  ["att_reg_macedonia_thessalonica"]="Thessalonica",
++  ["att_reg_magna_graecia_rhegium"]="Reggio",
++  ["att_reg_magna_graecia_syracusae"]="Syracuse",
++  ["att_reg_magna_graecia_tarentum"]="Taranto",
++  ["att_reg_makran_harmosia"]="Hormuz",
++  ["att_reg_makran_phra"]="Zaranj",
++  ["att_reg_makran_pura"]="Pahrah",
++  ["att_reg_mauretania_caesarea"]="Algiers",
++  ["att_reg_mauretania_tamousiga"]="Marrakesh",
++  ["att_reg_mauretania_tingis"]="Fez",
++  ["att_reg_maxima_sequanorum_argentoratum"]="Nancy",
++  ["att_reg_maxima_sequanorum_octodurus"]="Bern",
++  ["att_reg_maxima_sequanorum_vesontio"]="Dijon",
++  ["att_reg_media_atropatene_ecbatana"]="Hamadan",
++  ["att_reg_media_atropatene_ganzaga"]="Tabriz",
++  ["att_reg_media_atropatene_rhaga"]="Ray",
++  ["att_reg_mediterraneus_occidentalis_ajax"]="Ajaccio",
++  ["att_reg_mediterraneus_occidentalis_caralis"]="Cagliari",
++  ["att_reg_mediterraneus_occidentalis_palma"]="Palma",
++  ["att_reg_mediterraneus_orientalis_constantia"]="Famagusta",
++  ["att_reg_mediterraneus_orientalis_gortyna"]="Candia",
++  ["att_reg_mediterraneus_orientalis_rhodes"]="Rhodes",
++  ["att_reg_narbonensis_aquae_sextiae"]="Aix-en-Provence",
++  ["att_reg_narbonensis_narbo"]="Montpellier",
++  ["att_reg_narbonensis_vienna"]="Vienne",
++  ["att_reg_osroene_amida"]="Diyarbakir",
++  ["att_reg_osroene_edessa"]="Aleppo",
++  ["att_reg_osroene_nisibis"]="Mosul",
++  ["att_reg_palaestinea_aelia_capitolina"]="Jerusalem",
++  ["att_reg_palaestinea_aila"]="Aqaba",
++  ["att_reg_palaestinea_nova_trajana_bostra"]="Damascus",
++  ["att_reg_pannonia_savaria"]="Veszprem",
++  ["att_reg_pannonia_sirmium"]="Belgrade",
++  ["att_reg_pannonia_sopianae"]="Pecs",
++  ["att_reg_persis_behdeshir"]="Kerman",
++  ["att_reg_persis_siraf"]="Bushehr",
++  ["att_reg_persis_stakhr"]="Shiraz",
++  ["att_reg_phazania_cydamus"]="Ghadames",
++  ["att_reg_phazania_dimmidi"]="Biskra",
++  ["att_reg_phazania_garama"]="Germa",
++  ["att_reg_raetia_et_noricum_augusta_vindelicorum"]="Munich",
++  ["att_reg_raetia_et_noricum_iuvavum"]="Vienna",
++  ["att_reg_raetia_et_noricum_virunum"]="Graz",
++  ["att_reg_sarmatia_asiatica_anacopia"]="Bata",
++  ["att_reg_sarmatia_asiatica_samandar"]="Derbent",
++  ["att_reg_sarmatia_asiatica_tanais"]="Tana",
++  ["att_reg_sarmatia_europaea_chersonessus"]="Caffa",
++  ["att_reg_sarmatia_europaea_gelonus"]="Sharukan",
++  ["att_reg_sarmatia_europaea_olbia"]="Bilgorod",
++  ["att_reg_scandza_alabu"]="Aarhus",
++  ["att_reg_scandza_hafn"]="Roskilde",
++  ["att_reg_scandza_hrefnesholt"]="Lodose",
++  ["att_reg_scythia_bolghar"]="Bilyar",
++  ["att_reg_scythia_ra"]="Suwar",
++  ["att_reg_scythia_sarai"]="Saqsin",
++  ["att_reg_spahan_issatis"]="Yazd",
++  ["att_reg_spahan_spahan"]="Isfahan",
++  ["att_reg_spahan_susa"]="Ahvaz",
++  ["att_reg_syria_antiochia"]="Antioch",
++  ["att_reg_syria_emesa"]="Homs",
++  ["att_reg_syria_tyrus"]="Acre",
++  ["att_reg_tarraconensis_caesaraugusta"]="Zaragoza",
++  ["att_reg_tarraconensis_pompaelo"]="Pamplona",
++  ["att_reg_tarraconensis_tarraco"]="Barcelona",
++  ["att_reg_terra_incognita"]="Terra Incognita",
++  ["att_reg_thracia_constantinopolis"]="Constantinopolis",
++  ["att_reg_thracia_marcianopolis"]="Tarnovo",
++  ["att_reg_thracia_trimontium"]="Philippopolis",
++  ["att_reg_transcarpathia_arheimar"]="Kiev",
++  ["att_reg_transcarpathia_belz"]="Krakow",
++  ["att_reg_transcarpathia_leopolis"]="Halych",
++  ["att_reg_transcaspia_dahistan"]="Gorgan",
++  ["att_reg_transcaspia_kath"]="Urgench",
++  ["att_reg_transcaspia_siahkuh"]="Qizil Qala",
++  ["att_reg_tripolitana_leptis_magna"]="Tripoli",
++  ["att_reg_tripolitana_macomades"]="Surt",
++  ["att_reg_tripolitana_sabrata"]="Mednin",
++  ["att_reg_venetia_aquileia"]="Venice",
++  ["att_reg_venetia_ravenna"]="Bologna",
++  ["att_reg_venetia_verona"]="Verona"
++}
++SOTR_CO_DATA = true
++
 +SOTR_PRICE = SOTR_PRICE or {}
 +SOTR_GOODS_SCALE = SOTR_GOODS_SCALE or {}   -- good -> basket scale (saved); unused while calibration is off
 +SOTR_GOODS_CALIBRATE = false                -- off: the agreed per-tier demand is meant as written
@@ -14074,6 +15055,8 @@
 +  if not okr then sotr_est_log("rankings listeners failed: " .. tostring(errr)) end
 +  local okd, errd = pcall(SotR_Decrees_Add_Listeners)   -- 1.0.0
 +  if not okd then sotr_est_log("decrees listeners failed: " .. tostring(errd)) end
++  local okco, errco = pcall(SotR_Companies_Add_Listeners)   -- 1.0.13
++  if not okco then sotr_est_log("companies listeners failed: " .. tostring(errco)) end
 +end
 +
 +-- ===========================================================================
@@ -15782,6 +16765,654 @@
 +end)
 +
 +-- ---------------------------------------------------------------------------
++-- 1.0.13: free companies (v1.0 Governance, money sinks). A company is a whole
++-- army of MK1212's mercenary units, on offer in its own lands and years (the
++-- launcher's data: SOTR_CO_DEFS). A realm that holds a region in its lands may
++-- hire it: the fee is two turns of its upkeep; it musters at the realm's
++-- settlement in its lands nearest the capital, for a contract of 10 turns,
++-- renewable in its last 3; the game charges its upkeep. It does not desert an
++-- empty treasury (MK1212's pretenders' effect, in its force bundle): it
++-- leaves. A realm whose treasury is below zero at the start of its turn has
++-- not paid: an AI realm's companies leave at once, a player's at the end of
++-- that turn unless he promises one a city to sack within two turns (the loot
++-- all its own). A company that leaves is offered, where it stands and for the
++-- same fee, to its old employer's enemies until that employer's next turn;
++-- unsold it disbands, on offer again from the turn after. It never turns
++-- rebel. AI realms at war hire too. No limit but the lands and the money.
++-- ---------------------------------------------------------------------------
++SOTR_CO_TERM = 10          -- a contract's turns
++SOTR_CO_RENEW = 3          -- renewable in its last turns
++SOTR_CO_FEE_TURNS = 2      -- the fee, in turns of its upkeep
++SOTR_CO_REST = 4           -- turns away after a contract ends
++SOTR_CO_REFORM = 10        -- turns before a destroyed company forms again
++SOTR_CO_PROMISE = 2        -- turns to sack a city, once promised
++SOTR_CO_AI_CHANCE = 10     -- an AI realm at war: its chance (%) a turn to hire a company on offer in its lands
++SOTR_CO_FIRST_LOOK = 2     -- turns a company is on offer before an AI realm may hire it
++SOTR_CO_AI_SPARE = 3       -- ... with this many fees in its treasury
++SOTR_CO_AI_BUY = 1.5       -- an AI enemy buys a company leaving its employer with this many fees in its treasury
++SOTR_CO_DEFS = SOTR_CO_DEFS or {}               -- the launcher's data: the companies
++SOTR_CO_UPKEEP = SOTR_CO_UPKEEP or {}           -- the launcher's data: MK1212's mercenary units' upkeep
++SOTR_CO_UNIT_NAMES = SOTR_CO_UNIT_NAMES or {}   -- the launcher's data: their names
++SOTR_CO_FNAMES = SOTR_CO_FNAMES or {}           -- the launcher's data: the realms' names
++SOTR_CO_RNAMES = SOTR_CO_RNAMES or {}           -- the launcher's data: the regions' names
++SOTR_CO_DATA = SOTR_CO_DATA or false            -- set by the launcher's data
++SOTR_CO = SOTR_CO or {}           -- company key -> its state (saved)
++SOTR_CO_SNAP = SOTR_CO_SNAP or {} -- faction -> its treasury before a settlement's fate is chosen
++SOTR_CO_TOLD = SOTR_CO_TOLD or {} -- messages given
++SOTR_DEC_VIEW = SOTR_DEC_VIEW or "decrees"   -- the decrees window shows the decrees or the companies
++
++function sotr_co_log(text) pcall(sotr_goods_log, "companies: " .. tostring(text)) end
++
++function sotr_co_now()
++  local ok, t = pcall(function() return cm:model():turn_number() end)
++  return (ok and tonumber(t)) or 1
++end
++
++-- a turn's year, as sotr_turn_date reckons it
++function sotr_turn_year(turn)
++  turn = math.max(1, math.floor(tonumber(turn) or 1))
++  local tpy = 2
++  local ok, v = pcall(function() return Pope_Turns_Per_Year() end)
++  if ok and tonumber(v) and tonumber(v) >= 1 and tonumber(v) <= 24 then tpy = math.floor(tonumber(v)) end
++  return 1212 + math.floor((turn - 1) / tpy)
++end
++
++function sotr_co_def(key)
++  for _, d in ipairs(SOTR_CO_DEFS) do if d.key == key then return d end end
++  return nil
++end
++
++function sotr_co_fname(f) return SOTR_CO_FNAMES[tostring(f)] or tostring(f) end
++function sotr_co_rname(r) return SOTR_CO_RNAMES[tostring(r)] or tostring(r) end
++
++function sotr_co_unit_name(k)
++  if SOTR_CO_UNIT_NAMES[k] then return SOTR_CO_UNIT_NAMES[k] end
++  local base = string.match(tostring(k), "^mk_merc_%a+_t%d_(.+)$") or tostring(k)
++  local words = {}
++  for w in string.gmatch(base, "[^_]+") do table.insert(words, string.upper(string.sub(w, 1, 1)) .. string.sub(w, 2)) end
++  return table.concat(words, " ")
++end
++
++-- a region of the company's lands (Attila's provinces, by the regions' keys)?
++function sotr_co_in_lands(d, rkey)
++  rkey = tostring(rkey or "")
++  for _, land in ipairs(d.lands or {}) do
++    local p = "att_reg_" .. land .. "_"
++    if string.sub(rkey, 1, string.len(p)) == p then return true end
++  end
++  return false
++end
++
++-- its units in a year: each of its time's tier, else the nearest tier there is
++function sotr_co_units(d, year)
++  local tier = ((year or 1212) < 1300 and 1) or ((year or 1212) < 1400 and 2) or 3
++  local order = ({{1, 2, 3}, {2, 1, 3}, {3, 2, 1}})[tier]
++  local out = {}
++  for _, u in ipairs(d.units or {}) do
++    local key = nil
++    for _, t in ipairs(order) do
++      local k = "mk_merc_" .. u[1] .. "_t" .. t .. "_" .. u[2]
++      if SOTR_CO_UPKEEP[k] then key = k; break end
++    end
++    if key then for _ = 1, u[3] do table.insert(out, key) end end
++  end
++  return out
++end
++
++function sotr_co_upkeep(units)
++  local n = 0
++  for _, k in ipairs(units or {}) do n = n + (SOTR_CO_UPKEEP[k] or 0) end
++  return n
++end
++
++function sotr_co_fee(units) return SOTR_CO_FEE_TURNS * sotr_co_upkeep(units) end
++
++-- "3 Goedendag, 2 Crossbowmen": the units counted by kind, as they come
++function sotr_co_summary(units)
++  local count, order = {}, {}
++  for _, k in ipairs(units or {}) do
++    if not count[k] then count[k] = 0; table.insert(order, k) end
++    count[k] = count[k] + 1
++  end
++  local parts = {}
++  for _, k in ipairs(order) do table.insert(parts, count[k] .. " " .. sotr_co_unit_name(k)) end
++  return string.format("%d units: %s", #(units or {}), table.concat(parts, ", "))
++end
++
++function sotr_co_active(d, turn)
++  local y = sotr_turn_year(turn)
++  return y >= (d.from or 0) and y <= (d.to or 9999)
++end
++
++-- on offer now: in its years, and neither hired, adrift nor away
++function sotr_co_on_offer(d, turn)
++  if not sotr_co_active(d, turn) then return false end
++  local c = SOTR_CO[d.key]
++  if not c or c.st == "offer" then return true end
++  if c.st == "away" then return turn >= (c.back or 0) end
++  return false
++end
++
++function sotr_co_at(r)
++  local okk, key = pcall(function() return r:name() end)
++  local x, y = nil, nil
++  pcall(function() local st = r:settlement(); x, y = st:logical_position_x(), st:logical_position_y() end)
++  if okk and x then return {key = key, x = x, y = y} end
++  return nil
++end
++
++-- the realm's settlement in the company's lands nearest its capital, and how
++-- many of its regions are in them
++function sotr_co_muster(f, d)
++  local best, bd, n = nil, nil, 0
++  local home = nil
++  pcall(function() home = sotr_co_at(f:home_region()) end)
++  local ok, rl = pcall(function() return f:region_list() end)
++  if not ok or not rl then return nil, 0 end
++  for i = 0, rl:num_items() - 1 do
++    local r = rl:item_at(i)
++    local okk, key = pcall(function() return r:name() end)
++    if okk and sotr_co_in_lands(d, key) then
++      n = n + 1
++      local at = sotr_co_at(r)
++      if at then
++        local dist = home and ((at.x - home.x) * (at.x - home.x) + (at.y - home.y) * (at.y - home.y)) or 0
++        if not bd or dist < bd then best, bd = at, dist end
++      end
++    end
++  end
++  return best, n
++end
++
++function sotr_co_home(f)
++  local at = nil
++  pcall(function() at = sotr_co_at(f:home_region()) end)
++  if at then return at end
++  pcall(function() at = sotr_co_at(f:region_list():item_at(0)) end)
++  return at
++end
++
++function sotr_co_treasury(fname)
++  local tr = 0
++  pcall(function() tr = tonumber(sotr_dec_faction(fname):treasury()) or 0 end)
++  return tr
++end
++
++function sotr_co_at_war(f)
++  local ok, w = pcall(function() return f:at_war() end)
++  return ok and w == true
++end
++
++function sotr_co_message(fname, kind)
++  pcall(function()
++    cm:show_message_event(fname, "message_event_text_text_sotr_co_title", "message_event_text_text_sotr_co_" .. kind,
++      "message_event_text_text_sotr_co_" .. kind .. "_secondary", true, 936)
++  end)
++end
++
++function sotr_co_kill(q)
++  return (pcall(function() cm:kill_character("character_cqi:" .. tostring(q), true, false) end))
++end
++
++-- the company's army in its employer's forces, by the force's number or its general's
++function sotr_co_find(c)
++  local f = sotr_dec_faction(c.emp)
++  if not f then return nil end
++  local ok, mfl = pcall(function() return f:military_force_list() end)
++  if not ok or not mfl then return nil end
++  for i = 0, mfl:num_items() - 1 do
++    local mf = mfl:item_at(i)
++    local okq, fq = pcall(function() return mf:command_queue_index() end)
++    local gen = nil
++    pcall(function() if mf:has_general() then gen = mf:general_character() end end)
++    local gq = nil
++    if gen then pcall(function() gq = gen:command_queue_index() end) end
++    if (c.fq and okq and fq == c.fq) or (c.gq and gq and gq == c.gq) then
++      if okq then c.fq = fq end
++      if gq then c.gq = gq end
++      return mf, gen
++    end
++  end
++  return nil
++end
++
++-- a realm hires a company on offer in its lands, or buys one that has left an enemy
++function sotr_co_hire(fname, key, how)
++  local d = sotr_co_def(key)
++  local f = sotr_dec_faction(fname)
++  if not d or not f then return false, "no such company or realm" end
++  local turn = sotr_co_now()
++  local c = SOTR_CO[key] or {}
++  local units, at, fee
++  if c.st == "adrift" then
++    if not (c.offer and c.offer[fname]) then return false, "it is not offered to this realm" end
++    units, fee = c.units or {}, c.fee or 0
++    if c.reg and c.x and c.y then at = {key = c.reg, x = c.x, y = c.y} else at = sotr_co_muster(f, d) or sotr_co_home(f) end
++  else
++    if not sotr_co_on_offer(d, turn) then return false, "it is not on offer" end
++    at = sotr_co_muster(f, d)
++    if not at then return false, "the realm holds no region in its lands" end
++    units = sotr_co_units(d, sotr_turn_year(turn))
++    fee = sotr_co_fee(units)
++  end
++  if not at then return false, "nowhere to muster" end
++  if #units == 0 then return false, "it has no units" end
++  if sotr_co_treasury(fname) < fee then return false, "the treasury cannot pay the fee" end
++  local before = SOTR_CO[key]
++  local s = {st = "hired", emp = fname, since = turn, till = turn + SOTR_CO_TERM, fee = fee, units = units, at = at.key}
++  SOTR_CO[key] = s
++  local okc, cerr = pcall(function()
++    cm:create_force(fname, table.concat(units, ","), at.key, at.x, at.y, "sotr_co_" .. key .. "_" .. turn, true, function(cqi)
++      local now = SOTR_CO[key]
++      if now and now.st == "hired" and now.emp == fname and not now.gq then
++        now.gq = cqi
++        local okb = pcall(function() cm:apply_effect_bundle_to_characters_force("sotr_co_" .. key, cqi, -1, true) end)
++        sotr_co_log(string.format("%s: %s mustered at %s (its general %s; %s)", fname, d.name, sotr_co_rname(now.at), tostring(cqi),
++          okb and "its bundle on" or "its bundle refused"))
++      end
++    end)
++  end)
++  if not okc then
++    SOTR_CO[key] = before
++    return false, "the army was refused: " .. tostring(cerr)
++  end
++  sotr_treasury_add(fname, -fee)   -- the game ignores a negative treasury_mod
++  sotr_co_log(string.format("%s %s %s for %s florins: %d units at %s, a contract to turn %d", fname, how or "hired", d.name,
++    sotr_house_florins(fee), #units, sotr_co_rname(at.key), s.till))
++  return true
++end
++
++-- the company leaves its employer, unpaid: offered to his enemies where it stands
++function sotr_co_leave(key, why)
++  local c = SOTR_CO[key]
++  if not c or c.st ~= "hired" then return false end
++  local d = sotr_co_def(key) or {name = key}
++  local turn = sotr_co_now()
++  local emp = c.emp
++  local mf, gen = sotr_co_find(c)
++  local units, x, y, reg = c.units or {}, nil, nil, nil
++  if mf then
++    local cur = {}
++    pcall(function()
++      local ul = mf:unit_list()
++      for i = 0, ul:num_items() - 1 do
++        local k = ul:item_at(i):unit_key()
++        if SOTR_CO_UPKEEP[k] then table.insert(cur, k) end   -- its own units, not those its employer added
++      end
++    end)
++    if #cur > 0 then units = cur end
++    if gen then
++      pcall(function() x, y = gen:logical_position_x(), gen:logical_position_y() end)
++      pcall(function() if gen:has_region() then reg = gen:region():name() end end)
++    end
++  end
++  if c.gq then sotr_co_kill(c.gq) end
++  local offer, names = {}, {}
++  local ef = sotr_dec_faction(emp)
++  pcall(function()
++    local fl = cm:model():world():faction_list()
++    for i = 0, fl:num_items() - 1 do
++      local o = fl:item_at(i)
++      local on = o:name()
++      if on ~= emp and on ~= "rebels" and not string.match(on, "separatist") and not string.match(on, "rebel") then
++        local okw, war = pcall(function() return o:at_war_with(ef) end)
++        local oka, alive = pcall(function() return o:region_list():num_items() > 0 end)
++        if okw and war and oka and alive then offer[on] = true; table.insert(names, on) end
++      end
++    end
++  end)
++  table.sort(names)
++  if #names == 0 then
++    SOTR_CO[key] = {st = "away", back = turn + 1}
++  else
++    SOTR_CO[key] = {st = "adrift", from = emp, t = turn, units = units, fee = c.fee, x = x, y = y, reg = reg, offer = offer}
++  end
++  sotr_co_log(string.format("%s: %s leaves, %s (%d units%s); %s", tostring(emp), d.name, tostring(why), #units,
++    reg and (" in " .. sotr_co_rname(reg)) or "", #names > 0 and ("offered to " .. table.concat(names, ", ")) or "no enemy to buy it: it disbands"))
++  local okh, human = pcall(function() return ef:is_human() end)
++  if okh and human then sotr_co_message(emp, "left") end
++  return true
++end
++
++-- the contract ended, or the company was lost: it goes away for a while
++function sotr_co_end(key, why, rest)
++  local c = SOTR_CO[key]
++  if not c then return end
++  if c.st == "hired" then
++    sotr_co_find(c)
++    if c.gq then sotr_co_kill(c.gq) end
++  end
++  SOTR_CO[key] = {st = "away", back = sotr_co_now() + (rest or SOTR_CO_REST)}
++  sotr_co_log(string.format("%s: %s %s; on offer again from turn %d", tostring(c.emp), (sotr_co_def(key) or {name = key}).name,
++    tostring(why), SOTR_CO[key].back))
++end
++
++function sotr_co_renew(fname, key)
++  local c, d = SOTR_CO[key], sotr_co_def(key)
++  local turn = sotr_co_now()
++  if not c or not d or c.st ~= "hired" or c.emp ~= fname then return false end
++  if turn < (c.till or 0) - SOTR_CO_RENEW or c.unpaid or c.promise then return false end
++  if sotr_co_treasury(fname) < (c.fee or 0) then return false end
++  sotr_treasury_add(fname, -(c.fee or 0))
++  c.till = math.max(c.till or turn, turn) + SOTR_CO_TERM
++  sotr_co_log(string.format("%s renews %s for %s florins, to turn %d", fname, d.name, sotr_house_florins(c.fee or 0), c.till))
++  return true
++end
++
++-- at the start of each realm's turn
++function sotr_co_turn(faction, fname, human)
++  if not SOTR_CO_DATA or fname == "rebels" then return end
++  local turn = sotr_co_now()
++  local tr = 0
++  pcall(function() tr = tonumber(faction:treasury()) or 0 end)
++  -- companies that left an employer, unsold for a round: they disband
++  for key, c in pairs(SOTR_CO) do
++    if c.st == "adrift" and (turn > (c.t or 0) + 1 or (turn == (c.t or 0) + 1 and fname == c.from)) then
++      SOTR_CO[key] = {st = "away", back = turn + 1}
++      sotr_co_log(string.format("%s: unsold, it disbands; on offer again from turn %d", (sotr_co_def(key) or {name = key}).name, turn + 1))
++    end
++  end
++  -- its own companies
++  for _, d in ipairs(SOTR_CO_DEFS) do
++    local c = SOTR_CO[d.key]
++    if c and c.st == "hired" and c.emp == fname then
++      local mf = sotr_co_find(c)
++      if not c.gq and not c.fq then
++        if (c.since or 0) < turn then
++          sotr_treasury_add(fname, c.fee or 0)
++          SOTR_CO[d.key] = {st = "offer"}
++          sotr_co_log(string.format("%s: %s never mustered: its fee, %s florins, given back", fname, d.name, sotr_house_florins(c.fee or 0)))
++        end
++      elseif not mf then
++        sotr_co_end(d.key, "was destroyed or disbanded", SOTR_CO_REFORM)
++        if human then sotr_co_message(fname, "lost") end
++      elseif tr < 0 then
++        if not human then
++          sotr_co_leave(d.key, "unpaid")
++        elseif c.promise then
++          if turn >= c.promise then sotr_co_leave(d.key, "the promised sack did not come") end
++        elseif not c.unpaid then
++          c.unpaid = turn
++          sotr_co_log(string.format("%s: %s is unpaid (treasury %s): it leaves at the end of the turn unless promised a sack",
++            fname, d.name, sotr_house_florins(tr)))
++          sotr_co_message(fname, "unpaid")
++        end
++      else
++        c.unpaid = nil
++        if c.promise and turn >= c.promise then c.promise = nil end   -- paid again
++        if turn >= (c.till or 0) then
++          if not human and sotr_co_at_war(faction) and tr >= 2 * (c.fee or 0) and sotr_est_random(2) == 1 then   -- half the time
++            sotr_treasury_add(fname, -(c.fee or 0))
++            c.till = turn + SOTR_CO_TERM
++            sotr_co_log(string.format("%s renews %s for %s florins, to turn %d", fname, d.name, sotr_house_florins(c.fee or 0), c.till))
++          else
++            sotr_co_end(d.key, "its contract ended")
++            if human then sotr_co_message(fname, "ended") end
++          end
++        end
++      end
++    end
++  end
++  -- companies leaving an enemy, offered to this realm
++  for _, d in ipairs(SOTR_CO_DEFS) do
++    local c = SOTR_CO[d.key]
++    if c and c.st == "adrift" and c.offer and c.offer[fname] then
++      if human then
++        local told = d.key .. "~" .. fname .. "~" .. tostring(c.t)
++        if not SOTR_CO_TOLD[told] then SOTR_CO_TOLD[told] = true; sotr_co_message(fname, "offered") end
++      elseif tr >= SOTR_CO_AI_BUY * (c.fee or 0) then
++        sotr_co_hire(fname, d.key, "buys")
++      end
++    end
++  end
++  -- an AI realm at war: now and then a company on offer in its lands, once it
++  -- has been on offer for SOTR_CO_FIRST_LOOK turns (the players' first look)
++  if not human and sotr_co_at_war(faction) and sotr_est_random(100) <= SOTR_CO_AI_CHANCE then
++    local year = sotr_turn_year(turn)
++    for _, d in ipairs(SOTR_CO_DEFS) do
++      local cs = SOTR_CO[d.key]
++      if sotr_co_on_offer(d, turn) and turn >= ((cs and cs.back) or 1) + SOTR_CO_FIRST_LOOK and sotr_co_muster(faction, d) then
++        local fee = sotr_co_fee(sotr_co_units(d, year))
++        if fee > 0 and tr >= SOTR_CO_AI_SPARE * fee and sotr_co_hire(fname, d.key, "hires") then break end
++      end
++    end
++  end
++end
++
++-- the end of a player's turn: unpaid companies not promised a sack leave
++function sotr_co_turn_end(fname)
++  for _, d in ipairs(SOTR_CO_DEFS) do
++    local c = SOTR_CO[d.key]
++    if c and c.st == "hired" and c.emp == fname and c.unpaid and not c.promise then sotr_co_leave(d.key, "unpaid at the end of the turn") end
++  end
++end
++
++function sotr_co_snap(fname)
++  SOTR_CO_SNAP[fname] = sotr_co_treasury(fname)
++end
++
++-- a company promised a sack has its sack: the loot taken back from the treasury
++function sotr_co_sacked(context, what)
++  local ch = context:character()
++  local okq, q = pcall(function() return ch:command_queue_index() end)
++  local okf, fname = pcall(function() return ch:faction():name() end)
++  if not okq or not okf then return end
++  local okm, fq = pcall(function() return ch:military_force():command_queue_index() end)
++  for _, d in ipairs(SOTR_CO_DEFS) do
++    local c = SOTR_CO[d.key]
++    if c and c.st == "hired" and c.emp == fname and c.promise and (c.gq == q or (okm and c.fq and c.fq == fq)) then
++      local snap = SOTR_CO_SNAP[fname]
++      local loot = snap and math.floor(sotr_co_treasury(fname) - snap) or nil
++      if loot and loot > 0 then sotr_treasury_add(fname, -loot) end
++      c.promise, c.unpaid = nil, nil
++      sotr_co_log(string.format("%s: %s %s a settlement as promised; the loot (%s) its own; it stays", fname, d.name, tostring(what),
++        (loot and loot > 0) and (sotr_house_florins(loot) .. " florins") or "not counted"))
++      sotr_co_message(fname, "sacked")
++    end
++  end
++  SOTR_CO_SNAP[fname] = nil
++end
++
++-- the window's buttons
++function sotr_co_click(me, kind, key)
++  local c, d = SOTR_CO[key], sotr_co_def(key)
++  if not d then return false end
++  if kind == "Q" or kind == "B" then
++    local ok, why = sotr_co_hire(me, key, kind == "B" and "buys" or "hires")
++    if not ok then sotr_co_log(string.format("%s could not hire %s: %s", me, d.name, tostring(why))) end
++    return ok
++  elseif kind == "K" then
++    return sotr_co_renew(me, key)
++  elseif kind == "S" and c and c.st == "hired" and c.emp == me and c.unpaid and not c.promise then
++    c.promise = sotr_co_now() + SOTR_CO_PROMISE
++    c.unpaid = nil
++    sotr_co_log(string.format("%s promises %s a city to sack by turn %d", me, d.name, c.promise))
++    return true
++  end
++  return false
++end
++
++-- the window's two lines under the title
++function sotr_co_lines(p, id, me, X, Y, W)
++  local n, up = 0, 0
++  for _, d in ipairs(SOTR_CO_DEFS) do
++    local c = SOTR_CO[d.key]
++    if c and c.st == "hired" and c.emp == me then n = n + 1; up = up + sotr_co_upkeep(c.units) end
++  end
++  local tip = string.format("Free Companies||A company serves whole, under a contract of %d turns, renewable in its last %d. Hiring it costs %d turns of its upkeep; the game then charges its upkeep with your other armies'. Only a realm that holds a region in a company's lands can hire it. A realm whose treasury is below zero at the start of its turn has not paid: its companies leave it, and its enemies may buy them where they stand. A company does not desert an empty treasury.",
++    SOTR_CO_TERM, SOTR_CO_RENEW, SOTR_CO_FEE_TURNS)
++  sotr_ui_text(p, id("s1"), "light", string.format("Contracts of %d turns, renewable in the last %d. The fee: %d turns of a company's upkeep.",
++    SOTR_CO_TERM, SOTR_CO_RENEW, SOTR_CO_FEE_TURNS), X + 44, Y + 68, W - 88, nil, tip)
++  sotr_ui_text(p, id("s2"), "light", string.format("Treasury: %s florins.   Your companies: %d, upkeep about %s florins a turn.",
++    sotr_house_florins(sotr_co_treasury(me)), n, sotr_house_florins(up)), X + 44, Y + 92, W - 88, nil, tip)
++end
++
++-- the window's rows
++function sotr_co_items(me, header, row)
++  local turn = sotr_co_now()
++  local f = sotr_dec_faction(me)
++  local tr = sotr_co_treasury(me)
++  local year = sotr_turn_year(turn)
++  local nl = string.char(10)
++  if not SOTR_CO_DATA or #SOTR_CO_DEFS == 0 then
++    header("No companies: build again with the launcher", "Free Companies||The companies are made by the launcher from MK1212's tables; their data is missing.")
++    return
++  end
++  local mine, offered, here, away = {}, {}, {}, {}
++  for _, d in ipairs(SOTR_CO_DEFS) do
++    local c = SOTR_CO[d.key] or {}
++    if c.st == "hired" and c.emp == me then table.insert(mine, d)
++    elseif c.st == "adrift" and c.offer and c.offer[me] then table.insert(offered, d)
++    elseif f and sotr_co_on_offer(d, turn) and sotr_co_muster(f, d) then table.insert(here, d)
++    elseif sotr_co_active(d, turn) then table.insert(away, d) end
++  end
++  local function tip_of(d, units)
++    return d.name .. "||" .. (d.about or "") .. nl .. nl .. sotr_co_summary(units) .. "." .. nl .. "Its lands: " .. (d.lands_text or "") .. "."
++  end
++  if #mine > 0 then
++    header("Your companies", string.format("Your companies||Each serves to the end of its contract, and can be renewed in its last %d turns for its fee again. A realm that cannot pay loses it.", SOTR_CO_RENEW))
++    for _, d in ipairs(mine) do
++      local c = SOTR_CO[d.key]
++      local units = c.units or {}
++      local cost = string.format("Upkeep about %s florins a turn; renewal %s florins", sotr_house_florins(sotr_co_upkeep(units)), sotr_house_florins(c.fee or 0))
++      local status, note
++      if c.promise then
++        status = "Promised a sack"
++        note = string.format("Its army must sack a settlement by %s; the loot is all its own", sotr_turn_date(c.promise))
++      elseif c.unpaid then
++        status = "Unpaid"
++        note = "It leaves at the end of this turn, unless promised a city to sack"
++      else
++        local left = (c.till or turn) - turn
++        status = string.format("%d %s left", left, left == 1 and "turn" or "turns")
++      end
++      if c.unpaid and not c.promise then
++        row("S_" .. d.key, d.short or d.name, sotr_co_summary(units), cost, status, "Promise", true, tip_of(d, units),
++          string.format("Promise a sack||The company stays if its army sacks or loots a settlement within %d turns, and keeps all the loot. If it has not by the start of your turn after next, while you still cannot pay, it leaves.", SOTR_CO_PROMISE), note)
++      else
++        local early = turn < (c.till or 0) - SOTR_CO_RENEW
++        local can = (not early) and (not c.promise) and tr >= (c.fee or 0)
++        local btip = "Renew||" .. ((can and string.format("Another %d turns, for %s florins.", SOTR_CO_TERM, sotr_house_florins(c.fee or 0)))
++          or (early and string.format("A contract can be renewed in its last %d turns.", SOTR_CO_RENEW))
++          or (c.promise and "Not while it waits for its sack.") or "The treasury cannot pay the fee.")
++        row("K_" .. d.key, d.short or d.name, sotr_co_summary(units), cost, status, "Renew", can, tip_of(d, units), btip, note)
++      end
++    end
++  end
++  if #offered > 0 then
++    header("Leaving an enemy's pay: yours to buy this turn", "Leaving an enemy's pay||Unpaid, these companies have left one of your enemies. Each can be bought where it stands, for the fee its employer paid, until his next turn; unsold, it disbands.")
++    for _, d in ipairs(offered) do
++      local c = SOTR_CO[d.key]
++      local units = c.units or {}
++      row("B_" .. d.key, d.short or d.name, sotr_co_summary(units), string.format("Fee %s florins; upkeep about %s florins a turn",
++        sotr_house_florins(c.fee or 0), sotr_house_florins(sotr_co_upkeep(units))), "Left " .. sotr_co_fname(c.from), "Buy",
++        tr >= (c.fee or 0), tip_of(d, units), "Buy||" .. (tr >= (c.fee or 0) and string.format("It joins you where it stands, for %d turns, for %s florins.",
++        SOTR_CO_TERM, sotr_house_florins(c.fee or 0)) or "The treasury cannot pay the fee."),
++        c.reg and ("It stands in " .. sotr_co_rname(c.reg)) or nil)
++    end
++  end
++  if #here > 0 then
++    header("On offer in your lands", "On offer||These companies are on offer in lands where you hold a region. Hired, a company musters at your settlement in its lands nearest your capital.")
++    for _, d in ipairs(here) do
++      local units = sotr_co_units(d, year)
++      local fee = sotr_co_fee(units)
++      local m = sotr_co_muster(f, d)
++      row("Q_" .. d.key, d.short or d.name, sotr_co_summary(units), string.format("Fee %s florins; upkeep about %s florins a turn",
++        sotr_house_florins(fee), sotr_house_florins(sotr_co_upkeep(units))), "On offer", "Hire", tr >= fee, tip_of(d, units),
++        "Hire||" .. (tr >= fee and string.format("It musters at %s for %d turns, for %s florins.", sotr_co_rname(m and m.key), SOTR_CO_TERM,
++        sotr_house_florins(fee)) or "The treasury cannot pay the fee."), "It musters at " .. sotr_co_rname(m and m.key))
++    end
++  end
++  if #away > 0 then
++    header("Elsewhere", "Elsewhere||The companies of these years you cannot hire now: in another's pay, away, or on offer in lands where you hold no region.")
++    for _, d in ipairs(away) do
++      local c = SOTR_CO[d.key] or {}
++      local status = "On offer"
++      if c.st == "hired" then status = "With " .. sotr_co_fname(c.emp)
++      elseif c.st == "adrift" then status = "Left " .. sotr_co_fname(c.from)
++      elseif c.st == "away" and turn < (c.back or 0) then status = "Back " .. sotr_turn_date(c.back) end
++      row("X_" .. d.key, d.short or d.name, "Its lands: " .. (d.lands_text or ""), d.about or "", status, "Hire", false, tip_of(d, sotr_co_units(d, year)),
++        "Hire||Only a realm that holds a region in its lands can hire it, while it is on offer.")
++    end
++  end
++  if #mine + #offered + #here + #away == 0 then
++    header("No company is abroad in these years", "Free Companies||No company of the period is about in these years.")
++  end
++end
++
++function SotR_Companies_Add_Listeners()
++  local events = {
++    {"FactionTurnEnd", function(context)
++      local ok, human = pcall(function() return context:faction():is_human() end)
++      if ok and human then
++        local okt, err = pcall(sotr_co_turn_end, context:faction():name())
++        if not okt then sotr_co_log("turn end failed: " .. tostring(err)) end
++      end
++    end},
++    {"PanelOpenedCampaign", function(context)
++      if context.string == "settlement_captured" then pcall(sotr_co_snap, cm:get_local_faction()) end
++    end},
++    {"CharacterCompletedBattle", function(context)
++      pcall(function()
++        local f = context:character():faction()
++        if f:is_human() then sotr_co_snap(f:name()) end
++      end)
++    end},
++    {"CharacterPerformsOccupationDecisionSack", function(context)
++      local ok, err = pcall(sotr_co_sacked, context, "sacked")
++      if not ok then sotr_co_log("the sack failed: " .. tostring(err)) end
++    end},
++    {"CharacterPerformsOccupationDecisionLoot", function(context)
++      local ok, err = pcall(sotr_co_sacked, context, "took and looted")
++      if not ok then sotr_co_log("the looting failed: " .. tostring(err)) end
++    end},
++  }
++  for _, e in ipairs(events) do
++    local ok, err = pcall(function() cm:add_listener("SotR_Companies_" .. e[1], e[1], true, e[2], true) end)
++    if not ok then sotr_co_log("listener " .. e[1] .. " failed: " .. tostring(err)) end
++  end
++end
++
++-- saved: key~s=state~e=employer~g=general~f=force~i=since~t=till~p=fee~u=unpaid~r=promise~b=back~o=from~w=left~x=~y=~a=region~m=muster~n=unit+unit~v=faction,faction;...
++cm:register_saving_game_callback(function(context)
++  local out = {}
++  for key, c in pairs(SOTR_CO) do
++    local parts = {key, "s=" .. tostring(c.st or "offer")}
++    local function add(k, v) if v ~= nil then table.insert(parts, k .. "=" .. string.gsub(tostring(v), "[~;=]", "")) end end
++    add("e", c.emp); add("g", c.gq); add("f", c.fq); add("i", c.since); add("t", c.till); add("p", c.fee); add("u", c.unpaid)
++    add("r", c.promise); add("b", c.back); add("o", c.from); add("w", c.t); add("x", c.x); add("y", c.y); add("a", c.reg); add("m", c.at)
++    if c.units and #c.units > 0 then add("n", table.concat(c.units, "+")) end
++    if c.offer then
++      local o = {}
++      for fo, _ in pairs(c.offer) do table.insert(o, fo) end
++      table.sort(o)
++      add("v", table.concat(o, ","))
++    end
++    table.insert(out, table.concat(parts, "~"))
++  end
++  table.sort(out)
++  cm:save_value("SOTR_CO", table.concat(out, ";"), context)
++end)
++cm:register_loading_game_callback(function(context)
++  SOTR_CO = {}
++  local nums = {g = "gq", f = "fq", i = "since", t = "till", p = "fee", u = "unpaid", r = "promise", b = "back", w = "t", x = "x", y = "y"}
++  local strs = {s = "st", e = "emp", o = "from", a = "reg", m = "at"}
++  for entry in string.gmatch(cm:load_value("SOTR_CO", "", context) or "", "[^;]+") do
++    local key = string.match(entry, "^([^~]+)")
++    if key then
++      local c = {}
++      for k, v in string.gmatch(entry, "~(%a)=([^~]*)") do
++        if nums[k] then c[nums[k]] = tonumber(v)
++        elseif strs[k] then c[strs[k]] = v
++        elseif k == "n" then c.units = {}; for u in string.gmatch(v, "[^+]+") do table.insert(c.units, u) end
++        elseif k == "v" then c.offer = {}; for fo in string.gmatch(v, "[^,]+") do c.offer[fo] = true end end
++      end
++      SOTR_CO[key] = c
++    end
++  end
++end)
++
++-- ---------------------------------------------------------------------------
 +-- 1.0.9: the Doge's portrait beside the Election panel, as the College shows
 +-- the Pope's: a copy of the College's panel (ui/new/sotr_doge_panel, made at
 +-- launch) with the figure and flag MK1212's campaign menu shows for Venice. Only
@@ -16108,7 +17739,8 @@
 +function sotr_dec_place()
 +  local me = cm:get_local_faction()
 +  local elective = sotr_el_realm(me)   -- 1.0.5
-+  if not SOTR_DEC_CLAN or not (sotr_dec_hereditary(me) or elective) then sotr_dec_hide() return end
++  local decrees = sotr_dec_hereditary(me) or elective   -- 1.0.13: the companies' button for every realm
++  if not SOTR_DEC_CLAN or not (decrees or SOTR_CO_DATA) then sotr_dec_hide() return end
 +  local root = cm:ui_root()
 +  local host, in_clan = sotr_dec_host()
 +  local shown = sotr_dec_family_shown(host)
@@ -16135,7 +17767,7 @@
 +  if bx + 136 > sw - 10 then bx = x - 148 end
 +  -- drawn once, and again only if the Power bar has moved (the poll runs
 +  -- twice a second; a button made afresh each time would lose clicks)
-+  local at = bx .. "," .. by .. (elective and "e" or "")
++  local at = bx .. "," .. by .. (elective and "e" or "") .. (decrees and "d" or "") .. (SOTR_CO_DATA and "c" or "")
 +  if b:ChildCount() == 0 or SOTR_DEC_BTN_AT ~= at then
 +    b:DestroyChildren()
 +    local tip = "Decrees||Issue and revoke the realm's decrees. Enacting one spends power: control and the ruler's influence."
@@ -16147,8 +17779,18 @@
 +        " Nobles: %d, disloyal %d (a civil war needs %d); oaths of fealty: loyalty +%d.",
 +        sotr_el_cap(elective.council), elective.title, nobles, dis, sotr_cw_need(nobles), cw.b or 0)
 +    end
-+    sotr_ui_piece(b, "SotR_Dec_Open", "tab", bx, by, 136, 34, tip)
-+    sotr_ui_text(b, "SotR_Dec_Open~t", "head", elective and "Election" or "Decrees", bx + 4, by + 9, 128, "center", tip)
++    local cx = bx   -- 1.0.13: the companies' button beside it
++    if decrees then
++      sotr_ui_piece(b, "SotR_Dec_Open", "tab", bx, by, 136, 34, tip)
++      sotr_ui_text(b, "SotR_Dec_Open~t", "head", elective and "Election" or "Decrees", bx + 4, by + 9, 128, "center", tip)
++      cx = (bx > x) and (bx + 148) or (bx - 148)
++      if cx + 136 > sw - 10 then cx = bx - 148 end
++    end
++    if SOTR_CO_DATA then
++      local ctip = "Free Companies||Whole armies of mercenaries, hired under contract where a company is on offer in your lands."
++      sotr_ui_piece(b, "SotR_Dec_Co", "tab", cx, by, 136, 34, ctip)
++      sotr_ui_text(b, "SotR_Dec_Co~t", "head", "Companies", cx + 4, by + 9, 128, "center", ctip)
++    end
 +    SOTR_DEC_BTN_AT = at
 +  end
 +  b:SetVisible(true)
@@ -16183,13 +17825,17 @@
 +  sotr_ui_piece(p, id("frame"), "dframe", X, Y, W, H, "")
 +  sotr_ui_piece(p, id("plate"), "plate", X + math.floor(W / 2) - 210, Y - 16, 420, 50)
 +  local el = sotr_el_realm(me)   -- 1.0.5
-+  sotr_ui_text(p, id("title"), "sect", el and ("Election of the " .. el.title) or "Decrees of the Realm", X + math.floor(W / 2) - 190, Y - 2, 380, "center")
++  local co = SOTR_DEC_VIEW == "companies"   -- 1.0.13: the Free Companies
++  if co then el = nil end
++  sotr_ui_text(p, id("title"), "sect", co and "Free Companies" or (el and ("Election of the " .. el.title) or "Decrees of the Realm"), X + math.floor(W / 2) - 190, Y - 2, 380, "center")
 +  local st = sotr_dec_state(me)
 +  local open, nobles, low = sotr_dec_charter_open(me)
 +  local power_tip = string.format("Power||Enacting a realm decree spends power: control -%d, and the ruler's influence -%d a turn, for %d turns. A ruler's decree: control -%d and influence -%d a turn, for %d turns. Revoking one: control -2 for %d turns. Some cost the crown's outlay too: tax -%d%% for %d turns. The costs of several decrees add up. Raise your power before you enact.",
 +    SOTR_DEC_POWER.realm.control, SOTR_DEC_POWER.realm.influence, SOTR_DEC_COST_TURNS, SOTR_DEC_POWER.ruler.control, SOTR_DEC_POWER.ruler.influence,
 +    SOTR_DEC_COST_TURNS, SOTR_DEC_REVOKE_TURNS, SOTR_DEC_GOLD_TAX, SOTR_DEC_GOLD_TURNS)
-+  if el then
++  if co then
++    sotr_co_lines(p, id, me, X, Y, W)   -- 1.0.13
++  elseif el then
 +    sotr_ui_text(p, id("s1"), "light", sotr_el_line(me, el), X + 44, Y + 68, W - 88, nil,
 +      string.format("Election||%s elects the %s for life. When he dies the seat falls vacant: the heir acts for a turn, and at the start of the next %s votes.", el.council, el.title, el.council))
 +  else
@@ -16209,7 +17855,7 @@
 +    cw_line = string.format("Nobles: %d.  Disloyal: %d (a civil war needs %d); close to defecting: %d.  Oaths of fealty: loyalty +%d.",
 +      nobles, dis, sotr_cw_need(nobles), low, cw.b or 0)
 +  end
-+  sotr_ui_text(p, id("s2"), "light", cw_line, X + 44, Y + 92, W - 88, nil, cw_tip)
++  if not co then sotr_ui_text(p, id("s2"), "light", cw_line, X + 44, Y + 92, W - 88, nil, cw_tip) end
 +  local px, py, pw = X + 33, Y + 122, W - 66
 +  sotr_ui_piece(p, id("parch"), "ptile", px, py, pw, 630)
 +  -- 1.0.1: the rows are gathered first, then laid out a page at a time
@@ -16229,7 +17875,9 @@
 +    end
 +    return string.format("Control -%d and the ruler's influence -%d a turn, for %d turns", pw2.control, pw2.influence, SOTR_DEC_COST_TURNS)
 +  end
-+  if el then
++  if co then
++    sotr_co_items(me, header, row)   -- 1.0.13
++  elseif el then
 +    sotr_el_items(me, el, header, row)   -- 1.0.5
 +  else
 +  for _, kind in ipairs({"realm", "ruler"}) do
@@ -16344,16 +17992,32 @@
 +  local acted = false
 +  if s == "SotR_Dec_Open" then
 +    if sotr_el_realm(me) then   -- 1.0.6: an elective realm's button opens the Election panel
++      if SOTR_DEC_OPEN then   -- 1.0.13: the companies' window gives way
++        pcall(function() local p = sotr_dec_host():Find("SotR_Dec_Panel"); if p then UIComponent(p):SetVisible(false) end end)
++        SOTR_DEC_OPEN = false
++      end
 +      if SOTR_EL_PANEL then sotr_el_close() else sotr_el_open("canvass") end
 +      return
 +    end
-+    if SOTR_DEC_OPEN then
++    if SOTR_DEC_OPEN and SOTR_DEC_VIEW ~= "companies" then
 +      local host = sotr_dec_host()
 +      local p = host:Find("SotR_Dec_Panel")
 +      if p then UIComponent(p):SetVisible(false) end
 +      SOTR_DEC_OPEN = false
 +    else
++      SOTR_DEC_VIEW = "decrees"   -- 1.0.13
 +      SOTR_DEC_PAGE = 1   -- 1.0.1: the first page each time it opens
++      acted = true
++    end
++  elseif s == "SotR_Dec_Co" then   -- 1.0.13: the Free Companies
++    if SOTR_DEC_OPEN and SOTR_DEC_VIEW == "companies" then
++      local host = sotr_dec_host()
++      local p = host:Find("SotR_Dec_Panel")
++      if p then UIComponent(p):SetVisible(false) end
++      SOTR_DEC_OPEN = false
++    else
++      if SOTR_EL_PANEL then pcall(sotr_el_close) end
++      SOTR_DEC_VIEW, SOTR_DEC_PAGE = "companies", 1
 +      acted = true
 +    end
 +  elseif s == "SotR_Dec_close" or s == "SotR_Dec_Close" then
@@ -16374,7 +18038,10 @@
 +    if e then acted = sotr_dec_enact(me, e) or true
 +    elseif r then acted = sotr_dec_revoke(me, r) or true
 +    elseif s == "SotR_Dec_C_charter" then acted = sotr_dec_charter(me) or true
-+    elseif string.match(s, "^SotR_Dec_V_%d+$") then acted = sotr_el_canvass(me, tonumber(string.match(s, "(%d+)$"))) or true end
++    elseif string.match(s, "^SotR_Dec_V_%d+$") then acted = sotr_el_canvass(me, tonumber(string.match(s, "(%d+)$"))) or true
++    elseif string.match(s, "^SotR_Dec_[QKSB]_[%a_]+$") then   -- 1.0.13: the companies' buttons
++      acted = sotr_co_click(me, string.sub(s, 10, 10), string.sub(s, 12)) or true
++    end
 +  end
 +  if acted then pcall(function() cm:add_time_trigger("sotr_dec_redraw", 0.05) end) end
 +end
@@ -18156,6 +19823,8 @@
 +  if not oke then sotr_goods_log("election failed for " .. fname .. ": " .. tostring(elerr)) end
 +  local okhs, hserr = pcall(sotr_house_turn, fname, human)   -- 1.0.9: the houses of Venice
 +  if not okhs then sotr_goods_log("houses failed for " .. fname .. ": " .. tostring(hserr)) end
++  local okco, coerr = pcall(sotr_co_turn, faction, fname, human)   -- 1.0.13: free companies
++  if not okco then sotr_goods_log("companies failed for " .. fname .. ": " .. tostring(coerr)) end
 +  if not human and fname ~= "rebels" then pcall(sotr_customs_ai, faction, d) end
 +  local okp, prosp = pcall(sotr_prosperity_turn, faction, d)
 +  if not okp then sotr_goods_log("prosperity failed for " .. fname .. ": " .. tostring(prosp)) end
@@ -18438,7 +20107,7 @@
  	cm:add_listener(
  		"FactionTurnStart_Global",
  		"FactionTurnStart",
-@@ -142,7 +18572,7 @@
+@@ -142,7 +20241,7 @@
  end
  
  function FactionTurnStart_Global(context)

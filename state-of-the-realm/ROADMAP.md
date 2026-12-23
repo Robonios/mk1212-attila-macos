@@ -56,7 +56,8 @@ v0.1, v0.2 and the first v0.3 releases have shipped. Every release is in the [Gi
 
 | Version | Date | State | What it holds |
 | --- | --- | --- | --- |
-| 1.0.12 | 23 Dec 2026 | In testing | No sede vacante: the acting Doge shown in the Election panel; the Case fatte per soldo pay 2,000 florins a region (at least 10,000); bought offices: +4% corruption for each of their elections, -1% for each of the other houses', 0 to 30%; includes 0.8.17 to 1.0.11 |
+| 1.0.13 | 23 Dec 2026 | In testing | v1.0 Governance, step 6: free companies (15 companies of MK1212's mercenary units, hired in their own lands and years; leaving an employer who cannot pay, to be bought by his enemies; a promised sack); includes 0.8.17 to 1.0.12 |
+| 1.0.12 | 23 Dec 2026 | Superseded (not played) | No sede vacante: the acting Doge shown in the Election panel; the Case fatte per soldo pay 2,000 florins a region (at least 10,000); bought offices: +4% corruption for each of their elections, -1% for each of the other houses', 0 to 30%; includes 0.8.17 to 1.0.11 |
 | 1.0.11 | 23 Dec 2026 | Superseded (not played) | The Election panel's portrait cleaned up; a man of every house at each election; the Province Effects row looked at by name; the game's figures logged at a save, a load and a turn |
 | 1.0.10 | 22 Dec 2026 | Superseded (played, Venice: the portrait drew a jumble beside it) | A loaded save keeps the turn's own figures: no effect set again on load (the income was off for the first turn after a load); includes 0.8.17 to 1.0.9 |
 | 1.0.9 | 22 Dec 2026 | Superseded | The Doge's portrait in the Election panel, as the College shows the Pope's; the three houses of Venice and their terms while their Doge reigns; includes 0.8.17 to 1.0.8 |
@@ -809,6 +810,8 @@ Late-game money stops mattering, so governance gives it uses:
 ### Mercenary companies
 
 Distinct from today's single mercenary units drawn from the foreigner pool. A company is a ready-made army of 8 to 14 units, hired as a whole under contract and expensive to keep, after the free companies of the period: the Catalan Company, the White Company, the Great Company and others. Companies appear in regions over time and may turn on an employer who stops paying. Feasible: `create_force` spawns a whole army from a unit list, and MK1212 already uses it seven times.
+
+**Built in 1.0.13 (agreed 23 December 2026).** Player and AI realms hire. A company that is not paid (the treasury below zero at the start of the employer's turn) leaves on that first turn and is offered to the employer's enemies for the same fee; unsold, it disbands and is on offer again the following turn. A player may instead promise it a city to sack within two turns, the loot all its own. Companies never become rebels and do not suffer bankruptcy attrition. No limit per realm, but a company can be hired only in its own lands; the lands of each company are to be reviewed with the first companies in play.
 
 ## v1.1 — Religion and local traditions
 

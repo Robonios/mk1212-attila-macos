@@ -17,7 +17,7 @@ import struct
 from dataclasses import dataclass
 
 SOTR_NAME = "State of the Realm"
-SOTR_VERSION = "1.0.12"
+SOTR_VERSION = "1.0.13"
 
 
 class PatchError(RuntimeError):
@@ -2800,6 +2800,8 @@ function SotR_Goods_Turn(faction)
   if not oke then sotr_goods_log("election failed for " .. fname .. ": " .. tostring(elerr)) end
   local okhs, hserr = pcall(sotr_house_turn, fname, human)   -- 1.0.9: the houses of Venice
   if not okhs then sotr_goods_log("houses failed for " .. fname .. ": " .. tostring(hserr)) end
+  local okco, coerr = pcall(sotr_co_turn, faction, fname, human)   -- 1.0.13: free companies
+  if not okco then sotr_goods_log("companies failed for " .. fname .. ": " .. tostring(coerr)) end
   if not human and fname ~= "rebels" then pcall(sotr_customs_ai, faction, d) end
   local okp, prosp = pcall(sotr_prosperity_turn, faction, d)
   if not okp then sotr_goods_log("prosperity failed for " .. fname .. ": " .. tostring(prosp)) end
@@ -7940,6 +7942,8 @@ function SotR_Estates_Add_Listeners()
   if not okr then sotr_est_log("rankings listeners failed: " .. tostring(errr)) end
   local okd, errd = pcall(SotR_Decrees_Add_Listeners)   -- 1.0.0
   if not okd then sotr_est_log("decrees listeners failed: " .. tostring(errd)) end
+  local okco, errco = pcall(SotR_Companies_Add_Listeners)   -- 1.0.13
+  if not okco then sotr_est_log("companies listeners failed: " .. tostring(errco)) end
 end
 
 -- ===========================================================================
@@ -9648,6 +9652,654 @@ cm:register_loading_game_callback(function(context)
 end)
 
 -- ---------------------------------------------------------------------------
+-- 1.0.13: free companies (v1.0 Governance, money sinks). A company is a whole
+-- army of MK1212's mercenary units, on offer in its own lands and years (the
+-- launcher's data: SOTR_CO_DEFS). A realm that holds a region in its lands may
+-- hire it: the fee is two turns of its upkeep; it musters at the realm's
+-- settlement in its lands nearest the capital, for a contract of 10 turns,
+-- renewable in its last 3; the game charges its upkeep. It does not desert an
+-- empty treasury (MK1212's pretenders' effect, in its force bundle): it
+-- leaves. A realm whose treasury is below zero at the start of its turn has
+-- not paid: an AI realm's companies leave at once, a player's at the end of
+-- that turn unless he promises one a city to sack within two turns (the loot
+-- all its own). A company that leaves is offered, where it stands and for the
+-- same fee, to its old employer's enemies until that employer's next turn;
+-- unsold it disbands, on offer again from the turn after. It never turns
+-- rebel. AI realms at war hire too. No limit but the lands and the money.
+-- ---------------------------------------------------------------------------
+SOTR_CO_TERM = 10          -- a contract's turns
+SOTR_CO_RENEW = 3          -- renewable in its last turns
+SOTR_CO_FEE_TURNS = 2      -- the fee, in turns of its upkeep
+SOTR_CO_REST = 4           -- turns away after a contract ends
+SOTR_CO_REFORM = 10        -- turns before a destroyed company forms again
+SOTR_CO_PROMISE = 2        -- turns to sack a city, once promised
+SOTR_CO_AI_CHANCE = 10     -- an AI realm at war: its chance (%) a turn to hire a company on offer in its lands
+SOTR_CO_FIRST_LOOK = 2     -- turns a company is on offer before an AI realm may hire it
+SOTR_CO_AI_SPARE = 3       -- ... with this many fees in its treasury
+SOTR_CO_AI_BUY = 1.5       -- an AI enemy buys a company leaving its employer with this many fees in its treasury
+SOTR_CO_DEFS = SOTR_CO_DEFS or {}               -- the launcher's data: the companies
+SOTR_CO_UPKEEP = SOTR_CO_UPKEEP or {}           -- the launcher's data: MK1212's mercenary units' upkeep
+SOTR_CO_UNIT_NAMES = SOTR_CO_UNIT_NAMES or {}   -- the launcher's data: their names
+SOTR_CO_FNAMES = SOTR_CO_FNAMES or {}           -- the launcher's data: the realms' names
+SOTR_CO_RNAMES = SOTR_CO_RNAMES or {}           -- the launcher's data: the regions' names
+SOTR_CO_DATA = SOTR_CO_DATA or false            -- set by the launcher's data
+SOTR_CO = SOTR_CO or {}           -- company key -> its state (saved)
+SOTR_CO_SNAP = SOTR_CO_SNAP or {} -- faction -> its treasury before a settlement's fate is chosen
+SOTR_CO_TOLD = SOTR_CO_TOLD or {} -- messages given
+SOTR_DEC_VIEW = SOTR_DEC_VIEW or "decrees"   -- the decrees window shows the decrees or the companies
+
+function sotr_co_log(text) pcall(sotr_goods_log, "companies: " .. tostring(text)) end
+
+function sotr_co_now()
+  local ok, t = pcall(function() return cm:model():turn_number() end)
+  return (ok and tonumber(t)) or 1
+end
+
+-- a turn's year, as sotr_turn_date reckons it
+function sotr_turn_year(turn)
+  turn = math.max(1, math.floor(tonumber(turn) or 1))
+  local tpy = 2
+  local ok, v = pcall(function() return Pope_Turns_Per_Year() end)
+  if ok and tonumber(v) and tonumber(v) >= 1 and tonumber(v) <= 24 then tpy = math.floor(tonumber(v)) end
+  return 1212 + math.floor((turn - 1) / tpy)
+end
+
+function sotr_co_def(key)
+  for _, d in ipairs(SOTR_CO_DEFS) do if d.key == key then return d end end
+  return nil
+end
+
+function sotr_co_fname(f) return SOTR_CO_FNAMES[tostring(f)] or tostring(f) end
+function sotr_co_rname(r) return SOTR_CO_RNAMES[tostring(r)] or tostring(r) end
+
+function sotr_co_unit_name(k)
+  if SOTR_CO_UNIT_NAMES[k] then return SOTR_CO_UNIT_NAMES[k] end
+  local base = string.match(tostring(k), "^mk_merc_%a+_t%d_(.+)$") or tostring(k)
+  local words = {}
+  for w in string.gmatch(base, "[^_]+") do table.insert(words, string.upper(string.sub(w, 1, 1)) .. string.sub(w, 2)) end
+  return table.concat(words, " ")
+end
+
+-- a region of the company's lands (Attila's provinces, by the regions' keys)?
+function sotr_co_in_lands(d, rkey)
+  rkey = tostring(rkey or "")
+  for _, land in ipairs(d.lands or {}) do
+    local p = "att_reg_" .. land .. "_"
+    if string.sub(rkey, 1, string.len(p)) == p then return true end
+  end
+  return false
+end
+
+-- its units in a year: each of its time's tier, else the nearest tier there is
+function sotr_co_units(d, year)
+  local tier = ((year or 1212) < 1300 and 1) or ((year or 1212) < 1400 and 2) or 3
+  local order = ({{1, 2, 3}, {2, 1, 3}, {3, 2, 1}})[tier]
+  local out = {}
+  for _, u in ipairs(d.units or {}) do
+    local key = nil
+    for _, t in ipairs(order) do
+      local k = "mk_merc_" .. u[1] .. "_t" .. t .. "_" .. u[2]
+      if SOTR_CO_UPKEEP[k] then key = k; break end
+    end
+    if key then for _ = 1, u[3] do table.insert(out, key) end end
+  end
+  return out
+end
+
+function sotr_co_upkeep(units)
+  local n = 0
+  for _, k in ipairs(units or {}) do n = n + (SOTR_CO_UPKEEP[k] or 0) end
+  return n
+end
+
+function sotr_co_fee(units) return SOTR_CO_FEE_TURNS * sotr_co_upkeep(units) end
+
+-- "3 Goedendag, 2 Crossbowmen": the units counted by kind, as they come
+function sotr_co_summary(units)
+  local count, order = {}, {}
+  for _, k in ipairs(units or {}) do
+    if not count[k] then count[k] = 0; table.insert(order, k) end
+    count[k] = count[k] + 1
+  end
+  local parts = {}
+  for _, k in ipairs(order) do table.insert(parts, count[k] .. " " .. sotr_co_unit_name(k)) end
+  return string.format("%d units: %s", #(units or {}), table.concat(parts, ", "))
+end
+
+function sotr_co_active(d, turn)
+  local y = sotr_turn_year(turn)
+  return y >= (d.from or 0) and y <= (d.to or 9999)
+end
+
+-- on offer now: in its years, and neither hired, adrift nor away
+function sotr_co_on_offer(d, turn)
+  if not sotr_co_active(d, turn) then return false end
+  local c = SOTR_CO[d.key]
+  if not c or c.st == "offer" then return true end
+  if c.st == "away" then return turn >= (c.back or 0) end
+  return false
+end
+
+function sotr_co_at(r)
+  local okk, key = pcall(function() return r:name() end)
+  local x, y = nil, nil
+  pcall(function() local st = r:settlement(); x, y = st:logical_position_x(), st:logical_position_y() end)
+  if okk and x then return {key = key, x = x, y = y} end
+  return nil
+end
+
+-- the realm's settlement in the company's lands nearest its capital, and how
+-- many of its regions are in them
+function sotr_co_muster(f, d)
+  local best, bd, n = nil, nil, 0
+  local home = nil
+  pcall(function() home = sotr_co_at(f:home_region()) end)
+  local ok, rl = pcall(function() return f:region_list() end)
+  if not ok or not rl then return nil, 0 end
+  for i = 0, rl:num_items() - 1 do
+    local r = rl:item_at(i)
+    local okk, key = pcall(function() return r:name() end)
+    if okk and sotr_co_in_lands(d, key) then
+      n = n + 1
+      local at = sotr_co_at(r)
+      if at then
+        local dist = home and ((at.x - home.x) * (at.x - home.x) + (at.y - home.y) * (at.y - home.y)) or 0
+        if not bd or dist < bd then best, bd = at, dist end
+      end
+    end
+  end
+  return best, n
+end
+
+function sotr_co_home(f)
+  local at = nil
+  pcall(function() at = sotr_co_at(f:home_region()) end)
+  if at then return at end
+  pcall(function() at = sotr_co_at(f:region_list():item_at(0)) end)
+  return at
+end
+
+function sotr_co_treasury(fname)
+  local tr = 0
+  pcall(function() tr = tonumber(sotr_dec_faction(fname):treasury()) or 0 end)
+  return tr
+end
+
+function sotr_co_at_war(f)
+  local ok, w = pcall(function() return f:at_war() end)
+  return ok and w == true
+end
+
+function sotr_co_message(fname, kind)
+  pcall(function()
+    cm:show_message_event(fname, "message_event_text_text_sotr_co_title", "message_event_text_text_sotr_co_" .. kind,
+      "message_event_text_text_sotr_co_" .. kind .. "_secondary", true, 936)
+  end)
+end
+
+function sotr_co_kill(q)
+  return (pcall(function() cm:kill_character("character_cqi:" .. tostring(q), true, false) end))
+end
+
+-- the company's army in its employer's forces, by the force's number or its general's
+function sotr_co_find(c)
+  local f = sotr_dec_faction(c.emp)
+  if not f then return nil end
+  local ok, mfl = pcall(function() return f:military_force_list() end)
+  if not ok or not mfl then return nil end
+  for i = 0, mfl:num_items() - 1 do
+    local mf = mfl:item_at(i)
+    local okq, fq = pcall(function() return mf:command_queue_index() end)
+    local gen = nil
+    pcall(function() if mf:has_general() then gen = mf:general_character() end end)
+    local gq = nil
+    if gen then pcall(function() gq = gen:command_queue_index() end) end
+    if (c.fq and okq and fq == c.fq) or (c.gq and gq and gq == c.gq) then
+      if okq then c.fq = fq end
+      if gq then c.gq = gq end
+      return mf, gen
+    end
+  end
+  return nil
+end
+
+-- a realm hires a company on offer in its lands, or buys one that has left an enemy
+function sotr_co_hire(fname, key, how)
+  local d = sotr_co_def(key)
+  local f = sotr_dec_faction(fname)
+  if not d or not f then return false, "no such company or realm" end
+  local turn = sotr_co_now()
+  local c = SOTR_CO[key] or {}
+  local units, at, fee
+  if c.st == "adrift" then
+    if not (c.offer and c.offer[fname]) then return false, "it is not offered to this realm" end
+    units, fee = c.units or {}, c.fee or 0
+    if c.reg and c.x and c.y then at = {key = c.reg, x = c.x, y = c.y} else at = sotr_co_muster(f, d) or sotr_co_home(f) end
+  else
+    if not sotr_co_on_offer(d, turn) then return false, "it is not on offer" end
+    at = sotr_co_muster(f, d)
+    if not at then return false, "the realm holds no region in its lands" end
+    units = sotr_co_units(d, sotr_turn_year(turn))
+    fee = sotr_co_fee(units)
+  end
+  if not at then return false, "nowhere to muster" end
+  if #units == 0 then return false, "it has no units" end
+  if sotr_co_treasury(fname) < fee then return false, "the treasury cannot pay the fee" end
+  local before = SOTR_CO[key]
+  local s = {st = "hired", emp = fname, since = turn, till = turn + SOTR_CO_TERM, fee = fee, units = units, at = at.key}
+  SOTR_CO[key] = s
+  local okc, cerr = pcall(function()
+    cm:create_force(fname, table.concat(units, ","), at.key, at.x, at.y, "sotr_co_" .. key .. "_" .. turn, true, function(cqi)
+      local now = SOTR_CO[key]
+      if now and now.st == "hired" and now.emp == fname and not now.gq then
+        now.gq = cqi
+        local okb = pcall(function() cm:apply_effect_bundle_to_characters_force("sotr_co_" .. key, cqi, -1, true) end)
+        sotr_co_log(string.format("%s: %s mustered at %s (its general %s; %s)", fname, d.name, sotr_co_rname(now.at), tostring(cqi),
+          okb and "its bundle on" or "its bundle refused"))
+      end
+    end)
+  end)
+  if not okc then
+    SOTR_CO[key] = before
+    return false, "the army was refused: " .. tostring(cerr)
+  end
+  sotr_treasury_add(fname, -fee)   -- the game ignores a negative treasury_mod
+  sotr_co_log(string.format("%s %s %s for %s florins: %d units at %s, a contract to turn %d", fname, how or "hired", d.name,
+    sotr_house_florins(fee), #units, sotr_co_rname(at.key), s.till))
+  return true
+end
+
+-- the company leaves its employer, unpaid: offered to his enemies where it stands
+function sotr_co_leave(key, why)
+  local c = SOTR_CO[key]
+  if not c or c.st ~= "hired" then return false end
+  local d = sotr_co_def(key) or {name = key}
+  local turn = sotr_co_now()
+  local emp = c.emp
+  local mf, gen = sotr_co_find(c)
+  local units, x, y, reg = c.units or {}, nil, nil, nil
+  if mf then
+    local cur = {}
+    pcall(function()
+      local ul = mf:unit_list()
+      for i = 0, ul:num_items() - 1 do
+        local k = ul:item_at(i):unit_key()
+        if SOTR_CO_UPKEEP[k] then table.insert(cur, k) end   -- its own units, not those its employer added
+      end
+    end)
+    if #cur > 0 then units = cur end
+    if gen then
+      pcall(function() x, y = gen:logical_position_x(), gen:logical_position_y() end)
+      pcall(function() if gen:has_region() then reg = gen:region():name() end end)
+    end
+  end
+  if c.gq then sotr_co_kill(c.gq) end
+  local offer, names = {}, {}
+  local ef = sotr_dec_faction(emp)
+  pcall(function()
+    local fl = cm:model():world():faction_list()
+    for i = 0, fl:num_items() - 1 do
+      local o = fl:item_at(i)
+      local on = o:name()
+      if on ~= emp and on ~= "rebels" and not string.match(on, "separatist") and not string.match(on, "rebel") then
+        local okw, war = pcall(function() return o:at_war_with(ef) end)
+        local oka, alive = pcall(function() return o:region_list():num_items() > 0 end)
+        if okw and war and oka and alive then offer[on] = true; table.insert(names, on) end
+      end
+    end
+  end)
+  table.sort(names)
+  if #names == 0 then
+    SOTR_CO[key] = {st = "away", back = turn + 1}
+  else
+    SOTR_CO[key] = {st = "adrift", from = emp, t = turn, units = units, fee = c.fee, x = x, y = y, reg = reg, offer = offer}
+  end
+  sotr_co_log(string.format("%s: %s leaves, %s (%d units%s); %s", tostring(emp), d.name, tostring(why), #units,
+    reg and (" in " .. sotr_co_rname(reg)) or "", #names > 0 and ("offered to " .. table.concat(names, ", ")) or "no enemy to buy it: it disbands"))
+  local okh, human = pcall(function() return ef:is_human() end)
+  if okh and human then sotr_co_message(emp, "left") end
+  return true
+end
+
+-- the contract ended, or the company was lost: it goes away for a while
+function sotr_co_end(key, why, rest)
+  local c = SOTR_CO[key]
+  if not c then return end
+  if c.st == "hired" then
+    sotr_co_find(c)
+    if c.gq then sotr_co_kill(c.gq) end
+  end
+  SOTR_CO[key] = {st = "away", back = sotr_co_now() + (rest or SOTR_CO_REST)}
+  sotr_co_log(string.format("%s: %s %s; on offer again from turn %d", tostring(c.emp), (sotr_co_def(key) or {name = key}).name,
+    tostring(why), SOTR_CO[key].back))
+end
+
+function sotr_co_renew(fname, key)
+  local c, d = SOTR_CO[key], sotr_co_def(key)
+  local turn = sotr_co_now()
+  if not c or not d or c.st ~= "hired" or c.emp ~= fname then return false end
+  if turn < (c.till or 0) - SOTR_CO_RENEW or c.unpaid or c.promise then return false end
+  if sotr_co_treasury(fname) < (c.fee or 0) then return false end
+  sotr_treasury_add(fname, -(c.fee or 0))
+  c.till = math.max(c.till or turn, turn) + SOTR_CO_TERM
+  sotr_co_log(string.format("%s renews %s for %s florins, to turn %d", fname, d.name, sotr_house_florins(c.fee or 0), c.till))
+  return true
+end
+
+-- at the start of each realm's turn
+function sotr_co_turn(faction, fname, human)
+  if not SOTR_CO_DATA or fname == "rebels" then return end
+  local turn = sotr_co_now()
+  local tr = 0
+  pcall(function() tr = tonumber(faction:treasury()) or 0 end)
+  -- companies that left an employer, unsold for a round: they disband
+  for key, c in pairs(SOTR_CO) do
+    if c.st == "adrift" and (turn > (c.t or 0) + 1 or (turn == (c.t or 0) + 1 and fname == c.from)) then
+      SOTR_CO[key] = {st = "away", back = turn + 1}
+      sotr_co_log(string.format("%s: unsold, it disbands; on offer again from turn %d", (sotr_co_def(key) or {name = key}).name, turn + 1))
+    end
+  end
+  -- its own companies
+  for _, d in ipairs(SOTR_CO_DEFS) do
+    local c = SOTR_CO[d.key]
+    if c and c.st == "hired" and c.emp == fname then
+      local mf = sotr_co_find(c)
+      if not c.gq and not c.fq then
+        if (c.since or 0) < turn then
+          sotr_treasury_add(fname, c.fee or 0)
+          SOTR_CO[d.key] = {st = "offer"}
+          sotr_co_log(string.format("%s: %s never mustered: its fee, %s florins, given back", fname, d.name, sotr_house_florins(c.fee or 0)))
+        end
+      elseif not mf then
+        sotr_co_end(d.key, "was destroyed or disbanded", SOTR_CO_REFORM)
+        if human then sotr_co_message(fname, "lost") end
+      elseif tr < 0 then
+        if not human then
+          sotr_co_leave(d.key, "unpaid")
+        elseif c.promise then
+          if turn >= c.promise then sotr_co_leave(d.key, "the promised sack did not come") end
+        elseif not c.unpaid then
+          c.unpaid = turn
+          sotr_co_log(string.format("%s: %s is unpaid (treasury %s): it leaves at the end of the turn unless promised a sack",
+            fname, d.name, sotr_house_florins(tr)))
+          sotr_co_message(fname, "unpaid")
+        end
+      else
+        c.unpaid = nil
+        if c.promise and turn >= c.promise then c.promise = nil end   -- paid again
+        if turn >= (c.till or 0) then
+          if not human and sotr_co_at_war(faction) and tr >= 2 * (c.fee or 0) and sotr_est_random(2) == 1 then   -- half the time
+            sotr_treasury_add(fname, -(c.fee or 0))
+            c.till = turn + SOTR_CO_TERM
+            sotr_co_log(string.format("%s renews %s for %s florins, to turn %d", fname, d.name, sotr_house_florins(c.fee or 0), c.till))
+          else
+            sotr_co_end(d.key, "its contract ended")
+            if human then sotr_co_message(fname, "ended") end
+          end
+        end
+      end
+    end
+  end
+  -- companies leaving an enemy, offered to this realm
+  for _, d in ipairs(SOTR_CO_DEFS) do
+    local c = SOTR_CO[d.key]
+    if c and c.st == "adrift" and c.offer and c.offer[fname] then
+      if human then
+        local told = d.key .. "~" .. fname .. "~" .. tostring(c.t)
+        if not SOTR_CO_TOLD[told] then SOTR_CO_TOLD[told] = true; sotr_co_message(fname, "offered") end
+      elseif tr >= SOTR_CO_AI_BUY * (c.fee or 0) then
+        sotr_co_hire(fname, d.key, "buys")
+      end
+    end
+  end
+  -- an AI realm at war: now and then a company on offer in its lands, once it
+  -- has been on offer for SOTR_CO_FIRST_LOOK turns (the players' first look)
+  if not human and sotr_co_at_war(faction) and sotr_est_random(100) <= SOTR_CO_AI_CHANCE then
+    local year = sotr_turn_year(turn)
+    for _, d in ipairs(SOTR_CO_DEFS) do
+      local cs = SOTR_CO[d.key]
+      if sotr_co_on_offer(d, turn) and turn >= ((cs and cs.back) or 1) + SOTR_CO_FIRST_LOOK and sotr_co_muster(faction, d) then
+        local fee = sotr_co_fee(sotr_co_units(d, year))
+        if fee > 0 and tr >= SOTR_CO_AI_SPARE * fee and sotr_co_hire(fname, d.key, "hires") then break end
+      end
+    end
+  end
+end
+
+-- the end of a player's turn: unpaid companies not promised a sack leave
+function sotr_co_turn_end(fname)
+  for _, d in ipairs(SOTR_CO_DEFS) do
+    local c = SOTR_CO[d.key]
+    if c and c.st == "hired" and c.emp == fname and c.unpaid and not c.promise then sotr_co_leave(d.key, "unpaid at the end of the turn") end
+  end
+end
+
+function sotr_co_snap(fname)
+  SOTR_CO_SNAP[fname] = sotr_co_treasury(fname)
+end
+
+-- a company promised a sack has its sack: the loot taken back from the treasury
+function sotr_co_sacked(context, what)
+  local ch = context:character()
+  local okq, q = pcall(function() return ch:command_queue_index() end)
+  local okf, fname = pcall(function() return ch:faction():name() end)
+  if not okq or not okf then return end
+  local okm, fq = pcall(function() return ch:military_force():command_queue_index() end)
+  for _, d in ipairs(SOTR_CO_DEFS) do
+    local c = SOTR_CO[d.key]
+    if c and c.st == "hired" and c.emp == fname and c.promise and (c.gq == q or (okm and c.fq and c.fq == fq)) then
+      local snap = SOTR_CO_SNAP[fname]
+      local loot = snap and math.floor(sotr_co_treasury(fname) - snap) or nil
+      if loot and loot > 0 then sotr_treasury_add(fname, -loot) end
+      c.promise, c.unpaid = nil, nil
+      sotr_co_log(string.format("%s: %s %s a settlement as promised; the loot (%s) its own; it stays", fname, d.name, tostring(what),
+        (loot and loot > 0) and (sotr_house_florins(loot) .. " florins") or "not counted"))
+      sotr_co_message(fname, "sacked")
+    end
+  end
+  SOTR_CO_SNAP[fname] = nil
+end
+
+-- the window's buttons
+function sotr_co_click(me, kind, key)
+  local c, d = SOTR_CO[key], sotr_co_def(key)
+  if not d then return false end
+  if kind == "Q" or kind == "B" then
+    local ok, why = sotr_co_hire(me, key, kind == "B" and "buys" or "hires")
+    if not ok then sotr_co_log(string.format("%s could not hire %s: %s", me, d.name, tostring(why))) end
+    return ok
+  elseif kind == "K" then
+    return sotr_co_renew(me, key)
+  elseif kind == "S" and c and c.st == "hired" and c.emp == me and c.unpaid and not c.promise then
+    c.promise = sotr_co_now() + SOTR_CO_PROMISE
+    c.unpaid = nil
+    sotr_co_log(string.format("%s promises %s a city to sack by turn %d", me, d.name, c.promise))
+    return true
+  end
+  return false
+end
+
+-- the window's two lines under the title
+function sotr_co_lines(p, id, me, X, Y, W)
+  local n, up = 0, 0
+  for _, d in ipairs(SOTR_CO_DEFS) do
+    local c = SOTR_CO[d.key]
+    if c and c.st == "hired" and c.emp == me then n = n + 1; up = up + sotr_co_upkeep(c.units) end
+  end
+  local tip = string.format("Free Companies||A company serves whole, under a contract of %d turns, renewable in its last %d. Hiring it costs %d turns of its upkeep; the game then charges its upkeep with your other armies'. Only a realm that holds a region in a company's lands can hire it. A realm whose treasury is below zero at the start of its turn has not paid: its companies leave it, and its enemies may buy them where they stand. A company does not desert an empty treasury.",
+    SOTR_CO_TERM, SOTR_CO_RENEW, SOTR_CO_FEE_TURNS)
+  sotr_ui_text(p, id("s1"), "light", string.format("Contracts of %d turns, renewable in the last %d. The fee: %d turns of a company's upkeep.",
+    SOTR_CO_TERM, SOTR_CO_RENEW, SOTR_CO_FEE_TURNS), X + 44, Y + 68, W - 88, nil, tip)
+  sotr_ui_text(p, id("s2"), "light", string.format("Treasury: %s florins.   Your companies: %d, upkeep about %s florins a turn.",
+    sotr_house_florins(sotr_co_treasury(me)), n, sotr_house_florins(up)), X + 44, Y + 92, W - 88, nil, tip)
+end
+
+-- the window's rows
+function sotr_co_items(me, header, row)
+  local turn = sotr_co_now()
+  local f = sotr_dec_faction(me)
+  local tr = sotr_co_treasury(me)
+  local year = sotr_turn_year(turn)
+  local nl = string.char(10)
+  if not SOTR_CO_DATA or #SOTR_CO_DEFS == 0 then
+    header("No companies: build again with the launcher", "Free Companies||The companies are made by the launcher from MK1212's tables; their data is missing.")
+    return
+  end
+  local mine, offered, here, away = {}, {}, {}, {}
+  for _, d in ipairs(SOTR_CO_DEFS) do
+    local c = SOTR_CO[d.key] or {}
+    if c.st == "hired" and c.emp == me then table.insert(mine, d)
+    elseif c.st == "adrift" and c.offer and c.offer[me] then table.insert(offered, d)
+    elseif f and sotr_co_on_offer(d, turn) and sotr_co_muster(f, d) then table.insert(here, d)
+    elseif sotr_co_active(d, turn) then table.insert(away, d) end
+  end
+  local function tip_of(d, units)
+    return d.name .. "||" .. (d.about or "") .. nl .. nl .. sotr_co_summary(units) .. "." .. nl .. "Its lands: " .. (d.lands_text or "") .. "."
+  end
+  if #mine > 0 then
+    header("Your companies", string.format("Your companies||Each serves to the end of its contract, and can be renewed in its last %d turns for its fee again. A realm that cannot pay loses it.", SOTR_CO_RENEW))
+    for _, d in ipairs(mine) do
+      local c = SOTR_CO[d.key]
+      local units = c.units or {}
+      local cost = string.format("Upkeep about %s florins a turn; renewal %s florins", sotr_house_florins(sotr_co_upkeep(units)), sotr_house_florins(c.fee or 0))
+      local status, note
+      if c.promise then
+        status = "Promised a sack"
+        note = string.format("Its army must sack a settlement by %s; the loot is all its own", sotr_turn_date(c.promise))
+      elseif c.unpaid then
+        status = "Unpaid"
+        note = "It leaves at the end of this turn, unless promised a city to sack"
+      else
+        local left = (c.till or turn) - turn
+        status = string.format("%d %s left", left, left == 1 and "turn" or "turns")
+      end
+      if c.unpaid and not c.promise then
+        row("S_" .. d.key, d.short or d.name, sotr_co_summary(units), cost, status, "Promise", true, tip_of(d, units),
+          string.format("Promise a sack||The company stays if its army sacks or loots a settlement within %d turns, and keeps all the loot. If it has not by the start of your turn after next, while you still cannot pay, it leaves.", SOTR_CO_PROMISE), note)
+      else
+        local early = turn < (c.till or 0) - SOTR_CO_RENEW
+        local can = (not early) and (not c.promise) and tr >= (c.fee or 0)
+        local btip = "Renew||" .. ((can and string.format("Another %d turns, for %s florins.", SOTR_CO_TERM, sotr_house_florins(c.fee or 0)))
+          or (early and string.format("A contract can be renewed in its last %d turns.", SOTR_CO_RENEW))
+          or (c.promise and "Not while it waits for its sack.") or "The treasury cannot pay the fee.")
+        row("K_" .. d.key, d.short or d.name, sotr_co_summary(units), cost, status, "Renew", can, tip_of(d, units), btip, note)
+      end
+    end
+  end
+  if #offered > 0 then
+    header("Leaving an enemy's pay: yours to buy this turn", "Leaving an enemy's pay||Unpaid, these companies have left one of your enemies. Each can be bought where it stands, for the fee its employer paid, until his next turn; unsold, it disbands.")
+    for _, d in ipairs(offered) do
+      local c = SOTR_CO[d.key]
+      local units = c.units or {}
+      row("B_" .. d.key, d.short or d.name, sotr_co_summary(units), string.format("Fee %s florins; upkeep about %s florins a turn",
+        sotr_house_florins(c.fee or 0), sotr_house_florins(sotr_co_upkeep(units))), "Left " .. sotr_co_fname(c.from), "Buy",
+        tr >= (c.fee or 0), tip_of(d, units), "Buy||" .. (tr >= (c.fee or 0) and string.format("It joins you where it stands, for %d turns, for %s florins.",
+        SOTR_CO_TERM, sotr_house_florins(c.fee or 0)) or "The treasury cannot pay the fee."),
+        c.reg and ("It stands in " .. sotr_co_rname(c.reg)) or nil)
+    end
+  end
+  if #here > 0 then
+    header("On offer in your lands", "On offer||These companies are on offer in lands where you hold a region. Hired, a company musters at your settlement in its lands nearest your capital.")
+    for _, d in ipairs(here) do
+      local units = sotr_co_units(d, year)
+      local fee = sotr_co_fee(units)
+      local m = sotr_co_muster(f, d)
+      row("Q_" .. d.key, d.short or d.name, sotr_co_summary(units), string.format("Fee %s florins; upkeep about %s florins a turn",
+        sotr_house_florins(fee), sotr_house_florins(sotr_co_upkeep(units))), "On offer", "Hire", tr >= fee, tip_of(d, units),
+        "Hire||" .. (tr >= fee and string.format("It musters at %s for %d turns, for %s florins.", sotr_co_rname(m and m.key), SOTR_CO_TERM,
+        sotr_house_florins(fee)) or "The treasury cannot pay the fee."), "It musters at " .. sotr_co_rname(m and m.key))
+    end
+  end
+  if #away > 0 then
+    header("Elsewhere", "Elsewhere||The companies of these years you cannot hire now: in another's pay, away, or on offer in lands where you hold no region.")
+    for _, d in ipairs(away) do
+      local c = SOTR_CO[d.key] or {}
+      local status = "On offer"
+      if c.st == "hired" then status = "With " .. sotr_co_fname(c.emp)
+      elseif c.st == "adrift" then status = "Left " .. sotr_co_fname(c.from)
+      elseif c.st == "away" and turn < (c.back or 0) then status = "Back " .. sotr_turn_date(c.back) end
+      row("X_" .. d.key, d.short or d.name, "Its lands: " .. (d.lands_text or ""), d.about or "", status, "Hire", false, tip_of(d, sotr_co_units(d, year)),
+        "Hire||Only a realm that holds a region in its lands can hire it, while it is on offer.")
+    end
+  end
+  if #mine + #offered + #here + #away == 0 then
+    header("No company is abroad in these years", "Free Companies||No company of the period is about in these years.")
+  end
+end
+
+function SotR_Companies_Add_Listeners()
+  local events = {
+    {"FactionTurnEnd", function(context)
+      local ok, human = pcall(function() return context:faction():is_human() end)
+      if ok and human then
+        local okt, err = pcall(sotr_co_turn_end, context:faction():name())
+        if not okt then sotr_co_log("turn end failed: " .. tostring(err)) end
+      end
+    end},
+    {"PanelOpenedCampaign", function(context)
+      if context.string == "settlement_captured" then pcall(sotr_co_snap, cm:get_local_faction()) end
+    end},
+    {"CharacterCompletedBattle", function(context)
+      pcall(function()
+        local f = context:character():faction()
+        if f:is_human() then sotr_co_snap(f:name()) end
+      end)
+    end},
+    {"CharacterPerformsOccupationDecisionSack", function(context)
+      local ok, err = pcall(sotr_co_sacked, context, "sacked")
+      if not ok then sotr_co_log("the sack failed: " .. tostring(err)) end
+    end},
+    {"CharacterPerformsOccupationDecisionLoot", function(context)
+      local ok, err = pcall(sotr_co_sacked, context, "took and looted")
+      if not ok then sotr_co_log("the looting failed: " .. tostring(err)) end
+    end},
+  }
+  for _, e in ipairs(events) do
+    local ok, err = pcall(function() cm:add_listener("SotR_Companies_" .. e[1], e[1], true, e[2], true) end)
+    if not ok then sotr_co_log("listener " .. e[1] .. " failed: " .. tostring(err)) end
+  end
+end
+
+-- saved: key~s=state~e=employer~g=general~f=force~i=since~t=till~p=fee~u=unpaid~r=promise~b=back~o=from~w=left~x=~y=~a=region~m=muster~n=unit+unit~v=faction,faction;...
+cm:register_saving_game_callback(function(context)
+  local out = {}
+  for key, c in pairs(SOTR_CO) do
+    local parts = {key, "s=" .. tostring(c.st or "offer")}
+    local function add(k, v) if v ~= nil then table.insert(parts, k .. "=" .. string.gsub(tostring(v), "[~;=]", "")) end end
+    add("e", c.emp); add("g", c.gq); add("f", c.fq); add("i", c.since); add("t", c.till); add("p", c.fee); add("u", c.unpaid)
+    add("r", c.promise); add("b", c.back); add("o", c.from); add("w", c.t); add("x", c.x); add("y", c.y); add("a", c.reg); add("m", c.at)
+    if c.units and #c.units > 0 then add("n", table.concat(c.units, "+")) end
+    if c.offer then
+      local o = {}
+      for fo, _ in pairs(c.offer) do table.insert(o, fo) end
+      table.sort(o)
+      add("v", table.concat(o, ","))
+    end
+    table.insert(out, table.concat(parts, "~"))
+  end
+  table.sort(out)
+  cm:save_value("SOTR_CO", table.concat(out, ";"), context)
+end)
+cm:register_loading_game_callback(function(context)
+  SOTR_CO = {}
+  local nums = {g = "gq", f = "fq", i = "since", t = "till", p = "fee", u = "unpaid", r = "promise", b = "back", w = "t", x = "x", y = "y"}
+  local strs = {s = "st", e = "emp", o = "from", a = "reg", m = "at"}
+  for entry in string.gmatch(cm:load_value("SOTR_CO", "", context) or "", "[^;]+") do
+    local key = string.match(entry, "^([^~]+)")
+    if key then
+      local c = {}
+      for k, v in string.gmatch(entry, "~(%a)=([^~]*)") do
+        if nums[k] then c[nums[k]] = tonumber(v)
+        elseif strs[k] then c[strs[k]] = v
+        elseif k == "n" then c.units = {}; for u in string.gmatch(v, "[^+]+") do table.insert(c.units, u) end
+        elseif k == "v" then c.offer = {}; for fo in string.gmatch(v, "[^,]+") do c.offer[fo] = true end end
+      end
+      SOTR_CO[key] = c
+    end
+  end
+end)
+
+-- ---------------------------------------------------------------------------
 -- 1.0.9: the Doge's portrait beside the Election panel, as the College shows
 -- the Pope's: a copy of the College's panel (ui/new/sotr_doge_panel, made at
 -- launch) with the figure and flag MK1212's campaign menu shows for Venice. Only
@@ -9974,7 +10626,8 @@ end
 function sotr_dec_place()
   local me = cm:get_local_faction()
   local elective = sotr_el_realm(me)   -- 1.0.5
-  if not SOTR_DEC_CLAN or not (sotr_dec_hereditary(me) or elective) then sotr_dec_hide() return end
+  local decrees = sotr_dec_hereditary(me) or elective   -- 1.0.13: the companies' button for every realm
+  if not SOTR_DEC_CLAN or not (decrees or SOTR_CO_DATA) then sotr_dec_hide() return end
   local root = cm:ui_root()
   local host, in_clan = sotr_dec_host()
   local shown = sotr_dec_family_shown(host)
@@ -10001,7 +10654,7 @@ function sotr_dec_place()
   if bx + 136 > sw - 10 then bx = x - 148 end
   -- drawn once, and again only if the Power bar has moved (the poll runs
   -- twice a second; a button made afresh each time would lose clicks)
-  local at = bx .. "," .. by .. (elective and "e" or "")
+  local at = bx .. "," .. by .. (elective and "e" or "") .. (decrees and "d" or "") .. (SOTR_CO_DATA and "c" or "")
   if b:ChildCount() == 0 or SOTR_DEC_BTN_AT ~= at then
     b:DestroyChildren()
     local tip = "Decrees||Issue and revoke the realm's decrees. Enacting one spends power: control and the ruler's influence."
@@ -10013,8 +10666,18 @@ function sotr_dec_place()
         " Nobles: %d, disloyal %d (a civil war needs %d); oaths of fealty: loyalty +%d.",
         sotr_el_cap(elective.council), elective.title, nobles, dis, sotr_cw_need(nobles), cw.b or 0)
     end
-    sotr_ui_piece(b, "SotR_Dec_Open", "tab", bx, by, 136, 34, tip)
-    sotr_ui_text(b, "SotR_Dec_Open~t", "head", elective and "Election" or "Decrees", bx + 4, by + 9, 128, "center", tip)
+    local cx = bx   -- 1.0.13: the companies' button beside it
+    if decrees then
+      sotr_ui_piece(b, "SotR_Dec_Open", "tab", bx, by, 136, 34, tip)
+      sotr_ui_text(b, "SotR_Dec_Open~t", "head", elective and "Election" or "Decrees", bx + 4, by + 9, 128, "center", tip)
+      cx = (bx > x) and (bx + 148) or (bx - 148)
+      if cx + 136 > sw - 10 then cx = bx - 148 end
+    end
+    if SOTR_CO_DATA then
+      local ctip = "Free Companies||Whole armies of mercenaries, hired under contract where a company is on offer in your lands."
+      sotr_ui_piece(b, "SotR_Dec_Co", "tab", cx, by, 136, 34, ctip)
+      sotr_ui_text(b, "SotR_Dec_Co~t", "head", "Companies", cx + 4, by + 9, 128, "center", ctip)
+    end
     SOTR_DEC_BTN_AT = at
   end
   b:SetVisible(true)
@@ -10049,13 +10712,17 @@ function sotr_dec_draw()
   sotr_ui_piece(p, id("frame"), "dframe", X, Y, W, H, "")
   sotr_ui_piece(p, id("plate"), "plate", X + math.floor(W / 2) - 210, Y - 16, 420, 50)
   local el = sotr_el_realm(me)   -- 1.0.5
-  sotr_ui_text(p, id("title"), "sect", el and ("Election of the " .. el.title) or "Decrees of the Realm", X + math.floor(W / 2) - 190, Y - 2, 380, "center")
+  local co = SOTR_DEC_VIEW == "companies"   -- 1.0.13: the Free Companies
+  if co then el = nil end
+  sotr_ui_text(p, id("title"), "sect", co and "Free Companies" or (el and ("Election of the " .. el.title) or "Decrees of the Realm"), X + math.floor(W / 2) - 190, Y - 2, 380, "center")
   local st = sotr_dec_state(me)
   local open, nobles, low = sotr_dec_charter_open(me)
   local power_tip = string.format("Power||Enacting a realm decree spends power: control -%d, and the ruler's influence -%d a turn, for %d turns. A ruler's decree: control -%d and influence -%d a turn, for %d turns. Revoking one: control -2 for %d turns. Some cost the crown's outlay too: tax -%d%% for %d turns. The costs of several decrees add up. Raise your power before you enact.",
     SOTR_DEC_POWER.realm.control, SOTR_DEC_POWER.realm.influence, SOTR_DEC_COST_TURNS, SOTR_DEC_POWER.ruler.control, SOTR_DEC_POWER.ruler.influence,
     SOTR_DEC_COST_TURNS, SOTR_DEC_REVOKE_TURNS, SOTR_DEC_GOLD_TAX, SOTR_DEC_GOLD_TURNS)
-  if el then
+  if co then
+    sotr_co_lines(p, id, me, X, Y, W)   -- 1.0.13
+  elseif el then
     sotr_ui_text(p, id("s1"), "light", sotr_el_line(me, el), X + 44, Y + 68, W - 88, nil,
       string.format("Election||%s elects the %s for life. When he dies the seat falls vacant: the heir acts for a turn, and at the start of the next %s votes.", el.council, el.title, el.council))
   else
@@ -10075,7 +10742,7 @@ function sotr_dec_draw()
     cw_line = string.format("Nobles: %d.  Disloyal: %d (a civil war needs %d); close to defecting: %d.  Oaths of fealty: loyalty +%d.",
       nobles, dis, sotr_cw_need(nobles), low, cw.b or 0)
   end
-  sotr_ui_text(p, id("s2"), "light", cw_line, X + 44, Y + 92, W - 88, nil, cw_tip)
+  if not co then sotr_ui_text(p, id("s2"), "light", cw_line, X + 44, Y + 92, W - 88, nil, cw_tip) end
   local px, py, pw = X + 33, Y + 122, W - 66
   sotr_ui_piece(p, id("parch"), "ptile", px, py, pw, 630)
   -- 1.0.1: the rows are gathered first, then laid out a page at a time
@@ -10095,7 +10762,9 @@ function sotr_dec_draw()
     end
     return string.format("Control -%d and the ruler's influence -%d a turn, for %d turns", pw2.control, pw2.influence, SOTR_DEC_COST_TURNS)
   end
-  if el then
+  if co then
+    sotr_co_items(me, header, row)   -- 1.0.13
+  elseif el then
     sotr_el_items(me, el, header, row)   -- 1.0.5
   else
   for _, kind in ipairs({"realm", "ruler"}) do
@@ -10210,16 +10879,32 @@ function SotR_Dec_Clicked(context)
   local acted = false
   if s == "SotR_Dec_Open" then
     if sotr_el_realm(me) then   -- 1.0.6: an elective realm's button opens the Election panel
+      if SOTR_DEC_OPEN then   -- 1.0.13: the companies' window gives way
+        pcall(function() local p = sotr_dec_host():Find("SotR_Dec_Panel"); if p then UIComponent(p):SetVisible(false) end end)
+        SOTR_DEC_OPEN = false
+      end
       if SOTR_EL_PANEL then sotr_el_close() else sotr_el_open("canvass") end
       return
     end
-    if SOTR_DEC_OPEN then
+    if SOTR_DEC_OPEN and SOTR_DEC_VIEW ~= "companies" then
       local host = sotr_dec_host()
       local p = host:Find("SotR_Dec_Panel")
       if p then UIComponent(p):SetVisible(false) end
       SOTR_DEC_OPEN = false
     else
+      SOTR_DEC_VIEW = "decrees"   -- 1.0.13
       SOTR_DEC_PAGE = 1   -- 1.0.1: the first page each time it opens
+      acted = true
+    end
+  elseif s == "SotR_Dec_Co" then   -- 1.0.13: the Free Companies
+    if SOTR_DEC_OPEN and SOTR_DEC_VIEW == "companies" then
+      local host = sotr_dec_host()
+      local p = host:Find("SotR_Dec_Panel")
+      if p then UIComponent(p):SetVisible(false) end
+      SOTR_DEC_OPEN = false
+    else
+      if SOTR_EL_PANEL then pcall(sotr_el_close) end
+      SOTR_DEC_VIEW, SOTR_DEC_PAGE = "companies", 1
       acted = true
     end
   elseif s == "SotR_Dec_close" or s == "SotR_Dec_Close" then
@@ -10240,7 +10925,10 @@ function SotR_Dec_Clicked(context)
     if e then acted = sotr_dec_enact(me, e) or true
     elseif r then acted = sotr_dec_revoke(me, r) or true
     elseif s == "SotR_Dec_C_charter" then acted = sotr_dec_charter(me) or true
-    elseif string.match(s, "^SotR_Dec_V_%d+$") then acted = sotr_el_canvass(me, tonumber(string.match(s, "(%d+)$"))) or true end
+    elseif string.match(s, "^SotR_Dec_V_%d+$") then acted = sotr_el_canvass(me, tonumber(string.match(s, "(%d+)$"))) or true
+    elseif string.match(s, "^SotR_Dec_[QKSB]_[%a_]+$") then   -- 1.0.13: the companies' buttons
+      acted = sotr_co_click(me, string.sub(s, 10, 10), string.sub(s, 12)) or true
+    end
   end
   if acted then pcall(function() cm:add_time_trigger("sotr_dec_redraw", 0.05) end) end
 end
@@ -15831,6 +16519,220 @@ def _houses(t: _Tables):
     _house_trait(t)
 
 
+# ---------------------------------------------------------------------------
+# 1.0.13: free companies. Each: key, name, first and last year, lands (Attila's
+# provinces, as the regions' keys begin: att_reg_<land>_), the lands' names as
+# MK1212 has them, a line of history, and its units: (MK1212's mercenary group,
+# unit, how many); each unit is taken at its time's tier (t1 before 1300, t2
+# before 1400, t3 after), else the nearest tier MK1212 has.
+# ---------------------------------------------------------------------------
+CO_COMPANIES = [
+    ("brabancons", "The Brabançons", 1212, 1300, ("belgica", "lugdunensis", "britannia"), "Lotharingia, Francia, Anglia and Mercia",
+     "Footmen of Brabant and Flanders, who sold their pikes and crossbows to the kings of England and France and to the Emperor.",
+     [("bra", "brabanzonen_goedendag", 3), ("bra", "brabanzonen_voulgier", 2), ("bra", "flemish_pikemen", 2),
+      ("bra", "brabanzonen_crossbowmen", 3), ("bra", "brabanzonen_cavalry", 2)]),
+    ("routiers", "The Routiers of Gascony", 1212, 1380, ("aquitania", "narbonensis", "tarraconensis"),
+     "Aquitania, Provincia, Castella et Aragonia",
+     "Gascon and Navarrese freebooters, who fought for whoever paid from the Albigensian wars to the Hundred Years' War.",
+     [("fre", "routiers_spearmen", 3), ("fre", "routiers_guisarmiers", 2), ("fre", "gascon_bideaux", 3), ("fre", "routiers_mounted", 2)]),
+    ("cumans", "The Cuman Horde", 1212, 1300, ("pannonia", "hercynia", "dacia", "thracia", "dardania", "sarmatia_europaea"),
+     "Pannonia, Bohemia et Hungaria, Carpathia, Thracia, Balcania, Sarmatia",
+     "Steppe horsemen, who rode for the kings of Hungary, the tsars of Bulgaria and the emperors at Constantinople.",
+     [("cuman", "horse_archers", 6), ("cuman", "light_lancers", 4)]),
+    ("genoese", "The Genoese Crossbowmen", 1212, 1450,
+     ("liguria", "italia", "narbonensis", "lugdunensis", "mediterraneus_occidentalis", "syria", "sarmatia_europaea"),
+     "Lombardia, Italia, Provincia, Francia, Insulae Occidentalis, Syria, Sarmatia",
+     "The crossbowmen of Genoa and the Ligurian coast, hired by kings from Paris to the Black Sea.",
+     [("gen", "genoese_crossbowmen", 6), ("ita", "spearmen", 4)]),
+    ("turkomans", "The Turkoman Bands", 1212, 1500, ("asia", "bithynia", "cappadocia", "cilicia", "osroene", "syria", "armenia"),
+     "Asia, Bithynia, Cappadocia, Cilicia, Assyria, Syria, Armenia",
+     "Tribesmen of the Anatolian marches, who served sultans, emperors and atabegs alike.",
+     [("tur", "turkoman_horse_archer", 5), ("tur", "turkoman_lancers", 3), ("tur", "turkoman_archers", 2), ("tur", "spearmen", 2)]),
+    ("zenata", "The Zenata Riders", 1212, 1492, ("mauretania", "africa", "baetica", "carthaginensis", "lusitania"),
+     "Maghreb, Ifriqiya, Andalusia, Castella Nova, Lusitania",
+     "Berber light horse of the Zenata, who crossed the strait to fight for Granada, and even for Castile.",
+     [("mag", "berber_jinetes", 6), ("mag", "maghrebi_spearmen", 3), ("mag", "maghrebi_tribesmen", 3)]),
+    ("gallowglass", "The Gallowglass", 1259, 1500, ("caledonia_et_hibernia",), "Caledonia et Hibernia",
+     "Norse-Gaelic axemen of the Isles, who crossed to Ireland to fight for its kings from 1259.",
+     [("gael", "galloglaich", 6), ("ire", "kern", 4), ("sco", "highlanders", 2)]),
+    ("almogavars", "The Almogavars", 1282, 1302, ("tarraconensis", "magna_graecia", "italia", "mediterraneus_occidentalis"),
+     "Castella et Aragonia, Calabria et Sicilia, Italia, Insulae Occidentalis",
+     "Light footmen of the Aragonese frontier, who won Sicily for Peter III after the Vespers of 1282.",
+     [("ara", "almogavar", 8), ("ara", "catalan_crossbowmen", 3), ("his", "farfanes", 1)]),
+    ("catalans", "The Catalan Company", 1303, 1388, ("thracia", "macedonia", "asia", "bithynia"), "Thracia, Achaia, Asia, Bithynia",
+     "Roger de Flor's almogavars, hired by Byzantium against the Turks in 1303; unpaid, they ravaged Thrace and took Athens.",
+     [("ara", "catalan_company", 4), ("ara", "almogavar", 5), ("ara", "catalan_crossbowmen", 3), ("tur", "turkoman_horse_archer", 2)]),
+    ("great", "The Great Company", 1342, 1365, ("italia", "liguria", "venetia"), "Italia, Lombardia, Romagna",
+     "Werner of Urslingen's German horse, the first great company of Italy, who lived on the ransoms of its cities.",
+     [("ger", "knights", 4), ("ger", "cavalry", 2), ("ger", "crossbowmen", 3), ("ger", "halberdiers", 3), ("ita", "spearmen", 2)]),
+    ("white", "The White Company", 1361, 1394, ("italia", "liguria", "venetia", "narbonensis"), "Italia, Lombardia, Romagna, Provincia",
+     "English veterans of the French wars under John Hawkwood, the most famous condottiere of his age.",
+     [("eng", "billmen", 4), ("eng", "longbowmen", 5), ("eur", "knights", 3)]),
+    ("stgeorge", "The Company of St George", 1377, 1410, ("italia", "liguria", "venetia"), "Italia, Lombardia, Romagna",
+     "Alberico da Barbiano's company of Italians, who showed from 1379 that Italy need not hire foreigners.",
+     [("ita", "condottieri", 4), ("ita", "berrovieri", 2), ("ita", "ronconieri", 3), ("ita", "spearmen", 2), ("gen", "genoese_crossbowmen", 2)]),
+    ("swiss", "The Swiss Companies", 1400, 1500, ("maxima_sequanorum", "liguria", "raetia_et_noricum"), "Alamannia, Lombardia, Bavaria",
+     "Pikemen and halberdiers of the Confederacy, the most feared foot in Europe after Grandson and Morat.",
+     [("swi", "swiss_halberdiers", 6), ("swi", "swiss_pikemen", 4)]),
+    ("hussites", "The Hussite Brotherhoods", 1420, 1471, ("hercynia", "gothiscandza", "transcarpathia", "pannonia"),
+     "Bohemia et Hungaria, Pomerania, Ruthenia, Pannonia",
+     "Veterans of the Hussite wars and their war wagons, who sold their service to Poland and Hungary.",
+     [("boh", "warwagon", 3), ("boh", "flailmen", 3), ("boh", "pavise_spearmen", 3), ("boh", "crossbowmen", 3)]),
+    ("stradioti", "The Stradioti", 1470, 1500, ("venetia", "macedonia", "dalmatia", "magna_graecia"),
+     "Romagna, Achaia, Dalmatia, Calabria et Sicilia",
+     "Albanian and Greek light horse of the Balkans, hired by Venice and then by every army in Italy.",
+     [("alb", "stradioti", 8), ("serb", "krajisnici", 2)]),
+]
+CO_SHORT = {   # the window's name column holds about 17 capitals
+    "brabancons": "The Brabançons", "routiers": "Gascon Routiers", "cumans": "The Cuman Horde", "genoese": "The Genoese",
+    "turkomans": "Turkoman Bands", "zenata": "The Zenata Riders", "gallowglass": "The Gallowglass", "almogavars": "The Almogavars",
+    "catalans": "Catalan Company", "great": "Great Company", "white": "White Company", "stgeorge": "San Giorgio",
+    "swiss": "Swiss Companies", "hussites": "The Hussites", "stradioti": "The Stradioti",
+}
+CO_MIN_UNITS = 6
+CO_NO_DESERTION = ("mk_effect_pretender_no_desertion", "army_to_army_own")   # MK1212's own, in its scripts pack
+CO_NO_DESERTION_SEEN = None   # True or False once that pack has been read (1-1212scripts comes first)
+CO_SHOWN = ("sotr_effect_co_contract", "army_to_army_own")
+CO_ICON = "military_spending_positive.png"
+CO_MESSAGES = {   # kind: (primary, secondary)
+    "unpaid": ("A company has not been paid",
+               "Your treasury is empty, and a free company in your pay has not been paid. It leaves at the end of this turn, and "
+               "your enemies may buy it, unless you promise it a city to sack within two turns, the loot all its own: the Free "
+               "Companies, beside the Decrees in the Faction panel's Family tab."),
+    "left": ("A company has left your service",
+             "Unpaid, a free company has left your pay. Your enemies may buy it where it stands until your next turn; unsold, it "
+             "disbands, and will be on offer again."),
+    "offered": ("A company offers its swords",
+                "A free company has left an enemy's pay for want of money. It is yours for the fee its employer paid, where it "
+                "stands, this turn only: the Free Companies, beside the Decrees in the Faction panel's Family tab."),
+    "ended": ("A contract has ended",
+              "A free company's contract has run out and it has left your service. It will be on offer again in a few turns."),
+    "lost": ("A company is lost",
+             "A free company in your pay has been destroyed or disbanded. It will form again in some years."),
+    "sacked": ("The company has had its sack",
+               "Your free company has sacked a settlement as you promised and kept all the loot. It stays in your pay."),
+}
+LOCALISATION["message_event_text_text_sotr_co_title"] = "Free Companies"
+for _k, (_p, _s) in CO_MESSAGES.items():
+    LOCALISATION[f"message_event_text_text_sotr_co_{_k}"] = _p
+    LOCALISATION[f"message_event_text_text_sotr_co_{_k}_secondary"] = _s
+
+
+def _loc_entries(data: bytes) -> dict:
+    """A .loc file's keys and texts (empty if it cannot be read)."""
+    out = {}
+    try:
+        n = struct.unpack("<I", data[10:14])[0]
+        i = 14
+        for _ in range(n):
+            kl = struct.unpack("<H", data[i:i + 2])[0]
+            i += 2
+            k = data[i:i + 2 * kl].decode("utf-16-le")
+            i += 2 * kl
+            tl = struct.unpack("<H", data[i:i + 2])[0]
+            i += 2
+            out[k] = data[i:i + 2 * tl].decode("utf-16-le")
+            i += 2 * tl + 1
+    except (struct.error, UnicodeDecodeError):
+        pass
+    return out
+
+
+def _co_q(text) -> str:
+    return '"' + str(text).replace(chr(92), chr(92) * 2).replace('"', chr(92) + '"').replace(chr(10), " ") + '"'
+
+
+def _mercenary_upkeep(data: bytes) -> dict:
+    """MK1212's mercenary units' upkeep, from main_units: in each row the unit's
+    land unit (its own key again) is followed by the upkeep and the weight."""
+    up = {}
+    for m in re.finditer(rb"([" + bytes([5]) + rb"-" + bytes([127]) + rb"])" + bytes([0]) + rb"(mk_merc_[a-z0-9_]+)", data):
+        n = m.group(1)[0]
+        key = m.group(2)[:n]
+        if len(key) != n:
+            continue
+        j = m.start(2) + n
+        if j + 7 > len(data):
+            continue
+        value = struct.unpack("<I", data[j:j + 4])[0]
+        wl = struct.unpack("<H", data[j + 5:j + 7])[0]
+        weight = data[j + 7:j + 7 + wl]
+        if data[j + 4] in (0, 1) and 3 <= wl <= 12 and re.fullmatch(rb"[a-z_]+", weight) and 50 <= value <= 3000:
+            up[key.decode()] = value
+    return up
+
+
+def _companies(t: _Tables):
+    """1.0.13: the free companies: their units' upkeep and names, the realms' and
+    regions' names (for the window), and each company's force bundle."""
+    global GOODS_LUA_DATA
+    paths = {p.replace(chr(92), "/").casefold(): p for p in t.paths}
+    mu = next((p for k, p in sorted(paths.items()) if k.startswith("db/main_units_tables/")), None)
+    upkeep = _mercenary_upkeep(t.read(mu)) if mu else {}
+    if len(upkeep) < 50:
+        t.note("effect_bundles", f"[companies] MK1212's mercenary units not read ({len(upkeep)}): no free companies")
+        return
+    def loc(name):
+        p = paths.get(name)
+        return _loc_entries(t.read(p)) if p else {}
+    units_loc, fac_loc, reg_loc = loc("text/db/land_units.loc"), loc("text/db/factions.loc"), loc("text/db/regions.loc")
+    regions = {k[len("regions_onscreen_"):] for k in reg_loc if k.startswith("regions_onscreen_att_reg_")}
+    kept, dropped = [], []
+    for key, name, y0, y1, lands, lands_text, about, units in CO_COMPANIES:
+        ok_units = [u for u in units if any(f"mk_merc_{u[0]}_t{k}_{u[1]}" in upkeep for k in (1, 2, 3))]
+        ok_lands = tuple(land for land in lands if not regions or any(r.startswith(f"att_reg_{land}_") for r in regions))
+        for u in units:
+            if u not in ok_units:
+                dropped.append(f"{key}: no unit {u[0]} {u[1]}")
+        for land in lands:
+            if land not in ok_lands:
+                dropped.append(f"{key}: no land {land}")
+        if sum(u[2] for u in ok_units) < CO_MIN_UNITS or not ok_lands:
+            dropped.append(f"{key}: dropped")
+            continue
+        kept.append((key, name, y0, y1, ok_lands, lands_text, about, ok_units))
+    effects = [[CO_SHOWN[0], CO_ICON, 1, CO_ICON]]
+    t.append("effects", effects, label="the free companies' own effect")
+    LOCALISATION[f"effects_description_{CO_SHOWN[0]}"] = (
+        "A free company under contract: it does not desert an empty treasury, but leaves an employer who cannot pay")
+    bundles, rows = [], []
+    for key, name, y0, y1, lands, lands_text, about, units in kept:
+        bk = f"sotr_co_{key}"
+        bundles.append([bk, about, name, CO_ICON, "force"])
+        rows.append([bk, CO_SHOWN[0], CO_SHOWN[1], 1.0, "start_turn_completed"])
+        if CO_NO_DESERTION_SEEN is not False:
+            rows.append([bk, CO_NO_DESERTION[0], CO_NO_DESERTION[1], 1.0, "start_turn_completed"])
+        LOCALISATION[f"effect_bundles_localised_title_{bk}"] = name
+        LOCALISATION[f"effect_bundles_localised_description_{bk}"] = (
+            about + " A free company under contract: it does not desert an empty treasury, but leaves an employer who cannot pay.")
+    t.append("effect_bundles", bundles, (0,), "the free companies")
+    t.append("effect_bundles_to_effects_junctions", rows, (0, 1, 2), "the free companies")
+    defs = []
+    for key, name, y0, y1, lands, lands_text, about, units in kept:
+        us = ",".join("{" + _co_q(g) + "," + _co_q(u) + "," + str(n) + "}" for g, u, n in units)
+        defs.append("{key=" + _co_q(key) + ",name=" + _co_q(name) + ",short=" + _co_q(CO_SHORT.get(key, name)) + ",from=" + str(y0) + ",to=" + str(y1)
+                    + ",lands={" + ",".join(_co_q(x) for x in lands) + "},lands_text=" + _co_q(lands_text)
+                    + ",about=" + _co_q(about) + ",units={" + us + "}}")
+    names = {}
+    for k in upkeep:   # "Mercenary Genoese Crossbowmen (High)": "Genoese Crossbowmen"
+        v = units_loc.get(f"land_units_onscreen_name_{k}")
+        if v:
+            names[k] = re.sub(" +[(][A-Za-z ]+[)]$", "", re.sub("^Mercenary +", "", v.strip())) or v
+    fnames = {k[len("factions_screen_name_"):]: v for k, v in fac_loc.items() if k.startswith("factions_screen_name_mk_fact_")}
+    rnames = {k[len("regions_onscreen_"):]: v for k, v in reg_loc.items() if k.startswith("regions_onscreen_att_reg_")}
+    lua = (chr(10) + "-- 1.0.13: free companies (" + str(len(kept)) + " of " + str(len(CO_COMPANIES)) + ")" + chr(10)
+           + "SOTR_CO_DEFS = {" + ",".join(defs) + "}" + chr(10)
+           + _lua_table("SOTR_CO_UPKEEP", upkeep)
+           + _lua_strings("SOTR_CO_UNIT_NAMES", {k: v for k, v in names.items() if v})
+           + _lua_strings("SOTR_CO_FNAMES", fnames)
+           + _lua_strings("SOTR_CO_RNAMES", rnames)
+           + "SOTR_CO_DATA = true" + chr(10))
+    GOODS_LUA_DATA = GOODS_LUA_DATA + lua.encode()
+    t.note("effect_bundles", f"[companies] {len(kept)} free companies, {len(upkeep)} mercenary units' upkeep read"
+                             + (f"; {'; '.join(dropped)}" if dropped else "")
+                             + ("" if CO_NO_DESERTION_SEEN is not False else "; MK1212's no-desertion effect is gone: not borrowed"))
+
+
 def _elect_data(t: _Tables):
     """1.0.5: for seating an elected ruler, each elective realm's generals'
     portrait sets and the traits a character can carry, from MK1212's tables."""
@@ -16335,6 +17237,10 @@ def pack_changes(relative_paths: set[str], read, extra_file=None, stock_read=Non
     Only the pack that carries MK1212's building_levels table is changed.
     """
     layout_edits = []
+    global CO_NO_DESERTION_SEEN   # 1.0.13: MK1212's scripts pack has its pretenders' effect, which the companies borrow
+    mk_effects = next((rel for rel in relative_paths if rel.replace(chr(92), "/").casefold().startswith("db/effects_tables/mkscript")), None)
+    if mk_effects is not None:
+        CO_NO_DESERTION_SEEN = CO_NO_DESERTION[0].encode() in read(mk_effects)
     layout = next((rel for rel in relative_paths if rel.replace("\\", "/").casefold() == LAYOUT_PATH), None)
     if layout is not None:
         layout_edits.append((layout, _layout_market_button(read(layout)),
@@ -16391,6 +17297,7 @@ def pack_changes(relative_paths: set[str], read, extra_file=None, stock_read=Non
     _rank_data(t)
     _elect_data(t)     # 1.0.5
     _houses(t)         # 1.0.9
+    _companies(t)      # 1.0.13
     edits = t.edits() + layout_edits
     try:   # 1.0.1: any other upgrade table in this pack
         main_ups = table_path("building_upgrades_junction", relative_paths)
