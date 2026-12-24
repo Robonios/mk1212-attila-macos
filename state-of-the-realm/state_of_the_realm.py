@@ -18,7 +18,7 @@ import struct
 from dataclasses import dataclass
 
 SOTR_NAME = "State of the Realm"
-SOTR_VERSION = "1.0.22"
+SOTR_VERSION = "1.0.23"
 
 
 class PatchError(RuntimeError):
@@ -13996,21 +13996,21 @@ end
 -- of goods in its wagons, by realm: used up every turn by the size of its
 -- armies, and filled by its herds, by raiding (half of what the raided estates
 -- make, and a share of what the people have), by the estates its raiders
--- damage, and by sacking and razing towns. Staples held give the horde a bonus
--- and staples lacking cost it replenishment and integrity; luxuries are gifts
--- for the chiefs, and the more kinds it has, the more loyal they are. The
+-- damage, and by sacking and razing towns. Staples held give the horde a bonus,
+-- and going without costs it nothing (1.0.23); luxuries are gifts for the
+-- chiefs, and the more kinds it has, the more loyal they are. The
 -- wagons hold so many turns of each good, by the camps' size. When the horde
 -- settles, what is left meets its new realm's needs until it is gone.
 -- ===========================================================================
-SOTR_TR = SOTR_TR or {}      -- realm -> {g = {good = units}, w = how badly it wants, r = the last raids, s = the last sack, town = 1 once settled} (saved)
+SOTR_TR = SOTR_TR or {}      -- realm -> {g = {good = units}, r = the last raids, s = the last sack, town = 1 once settled} (saved)
 SOTR_TR_ON = {}              -- realm -> bundle -> on (this session)
 SOTR_TR_OK = SOTR_TR_OK or false   -- set by the launcher's database data once the bundles are there
 SOTR_TR_GOODS = {
-  {good = "res_mk_grain", staple = "grain", points = 2, does = "replenishment +3%"},
-  {good = "res_att_salt", staple = "salt", points = 1, does = "integrity +1"},
-  {good = "res_rom_iron", staple = "iron", points = 1, does = "recruitment costs -10%"},
-  {good = "res_sotr_horses", staple = "horses", points = 1, does = "armies' movement range +5%"},
-  {good = "res_sotr_wool", staple = "wool", points = 1, does = "horde growth +1"},
+  {good = "res_mk_grain", staple = "grain", does = "replenishment +3%"},
+  {good = "res_att_salt", staple = "salt", does = "integrity +1"},
+  {good = "res_rom_iron", staple = "iron", does = "recruitment costs -10%"},
+  {good = "res_sotr_horses", staple = "horses", does = "armies' movement range +5%"},
+  {good = "res_sotr_wool", staple = "wool", does = "horde growth +1"},
   {good = "res_rom_textiles"}, {good = "res_sotr_fine_clothing"}, {good = "res_rom_leather"}, {good = "res_sotr_gold"},
   {good = "res_mk_silver"}, {good = "res_att_spices"}, {good = "res_rom_wine"}, {good = "res_sotr_honey"},
 }
@@ -14220,22 +14220,22 @@ function sotr_tr_state(fname)
   return st, true
 end
 
--- Which staples are lacking, how badly it wants, and the kinds of gifts held.
+-- Which goods last the next turn, the staples that do not, and the kinds of gifts held.
 function sotr_tr_judge(fname, fig)
   local st = SOTR_TR[fname]
   fig = fig or sotr_tr_figures(fname)
-  local points, short, kinds, held = 0, {}, 0, {}
+  local short, kinds, held = {}, 0, {}
   for _, e in ipairs(SOTR_TR_GOODS) do
     local use, have = fig.use[e.good] or 0, (st and st.g[e.good] or 0) + (fig.herd[e.good] or 0)
     if use > 0 then
       local ok = have >= use * 0.95
       held[e.good] = ok
       if e.staple then
-        if not ok then points = points + e.points; table.insert(short, string.lower(SOTR_GOODS_NAMES[e.good])) end
+        if not ok then table.insert(short, string.lower(SOTR_GOODS_NAMES[e.good])) end
       elseif ok then kinds = kinds + 1 end
     end
   end
-  return math.min(3, math.ceil(points / 2)), short, kinds, held
+  return short, kinds, held
 end
 function sotr_tr_gifts(kinds) return kinds >= 6 and 3 or (kinds >= 3 and 2 or (kinds >= 1 and 1 or 0)) end
 
@@ -14245,8 +14245,8 @@ function sotr_tr_bundles(fname, off)
   local fresh = on == nil
   on = on or {}
   SOTR_TR_ON[fname] = on
-  local want, _, kinds, held = 0, nil, 0, {}
-  if not off then want, _, kinds, held = sotr_tr_judge(fname) end
+  local _, kinds, held = nil, 0, {}
+  if not off then _, kinds, held = sotr_tr_judge(fname) end
   local function set(key, yes)
     yes = yes == true
     if not fresh and (on[key] or false) == yes then return end
@@ -14255,9 +14255,7 @@ function sotr_tr_bundles(fname, off)
     on[key] = yes
   end
   for _, e in ipairs(SOTR_TR_GOODS) do if e.staple then set("sotr_bundle_wagons_" .. e.staple, held[e.good]) end end
-  for i = 1, 3 do set("sotr_bundle_wagons_want_" .. i, want == i) end
   for i = 1, 3 do set("sotr_bundle_wagons_gifts_" .. i, sotr_tr_gifts(kinds) == i) end
-  return want
 end
 
 function sotr_tr_message(fname, which)
@@ -14276,7 +14274,7 @@ function sotr_tr_turn(faction, human)
   if not (okh and horde) then
     local st = SOTR_TR[fname]
     if st and not st.town then   -- it has settled: the store goes to its realm's needs (sotr_tr_feed)
-      st.town, st.w = 1, 0
+      st.town = 1
       sotr_tr_bundles(fname, true)
       SOTR_TR_ON[fname] = nil
       sotr_tr_log(fname .. " has settled, with " .. (sotr_tr_words(st.g, 13) or "nothing") .. " in its wagons")
@@ -14307,13 +14305,11 @@ function sotr_tr_turn(faction, human)
       st.g[e.good] = math.max(0, math.min(fig.room[e.good] or 0, have + herd - n))
     end
   end
-  local before = st.w or 0
-  st.w = sotr_tr_bundles(fname) or 0
-  if human and st.w > 0 and before == 0 then sotr_tr_message(fname, "want") end
-  local _, short, kinds = sotr_tr_judge(fname, fig)
-  sotr_tr_log(string.format("%s: %d armies, %d units; used %s; raided %s; left %s; short: %s (want %d); %d kinds of gifts", fname, fig.armies, fig.units,
+  sotr_tr_bundles(fname)
+  local short, kinds = sotr_tr_judge(fname, fig)
+  sotr_tr_log(string.format("%s: %d armies, %d units; used %s; raided %s; left %s; without: %s; %d kinds of gifts", fname, fig.armies, fig.units,
     sotr_tr_words(used, 13) or "nothing", (#where > 0 or rtext) and st.r or "nothing", sotr_tr_words(st.g, 13) or "nothing",
-    #short > 0 and table.concat(short, ", ") or "none", st.w, kinds))
+    #short > 0 and table.concat(short, ", ") or "none", kinds))
 end
 
 -- What a settled horde still has in its wagons meets what trade does not.
@@ -14361,19 +14357,19 @@ end
 
 function sotr_tr_lines(p, id, me, X, Y, W)
   local fig = sotr_tr_figures(me)
-  local want, short, kinds = sotr_tr_judge(me, fig)
+  local short = sotr_tr_judge(me, fig)
   local tip = string.format("The horde's wagons||A horde does not trade: it lives by its herds and by what it takes. Its people use goods every turn, the more armies the more. The wagons hold %d turns of each good, and more as the camps' main tents grow.", fig.turns)
   sotr_ui_text(p, id("s1"), "light", string.format("Armies: %d, with %d units and %s people in the camps.   Room for %d turns of each good.", fig.armies, fig.units,
     sotr_tr_people(fig.units), fig.turns), X + 44, Y + SOTR_DEC_LINE1, W - 88, nil, tip)
-  sotr_ui_text(p, id("s2"), "light", #short == 0 and "No staple is short."
-    or string.format("Short of %s: replenishment -%d%% and integrity -%d in every army.", sotr_tr_list(short), 2 * want, want),
+  sotr_ui_text(p, id("s2"), "light", #short == 0 and "The horde has every staple, and the bonus of each."
+    or string.format("Without %s: no bonus from %s, and no harm done.", sotr_tr_list(short), #short == 1 and "it" or "them"),
     X + 44, Y + SOTR_DEC_LINE2, W - 88, nil, tip)
 end
 
 function sotr_tr_items(me, header, row)
   local st = SOTR_TR[me] or {g = {}}
   local fig = sotr_tr_figures(me)
-  local _, _, kinds, held = sotr_tr_judge(me, fig)
+  local _, kinds, held = sotr_tr_judge(me, fig)
   local function good_row(e)
     local use, have, herd = fig.use[e.good] or 0, st.g[e.good] or 0, fig.herd[e.good] or 0
     if use <= 0 then return end
@@ -14391,7 +14387,7 @@ function sotr_tr_items(me, header, row)
       name .. "||" .. (e.staple and string.format("While the horde has it: %s.", e.does) or "A gift for the chiefs. The more kinds the horde has, the more loyal its nobles."),
       nil, e.staple and ("While it lasts: " .. e.does) or nil)
   end
-  header("Staples: used every turn", "Staples||Each gives the horde a bonus while it lasts. Without them its armies lose replenishment and integrity: grain counts double.")
+  header("Staples: used every turn", "Staples||Each gives the horde a bonus while it lasts. Going without one costs nothing but its bonus.")
   for _, e in ipairs(SOTR_TR_GOODS) do if e.staple then good_row(e) end end
   local gifts = sotr_tr_gifts(kinds)
   header(string.format("Gifts for the chiefs: %d kind%s, nobles' loyalty +%d", kinds, kinds == 1 and "" or "s", gifts),
@@ -14407,7 +14403,7 @@ function sotr_tr_items(me, header, row)
     "Herds||The tribesmen live by their herds: mares for milk and remounts, sheep for felt and meat.")
 end
 
--- saved: realm~g=good:units,...~w=want~r=raids~s=sack~d=1 (settled);...
+-- saved: realm~g=good:units,...~r=raids~s=sack~d=1 (settled);...
 cm:register_saving_game_callback(function(context)
   local out = {}
   local function clean(s) return (string.gsub(tostring(s), "[~;=]", " ")) end
@@ -14415,7 +14411,7 @@ cm:register_saving_game_callback(function(context)
     local l = {}
     for good, q in pairs(st.g or {}) do if q >= 0.05 then table.insert(l, string.format("%s:%.1f", good, q)) end end
     table.sort(l)
-    table.insert(out, fname .. "~g=" .. table.concat(l, ",") .. "~w=" .. tostring(st.w or 0) .. (st.r and ("~r=" .. clean(st.r)) or "")
+    table.insert(out, fname .. "~g=" .. table.concat(l, ",") .. (st.r and ("~r=" .. clean(st.r)) or "")
       .. (st.s and ("~s=" .. clean(st.s)) or "") .. (st.town and "~d=1" or ""))
   end
   table.sort(out)
@@ -14430,7 +14426,6 @@ cm:register_loading_game_callback(function(context)
       for part in string.gmatch(entry, "~([^~]+)") do
         local tag, v = string.match(part, "^(%a)=(.*)$")
         if tag == "g" then for good, q in string.gmatch(v, "([%a_]+):([%d%.]+)") do st.g[good] = tonumber(q) end
-        elseif tag == "w" then st.w = tonumber(v)
         elseif tag == "r" then st.r = v
         elseif tag == "s" then st.s = v
         elseif tag == "d" then st.town = 1 end
@@ -21090,7 +21085,7 @@ def _house_trait(t: _Tables):
 
 
 # 1.0.22: the hordes' wagons (SOTR_TR_GOODS in the script): each staple's bonus
-# while it lasts, the want of staples, and the gifts for the chiefs.
+# while it lasts, and the gifts for the chiefs.
 TR_MORALE = ("att_effect_force_all_campaign_military_morale_factor_faction", "faction_to_force_own")
 TR_MOVE = ("att_effect_force_army_campaign_movement_range", "faction_to_force_own")
 TR_GROWTH = ("att_effect_hordebuilding_growth_events_faction", "faction_to_force_own")
@@ -21101,21 +21096,15 @@ TR_BUNDLES = {   # bundle: (title, description, effects, icon)
     "sotr_bundle_wagons_horses": ("Horses in the Herds", "Every rider leads his remounts, and the horde moves fast.", [(TR_MOVE, 5)], "wealth_positive.png"),
     "sotr_bundle_wagons_wool": ("Wool in the Wagons", "There is felt for tents and carpets, and the camps grow.", [(TR_GROWTH, 1)], "wealth_positive.png"),
 }
-for _n, _word in ((1, "Some of what the camps live by has run out."), (2, "The camps are going without, and the men grumble."),
-                  (3, "The camps have next to nothing left. The men will not follow a khan who cannot feed them.")):
-    TR_BUNDLES[f"sotr_bundle_wagons_want_{_n}"] = ("Want in the Camps", _word + " Raid, sack or settle.", [(DEC_REPLENISH, -2 * _n), (TR_MORALE, -_n)],
-                                                   "wealth_negative.png")
+for _n in (1, 2, 3):
     TR_BUNDLES[f"sotr_bundle_wagons_gifts_{_n}"] = (
         "Gifts for the Chiefs", "The khan gives his chiefs silk, furs, gold and wine out of the horde's wagons, and they remember it.", [(DEC_LOYALTY, _n)],
         "political_power_5.png")
 TR_TEXTS = {
     "new": ("The horde takes to its wagons",
-            "A horde has no towns and does not trade, but its people use goods every turn: grain, salt, iron, horses and wool. Its wagons hold some "
-            "turns' store. The herds give horses and wool; the rest must be taken, by raiding provinces and sacking towns. Silk, furs, gold and "
-            "their like are gifts for the chiefs, and keep them loyal. The Market button at the top of the screen shows the wagons."),
-    "want": ("Want in the camps",
-             "The horde has run out of one of its staples, and its armies lose replenishment and integrity until it has more. Raid a province whose "
-             "estates make what is missing, or sack a town. The Market button at the top of the screen shows what is short."),
+            "A horde has no towns and does not trade, but it can carry goods, and each gives it a bonus while it lasts: grain, salt, iron, horses "
+            "and wool. The herds give horses and wool; the rest is taken, by raiding provinces and sacking towns. Silk, furs, gold and their like "
+            "are gifts for the chiefs, and keep them loyal. Going without costs nothing. The Market button at the top of the screen shows the wagons."),
     "settled": ("The horde has settled",
                 "What is left in the wagons goes to the new realm: it meets whatever need trade does not, until it is gone. From now on the realm "
                 "lives by its provinces and its trade."),

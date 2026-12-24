@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.23 — 24 December 2026
+
+- **A horde loses nothing for want of goods.** Each staple still gives its bonus while it lasts, and gifts still keep the chiefs loyal, but going without no longer costs replenishment or integrity. Goods are scarce as the campaign begins, and the penalties of 1.0.22 fell hardest then.
+
 ## 1.0.22 — 24 December 2026
 
 - **The hordes' wagons.** The goods of the world passed the hordes by: a realm without land had no needs, no shortages and no bonuses. The Ulus of Jochi and the Ulus of Tolui, any other realm that becomes a horde, and the player if he leads one, now carry a store of goods, by the same rules.
