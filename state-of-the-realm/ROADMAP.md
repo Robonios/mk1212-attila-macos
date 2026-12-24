@@ -50,13 +50,20 @@ Five rules, each learned from what the investigation found the engine will and w
 
 The order runs from most certain to least. Data-only releases come first because they are low risk and the AI follows them without any script. The goods model precedes slavery and merchants, which depend on it. The panel framework is built once at v0.8 and reused by every version after it. Three later releases follow v1.0: religion and local traditions (v1.1), AI behaviour and regional events (v1.2), then religious flavour: patron saints, orders and schools (v1.3). This is a working draft: versions will be reordered and split as discussion continues.
 
+**Where it stands (24 December 2026).** v1.3, religious flavour, was built before v1.1 and v1.2 (in 1.0.15). Of v1.0, governance, steps 1, 2, 3, 5 and 6 are built. Left, in order:
+
+1. v1.0: steppe succession (step 4), and decrees for the republics, to be designed first
+2. v1.1: religion and local traditions (traditions that grow and fade, funded missions, heretics)
+3. v1.2: AI behaviour and regional events
+
 ## Release status
 
 v0.1, v0.2 and the first v0.3 releases have shipped. Every release is in the [GitHub repository](https://github.com/Robonios/mk1212-attila-macos/tree/main/state-of-the-realm), with a changelog.
 
 | Version | Date | State | What it holds |
 | --- | --- | --- | --- |
-| 1.0.16 | 24 Dec 2026 | In testing | Fixes from the first play of 1.0.15: the estates of a long campaign saved whole; income, food and upkeep worked out again after a load; each realm's saints and great works its own; free companies beside the hiring army, dismissed at will, with unit cards; the windows' text and the Doge's portrait |
+| 1.0.17 | 24 Dec 2026 | In testing | From the first play of 1.0.16: MK1212's plain churches, mosques and settlement monasteries gone from every menu; a new campaign's churches each realm's own; the great works of faith and the religious estates weighed again; the hiring army steps aside for a company, and a company recruits no one; copied buildings recruit what their originals do |
+| 1.0.16 | 24 Dec 2026 | Played (Sicily, Venice) | Fixes from the first play of 1.0.15: the estates of a long campaign saved whole; income, food and upkeep worked out again after a load; each realm's saints and great works its own; free companies beside the hiring army, dismissed at will, with unit cards; the windows' text and the Doge's portrait |
 | 1.0.15 | 23 Dec 2026 | Played (Sicily, Venice) | v1.3 Religious flavour, built early: three saints for each Christian realm one can play, the Sunni schools of law and the other faiths' branches, each with a great work; the orders of the religious estates; the Jewish Quarter's three branches and its network; loans of the crown from the Banking House and the Jewish communities |
 | 1.0.14 | 23 Dec 2026 | Superseded (not played) | Free companies hired by an army standing in their lands (own or enemy), from a button beside Mercenaries in the army panel; decrees for the republics and other elective realms beside their Election; includes 0.8.17 to 1.0.13 |
 | 1.0.13 | 23 Dec 2026 | Superseded (not played) | v1.0 Governance, step 6: free companies (15 companies of MK1212's mercenary units, hired in their own lands and years; leaving an employer who cannot pay, to be bought by his enemies; a promised sack); includes 0.8.17 to 1.0.12 |
@@ -853,7 +860,7 @@ Not airtight: a war with a neighbour that owns distant regions can still pull th
 
 ### Passive factions
 
-Sweden, Ireland and Scotland rarely act. Which personality a faction starts with lives in the compressed startpos and cannot be read or edited. But script can set a faction's personality directly on turn 1 (force\_change\_cai\_faction\_personality, which MK1212 already uses five times), and aggression, expansion stance and capture behaviour are all personality data. Giving these factions a more active personality is open. Goals then give them something to pursue.
+Sweden, Ireland and Scotland rarely act. Which personality a faction starts with lives in the campaign's starting file, which State of the Realm can read and change since 1.0.17. Script can also set a faction's personality directly on turn 1 (force\_change\_cai\_faction\_personality, which MK1212 already uses five times), and aggression, expansion stance and capture behaviour are all personality data. Giving these factions a more active personality is open. Goals then give them something to pursue.
 
 ### Regional unification events
 

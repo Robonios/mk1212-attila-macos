@@ -12,12 +12,13 @@ profile cache like every other repair.
 """
 from __future__ import annotations
 
+import lzma
 import re
 import struct
 from dataclasses import dataclass
 
 SOTR_NAME = "State of the Realm"
-SOTR_VERSION = "1.0.16"
+SOTR_VERSION = "1.0.17"
 
 
 class PatchError(RuntimeError):
@@ -1483,7 +1484,8 @@ def _gw_effects(kind, key, rows):
     if kind == "temple":
         _local(rows, key, po, "province_to_province_own", 2)
         for r in list(rows):
-            if r[1].startswith("att_effect_religion_conversion_") and r[2] == "region_to_region_own":
+            if (r[1].startswith(("att_effect_religion_conversion_", "mk_effect_religion_conversion_"))   # 1.0.17: MK1212's own faiths too
+                    and not r[1].endswith(("_state", "_faction")) and r[2] == "region_to_region_own"):
                 r[3], r[4] = r[3] + 2, r[4] + 2
                 _wide(rows, key, r[1], "region_to_region_own_factionwide", 1)
     elif kind == "university":
@@ -1512,11 +1514,11 @@ def _gw_effects(kind, key, rows):
         _scale(rows, "att_effect_economy_gdp_culture", 1.5)
         _wide(rows, key, po, "province_to_province_own_factionwide", 1)
     elif kind == "shrine":   # 1.0.15: the religious branches' great works
-        _local(rows, key, po, "province_to_province_own", 4)
+        _local(rows, key, po, "province_to_province_own", 2)
         for r in list(rows):
             conv = r[1].startswith(("att_effect_religion_conversion_", "mk_effect_religion_conversion_"))
             if conv and not r[1].endswith(("_state", "_faction")) and r[2] == "region_to_region_own":
-                r[3], r[4] = r[3] + 4, r[4] + 4
+                r[3], r[4] = r[3] + 2, r[4] + 2   # 1.0.17: weighed against MK1212's great cathedral in _rel_doors
                 _wide(rows, key, r[1], "region_to_region_own_factionwide", 1)
     for r in rows:   # 0.6.5: a great work feeds more people than the tier IV it replaces
         if r[1] == "att_effect_food_consumption":
@@ -1615,10 +1617,13 @@ def _great_works(t: _Tables):
 # Each Christian realm one can play has three saints of its own: other realms of
 # its faith cannot start them, and the realm itself no longer starts the plain
 # church. Every other faith's branches are open to all its realms, and MK1212's
-# own line can no longer be started (those already standing keep upgrading).
+# own line can no longer be started.
 # One branch of each faith, or each realm's starred saint (the Sunni realms: a
-# great madrasa of their own), rises to a great work at tier V: public order +4
-# and conversion +4 in its province, conversion +1 in every region of the realm.
+# great madrasa of their own), rises to a great work at tier V.
+# 1.0.17: MK1212's own tiers II to IV are shut to every realm (SHUT_LEVELS, by
+# script: gone from every menu); those standing grow into the realm's own line.
+# The realms without saints build a copy of the plain church, which the realms
+# with saints do not have, so theirs shows no plain church in the browser.
 # (Monasteries and khanqahs are estates, not settlement buildings: their orders
 # come with the estates.)
 REL_EFFECTS = {
@@ -1816,7 +1821,6 @@ REL_OWN, REL_OWN_RELIGION, REL_HIDE, REL_HIDE_RELIGION = {}, {}, {}, {}
 for _line, _realms in SAINTS.items():
     for _realm, _saints in _realms.items():
         _fn = "mk_fact_" + _realm
-        REL_HIDE[_fn], REL_HIDE_RELIGION[_fn] = REL_LINES[_line][1][0], REL_LINES[_line][2]
         for _i, (_d, _e, _star) in enumerate(_saints, 1):
             for _key in [_rel_level(f"saint_{_realm}_{_i}", 2)] + ([_rel_gw(f"saint_{_realm}")] if _star else []):
                 REL_OWN[_key], REL_OWN_RELIGION[_key] = _fn, REL_LINES[_line][2]
@@ -1944,11 +1948,13 @@ def _rel_branches(t: _Tables):
     for realm, (school, great) in SUNNI_GREAT.items():
         _rel_great_work(t, names, tops[school], _rel_gw(f"sunni_{realm}"), great)
         works += 1
+    for line in SAINTS:   # 1.0.17: the plain church of the realms without saints
+        parent, sources, religion, _ = REL_LINES[line]
+        mapping = {old: _rel_plain(line, n) for old, n in zip(sources, (2, 3, 4))}
+        _copy_levels(t, mapping, label="the plain churches")
     ups = t.get("building_upgrades_junction")
     closed = 0
     for line, (parent, sources, religion, close) in REL_LINES.items():
-        if not close:
-            continue
         before = len(ups)
         ups[:] = [u for u in ups if not (u[0] == parent and u[1] == sources[0])]
         if before - len(ups) != 1:
@@ -1956,6 +1962,138 @@ def _rel_branches(t: _Tables):
         closed += 1
     t.note("building_levels", f"[religious-branches] {made} branch levels, {works} great works; "
            f"{closed} of MK1212's lines can no longer be started")
+
+
+def _rel_plain(line, n):
+    return _rel_level(f"plain_{line}", n)
+
+
+def _rel_tags():
+    """1.0.17: line -> the tags of the branches its tiers II to IV can take."""
+    out = {line: [f"saint_{realm}_{i}" for realm, saints in realms.items() for i in range(1, len(saints) + 1)]
+                 + [f"plain_{line}"] for line, realms in SAINTS.items()}
+    for b in REL_BRANCHES:
+        out.setdefault(b[0], []).append(b[1])
+    return out
+
+
+SHUT_LEVELS, SHUT_FOR = [], []   # levels no realm can build; (realm, level) one realm cannot
+
+
+def _plain_variants(t: _Tables):
+    """1.0.17: the plain churches' names and pictures, for each realm without
+    saints of the line (the game offers and shows a building only to a realm
+    that has a name and a picture for it)."""
+    paths = {p.replace(chr(92), "/").casefold(): p for p in t.paths}
+    fpath = next((p for k, p in sorted(paths.items()) if k.startswith("db/factions_tables/")), None)
+    peoples = _faction_peoples(t.read(fpath)) if fpath else {}
+    names = read_loc(t.read("text/db/building_culture_variants.loc"))
+    rows = t.get("building_culture_variants")
+    culture_of = {r[7]: r[1] for r in rows if r[1] and r[7]}
+    prefix = "building_culture_variants_name_"
+    new, gone, realms_in = [], set(), 0
+    for line, realms in SAINTS.items():
+        own = {f"mk_fact_{r}" for r in realms} | {f"mk_fact_separatists_{r}" for r in realms}
+        for old, n in zip(REL_LINES[line][1], (2, 3, 4)):
+            level = _rel_plain(line, n)
+            gone.add(level)
+            got = [r for r in rows if r[0] == old]
+            for fact, sub in sorted(peoples.items()):
+                if fact in own:
+                    continue
+                cult = culture_of.get(sub)
+
+                def fit(r, fact=fact, sub=sub, cult=cult):
+                    if r[8]:
+                        return 4 if r[8] == fact else -1
+                    if r[7]:
+                        return 3 if r[7] == sub else -1
+                    if r[1]:
+                        return 2 if r[1] == cult else -1
+                    return 1
+                best = max(got, key=fit)
+                if fit(best) < 0:   # MK1212 does not show it to this realm either
+                    continue
+                row = list(best)
+                row[0], row[1], row[7], row[8] = level, None, None, fact
+                name = names.get(prefix + old + (best[1] or "") + (best[7] or "") + (best[8] or "")) or names.get(prefix + old)
+                if not name:
+                    raise PatchError(f"{SOTR_NAME} {SOTR_VERSION}: {old} has no name")
+                LOCALISATION[prefix + level + fact] = name
+                new.append(row)
+                realms_in += n == 2
+    rows[:] = [r for r in rows if r[0] not in gone] + new
+    t.note("building_culture_variants", f"[plain] the plain churches of {realms_in} realms without saints: {len(new)} names and pictures")
+
+
+def _rel_doors(t: _Tables):
+    """1.0.17: MK1212's own churches, mosques and temples can no longer be built
+    or converted to, by any realm; one that stands grows into the next tier of
+    any branch open to its realm (each realm is offered only its own). The great
+    works of faith are weighed against MK1212's own."""
+    ups, downs = t.get("building_upgrades_junction"), t.get("building_downgrade_junctions")
+    levels = {r[0]: r for r in t.get("building_levels")}
+    fx = {}
+    for r in t.get("building_effects_junction"):
+        fx.setdefault(r[0], []).append(r)
+    have, shut, added = {tuple(u[:2]) for u in ups}, [], 0
+    plain_gw = {}
+    for line, tags in _rel_tags().items():
+        sources = REL_LINES[line][1]
+        shut += list(sources)
+        for old, n in zip(sources[:2], (3, 4)):
+            for tag in tags:
+                new = _rel_level(tag, n)
+                if new not in levels:
+                    raise PatchError(f"{SOTR_NAME} {SOTR_VERSION}: {new} was not made")
+                if (old, new) not in have:
+                    ups.append([old, new])
+                    added += 1
+        gw = _gw_key("temple", sources[2])
+        if gw in levels:
+            plain_gw[line] = gw
+            if line in SAINTS:   # the plain church's own great work
+                ups.append([_rel_plain(line, 4), gw])
+                downs[:] = [d for d in downs if d[0] != gw] + [[gw, _rel_plain(line, 4)]]
+                SHUT_FOR.extend((f"mk_fact_{realm}", gw) for realm in SAINTS[line])
+            else:
+                shut.append(gw)
+    SHUT_LEVELS[:] = sorted(set(shut))
+    # the great works of faith: no more order and faith than MK1212's great
+    # cathedral, or than their own tier IV; wealth from the workshops they feed,
+    # and twice their own where they are dedicated to a trade
+    order, industry = "att_effect_public_order_base", "att_effect_economy_gdp_industry"
+    is_conv = lambda r: (r[1].startswith(("att_effect_religion_conversion_", "mk_effect_religion_conversion_"))
+                         and not r[1].endswith(("_state", "_faction")) and r[2] == "region_to_region_own")
+    trades = {REL_EFFECTS[k][0] for k in ("markets", "seafarers", "crafts")}
+    of = {_rel_gw(f"saint_{realm}"): line for line, realms in SAINTS.items() for realm in realms}
+    of.update({_rel_gw(b[1]): b[0] for b in REL_BRANCHES if b[5]})
+    of.update({_rel_gw(f"sunni_{realm}"): "sunni" for realm in SUNNI_GREAT})
+    under = {b: a for a, b in ups if b in of}
+    extra = []
+    for gw, line in of.items():
+        mine, four = fx[gw], fx[under[gw]]
+        great = fx.get(plain_gw.get(line)) or fx[plain_gw["catholic"]]
+        rank = {"order": lambda r: r[1] == order, "faith": is_conv}
+        for test in rank.values():
+            top = max([r[3] for r in great if test(r)] + [r[3] for r in four if test(r)])
+            for r in mine:
+                if test(r):
+                    r[3] = r[4] = float(top)
+        rich = False
+        for r in mine:
+            if r[1] in trades and r[2] == "building_to_building_own":
+                r[3], r[4] = r[3] * GW_TRADE, r[4] * GW_TRADE
+                if r[1] == industry:
+                    r[3], r[4], rich = r[3] + GW_INDUSTRY, r[4] + GW_INDUSTRY / 4, True
+        if not rich:
+            extra.append([gw, industry, "building_to_building_own", float(GW_INDUSTRY), GW_INDUSTRY / 4, 0.0])
+    t.append("building_effects_junction", extra, (0, 1, 2), "the great works' workshops")
+    t.note("building_levels", f"[religious-lines] {len(SHUT_LEVELS)} of MK1212's levels shut to every realm, {len(SHUT_FOR)} to one; "
+           f"{added} ways on from those standing; {len(of)} great works of faith weighed")
+
+
+GW_INDUSTRY, GW_TRADE = 150, 2   # 1.0.17: a great work of faith's wealth from industry; its own trade's, against tier IV
 
 
 def _own_owned():
@@ -4016,7 +4154,7 @@ end
 
 -- Plain dark text, as on MK1212's HRE parchment (no frame around it).
 local function sotr_plain(parent, id, text, x, y, w, tip)
-  parent:CreateComponent(id, sotr_ui_width(nil, text) > SOTR_UI_LINE and "UI/new/sotr_txw_plain" or "UI/new/tx_votes")   -- 1.0.16
+  parent:CreateComponent(id, sotr_ui_line(nil, text))   -- 1.0.17
   local c = UIComponent(parent:Find(id))
   sotr_move(c, x, y)
   pcall(function() c:Resize(w, 22) end)
@@ -6698,8 +6836,36 @@ function SotR_Estates_Load()
   for _, slots in pairs(SOTR_EST) do for _ in pairs(slots) do count = count + 1 end end
   sotr_est_log(string.format("on load: %d estates in %d chains; %d settlement levels moved to the province",
     count, #SOTR_EST_ORDER, (function() local n = 0 for _ in pairs(SOTR_EST_MOVED) do n = n + 1 end return n end)()))
+  local oks, ns, bad = pcall(sotr_shut_apply)   -- 1.0.17
+  sotr_est_log("levels shut to building and conversion: " .. (oks and (tostring(ns) .. ((bad or 0) > 0 and ("; " .. tostring(bad) .. " refused: " .. tostring(SOTR_SHUT_ERR)) or "")) or ("failed: " .. tostring(ns))))
   local okm, nm, how = pcall(sotr_est_close_masons)   -- 1.0.1
   sotr_est_log("the Bricklayers' and Architecture Guilds closed to construction: " .. (okm and (tostring(nm) .. " levels, through " .. tostring(how)) or ("failed: " .. tostring(nm))))
+end
+
+-- 1.0.17: MK1212's own churches, mosques and temples from tier II (each realm
+-- has its own branches of them) and the settlement's monasteries, khanqahs and
+-- masons (estates now) are shut by the game's own list of levels nobody may
+-- build: gone from the build and Convert menus, where the restriction used for
+-- the great works leaves a level in the menu, greyed. The game keeps the list
+-- in the save, so each is taken off before it is put on.
+SOTR_SHUT_ERR = nil
+function sotr_shut_apply()
+  local n, bad = 0, 0
+  for _, k in ipairs(SOTR_SHUT or {}) do
+    sotr_gi_call("remove_restricted_building_level_record", k)
+    local ok, err = sotr_gi_call("add_restricted_building_level_record", k)
+    if ok then n = n + 1 else bad = bad + 1; SOTR_SHUT_ERR = err end
+  end
+  for _, p in ipairs(SOTR_SHUT_FOR or {}) do
+    local ok, err = sotr_gi_call("add_restricted_building_level_record_for_faction", p[1], p[2])
+    if ok then n = n + 1 else bad = bad + 1; SOTR_SHUT_ERR = err end
+  end
+  if REGION_TRADING_BUILDING_VALUES then   -- MK1212's prices of buildings, when regions are traded: ours beside its own
+    for k, v in pairs(SOTR_WORTH or {}) do
+      if REGION_TRADING_BUILDING_VALUES[k] == nil then REGION_TRADING_BUILDING_VALUES[k] = v end
+    end
+  end
+  return n, bad
 end
 
 -- 1.0.1: the settlement's Bricklayers' and Architecture Guilds (the Masons'
@@ -7238,7 +7404,7 @@ function sotr_est_art(parent, id, layout, x, y, tip, w, h)
 end
 
 function sotr_est_label(parent, id, text, x, y, w, tip)
-  parent:CreateComponent(id, sotr_ui_width(nil, text) > SOTR_UI_LINE and "UI/new/sotr_txw_plain" or "UI/new/tx_votes")   -- 1.0.16
+  parent:CreateComponent(id, sotr_ui_line(nil, text))   -- 1.0.17
   local c = UIComponent(parent:Find(id))
   sotr_move(c, x, y)
   pcall(function() c:Resize(w, 22) end)
@@ -7337,6 +7503,38 @@ SOTR_UI_MEASURE = {}
 SOTR_UI_LINE = 470   -- 1.0.16: the longest text MK1212's own line (500 wide) takes unbroken
 SOTR_UI_PER = {head = 10.2, sect = 11.6, para = 10.2, ital = 6.6, light = 6.6, small = 5.6, plain = 6.6}
 function sotr_ui_log(text) pcall(sotr_goods_log, "interface: " .. text) end
+
+-- 1.0.17: the line a text is drawn on, no longer than it needs: a component
+-- takes the pointer over all the width its layout declares (Resize changes
+-- nothing of it), so a short text on MK1212's line, 500 wide, lay over what was
+-- to its right: the word Close took the clicks meant for Next.
+SOTR_UI_SHORT = {{"a", 100}, {"b", 180}, {"c", 260}, {"d", 360}}
+function sotr_ui_line(style, text)
+  local plain = "UI/new/tx_votes"
+  if not SOTR_EST_TX_OK then return plain end
+  local w = sotr_ui_width(style, text)
+  if w > SOTR_UI_LINE then return "UI/new/sotr_txw_" .. (style or "plain") end
+  for _, l in ipairs(SOTR_UI_SHORT) do
+    if w + 30 <= l[2] then return "UI/new/sotr_tx" .. l[1] .. "_" .. (style or "plain") end
+  end
+  return style and ("UI/new/sotr_tx_" .. style) or plain
+end
+
+-- 1.0.17: the interface's size. The lines a text is measured on stand far off
+-- to the left and above, and the game counts them in the root's own size.
+SOTR_SCREEN = nil
+function sotr_screen(root)
+  local ok, w, h = pcall(function() return (root or cm:ui_root()):Bounds() end)
+  if ok and type(w) == "number" and type(h) == "number" then
+    if w > 8000 then w = w - 8000 elseif w > 4000 then w = w - 4000 end
+    if h > 4000 then h = h - 4000 end
+    if w >= 1200 and w <= 3900 and h >= 700 and h <= 2200 then
+      if not SOTR_SCREEN or w < SOTR_SCREEN[1] or h < SOTR_SCREEN[2] then SOTR_SCREEN = {w, h} end
+    end
+  end
+  if SOTR_SCREEN then return SOTR_SCREEN[1], SOTR_SCREEN[2] end
+  return 1920, 1200
+end
 
 function sotr_z(piece, w, h)
   local key = piece .. "_" .. math.floor(w + 0.5) .. "x" .. math.floor(h + 0.5)
@@ -7470,8 +7668,8 @@ end
 SOTR_EST_TX_OK = true
 function sotr_ui_text(parent, id, style, text, x, y, w, align, tip)
   text = sotr_ui_fit(style, text, w)
-  local layout = (style and SOTR_EST_TX_OK) and ("UI/new/sotr_tx_" .. style) or "UI/new/tx_votes"
-  if SOTR_EST_TX_OK and sotr_ui_width(style, text) > SOTR_UI_LINE then layout = "UI/new/sotr_txw_" .. (style or "plain") end   -- 1.0.16
+  if string.match(tostring(id), "~t") then tip = nil end   -- 1.0.17: a button's words let the pointer through to the button
+  local layout = sotr_ui_line(style, text)
   local ok, c = pcall(function()
     parent:CreateComponent(id, layout)
     return UIComponent(parent:Find(id))
@@ -8059,8 +8257,7 @@ end
 -- the bottom left (Public order, Food, Income, Province effects), at its left
 -- edge, so neither covers the other.
 function sotr_est_box_anchor(root)
-  local okb, sw, sh = pcall(function() return root:Bounds() end)
-  if not okb or type(sh) ~= "number" then sw, sh = 1920, 1080 end
+  local sw, sh = sotr_screen(root)   -- 1.0.17
   for _, name in ipairs({"province_info", "info_panel_holder"}) do
     local ok, x, y, w, h = pcall(function()
       local c = root:Find(name)
@@ -10797,36 +10994,92 @@ function sotr_gi_call(name, ...)
   return false, err
 end
 
--- 1.0.16: the army raised stands where its employer's general stands: it is
--- ordered a few paces off, each way in turn until it has moved (the game finds
--- free ground near the place given)
+-- 1.0.16: the army raised stands where its employer's general stands, and the
+-- game gives an army raised no movement that turn (1.0.16 ordered it aside, and
+-- it stayed). 1.0.17: its employer's army steps aside instead, a few paces, each
+-- way in turn until it has moved (the game finds free ground near the place
+-- given). If its movement is spent, it is lent some, and left with none. Should
+-- two still share a place, the company steps aside at the next turn's start.
 SOTR_CO_STEPS = {{4, 0}, {-4, 0}, {0, -4}, {0, 4}, {4, 4}, {-4, -4}, {4, -4}, {-4, 4}}
 SOTR_CO_STEP = nil
+SOTR_CO_QUEUE = {}
+function sotr_co_step_start(s)
+  if SOTR_CO_STEP then table.insert(SOTR_CO_QUEUE, s) return end
+  SOTR_CO_STEP = s
+  pcall(function() cm:add_time_trigger("sotr_co_step", 0.6) end)
+end
+function sotr_co_step_end()
+  SOTR_CO_STEP = nil
+  local nxt = table.remove(SOTR_CO_QUEUE, 1)
+  if nxt then sotr_co_step_start(nxt) end
+end
 function sotr_co_step()
   local s = SOTR_CO_STEP
   if not s then return end
   local gen = sotr_co_char(s.f, s.q)
+  local who = "character_cqi:" .. tostring(s.q)
   local x, y = nil, nil
   if gen then pcall(function() x, y = gen:logical_position_x(), gen:logical_position_y() end) end
   if type(x) == "number" and type(y) == "number" and (x - s.x) * (x - s.x) + (y - s.y) * (y - s.y) >= 4 then
-    sotr_co_log(string.format("%s stands at %d,%d, beside the army at %d,%d (order %d)", s.name, x, y, s.x, s.y, s.n))
-    SOTR_CO_STEP = nil
+    if s.lent then sotr_gi_call("zero_action_points", who) end
+    sotr_co_log(string.format("%s steps aside from %d,%d to %d,%d (order %d%s)", s.name, s.x, s.y, x, y, s.n, s.lent and ", on lent movement" or ""))
+    sotr_co_step_end()
     return
   end
   s.n = s.n + 1
   local d = SOTR_CO_STEPS[s.n]
-  if not d then
-    sotr_co_log(s.name .. " could not be moved off the hiring army's place")
-    SOTR_CO_STEP = nil
+  if not gen or not d then
+    sotr_co_log(s.name .. " could not step aside" .. (s.turn and "" or ": the company does at the next turn's start"))
+    if s.lent then sotr_gi_call("zero_action_points", who) end
+    sotr_co_step_end()
     return
   end
-  if gen then
-    local who = "character_cqi:" .. tostring(s.q)
-    if s.n == 1 then sotr_gi_call("replenish_action_points", who) end
-    local ok, err = sotr_gi_call("move_to", who, s.x + d[1], s.y + d[2], true)
-    if not ok then sotr_co_log("move_to refused: " .. tostring(err)) end
+  if not s.lent then
+    local left = nil
+    pcall(function() left = gen:action_points_remaining_percent() end)   -- the game says 100 while any is left, else 0
+    if left == 0 or s.n > 4 then   -- blocked four ways: too little of it left, most likely
+      s.lent = not s.turn
+      sotr_gi_call("replenish_action_points", who)
+    end
   end
+  local ok, err = sotr_gi_call("move_to", who, s.x + d[1], s.y + d[2], true)
+  if not ok then sotr_co_log("move_to refused: " .. tostring(err)) end
   pcall(function() cm:add_time_trigger("sotr_co_step", 2.5) end)
+end
+
+-- 1.0.17: at the turn's start, a company standing on another of its employer's
+-- armies steps aside (it has its movement then)
+function sotr_co_apart(fname)
+  local f = sotr_dec_faction(fname)
+  if not f then return 0 end
+  local at, mine, n = {}, {}, 0
+  for _, d in ipairs(SOTR_CO_DEFS) do
+    local c = SOTR_CO[d.key]
+    if c and c.st == "hired" and c.emp == fname and c.gq then mine[c.gq] = d end
+  end
+  pcall(function()
+    local mfl = f:military_force_list()
+    for i = 0, mfl:num_items() - 1 do
+      local mf = mfl:item_at(i)
+      local okg, gen = pcall(function() if mf:has_general() and mf:is_army() then return mf:general_character() end end)
+      if okg and gen then
+        table.insert(at, {q = gen:command_queue_index(), x = gen:logical_position_x(), y = gen:logical_position_y()})
+      end
+    end
+  end)
+  for _, a in ipairs(at) do
+    local d = mine[a.q]
+    if d then
+      for _, b in ipairs(at) do
+        if b.q ~= a.q and b.x == a.x and b.y == a.y then
+          n = n + 1
+          sotr_co_step_start({f = fname, q = a.q, x = a.x, y = a.y, n = 0, name = d.name, turn = true})
+          break
+        end
+      end
+    end
+  end
+  return n
 end
 
 -- 1.0.16: every settlement's place (they do not move), read once
@@ -10890,8 +11143,14 @@ function sotr_co_army_at(gen)
     if gen:has_region() then at.key = gen:region():name() end
   end)
   if not ok or not at.key or not at.x then return nil end
+  -- 1.0.17: in a settlement or in siege lines, a second army has no ground beside it
+  pcall(function() if gen:in_settlement() then at.no = "settlement" end end)
+  pcall(function() if gen:is_besieging() then at.no = "siege" end end)
   return at
 end
+SOTR_CO_NO = {settlement = "This army is inside a settlement: march it out, and the company musters beside it.",
+  siege = "This army is besieging: a company cannot muster in its lines."}
+SOTR_CO_NO_SHORT = {settlement = "March this army out of the settlement to hire it", siege = "Not while this army is besieging"}
 
 -- the realm's general by his number, now
 function sotr_co_char(fname, q)
@@ -10942,6 +11201,7 @@ function sotr_co_hire(fname, key, how, army)
   else
     if not sotr_co_on_offer(d, turn) then return false, "it is not on offer" end
     if not army or not army.key or not sotr_co_in_lands(d, army.key) then return false, "no army of the realm stands in its lands" end
+    if army.no then return false, "the army is in a " .. army.no end   -- 1.0.17
     at = {key = army.key, x = army.x, y = army.y}   -- 1.0.14: it musters beside the army
     units = sotr_co_units(d, sotr_turn_year(turn))
     fee = sotr_co_fee(units)
@@ -10963,8 +11223,7 @@ function sotr_co_hire(fname, key, how, army)
         if army then
           local okh, human = pcall(function() return sotr_dec_faction(fname):is_human() end)
           if okh and human then
-            SOTR_CO_STEP = {f = fname, q = cqi, x = army.x, y = army.y, n = 0, name = d.name}   -- 1.0.16
-            pcall(function() cm:add_time_trigger("sotr_co_step", 0.6) end)
+            sotr_co_step_start({f = fname, q = army.q or cqi, x = army.x, y = army.y, n = 0, name = "the hiring army"})   -- 1.0.17
           end
         end
       end
@@ -11113,6 +11372,10 @@ function sotr_co_turn(faction, fname, human)
       end
     end
   end
+  if human then   -- 1.0.17
+    local oka, na = pcall(sotr_co_apart, fname)
+    if not oka then sotr_co_log("parting armies failed: " .. tostring(na)) end
+  end
   -- companies leaving an enemy, offered to this realm
   for _, d in ipairs(SOTR_CO_DEFS) do
     local c = SOTR_CO[d.key]
@@ -11137,7 +11400,7 @@ function sotr_co_turn(faction, fname, human)
         local mf = mfl:item_at(i)
         local okg, gen = pcall(function() if mf:has_general() and mf:is_army() then return mf:general_character() end end)
         local at = okg and gen and sotr_co_army_at(gen)
-        if at then table.insert(armies, at) end
+        if at and not at.no then table.insert(armies, at) end   -- 1.0.17: an army in the field
       end
     end)
     local done = false
@@ -11222,7 +11485,7 @@ function sotr_co_lines(p, id, me, X, Y, W)
     local c = SOTR_CO[d.key]
     if c and c.st == "hired" and c.emp == me then n = n + 1; up = up + sotr_co_cost(c) end
   end
-  local tip = string.format("Free Companies||A company serves whole, under a contract of %d turns, renewable in its last %d. Hiring it costs %d turns of its units' upkeep, once; the game then charges its army's upkeep each turn with your other armies', its general's guard included. An army standing in a company's lands, your own or an enemy's, can hire it, and it musters beside the army. It can be dismissed at any time: the fee is not returned, and its upkeep ends at once. A realm whose treasury is below zero at the start of its turn has not paid: its companies leave it, and its enemies may buy them where they stand. A company does not desert an empty treasury.",
+  local tip = string.format("Free Companies||A company serves whole, under a contract of %d turns, renewable in its last %d. Hiring it costs %d turns of its units' upkeep, once; the game then charges its army's upkeep each turn with your other armies', its general's guard included. An army standing in a company's lands, your own or an enemy's, can hire it, and it musters beside the army. It can be dismissed at any time: the fee is not returned, and its upkeep ends at once. A realm whose treasury is below zero at the start of its turn has not paid: its companies leave it, and its enemies may buy them where they stand. A company does not desert an empty treasury. It fills its own ranks: its army recruits no one.",
     SOTR_CO_TERM, SOTR_CO_RENEW, SOTR_CO_FEE_TURNS)
   sotr_ui_text(p, id("s1"), "light", string.format("Contracts of %d turns, renewable in the last %d. The fee, paid once: %d turns of a company's upkeep.",
     SOTR_CO_TERM, SOTR_CO_RENEW, SOTR_CO_FEE_TURNS), X + 44, Y + SOTR_DEC_LINE1, W - 88, nil, tip)
@@ -11313,9 +11576,9 @@ function sotr_co_items(me, header, row)
       local units = sotr_co_units(d, year)
       local fee = sotr_co_fee(units)
       row("Q_" .. d.key, d.short or d.name, sotr_co_summary(units), string.format("Fee %s florins; upkeep about %s florins a turn",
-        sotr_house_florins(fee), sotr_house_florins(sotr_co_upkeep(units))), "On offer", "Hire", tr >= fee, tip_of(d, units),
-        "Hire||" .. (tr >= fee and string.format("It musters beside this army, in %s, for %d turns, for %s florins.", sotr_co_rname(army.key),
-        SOTR_CO_TERM, sotr_house_florins(fee)) or "The treasury cannot pay the fee."), nil, {cards = units})
+        sotr_house_florins(fee), sotr_house_florins(sotr_co_upkeep(units))), "On offer", "Hire", tr >= fee and not army.no, tip_of(d, units),
+        "Hire||" .. (army.no and SOTR_CO_NO[army.no] or tr >= fee and string.format("It musters where this army stands, in %s, for %d turns, for %s florins; this army steps a few paces aside.",
+        sotr_co_rname(army.key), SOTR_CO_TERM, sotr_house_florins(fee)) or "The treasury cannot pay the fee."), army.no and SOTR_CO_NO_SHORT[army.no] or nil, {cards = units})   -- 1.0.17
     end
   elseif not army then
     header("Select an army to hire a company", "Free Companies||A company is hired by an army standing in its lands, your own or an enemy's: select the army, and the button beside its Mercenaries button.")
@@ -11399,6 +11662,45 @@ function sotr_co_button_update()
   end
 end
 
+-- 1.0.17: a company recruits no one: while its army is selected the Recruitment
+-- and Mercenaries buttons are greyed, and given back as they were for the next
+-- army (the game sets them again itself; units cost a company's army a hundred
+-- times as much besides, in the game's own reckoning, the AI's too)
+SOTR_CO_OFF = {}
+SOTR_CO_OFF_TIP = "A free company fills its own ranks: its army recruits no one."
+function sotr_co_recruit_update()
+  local me = cm:get_local_faction()
+  local sel, mine = SOTR_CO_SEL, false
+  if sel and sel.f == me then
+    for _, d in ipairs(SOTR_CO_DEFS or {}) do
+      local c = SOTR_CO[d.key]
+      if c and c.st == "hired" and c.emp == me and c.gq and c.gq == sel.q then mine = true end
+    end
+  end
+  if not mine and not next(SOTR_CO_OFF) then return false end
+  local okr, root = pcall(function() return cm:ui_root() end)
+  if not okr or not root then return mine end
+  for _, name in ipairs({"button_recruitment", "button_mercenaries"}) do
+    local ok, err = pcall(function()
+      local found = root:Find(name)
+      if not found then return end
+      local b = UIComponent(found)
+      local now, was = b:CurrentState(), SOTR_CO_OFF[name]
+      if mine and now ~= "inactive" then
+        b:SetState("inactive")
+        if not was then SOTR_CO_OFF[name] = {state = now, tip = b:GetTooltipText()} end
+        b:SetTooltipText(SOTR_CO_OFF_TIP)
+      elseif not mine and was then
+        if was.tip and b:GetTooltipText() == SOTR_CO_OFF_TIP then b:SetTooltipText(was.tip) end
+        if now == "inactive" and was.state ~= "selected" then b:SetState(was.state) elseif now == "inactive" then b:SetState("active") end
+        SOTR_CO_OFF[name] = nil
+      end
+    end)
+    if not ok and not SOTR_CO_LOGGED.recruit then SOTR_CO_LOGGED.recruit = true; sotr_co_log("the recruitment buttons: " .. tostring(err)) end
+  end
+  return mine
+end
+
 -- a character selected: the player's own army's general is noted, and the button follows
 function sotr_co_selected(context)
   local c = context:character()
@@ -11449,10 +11751,15 @@ function SotR_Companies_Add_Listeners()
     {"TimeTrigger", function(context)
       if context.string == "sotr_co_step" then   -- 1.0.16
         local ok, err = pcall(sotr_co_step)
-        if not ok then sotr_co_log("the step aside failed: " .. tostring(err)); SOTR_CO_STEP = nil end
+        if not ok then sotr_co_log("the step aside failed: " .. tostring(err)); sotr_co_step_end() end
       elseif context.string == "sotr_co_button" then
         local ok, err = pcall(sotr_co_button_update)
         if not ok then sotr_co_log("the button failed: " .. tostring(err)) end
+        local okm, mine = pcall(sotr_co_recruit_update)   -- 1.0.17
+        if okm and mine then pcall(function() cm:add_time_trigger("sotr_co_recruit", 1.0) end) end
+      elseif context.string == "sotr_co_recruit" then   -- 1.0.17: the game sets its buttons again now and then
+        local okm, mine = pcall(sotr_co_recruit_update)
+        if okm and mine then pcall(function() cm:add_time_trigger("sotr_co_recruit", 1.0) end) end
       end
     end},
     {"FactionTurnEnd", function(context)
@@ -12262,8 +12569,7 @@ function sotr_dec_place()
     b = host:Find("SotR_Dec_Button")
   end
   b = UIComponent(b)
-  local okb, sw = pcall(function() return root:Bounds() end)
-  if not okb or type(sw) ~= "number" then sw = 1920 end
+  local sw = sotr_screen(root)   -- 1.0.17
   local bx, by = x + w + 12, y + math.floor((h - 34) / 2)
   if bx + 136 > sw - 10 then bx = x - 148 end
   -- drawn once, and again only if the Power bar has moved (the poll runs
@@ -12316,8 +12622,7 @@ function sotr_dec_draw()
   p = UIComponent(p)
   p:DestroyChildren()
   local root = cm:ui_root()
-  local okb, sw, sh = pcall(function() return root:Bounds() end)
-  if not okb or type(sw) ~= "number" or type(sh) ~= "number" or sw < 1200 or sw > 2600 or sh < 800 or sh > 1700 then sw, sh = 1920, 1200 end
+  local sw, sh = sotr_screen(root)   -- 1.0.17
   local W, H = SOTR_DEC_W, SOTR_DEC_H
   local X, Y = math.max(0, math.floor((sw - W) / 2)), math.max(40, math.floor((sh - H) / 2))
   sotr_ui_piece(p, id("frame"), "dframe", X, Y, W, H, "")
@@ -12501,6 +12806,9 @@ function sotr_dec_draw()
       y = y + RH
     end
   end
+  local close_tip = lo and "Close the loans." or co and "Close the companies." or el and "Close the election." or "Close the decrees."
+  sotr_ui_piece(p, id("close"), "tab", X + math.floor(W / 2) - 80, Y + H - 56, 160, 34, close_tip)
+  sotr_ui_text(p, "SotR_Dec_Close~t#" .. gen, "head", "Close", X + math.floor(W / 2) - 66, Y + H - 47, 132, "center", close_tip)
   if np > 1 then
     -- the page slider at the parchment's right edge: a mark on the page shown;
     -- each page's stretch of it takes a click, and Previous and Next below
@@ -12520,8 +12828,6 @@ function sotr_dec_draw()
     sotr_ui_text(p, "SotR_Dec_Next~t#" .. gen, "head", "Next", X + W - 176, Y + H - 47, 128, "center", "The next page.")
     sotr_ui_text(p, id("pgtext"), "light", string.format("Page %d of %d", SOTR_DEC_PAGE, np), X + 190, Y + H - 47, 200, "center")
   end
-  sotr_ui_piece(p, id("close"), "tab", X + math.floor(W / 2) - 80, Y + H - 56, 160, 34, "Close the decrees.")
-  sotr_ui_text(p, "SotR_Dec_Close~t#" .. gen, "head", "Close", X + math.floor(W / 2) - 66, Y + H - 47, 132, "center", "Close the decrees.")
   p:SetVisible(true)
   SOTR_DEC_OPEN = true
   if not SOTR_DEC_LOGGED.drawn then
@@ -12912,7 +13218,7 @@ function sotr_rank_open()
       local body = UIComponent(p:Find("SotR_Rank_Body"))
       local fx, fy = 0, 0
       if body:ChildCount() > 0 then fx, fy = UIComponent(body:Find(0)):Position() end
-      local sw, sh = root:Bounds()
+      local sw, sh = sotr_screen(root)   -- 1.0.17
       sotr_rank_log(string.format("opened: %d pieces, the frame at %d,%d on a screen of %dx%d; panel shown %s; %d realms sampled over %d turns",
         body:ChildCount(), fx, fy, sw, sh, tostring(p:Visible()), (function() local n = 0 for _ in pairs(SOTR_RANK.regions or {}) do n = n + 1 end return n end)(),
         #(SOTR_RANK_TURNS or {})))
@@ -12974,12 +13280,7 @@ function sotr_rank_draw()
   local root = cm:ui_root()
   local body = UIComponent(UIComponent(root:Find("SotR_Rank_Panel")):Find("SotR_Rank_Body"))
   body:DestroyChildren()
-  local okb, sw, sh = pcall(function() return root:Bounds() end)
-  if not okb or type(sh) ~= "number" then sw, sh = 1920, 1080 end
-  -- 0.8.14: the market's panel (the game's own layout) sits at 240,150,
-  -- 1440 by 900, the middle of a 1920 by 1200 interface; a root size far from
-  -- that is not trusted
-  if sw < 1200 or sw > 2600 or sh < 800 or sh > 1700 then sw, sh = 1920, 1200 end
+  local sw, sh = sotr_screen(root)   -- 1.0.17
   local W, H = SOTR_RANK_W, SOTR_RANK_H
   local X = math.max(0, math.floor((sw - W) / 2))
   local Y = math.max(56, math.floor((sh - H) / 2))
@@ -16448,15 +16749,13 @@ EST_CHAINS = {
                            "att_bld_religion_catholic_major_monestary_3", "att_bld_religion_catholic_major_monestary_4"),
                       scale=(0.5, 1, 1, 1), muslim=False, town=(2, 4, 6, 8),
                       goods={"res_sotr_honey": (10, 15, 20, 25), "res_att_gems": (0, 5, 10, 15)},
-                      extra=[("att_effect_religion_conversion_state", "region_to_region_own", (2, 2, 2, 2)),
-                             ("att_effect_public_order_base", "province_to_province_own", (0, 1, 1, 2))],
+                      extra=[("att_effect_religion_conversion_state", "region_to_region_own", (2, 2, 2, 2))],   # 1.0.17: no public order
                       text="Monks and nuns at prayer and at work: fields, bees, books and the poor."),
     "khanqah": dict(name="Khanqah", slot="religious", tiers=("Zawiya", "Khanqah", "Great Khanqah", "Dargah"),
                     src=("mk_bld_religion_sunni_major_khanqah_2", "mk_bld_religion_sunni_major_khanqah_2",
                          "mk_bld_religion_sunni_major_khanqah_3", "mk_bld_religion_sunni_major_khanqah_4"),
                     scale=(0.5, 1, 1, 1), muslim=True, town=(1, 2, 3, 4),
-                    extra=[("att_effect_religion_conversion_state", "region_to_region_own", (2, 2, 2, 3)),
-                           ("att_effect_public_order_base", "province_to_province_own", (0, 1, 1, 2))],
+                    extra=[("att_effect_religion_conversion_state", "region_to_region_own", (2, 2, 2, 3))],   # 1.0.17: no public order
                     text="A Sufi lodge in the countryside: teaching, alms and shelter for travellers."),
     # --- infrastructure ---------------------------------------------------------
     "roads": dict(name="Roads & Tolls", slot="infra", tiers=("Tracks", "Paved Roads", "Bridges & Ferries", "Toll Houses"),
@@ -16782,7 +17081,6 @@ EST_SUMMARY = {}
 # into its three. Each order adds one effect that grows by tier. A monastery or
 # khanqah already standing at tier II or more can be converted to an order.
 ORD_FX = {   # effect: (effect, scope, values at tiers I-IV) or the wealth it adds
-    "order": ("att_effect_public_order_base", "province_to_province_own", (0, 1, 2, 3)),
     "faith": ("att_effect_religion_conversion_state", "region_to_region_own", (0, 1, 2, 3)),
     "growth": ("att_effect_province_growth_building", "province_to_province_own", (0, 1, 2, 3)),
     "probity": ("att_effect_building_corruption", "province_to_province_own", (0, -2, -3, -5)),
@@ -16792,8 +17090,10 @@ ORD_FX = {   # effect: (effect, scope, values at tiers I-IV) or the wealth it ad
     "bulwark": ("att_effect_force_army_campaign_siege_defend_holdout_time",
                 "region_to_character_when_commanding_army_own_regionwide", (0, 1, 2, 3)),
     "markets": ((0, 50, 100, 150), "commerce"),
-    "learning": (0, 1, 2, 3),   # research across the realm, by script
+    "culture": ((0, 50, 100, 150), "culture"),   # 1.0.17
+    "learning": (0, 1, 1, 2),   # research across the realm, by script (1.0.17: 1, 1, 2, and no more than ORD_LEARN_MAX in all)
 }
+ORD_PEACE = ("att_effect_public_order_base", "province_to_province_own", (0, 1, 1, 1))   # 1.0.17: the farming orders' alone
 ORD_REL = {"catholic": "att_rel_chr_catholic", "orthodox": "att_rel_chr_orthodox", "coptic": "att_rel_church_east",
            "cathar": "mk_rel_chr_cathar", "bogomil": "mk_rel_chr_bogomilist", "sunni": "att_rel_semitic_paganism",
            "shia": "mk_rel_shia_islam", "ibadi": "mk_rel_ibadi_islam", "tengri": "att_rel_pag_tengri",
@@ -16843,7 +17143,7 @@ ORD_ORDERS = {
     "ord_antonian": ("monastery", "coptic", "faith", "Antonians",
                      ("Antonian Cells", "Antonian Monastery", "Great Antonian Monastery"),
                      "Hermits who follow St Antony into the desert.", _ORT),
-    "ord_deacon": ("monastery", "cathar", "order", "Deacon's House", ("Deacon's House", "Deaconry", "Great Deaconry"),
+    "ord_deacon": ("monastery", "cathar", "faith", "Deacon's House", ("Deacon's House", "Deaconry", "Great Deaconry"),
                    "A deacon who keeps the believers of the countryside in the faith.", _MON),
     "ord_perfectae": ("monastery", "cathar", "charity", "House of the Perfectae",
                       ("House of the Perfectae", "Great House of the Perfectae", "Mother House of the Perfectae"),
@@ -16855,7 +17155,7 @@ ORD_ORDERS = {
                       "Bogomil preachers who walk from village to village.", _ORT),
     "ord_hiza": ("monastery", "bogomil", "charity", "Krstjani Hiža", ("Krstjani Hiža", "Great Krstjani Hiža", "Mother Hiža"),
                  "A house of the krstjani, where travellers and the poor are taken in.", _ORT),
-    "ord_elders": ("monastery", "bogomil", "order", "Village Elders", ("Elders' House", "Elders' Council", "Great Elders' Council"),
+    "ord_elders": ("monastery", "bogomil", "probity", "Village Elders", ("Elders' House", "Elders' Council", "Great Elders' Council"),
                    "The elders of the believers, who settle the villages' disputes.", _ORT),
     "ord_qadiriyya": ("khanqah", "sunni", "charity", "Qadiriyya", None,
                       "The order of Abd al-Qadir of Baghdad: alms and care for the poor.", _KHA),
@@ -16869,25 +17169,25 @@ ORD_ORDERS = {
                        "The Kubrawi order of Khwarazm, whose masters write and teach.", _KHA),
     "ord_shadhiliyya": ("khanqah", "sunni", "markets", "Shadhiliyya", None,
                         "The Shadhili order, whose members keep to their trades in the world.", _KHA),
-    "ord_mevlevi": ("khanqah", "sunni", "order", "Mevlevi", None,
-                    "The followers of Rumi, the whirling dervishes.", _KHA),
+    "ord_mevlevi": ("khanqah", "sunni", "culture", "Mevlevi", None,
+                    "The followers of Rumi, the whirling dervishes, with their music and verse.", _KHA),
     "ord_badawiyya": ("khanqah", "sunni", "growth", "Badawiyya", None,
                       "The order of Ahmad al-Badawi, whose great fairs follow the harvest.", _KHA),
     "ord_bektashi": ("khanqah", "sunni", "valour", "Bektashi", None,
                      "The Bektashi dervishes, beloved of soldiers and frontier warriors.", _KHA),
-    "ord_nimatullahi": ("khanqah", "shia", "order", "Ni'matullahi", None, "The Ni'matullahi order of Persia.", _KHA),
+    "ord_nimatullahi": ("khanqah", "shia", "growth", "Ni'matullahi", None, "The Ni'matullahi order of Persia, whose founder taught his disciples to farm.", _KHA),
     "ord_safawiyya": ("khanqah", "shia", "valour", "Safawiyya", None,
                       "The order of the shaykhs of Ardabil, whose disciples are warriors.", _KHA),
     "ord_nurbakhshiyya": ("khanqah", "shia", "faith", "Nurbakhshiyya", None,
                           "The Nurbakhshi order, preaching in the mountains of the east.", _KHA),
-    "ord_azzaba": ("khanqah", "ibadi", "order", "'Azzaba Council", ("'Azzaba Circle", "'Azzaba Council", "Great 'Azzaba Council"),
+    "ord_azzaba": ("khanqah", "ibadi", "probity", "'Azzaba Council", ("'Azzaba Circle", "'Azzaba Council", "Great 'Azzaba Council"),
                    "The council of scholars who govern the Ibadi community.", _KHA),
     "ord_teaching": ("khanqah", "ibadi", "learning", "Teaching Circle", ("Teaching Circle", "Great Teaching Circle", "Halqa College"),
                      "A halqa of students around their teacher.", _KHA),
     "ord_village": ("khanqah", "ibadi", "growth", "Village Council",
                     ("Village Council", "Great Village Council", "Council of the Valley"),
                     "The council of the Ibadi village, which shares out its water and land.", _KHA),
-    "ord_ovoo": ("tengri_site", "tengri", "order", "Ovoo Cairn", ("Ovoo Cairn", "Great Ovoo", "Ovoo of the Khans"),
+    "ord_ovoo": ("tengri_site", "tengri", "faith", "Ovoo Cairn", ("Ovoo Cairn", "Great Ovoo", "Ovoo of the Khans"),
                  "A cairn on the heights, where offerings are made to the sky and the spirits.", None),
     "ord_shaman": ("tengri_site", "tengri", "health", "Shaman's Tent", ("Shaman's Tent", "Shamans' Camp", "Great Shamans' Camp"),
                    "Shamans who heal the sick and speak with the spirits.", None),
@@ -16905,8 +17205,8 @@ ORD_ORDERS = {
                      "Where priests are taught the Avesta and its rites.", None),
     "ord_dakhma": ("fire_altar", "zoro", "health", "Dakhma", ("Dakhma", "Great Dakhma", "Tower of Silence"),
                    "The towers where the dead are laid out, far from earth, fire and water.", None),
-    "ord_synagogue": ("prayer_house", "jewish", "order", "Synagogue", ("Synagogue", "Large Synagogue", "Great Synagogue"),
-                      "The community's house of prayer and assembly.", None),
+    "ord_synagogue": ("prayer_house", "jewish", "charity", "Synagogue", ("Synagogue", "Large Synagogue", "Great Synagogue"),
+                      "The community's house of prayer and assembly, which gathers its alms.", None),
     "ord_studyhouse": ("prayer_house", "jewish", "learning", "Study House", ("Study House", "Beit Midrash", "Yeshiva"),
                        "Where the community's men study the Law.", None),
     "ord_mikveh": ("prayer_house", "jewish", "health", "Mikveh", ("Mikveh", "Bathhouse and Mikveh", "Great Mikveh"),
@@ -16917,7 +17217,8 @@ ORD_SHORT = {"ord_idiorhythmic": "Idiorhythmic", "ord_perfectae": "Perfectae", "
              "ord_gabija": "Gabija", "ord_laima": "Laima", "ord_suhrawardiyya": "Suhrawardi", "ord_nurbakhshiyya": "Nurbakhshi",
              "ord_deacon": "Deacons", "ord_elders": "Elders", "ord_hiza": "Krstjani", "ord_balbal": "Balbals",
              "ord_shaman": "Shamans"}   # the cards' short names, where the name is long
-ORD_LEARN, ORD_LEARN_MAX = {}, 40   # estate -> research by tier; the most a realm's bundle gives
+ORD_LEARN, ORD_LEARN_MAX = {}, 5   # estate -> research by tier; the most a realm's houses give together (1.0.17: 40 before)
+ORD_LEARN_BUNDLES = 40   # still made, so that a save of 1.0.15 or 1.0.16 can have its own taken off
 
 
 def _ord_spec(base, extra_key, effect):
@@ -16925,14 +17226,17 @@ def _ord_spec(base, extra_key, effect):
     spec["extra"] = list(EST_CHAINS[base].get("extra", ()))
     fx = ORD_FX[effect]
     if effect == "learning":
-        spec["lines"] = [[]] + [[(f"Research: +{v} across the realm", "technology_positive.png")] for v in fx[1:]]
+        spec["lines"] = [[]] + [[(f"Research rate: +{v}% across the realm (at most +{ORD_LEARN_MAX}% from all such houses)", "technology_positive.png")]
+                                for v in fx[1:]]
         ORD_LEARN[extra_key] = list(fx)
-    elif effect == "markets":
+    elif effect in ("markets", "culture"):
         spec["add_wealth"] = fx
     elif effect == "health" and base != "khanqah":   # as the monastery's own sanitation, so the two add up
         spec["extra"].append((fx[0], "province_to_region_own", fx[2]))
     else:
         spec["extra"].append(fx)
+        if effect == "growth":
+            spec["extra"].append(ORD_PEACE)   # 1.0.17
     return spec
 
 
@@ -16988,7 +17292,7 @@ def _ord_bundles(t: _Tables):
         + "SOTR_EST_LEARN = {" + ", ".join(f'["{k}"] = {{{", ".join(str(x) for x in v)}}}' for k, v in sorted(ORD_LEARN.items()))
         + "}" + nl + f"SOTR_LEARN_MAX = {ORD_LEARN_MAX}" + nl).encode()
     bundles, rows = [], []
-    for n in range(1, ORD_LEARN_MAX + 1):
+    for n in range(1, ORD_LEARN_BUNDLES + 1):
         key = f"sotr_bundle_est_learning_{n}"
         text = "Scholars taught by the religious orders and schools in the realm's provinces."
         bundles.append([key, text, "Learned Orders", "technology_positive.png", "faction"])
@@ -17017,6 +17321,26 @@ def _est_lua(v):
 
 def _est_bundle(key, tier):
     return f"sotr_bundle_estate_{key}_{tier}"
+
+
+EST_SHUT = []   # 1.0.17: the settlement levels whose work an estate does, shut to every realm
+
+
+def _shut_data(t: _Tables):
+    """1.0.17: the levels shut by script, and what each building of ours is worth
+    where MK1212 trades regions (it knows the prices of its own alone)."""
+    global GOODS_LUA_DATA
+    nl = chr(10)
+    levels = {r[0]: r for r in t.get("building_levels")}
+    shut = sorted(set(SHUT_LEVELS) | set(EST_SHUT))
+    missing = [k for k in shut + [k for _, k in SHUT_FOR] if k not in levels]
+    if missing:
+        raise PatchError(f"{SOTR_NAME} {SOTR_VERSION}: {missing[0]} is shut but does not exist")
+    GOODS_LUA_DATA = GOODS_LUA_DATA + ("-- 1.0.17: levels no realm can build, and (realm, level) pairs" + nl
+        + "SOTR_SHUT = {" + ",".join(f'"{k}"' for k in shut) + "}" + nl
+        + "SOTR_SHUT_FOR = {" + ",".join(f'{{"{f}","{k}"}}' for f, k in sorted(SHUT_FOR)) + "}" + nl
+        + "SOTR_WORTH = {" + ",".join(f'["{k}"]={int(r[4])}' for k, r in sorted(levels.items()) if k.startswith("sotr_") and r[4]) + "}" + nl).encode()
+    t.note("building_levels", f"[shut] {len(shut)} levels shut by script to every realm")
 
 
 def _estates(t: _Tables):
@@ -17114,9 +17438,14 @@ def _estates(t: _Tables):
                 if values[i]:
                     effects_here[(effect, scope)] = effects_here.get((effect, scope), 0) + values[i]
             if spec.get("add_wealth") and spec["add_wealth"][0][i]:   # 1.0.15: an order's trade
-                rich += spec["add_wealth"][0][i]
-                rich_lines.append(f"Wealth: {int(spec['add_wealth'][0][i])} from {spec['add_wealth'][1]}")
-                rich_icons.append("wealth_positive.png")
+                more, of = spec["add_wealth"][0][i], f" from {spec['add_wealth'][1]}"
+                rich += more
+                at = next((k for k, l in enumerate(rich_lines) if l.endswith(of) and re.search("[0-9]+", l)), None)
+                if at is not None:   # 1.0.17: one line for wealth of one kind
+                    rich_lines[at] = re.sub("[0-9]+", lambda m: str(int(m.group(0)) + int(more)), rich_lines[at], count=1)
+                else:
+                    rich_lines.append(f"Wealth: {int(more)}{of}")
+                    rich_icons.append("wealth_positive.png")
             if "goods" in spec:
                 made = {g: v[i] for g, v in spec["goods"].items() if v[i]}
             if "wealth" in spec:
@@ -17230,6 +17559,7 @@ def _estates(t: _Tables):
     moved = sorted(k for k, r in levels.items() if r[1] in EST_MOVED_CHAINS
                    or (("monast" in k or "monest" in k or "khanqah" in k) and "religion" in k and not k.startswith(("bel_", "cha_")))
                    or EST_MASON_LEVELS.search(k))
+    EST_SHUT[:] = [k for k in moved if "monast" in k or "monest" in k or "khanqah" in k or EST_MASON_LEVELS.search(k)]   # 1.0.17
     # 0.8.2: settlement buildings handed over to the province at a new
     # campaign's start: level -> (estate, tier)
     convert = {}
@@ -17898,7 +18228,8 @@ def _piece_layout(data: bytes, index: int, image: str, native, size, tiled, marg
 # small capitals of parchment headings, the light capitals of the name plates,
 # the italic of building descriptions and the light text of dark panels.
 TEXT_TEMPLATE = "ui/new/tx_votes"
-TEXT_WIDE = {"w": 900, "m": 3000}   # 1.0.16: a style's wide line, and the one it is measured on
+TEXT_WIDE = {"w": 900, "m": 3000, "a": 100, "b": 180, "c": 260, "d": 360}   # 1.0.16: a style's wide line, and the one it is measured on;
+# 1.0.17: and short ones: a text takes the pointer over its whole line, 500 wide, drawn or not
 TEXT_LAYOUTS = {  # layout: (font, size, a, b, colour as the game stores it (BGRA), text style)
     "ui/new/sotr_tx_head": ("la_gioconda_uppercase", 16, 2, 1, "181f49ff", "parchment_header"),
     "ui/new/sotr_tx_sect": ("la_gioconda_uppercase", 18, 4, 0, "d7f8ffff", "fe_section_heading"),
@@ -18670,6 +19001,12 @@ CO_NO_DESERTION = ("mk_effect_pretender_no_desertion", "army_to_army_own")   # M
 CO_NO_DESERTION_SEEN = None   # True or False once that pack has been read (1-1212scripts comes first)
 CO_SHOWN = ("sotr_effect_co_contract", "army_to_army_own")
 CO_RECOUNT = "sotr_effect_recount"   # 1.0.16
+# 1.0.17: a company recruits no one. The game has no effect for that, so units
+# cost its army a hundred times as much: (effect, scope, what it changes, shown)
+CO_ALONE = (("sotr_effect_co_alone", "force_to_force_own", ("recruitment_mod_cost_land_all", "recruitment_mod_cost_naval_all"), 1),
+            ("sotr_effect_co_alone_merc", "force_to_general_own", ("mercenary_cost_mod",), 0))
+CO_ALONE_COST = 10000
+CO_ALONE_TEXT = "Its captains choose their own men: this army recruits no one"
 CO_ICON = "military_spending_positive.png"
 CO_MESSAGES = {   # kind: (primary, secondary)
     "unpaid": ("A company has not been paid",
@@ -18845,6 +19182,14 @@ def _companies(t: _Tables):
         kept.append((key, name, y0, y1, ok_lands, lands_text, about, ok_units))
     looks = _company_looks(t, paths, upkeep)   # 1.0.16
     effects = [[CO_SHOWN[0], CO_ICON, 1, CO_ICON], [CO_RECOUNT, CO_ICON, 1, CO_ICON]]
+    effects += [[e, CO_ICON, shown, CO_ICON] for e, _, _, shown in CO_ALONE]   # 1.0.17
+    basic = {r[1] for r in t.get("effect_bonus_value_basic_junction")}
+    scopes = {r[2] for r in t.get("effect_bundles_to_effects_junctions")}
+    for e, scope, changes, _ in CO_ALONE:
+        if not set(changes) <= basic or scope not in scopes:
+            raise PatchError(f"{SOTR_NAME} {SOTR_VERSION}: MK1212 no longer has {changes[0]} or {scope}")
+        LOCALISATION[f"effects_description_{e}"] = CO_ALONE_TEXT
+    t.append("effect_bonus_value_basic_junction", [[e, c] for e, _, changes, _ in CO_ALONE for c in changes], (0, 1), "the free companies")
     t.append("effects", effects, label="the free companies' own effect")
     LOCALISATION[f"effects_description_{CO_SHOWN[0]}"] = (
         "A free company under contract: it does not desert an empty treasury, but leaves an employer who cannot pay")
@@ -18860,6 +19205,7 @@ def _companies(t: _Tables):
         rows.append([bk, CO_SHOWN[0], CO_SHOWN[1], 1.0, "start_turn_completed"])
         if CO_NO_DESERTION_SEEN is not False:
             rows.append([bk, CO_NO_DESERTION[0], CO_NO_DESERTION[1], 1.0, "start_turn_completed"])
+        rows += [[bk, e, scope, float(CO_ALONE_COST), "start_turn_completed"] for e, scope, _, _ in CO_ALONE]   # 1.0.17
         LOCALISATION[f"effect_bundles_localised_title_{bk}"] = name
         LOCALISATION[f"effect_bundles_localised_description_{bk}"] = (
             about + " A free company under contract: it does not desert an empty treasury, but leaves an employer who cannot pay.")
@@ -19390,6 +19736,241 @@ def _mason_upgrades(relative_paths, read, skip=None):
     return out
 
 
+# --- 1.0.17: a new campaign's own churches -----------------------------------------
+# The campaign's starting file (startpos.esf) holds the world on the first turn as
+# a save does: a small outer file with the whole campaign inside it, packed. Each
+# building is a record: a number, its level's name, two figures for its health, its
+# builder's realm and government. The names are kept once each, in a list at the
+# end, and a record holds a name's number in the list. A realm's plain church is
+# made its own saint's church by giving its record the number of the saint's,
+# added at the end of the list; nothing else in the file moves.
+START_POS = "campaigns/main_attila/startpos.esf"
+START_SAINT = {   # where a realm starts with two churches, the second of its saints for one
+    "att_reg_hercynia_nitrahwa": 2,   # Nitra: St Ladislaus, once its duke
+    "att_reg_gallaecia_bracara": 2,   # Braga: Our Lady
+    "att_reg_dardania_serdica": 2,    # Sofia: St Demetrius
+}
+START_SCHOOL = {"mecca": "shafii", "salghurids": "shafii"}   # the Sunni realms not in SUNNI_GREAT: Hanafi, but these
+START_DONE = []   # (region, realm, from, to), for the checks
+
+
+def _esf_size(data, p):
+    v = 0
+    while True:
+        b = data[p]
+        p += 1
+        v = (v << 7) | (b & 127)
+        if b < 128:
+            return v, p
+
+
+def _esf_long(v):   # a size in five bytes, as the file writes its large ones
+    return bytes(((v >> (7 * k)) & 127) | (128 if k else 0) for k in (4, 3, 2, 1, 0))
+
+
+def _esf_names(data, p):
+    """The end of an ESF file: its records' names, then its two lists of texts.
+    Returns the record names, {text: number}, and where the second list's count is."""
+    kinds = []
+    n = struct.unpack_from("<H", data, p)[0]
+    p += 2
+    for _ in range(n):
+        k = struct.unpack_from("<H", data, p)[0]
+        kinds.append(data[p + 2:p + 2 + k].decode("ascii"))
+        p += 2 + k
+    n = struct.unpack_from("<I", data, p)[0]
+    p += 4
+    for _ in range(n):
+        p += 6 + 2 * struct.unpack_from("<H", data, p)[0]
+    at, texts = p, {}
+    n = struct.unpack_from("<I", data, p)[0]
+    p += 4
+    for _ in range(n):
+        k = struct.unpack_from("<H", data, p)[0]
+        texts[bytes(data[p + 2:p + 2 + k]).decode("latin-1")] = struct.unpack_from("<I", data, p + 2 + k)[0]
+        p += 6 + k
+    if p != len(data):
+        raise ValueError("the text list does not end the file")
+    if sorted(texts.values()) != list(range(len(texts))):
+        raise ValueError("the text list's numbers have gaps")
+    return kinds, texts, at
+
+
+def _esf_open(data):
+    """The packed campaign inside a starting file: (campaign, its parts' places)."""
+    if data[:4] != bytes((0xCA, 0xAB, 0, 0)) or data[16] != 0x80:
+        raise ValueError("not a starting file")
+    end = struct.unpack_from("<I", data, 12)[0]
+    kinds, _, _ = _esf_names(data, end)
+    size, p = _esf_size(data, 20)
+    root = p
+    if p + size != end:
+        raise ValueError("the root record does not end where the lists begin")
+    while p < end:
+        b = data[p]
+        if not b & 128 or b & 96:
+            raise ValueError("an unexpected record")
+        kind = kinds[((b & 1) << 8) | data[p + 1]]
+        size, q = _esf_size(data, p + 2)
+        if kind == "COMPRESSED_DATA":
+            break
+        p = q + size
+    else:
+        raise ValueError("no packed campaign")
+    if data[q] != 0x46:
+        raise ValueError("the packed campaign is not bytes")
+    n, r = _esf_size(data, q + 1)
+    blob, i, close = data[r:r + n], r + n, q + size
+    if i + 15 != close or kinds[((data[i] & 1) << 8) | data[i + 1]] != "COMPRESSED_DATA_INFO" or data[i + 3] != 8 or data[i + 8:i + 10] != bytes((0x46, 5)):
+        raise ValueError("the packing's own record is not as expected")
+    whole = struct.unpack_from("<I", data, i + 4)[0]
+    props = data[i + 10:i + 15]
+    d = props[0]
+    filters = [{"id": lzma.FILTER_LZMA1, "dict_size": struct.unpack_from("<I", props, 1)[0], "lc": d % 9, "lp": d // 9 % 5, "pb": d // 45}]
+    campaign = lzma.LZMADecompressor(lzma.FORMAT_RAW, filters=filters).decompress(blob)
+    if len(campaign) != whole:
+        raise ValueError("the campaign did not unpack whole")
+    return campaign, (root, p, i, close, end, filters)
+
+
+def _esf_close(data, places, campaign):
+    """The starting file again, with this campaign in it."""
+    root, p, i, close, end, filters = places
+    blob = lzma.compress(campaign, format=lzma.FORMAT_RAW, filters=[dict(filters[0], preset=3)])
+    info = bytearray(data[i:close])   # the packing's own record: how long the campaign is unpacked
+    struct.pack_into("<I", info, 4, len(campaign))
+    packed = bytes((0x46,)) + _esf_long(len(blob)) + blob + bytes(info)
+    body = data[root:p + 2] + _esf_long(len(packed)) + packed + data[close:end]
+    out = bytearray(data[:20] + _esf_long(len(body)) + body)
+    struct.pack_into("<I", out, 12, len(out))
+    return bytes(out) + data[end:]
+
+
+def _start_choice(level, realm, region, line, n):
+    """The level a starting building of MK1212's own line becomes."""
+    if line in SAINTS:
+        saints = SAINTS[line].get(realm)
+        if not saints:
+            return _rel_plain(line, n)
+        i = START_SAINT.get(region) or next(k for k, s in enumerate(saints, 1) if s[2])
+        return _rel_level(f"saint_{realm}_{i}", n)
+    if line == "sunni":
+        return _rel_level(SUNNI_GREAT[realm][0] if realm in SUNNI_GREAT else START_SCHOOL.get(realm, "hanafi"), n)
+    tags = [b for b in REL_BRANCHES if b[0] == line]
+    return _rel_level(next((b[1] for b in tags if b[5]), tags[0][1]), n)
+
+
+def _start_churches(data: bytes, known) -> tuple:
+    """The starting file with each realm's churches and mosques its own."""
+    campaign, places = _esf_open(data)
+    end = struct.unpack_from("<I", campaign, 12)[0]
+    kinds, texts, at = _esf_names(campaign, end)
+    names = {v: k for k, v in texts.items()}
+    out, new, done = bytearray(campaign), {}, []
+    for line, (parent, sources, religion, _) in REL_LINES.items():
+        for old, n in zip(sources, (2, 3, 4)):
+            if old not in texts:
+                continue
+            mark = bytes((0x0F,)) + struct.pack("<I", texts[old])
+            p = campaign.find(mark, 0, end)
+            while p >= 0:
+                q = p + 5   # after the name: two figures, the builder and its government
+                if campaign[q] == 0x0A and campaign[q + 5] == 0x0A and campaign[q + 10] == 0x0F and campaign[q + 15] == 0x0F:
+                    fact = names.get(struct.unpack_from("<I", campaign, q + 11)[0], "")
+                    region = None
+                    for k in range(q + 20, q + 90):   # the slot's name follows its building
+                        if campaign[k] == 0x0F:
+                            m = re.fullmatch("(att_reg_[a-z_]+):[0-9]+", names.get(struct.unpack_from("<I", campaign, k + 1)[0], ""))
+                            if m:
+                                region = m.group(1)
+                                break
+                    if fact.startswith("mk_fact_") and region:
+                        level = _start_choice(old, fact[len("mk_fact_"):], region, line, n)
+                        if level not in known:
+                            raise ValueError(f"{level} is not a building")
+                        num = texts.get(level)
+                        if num is None:
+                            num = new.setdefault(level, len(texts) + len(new))
+                        struct.pack_into("<I", out, p + 1, num)
+                        done.append((region, fact, old, level))
+                p = campaign.find(mark, p + 1, end)
+    if not done:
+        return None, done
+    tail = b"".join(struct.pack("<H", len(k)) + k.encode("latin-1") + struct.pack("<I", v) for k, v in new.items())
+    struct.pack_into("<I", out, at, len(texts) + len(new))
+    changed = _esf_close(data, places, bytes(out) + tail)
+    if _esf_open(changed)[0] != bytes(out) + tail:
+        raise ValueError("the changed file does not read back")
+    return changed, done
+
+
+def _start_edit(t, relative_paths, read):
+    path = next((p for p in relative_paths if p.replace(chr(92), "/").casefold() == START_POS), None)
+    if path is None:
+        return []
+    known = {r[0] for r in t.get("building_levels")}
+    try:
+        data, done = _start_churches(read(path), known)
+    except (ValueError, IndexError, KeyError, struct.error, lzma.LZMAError, StopIteration) as exc:   # MK1212's file as it was: its churches can still grow into the saints'
+        t.note("building_levels", f"[start] the starting churches left as MK1212 has them: {exc}")
+        return []
+    START_DONE[:] = done
+    if data is None:
+        return []
+    return [(path, data, f"{SOTR_NAME} {SOTR_VERSION}: {len(done)} churches and mosques standing at a new campaign's start made their realm's own")]
+
+
+# --- 1.0.17: what a copied building recruits ---------------------------------------
+# MK1212 names each building level a unit can be raised at. A copy of a level (a
+# great work, a saint's church, an export mine) was named nowhere, so it raised
+# none of its original's units: a great palace had lost the realm's knights.
+UNITS_ALLOWED = "db/building_units_allowed_tables/"
+UNITS_ALLOWED_PATH = "db/building_units_allowed_tables/sotr_state_of_the_realm"
+UNITS_ALLOWED_KEY = 1700000   # MK1212's own row numbers end at 241,887
+
+
+def _units_allowed(t, relative_paths, read):
+    path = next((p for p in sorted(relative_paths) if p.replace(chr(92), "/").casefold().startswith(UNITS_ALLOWED)), None)
+    if path is None:
+        return []
+    data = read(path)
+    at = data.find(bytes((0xFC, 0xFD, 0xFE, 0xFF)))
+    if at < 0:
+        raise PatchError(f"{SOTR_NAME} {SOTR_VERSION}: the units' buildings table is not recognised")
+    p = at + 9
+    head, count = data[:p], struct.unpack_from("<I", data, p)[0]
+    p += 4
+    rows, seen = {}, set()
+    try:
+        for _ in range(count):
+            n = struct.unpack_from("<H", data, p)[0]
+            level = data[p + 2:p + 2 + n].decode("utf-8")
+            p += 2 + n
+            n = struct.unpack_from("<H", data, p)[0]
+            unit = data[p + 2:p + 2 + n]
+            p += 2 + n
+            rows.setdefault(level, []).append((unit, data[p:p + 15]))
+            seen.add(struct.unpack_from("<I", data, p + 5)[0])
+            p += 15
+    except (struct.error, UnicodeDecodeError) as exc:
+        raise PatchError(f"{SOTR_NAME} {SOTR_VERSION}: the units' buildings table is not recognised ({exc})") from exc
+    if p != len(data) or max(seen) >= UNITS_ALLOWED_KEY:
+        raise PatchError(f"{SOTR_NAME} {SOTR_VERSION}: the units' buildings table is not as expected")
+    known = {r[0] for r in t.get("building_levels")}
+    out, copies = [], 0
+    for new, old in sorted(COPY_SOURCE.items()):
+        if new in known and new not in rows and old in rows:
+            copies += 1
+            name = struct.pack("<H", len(new)) + new.encode()
+            for unit, tail in rows[old]:
+                key = struct.pack("<I", UNITS_ALLOWED_KEY + len(out))
+                out.append(name + struct.pack("<H", len(unit)) + unit + tail[:5] + key + tail[9:])
+    if not out:
+        return []
+    return [(UNITS_ALLOWED_PATH, head + struct.pack("<I", len(out)) + b"".join(out),
+             f"{SOTR_NAME} {SOTR_VERSION}: {copies} copied buildings recruit what their originals do ({len(out)} rows)")]
+
+
 def pack_changes(relative_paths: set[str], read, extra_file=None, stock_read=None):
     """Database changes for one source pack.
 
@@ -19427,9 +20008,11 @@ def pack_changes(relative_paths: set[str], read, extra_file=None, stock_read=Non
     _variants_closed(t)
     _rel_branches(t)   # 1.0.15
     _own_variants(t)   # 1.0.16
+    _plain_variants(t)   # 1.0.17
     _jewish_quarter(t)   # 1.0.15
     _jq_texts(t)   # 1.0.16
     _great_works(t)
+    _rel_doors(t)      # 1.0.17
     _propagate_requirements(t)
     _monastery_bees(t)
     _pig_conversion(t)
@@ -19468,7 +20051,8 @@ def pack_changes(relative_paths: set[str], read, extra_file=None, stock_read=Non
     _companies(t)      # 1.0.13
     _loans(t)          # 1.0.15
     _ord_bundles(t)    # 1.0.15
-    edits = t.edits() + layout_edits
+    _shut_data(t)      # 1.0.17
+    edits = _start_edit(t, relative_paths, read) + t.edits() + layout_edits   # 1.0.17: the starting churches
     try:   # 1.0.1: any other upgrade table in this pack
         main_ups = table_path("building_upgrades_junction", relative_paths)
     except PatchError:
@@ -19487,6 +20071,7 @@ def pack_changes(relative_paths: set[str], read, extra_file=None, stock_read=Non
     additions += _icon_copies(relative_paths, read, extra_file, stock_read)
     additions += _doge_painting(relative_paths, read)   # 1.0.16
     additions += _company_cards(relative_paths, read)   # 1.0.16
+    additions += _units_allowed(t, relative_paths, read)   # 1.0.17
     additions += [("text/db/sotr_state_of_the_realm.loc", write_loc(LOCALISATION),
                   f"{SOTR_NAME} {SOTR_VERSION}: localisation")]
     for path, (data, label) in NEW_TABLES.items():
