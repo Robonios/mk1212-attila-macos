@@ -61,7 +61,8 @@ v0.1, v0.2 and the first v0.3 releases have shipped. Every release is in the [Gi
 
 | Version | Date | State | What it holds |
 | --- | --- | --- | --- |
-| 1.0.20 | 24 Dec 2026 | In testing | Five claimants to a khan's throne at most, the closest of his line; a new khan's grace period (influence, loyalty, control); an elected ruler's influence carried over; includes 1.0.19 |
+| 1.0.21 | 24 Dec 2026 | In testing | The decrees' control costs cut to a quarter, the lasting ones paid once; their influence cost made to work; includes 1.0.20 |
+| 1.0.20 | 24 Dec 2026 | Superseded | Five claimants to a khan's throne at most, the closest of his line; a new khan's grace period (influence, loyalty, control); an elected ruler's influence carried over; includes 1.0.19 |
 | 1.0.19 | 24 Dec 2026 | Superseded | The steppe succession reworked: a regent, two turns, every grown man of the khans' line a claimant, the bowstring and the blade, rivals who murder too; larger families and natural sons; includes 1.0.18 |
 | 1.0.18 | 24 Dec 2026 | In testing (Venice) | v1.0 Governance, step 4: the steppe succession (a khan's sons all claim his throne and the nobles choose; bribes, murder, and a throne yielded or kept against them); the republics' own laws in place of a kingdom's decrees; includes 1.0.17 |
 | 1.0.17 | 24 Dec 2026 | Superseded | From the first play of 1.0.16: MK1212's plain churches, mosques and settlement monasteries gone from every menu; a new campaign's churches each realm's own; the great works of faith and the religious estates weighed again; the hiring army steps aside for a company, and a company recruits no one; copied buildings recruit what their originals do |

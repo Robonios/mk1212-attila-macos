@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.0.21 — 24 December 2026
+
+- **Decrees cost far less control.** The game adds *Control: due to recent events* to the family's control at every turn's start, not once, so a realm decree's -4 for 10 turns took 40 points. The costs are now given in all, and are:
+  - a realm decree or a law: control -10, over 10 turns (it took 40);
+  - a ruler's decree: control -5, over 5 turns (it took 20);
+  - revoking either: control -5, over 5 turns (it took 10);
+  - the Charter of Liberties and the Concord of the houses: control -20, over 10 turns, and nothing after (they took 4 a turn for good). Breaking them: control -30, over 10 turns (it took 60);
+  - the Oath of Office: control -10, over 5 turns, and nothing after (it took 3 a turn while it held).
+- **Iron Hand and the Night Watch** give control +1 a turn (they gave 3 a turn).
+- **The ruler's influence cost works.** It never reached him: a realm's bundle gives characters only effects of a realm-wide scope. Hidden traits do it now, as they do a khan's grace period. A realm decree or a law costs influence -20, over 10 turns; a ruler's decree -10, over 5; the Royal Council, the Great Council and their like -1 a turn. A new ruler bears what is still being paid.
+- **In a save,** decrees in force take the new terms at once, and a charter or concord already granted stops costing control.
+- **In the log:** the player's ruler's influence, each turn, and what the decrees take of it.
+
 ## 1.0.20 — 24 December 2026
 
 - **Five claimants at most.** When a khan dies, the five closest grown men of his line claim the throne: his sons first, then his brothers, his grandsons and nephews, his uncles, and his cousins; support decides between equals. They are fixed at his death. No one else of the line can be murdered, and no one takes a dead claimant's place unless all five are dead.

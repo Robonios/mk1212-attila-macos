@@ -1,6 +1,6 @@
 --- a/campaigns/main_attila/common/mk1212_common.lua
 +++ b/campaigns/main_attila/common/mk1212_common.lua
-@@ -40,7 +40,23629 @@
+@@ -40,7 +40,23681 @@
  	end
  end
  
@@ -16150,7 +16150,7 @@
 +-- Hereditary realms (feudal monarchies and sultanates) issue decrees from the
 +-- Faction panel's Family tab, beside the Power bar. Realm decrees last until
 +-- revoked; ruler decrees end with the ruler. Up to 3 realm decrees and 1 ruler
-+-- decree at once. Enacting one spends power: control (the game's own "Control:
++-- decree at once. Enacting one spends power (1.0.21): control (the game's own "Control:
 +-- due to recent events") and the ruler's influence each turn, for 10 turns;
 +-- some cost the crown's outlay too: tax -25% for 5 turns (the game ignores a
 +-- script's taking gold from the treasury, so no decree costs gold outright).
@@ -16163,7 +16163,7 @@
 +-- player's realm only, for now: the AI issues none.
 +SOTR_DEC = SOTR_DEC or {}   -- faction -> {realm = {key = turn}, ruler = {key = turn}, rcqi, charter = {turn, cqi}, costs = {bundle = last turn}} (saved)
 +SOTR_DEC_REALM_MAX, SOTR_DEC_RULER_MAX = 3, 1
-+SOTR_DEC_COST_TURNS, SOTR_DEC_REVOKE_TURNS, SOTR_DEC_GOLD_TURNS = 10, 5, 5
++SOTR_DEC_REVOKE_TURNS, SOTR_DEC_GOLD_TURNS = 5, 5
 +SOTR_DEC_GOLD_TAX = 25   -- the outlay: tax -25% for 5 turns
 +SOTR_DEC_DISLOYAL = 3            -- a noble at this loyalty or less is close to defecting
 +SOTR_DEC_CHARTER_SHARE = 0.25    -- the share of the nobles close to defecting that opens the charter
@@ -16242,7 +16242,7 @@
 +   does = "Nobles +2 loyalty while the ruler lives",
 +   why = "The ruler travels the realm with his court, holding audience in his nobles' halls. While he lives, they remember the honour."},
 +  {key = "ironhand", kind = "ruler", name = "Iron Hand",
-+   does = "+3 control; -1 public order; -4% tax",
++   does = "+1 control a turn; -1 public order; -4% tax",
 +   why = "Informers, guards and swift punishment: the ruler keeps a tight grip on the realm. Control grows, the people fear him, and the guard is paid from the dues."},
 +  {key = "largesse", kind = "ruler", name = "Largesse",
 +   does = "+2 public order; nobles +1 loyalty; -6% tax",
@@ -16306,10 +16306,10 @@
 +   does = "Prosperity from trade +50% in every province; -5% tax",
 +   why = "Merchants of every nation trade free of tolls while the fairs last. Trade enriches the provinces; the treasury takes less from it."},
 +  {key = "r_oath", on = "all", kind = "ruler", name = "Oath of Office",
-+   does = "Nobles +3 loyalty; control -3",
++   does = "Nobles +3 loyalty; control -10, over 5 turns",
 +   why = "On taking office he swears an oath that lists what he may not do without the councils, as each Doge of Venice swore his promissione. The houses trust him the more; he governs with his hands tied."},
 +  {key = "r_watch", on = "all", kind = "ruler", name = "The Night Watch",
-+   does = "+3 control; -1 public order; -4% tax",
++   does = "+1 control a turn; -1 public order; -4% tax",
 +   why = "Watchmen on the streets after dark, and informers in every quarter. Control grows, the people fear a knock at the door, and the watch is paid from the dues."},
 +  {key = "r_ascension", on = "venice", kind = "ruler", name = "Ascension Day",
 +   does = "+2 public order; nobles +1 loyalty; -6% tax",
@@ -16351,17 +16351,17 @@
 +function sotr_dec_charter_words(fname)
 +  if sotr_dec_republic(fname) then
 +    return {bundle = "sotr_concord", revoked = "sotr_concord_broken", head = "Concord of the houses", name = "The Concord",
-+      what = "Concord||When a quarter of the nobles are close to defecting, the republic can bring its houses to swear a concord, as the communes of Italy did to end their feuds. Every noble gains loyalty; the ruler's control is lowered for good. A later ruler can break it, at great cost.",
-+      tip = "Concord of the houses||Every noble +3 loyalty; the ruler's control -4, for good. Swearing it costs nothing more. A successor can break it: control -6, nobles -4 loyalty and tax -20% for 10 turns.",
-+      does = "Nobles +3 loyalty; the ruler's control -4, for good", grant = "Swear", granted = "Sworn ", gtip = "The houses swear the concord at once.",
-+      revoke = "Break", rdoes = "Breaking it: control -6, nobles -4 loyalty and tax -20% for 10 turns", rtip = "The concord is broken: control -6, nobles -4 loyalty and tax -20% for 10 turns.",
++      what = "Concord||When a quarter of the nobles are close to defecting, the republic can bring its houses to swear a concord, as the communes of Italy did to end their feuds. Every noble gains loyalty, for good; the ruler's control pays for it once. A later ruler can break it, at great cost.",
++      tip = "Concord of the houses||Every noble +3 loyalty, for good. Swearing it costs the ruler control -20, over 10 turns. A successor can break it: over 10 turns, control -30, with nobles -4 loyalty and tax -20%.",
++      does = "Nobles +3 loyalty, for good; control -20, over 10 turns", grant = "Swear", granted = "Sworn ", gtip = "The houses swear the concord at once.",
++      revoke = "Break", rdoes = "Breaking it, over 10 turns: control -30, nobles -4 loyalty, tax -20%", rtip = "The concord is broken: over 10 turns, control -30, with nobles -4 loyalty and tax -20%.",
 +      own = "The ruler under whom it was sworn cannot break it; a successor can."}
 +  end
 +  return {bundle = "sotr_charter", revoked = "sotr_charter_revoked", head = "Charter of liberties", name = "The Charter",
-+    what = "Charter||When a quarter of the nobles are close to defecting, the ruler can grant a charter of their liberties, as King John did at Runnymede in 1215. Every noble gains loyalty; the dynasty's control is lowered for good. A later ruler can revoke it, at great cost.",
-+    tip = "Charter of liberties||Every noble +3 loyalty; the dynasty's control -4, for good. Granting it costs nothing more. A successor can revoke it: control -6, nobles -4 loyalty and tax -20% for 10 turns.",
-+    does = "Nobles +3 loyalty; the dynasty's control -4, for good", grant = "Grant", granted = "Granted ", gtip = "The charter is granted at once.",
-+    revoke = "Revoke", rdoes = "Revoking it: control -6, nobles -4 loyalty and tax -20% for 10 turns", rtip = "The charter is torn up: control -6, nobles -4 loyalty and tax -20% for 10 turns.",
++    what = "Charter||When a quarter of the nobles are close to defecting, the ruler can grant a charter of their liberties, as King John did at Runnymede in 1215. Every noble gains loyalty, for good; the dynasty's control pays for it once. A later ruler can revoke it, at great cost.",
++    tip = "Charter of liberties||Every noble +3 loyalty, for good. Granting it costs the dynasty control -20, over 10 turns. A successor can revoke it: over 10 turns, control -30, with nobles -4 loyalty and tax -20%.",
++    does = "Nobles +3 loyalty, for good; control -20, over 10 turns", grant = "Grant", granted = "Granted ", gtip = "The charter is granted at once.",
++    revoke = "Revoke", rdoes = "Revoking it, over 10 turns: control -30, nobles -4 loyalty, tax -20%", rtip = "The charter is torn up: over 10 turns, control -30, with nobles -4 loyalty and tax -20%.",
 +    own = "The ruler who granted it cannot revoke it; a successor can."}
 +end
 +
@@ -16407,9 +16407,54 @@
 +  end
 +end
 +
-+SOTR_DEC_POWER = {   -- the power a decree spends when enacted: control, the ruler's influence a turn
-+  realm = {control = 4, influence = 2}, ruler = {control = 2, influence = 1},
++-- 1.0.21: the power a decree spends when enacted: control and the ruler's
++-- influence, a turn, for so many turns (the game adds both at each turn's start;
++-- before 1.0.21 control was 4 a turn, meant as 4 in all)
++SOTR_DEC_POWER = {
++  realm = {control = 1, influence = 2, turns = 10}, ruler = {control = 1, influence = 2, turns = 5},
 +}
++function sotr_dec_power_text(kind, short)
++  local p = SOTR_DEC_POWER[kind]
++  return string.format(short and "Control -%d, influence -%d, over %d turns" or "Control -%d and the ruler's influence -%d, over %d turns",
++    p.control * p.turns, p.influence * p.turns, p.turns)
++end
++
++-- 1.0.21: the ruler's influence, a turn. A realm's bundle cannot change it (the
++-- game gives a character only the realm-wide effects of his realm's bundles), so
++-- hidden traits do: -1, -2, -4 and -8, on at their odd levels, off at the even.
++SOTR_DEC_COUNCILS = {council = true, r_greatcouncil = true, r_podesta = true, r_veche = true, r_landsgemeinde = true}
++SOTR_DEC_INFL, SOTR_DEC_INFL_LEVELS = "sotr_trait_influence_minus_", 60
++function sotr_dec_influence(fname)
++  local st = SOTR_DEC[fname]
++  if not st then return 0 end
++  local n, now = 0, sotr_dec_turn()
++  for b, till in pairs(st.costs or {}) do
++    if till > now then
++      if string.sub(b, 1, 23) == "sotr_decree_cost_realm_" then n = n + SOTR_DEC_POWER.realm.influence
++      elseif string.sub(b, 1, 23) == "sotr_decree_cost_ruler_" then n = n + SOTR_DEC_POWER.ruler.influence end
++    end
++  end
++  for key, _ in pairs(st.realm or {}) do if SOTR_DEC_COUNCILS[key] then n = n + 1 end end
++  return math.min(15, n)
++end
++function sotr_dec_influence_sync(fname)
++  if SOTR_KU_OK ~= true then return end
++  local lead = sotr_el_lead(fname)
++  if not lead then return end
++  local s = "character_cqi:" .. tostring(sotr_el_num(function() return lead:command_queue_index() end))
++  local n = sotr_dec_influence(fname)
++  for i = 3, 0, -1 do
++    local v = 2 ^ i
++    local key = SOTR_DEC_INFL .. string.format("%d", v)
++    local want = n >= v
++    if want then n = n - v end
++    local ok, lvl = pcall(function() return lead:trait_level(key) end)
++    if ok and type(lvl) == "number" then
++      lvl = math.max(0, lvl)
++      if (lvl % 2 == 1) ~= want and lvl < SOTR_DEC_INFL_LEVELS then pcall(function() cm:force_add_trait(s, key, false) end) end
++    end
++  end
++end
 +
 +function sotr_dec_log(text) pcall(sotr_goods_log, "decrees: " .. text) end
 +
@@ -17219,7 +17264,7 @@
 +  local spec, kind = sotr_el_realm(fname)
 +  if spec then pcall(sotr_el_finish, fname) end   -- 1.0.18
 +  if spec then pcall(sotr_el_paid, fname) end   -- 1.0.20
-+  if spec and human then   -- 1.0.20: what the decrees' and the reign's terms do to it
++  if spec and spec.steppe and human then   -- 1.0.20: what the reign's terms do to it (the others': sotr_dec_turn_start)
 +    local lead = sotr_el_lead(fname)
 +    if lead then sotr_el_log(fname, string.format("turn %d: %s's influence is %d", sotr_dec_turn(), sotr_el_name(lead),
 +      sotr_el_num(function() return lead:gravitas() end))) end
@@ -20993,10 +21038,12 @@
 +  local d = sotr_dec_def(key)
 +  local st = sotr_dec_state(fname)
 +  cm:apply_effect_bundle("sotr_decree_" .. key, fname, 0)
-+  sotr_dec_cost(fname, d.kind, SOTR_DEC_COST_TURNS)
++  sotr_dec_cost(fname, d.kind, SOTR_DEC_POWER[d.kind].turns)
++  if key == "r_oath" then sotr_dec_cost(fname, "oath", 5) end   -- 1.0.21: once, not for as long as it holds
 +  if d.gold then sotr_dec_cost(fname, "gold", SOTR_DEC_GOLD_TURNS) end
 +  st[d.kind][key] = sotr_dec_turn()
 +  if d.kind == "ruler" then st.rcqi = sotr_dec_leader(fname) end
++  pcall(sotr_dec_influence_sync, fname)   -- 1.0.21
 +  sotr_dec_log(string.format("%s enacted on turn %d (%s)%s", d.name, st[d.kind][key], sotr_turn_date(st[d.kind][key]),
 +    d.gold and ", with the crown's outlay" or ""))
 +  sotr_recount_soon("a decree")   -- 1.0.16
@@ -21011,6 +21058,7 @@
 +  cm:remove_effect_bundle("sotr_decree_" .. key, fname)
 +  st.realm[key], st.ruler[key] = nil, nil
 +  if not quiet then sotr_dec_cost(fname, "revoke", SOTR_DEC_REVOKE_TURNS) end
++  pcall(sotr_dec_influence_sync, fname)   -- 1.0.21
 +  sotr_dec_log(d.name .. (quiet and " ended" or " revoked"))
 +  sotr_recount_soon("a decree ended")   -- 1.0.16
 +  return true
@@ -21043,6 +21091,7 @@
 +    st.charter = nil
 +  else
 +    cm:apply_effect_bundle(cwords.bundle, fname, 0)
++    sotr_dec_cost(fname, "charter", 10)   -- 1.0.21: once, not for good
 +    st.charter = {turn = sotr_dec_turn(), cqi = sotr_dec_leader(fname)}
 +    sotr_dec_log("a charter granted on turn " .. st.charter.turn)
 +  end
@@ -21052,6 +21101,10 @@
 +-- At the start of the player's turn: the ruler's decrees end with him.
 +function sotr_dec_turn_start(fname)
 +  sotr_dec_republic_sync(fname)   -- 1.0.18
++  local lead = sotr_el_lead(fname)   -- 1.0.21
++  if lead then sotr_dec_log(string.format("turn %d: %s's influence is %d; the decrees take %d of it a turn", sotr_dec_turn(), sotr_el_name(lead),
++    sotr_el_num(function() return lead:gravitas() end), sotr_dec_influence(fname))) end
++  pcall(sotr_dec_influence_sync, fname)
 +  local st = SOTR_DEC[fname]
 +  if not st then return end
 +  local cqi = sotr_dec_leader(fname)
@@ -21198,9 +21251,10 @@
 +  sotr_ui_text(p, id("title"), "sect", lo and "Loans of the Crown" or co and "Free Companies" or (el and ("Election of the " .. el.title) or (rep and (rep.confederation and "Laws of the Confederacy" or "Laws of the Republic") or "Decrees of the Realm")), X + math.floor(W / 2) - 190, Y - 2, 380, "center")
 +  local st = sotr_dec_state(me)
 +  local open, nobles, low = sotr_dec_charter_open(me)
-+  local power_tip = string.format("Power||Enacting a realm decree spends power: control -%d, and the ruler's influence -%d a turn, for %d turns. A ruler's decree: control -%d and influence -%d a turn, for %d turns. Revoking one: control -2 for %d turns. Some cost the treasury's outlay too: tax -%d%% for %d turns. The costs of several decrees add up. Raise your power before you enact.",
-+    SOTR_DEC_POWER.realm.control, SOTR_DEC_POWER.realm.influence, SOTR_DEC_COST_TURNS, SOTR_DEC_POWER.ruler.control, SOTR_DEC_POWER.ruler.influence,
-+    SOTR_DEC_COST_TURNS, SOTR_DEC_REVOKE_TURNS, SOTR_DEC_GOLD_TAX, SOTR_DEC_GOLD_TURNS)
++  local power_tip = string.format("Power||Enacting a realm decree spends power: control -%d in all and the ruler's influence -%d, over %d turns. A ruler's decree: control -%d and influence -%d, over %d turns. Revoking one: control -5, over %d turns. Some cost the treasury's outlay too: tax -%d%% for %d turns. The costs of several decrees add up.",
++    SOTR_DEC_POWER.realm.control * SOTR_DEC_POWER.realm.turns, SOTR_DEC_POWER.realm.influence * SOTR_DEC_POWER.realm.turns, SOTR_DEC_POWER.realm.turns,
++    SOTR_DEC_POWER.ruler.control * SOTR_DEC_POWER.ruler.turns, SOTR_DEC_POWER.ruler.influence * SOTR_DEC_POWER.ruler.turns, SOTR_DEC_POWER.ruler.turns,
++    SOTR_DEC_REVOKE_TURNS, SOTR_DEC_GOLD_TAX, SOTR_DEC_GOLD_TURNS)
 +  if lo then
 +    sotr_lo_lines(p, id, me, X, Y, W)   -- 1.0.15
 +  elseif co then
@@ -21258,12 +21312,10 @@
 +  local gd = SOTR_GOODS and SOTR_GOODS[me]
 +  local charter_gain = gd and gd.prosp and gd.prosp.charter
 +  local function cost_text(d)
-+    local pw2 = SOTR_DEC_POWER[d.kind]
 +    if d.gold then
-+      return string.format("Control -%d, influence -%d a turn, %d turns; tax -%d%%, %d turns", pw2.control, pw2.influence, SOTR_DEC_COST_TURNS,
-+        SOTR_DEC_GOLD_TAX, SOTR_DEC_GOLD_TURNS)
++      return string.format("%s; tax -%d%%, %d turns", sotr_dec_power_text(d.kind, true), SOTR_DEC_GOLD_TAX, SOTR_DEC_GOLD_TURNS)
 +    end
-+    return string.format("Control -%d and the ruler's influence -%d a turn, for %d turns", pw2.control, pw2.influence, SOTR_DEC_COST_TURNS)
++    return sotr_dec_power_text(d.kind)
 +  end
 +  if lo then
 +    sotr_lo_items(me, header, row)   -- 1.0.15
@@ -21275,13 +21327,13 @@
 +  for _, kind in ipairs({"realm", "ruler"}) do
 +    if kind == "realm" then
 +      header(string.format(rep and "Laws: in force until revoked (up to %d)" or "Realm decrees: in force until revoked (up to %d)", SOTR_DEC_REALM_MAX),
-+        (rep and "Laws||A law" or "Realm decrees||A realm decree") .. " stays in force under every ruler, until it is revoked. Revoking one costs control -2 for 5 turns.")
++        (rep and "Laws||A law" or "Realm decrees||A realm decree") .. " stays in force under every ruler, until it is revoked. Revoking one costs control -5, over 5 turns.")
 +    elseif rep then   -- 1.0.18
 +      header(string.format("The %s's decree: ends with him (one at a time)", RT),
-+        string.format("The %s's decrees||Issued in his own name, it ends when he dies, at no cost. Revoking it while he lives costs control -2 for 5 turns.", RT))
++        string.format("The %s's decrees||Issued in his own name, it ends when he dies, at no cost. Revoking it while he lives costs control -5, over 5 turns.", RT))
 +    else
 +      header("The ruler's decree: ends with the ruler (one at a time)",
-+        "Ruler's decrees||A ruler's decree is issued in his own name and ends when he dies, at no cost. Revoking it while he lives costs control -2 for 5 turns.")
++        "Ruler's decrees||A ruler's decree is issued in his own name and ends when he dies, at no cost. Revoking it while he lives costs control -5, over 5 turns.")
 +    end
 +    for _, d in ipairs(sotr_dec_list(me)) do   -- 1.0.18: a republic's own
 +      if d.kind == kind then
@@ -21294,7 +21346,7 @@
 +              or "Its prosperity shows from the end of your turn, in each province's prosperity"
 +          end
 +          row("R_" .. d.key, d.name, d.does, cost_text(d), "In force since " .. sotr_turn_date(since),
-+            "Revoke", true, tip, "Revoke||" .. d.name .. " ends at once. Revoking costs control -2 for 5 turns.",
++            "Revoke", true, tip, "Revoke||" .. d.name .. " ends at once. Revoking costs control -5, over 5 turns.",
 +            kind == "ruler" and string.format("In force while the %s lives; it ends with him, at no cost", RT) or note)
 +        else
 +          local can, why = sotr_dec_can(me, d.key)
@@ -23630,7 +23682,7 @@
  	cm:add_listener(
  		"FactionTurnStart_Global",
  		"FactionTurnStart",
-@@ -142,7 +23764,7 @@
+@@ -142,7 +23816,7 @@
  end
  
  function FactionTurnStart_Global(context)
