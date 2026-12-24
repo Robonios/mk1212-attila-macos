@@ -1,6 +1,6 @@
 --- a/campaigns/main_attila/common/mk1212_common.lua
 +++ b/campaigns/main_attila/common/mk1212_common.lua
-@@ -40,7 +40,21782 @@
+@@ -40,7 +40,22107 @@
  	end
  end
  
@@ -717,7 +717,7 @@
 +  SOTR_JQ_WON[rname] = pct ~= 0 and pct or nil
 +  return pct
 +end
-+function sotr_jq_turn(faction)
++function sotr_jq_turn(faction, look)   -- look: after a load, nothing is set again (1.0.16)
 +  local fname = faction:name()
 +  local okr, round = pcall(function() return cm:model():turn_number() end)
 +  if okr and round ~= SOTR_JQ_ROUND then
@@ -725,7 +725,7 @@
 +    local ok, n = pcall(sotr_jq_count_world)
 +    if ok then SOTR_JQ_WORLD = n end
 +  end
-+  local quarters, own, lender = {}, 0, false
++  local quarters, own, lender, paid = {}, 0, false, {}
 +  local regions = faction:region_list()
 +  for i = 0, regions:num_items() - 1 do
 +    local region = regions:item_at(i)
@@ -745,11 +745,18 @@
 +  end
 +  local pct = sotr_jq_bonus(own, SOTR_JQ_WORLD)
 +  for _, q in ipairs(quarters) do
-+    if q[2] > 0 or SOTR_JQ_WON[q[1]:name()] then pcall(sotr_jq_apply, q[1], q[2] * pct / 100) end
++    if not look and (q[2] > 0 or SOTR_JQ_WON[q[1]:name()]) then
++      local oka, won = pcall(sotr_jq_apply, q[1], q[2] * pct / 100)
++      if oka and won and won ~= 0 then table.insert(paid, (string.gsub(q[1]:name(), "^att_reg_", "")) .. " +" .. won .. "%") end
++    end
 +  end
 +  local okh, human = pcall(function() return faction:is_human() end)
 +  sotr_block(fname, "jq", lender and SOTR_JQ_ENTRY or nil, okh and human)
 +  SOTR_JQ_SEEN[fname] = {own = own, pct = own > 0 and pct or 0, lender = lender}
++  if okh and human then   -- 1.0.16
++    pcall(sotr_goods_log, string.format("Jewish communities: %s: %d in the realm, %d in the world, each earns %d%% more%s", fname, own, SOTR_JQ_WORLD,
++      own > 0 and pct or 0, look and " (as saved)" or ("; wealth added: " .. (#paid > 0 and table.concat(paid, ", ") or "none"))))
++  end
 +  return own, pct, lender
 +end
 +SOTR_GW_PENDING_TURNS = 12;
@@ -1088,19 +1095,19 @@
 +
 +cm:register_saving_game_callback(
 +  function(context)
-+    cm:save_value("SOTR_GW_SEEN", sotr_gw_pack(SOTR_GW_SEEN), context)
-+    cm:save_value("SOTR_GW_PENDING", sotr_gw_pack(SOTR_GW_PENDING), context)
-+    cm:save_value("SOTR_GW_PAID", sotr_gw_pack(SOTR_GW_PAID), context)
-+    cm:save_value("SOTR_GW_BASE", sotr_gw_pack(SOTR_GW_BASE), context)
++    sotr_save("SOTR_GW_SEEN", sotr_gw_pack(SOTR_GW_SEEN), context)
++    sotr_save("SOTR_GW_PENDING", sotr_gw_pack(SOTR_GW_PENDING), context)
++    sotr_save("SOTR_GW_PAID", sotr_gw_pack(SOTR_GW_PAID), context)
++    sotr_save("SOTR_GW_BASE", sotr_gw_pack(SOTR_GW_BASE), context)
 +  end
 +)
 +
 +cm:register_loading_game_callback(
 +  function(context)
-+    sotr_gw_unpack(cm:load_value("SOTR_GW_SEEN", "", context), SOTR_GW_SEEN, false)
-+    sotr_gw_unpack(cm:load_value("SOTR_GW_PENDING", "", context), SOTR_GW_PENDING, true)
-+    sotr_gw_unpack(cm:load_value("SOTR_GW_PAID", "", context), SOTR_GW_PAID, true)
-+    sotr_gw_unpack(cm:load_value("SOTR_GW_BASE", "", context), SOTR_GW_BASE, true)
++    sotr_gw_unpack(sotr_load("SOTR_GW_SEEN", "", context), SOTR_GW_SEEN, false)
++    sotr_gw_unpack(sotr_load("SOTR_GW_PENDING", "", context), SOTR_GW_PENDING, true)
++    sotr_gw_unpack(sotr_load("SOTR_GW_PAID", "", context), SOTR_GW_PAID, true)
++    sotr_gw_unpack(sotr_load("SOTR_GW_BASE", "", context), SOTR_GW_BASE, true)
 +  end
 +)
 +
@@ -9219,6 +9226,7 @@
 +  ["mk_merc_wel_t3_rhyfelwr"]=163,
 +  ["mk_merc_wel_t3_welsh_billmen"]=199
 +}
++SOTR_CO_CARDS = {["mk_merc_alb_t3_stradioti"]=true,["mk_merc_ara_t1_almogavar"]=true,["mk_merc_ara_t1_catalan_crossbowmen"]=true,["mk_merc_ara_t2_almogavar"]=true,["mk_merc_ara_t2_catalan_company"]=true,["mk_merc_ara_t2_catalan_crossbowmen"]=true,["mk_merc_ara_t3_almogavar"]=true,["mk_merc_ara_t3_catalan_crossbowmen"]=true,["mk_merc_boh_t1_crossbowmen"]=true,["mk_merc_boh_t2_crossbowmen"]=true,["mk_merc_boh_t3_crossbowmen"]=true,["mk_merc_boh_t3_flailmen"]=true,["mk_merc_boh_t3_pavise_spearmen"]=true,["mk_merc_boh_t3_warwagon"]=true,["mk_merc_bra_t1_brabanzonen_cavalry"]=true,["mk_merc_bra_t1_brabanzonen_crossbowmen"]=true,["mk_merc_bra_t1_brabanzonen_goedendag"]=true,["mk_merc_bra_t1_brabanzonen_voulgier"]=true,["mk_merc_bra_t1_flemish_pikemen"]=true,["mk_merc_cuman_t1_horse_archers"]=true,["mk_merc_cuman_t1_light_lancers"]=true,["mk_merc_cuman_t2_horse_archers"]=true,["mk_merc_cuman_t2_light_lancers"]=true,["mk_merc_cuman_t3_horse_archers"]=true,["mk_merc_cuman_t3_light_lancers"]=true,["mk_merc_eng_t1_billmen"]=true,["mk_merc_eng_t1_longbowmen"]=true,["mk_merc_eng_t2_billmen"]=true,["mk_merc_eng_t2_longbowmen"]=true,["mk_merc_eng_t3_billmen"]=true,["mk_merc_eng_t3_longbowmen"]=true,["mk_merc_eur_t1_knights"]=true,["mk_merc_eur_t2_knights"]=true,["mk_merc_eur_t3_knights"]=true,["mk_merc_fre_t1_gascon_bideaux"]=true,["mk_merc_fre_t1_routiers_guisarmiers"]=true,["mk_merc_fre_t1_routiers_mounted"]=true,["mk_merc_fre_t1_routiers_spearmen"]=true,["mk_merc_fre_t2_gascon_bideaux"]=true,["mk_merc_fre_t2_routiers_mounted"]=true,["mk_merc_fre_t2_routiers_spearmen"]=true,["mk_merc_fre_t3_gascon_bideaux"]=true,["mk_merc_gael_t1_galloglaich"]=true,["mk_merc_gael_t2_galloglaich"]=true,["mk_merc_gael_t3_galloglaich"]=true,["mk_merc_gen_t1_genoese_crossbowmen"]=true,["mk_merc_gen_t2_genoese_crossbowmen"]=true,["mk_merc_gen_t3_genoese_crossbowmen"]=true,["mk_merc_ger_t1_knights"]=true,["mk_merc_ger_t2_cavalry"]=true,["mk_merc_ger_t2_crossbowmen"]=true,["mk_merc_ger_t2_halberdiers"]=true,["mk_merc_ger_t2_knights"]=true,["mk_merc_ger_t3_cavalry"]=true,["mk_merc_ger_t3_crossbowmen"]=true,["mk_merc_ger_t3_halberdiers"]=true,["mk_merc_ger_t3_knights"]=true,["mk_merc_his_t1_farfanes"]=true,["mk_merc_his_t2_farfanes"]=true,["mk_merc_his_t3_farfanes"]=true,["mk_merc_ire_t1_kern"]=true,["mk_merc_ire_t2_kern"]=true,["mk_merc_ire_t3_kern"]=true,["mk_merc_ita_t1_berrovieri"]=true,["mk_merc_ita_t1_condottieri"]=true,["mk_merc_ita_t1_ronconieri"]=true,["mk_merc_ita_t1_spearmen"]=true,["mk_merc_ita_t2_berrovieri"]=true,["mk_merc_ita_t2_condottieri"]=true,["mk_merc_ita_t2_ronconieri"]=true,["mk_merc_ita_t2_spearmen"]=true,["mk_merc_ita_t3_berrovieri"]=true,["mk_merc_ita_t3_condottieri"]=true,["mk_merc_ita_t3_ronconieri"]=true,["mk_merc_mag_t1_berber_jinetes"]=true,["mk_merc_mag_t1_maghrebi_spearmen"]=true,["mk_merc_mag_t1_maghrebi_tribesmen"]=true,["mk_merc_mag_t2_berber_jinetes"]=true,["mk_merc_mag_t2_maghrebi_spearmen"]=true,["mk_merc_mag_t2_maghrebi_tribesmen"]=true,["mk_merc_mag_t3_berber_jinetes"]=true,["mk_merc_mag_t3_maghrebi_spearmen"]=true,["mk_merc_mag_t3_maghrebi_tribesmen"]=true,["mk_merc_sco_t1_highlanders"]=true,["mk_merc_sco_t2_highlanders"]=true,["mk_merc_sco_t3_highlanders"]=true,["mk_merc_serb_t1_krajisnici"]=true,["mk_merc_serb_t2_krajisnici"]=true,["mk_merc_serb_t3_krajisnici"]=true,["mk_merc_swi_t1_swiss_halberdiers"]=true,["mk_merc_swi_t2_swiss_halberdiers"]=true,["mk_merc_swi_t3_swiss_halberdiers"]=true,["mk_merc_swi_t3_swiss_pikemen"]=true,["mk_merc_tur_t1_spearmen"]=true,["mk_merc_tur_t1_turkoman_archers"]=true,["mk_merc_tur_t1_turkoman_horse_archer"]=true,["mk_merc_tur_t1_turkoman_lancers"]=true,["mk_merc_tur_t2_spearmen"]=true,["mk_merc_tur_t2_turkoman_archers"]=true,["mk_merc_tur_t2_turkoman_horse_archer"]=true,["mk_merc_tur_t2_turkoman_lancers"]=true,["mk_merc_tur_t3_spearmen"]=true,["mk_merc_tur_t3_turkoman_archers"]=true,["mk_merc_tur_t3_turkoman_horse_archer"]=true,["mk_merc_tur_t3_turkoman_lancers"]=true}
 +SOTR_CO_UNIT_NAMES = {
 +  ["mk_merc_afg_t1_afghan_hillmen"]="Afghan Tribesmen",
 +  ["mk_merc_afg_t2_afghan_hillmen"]="Afghan Tribesmen",
@@ -11366,7 +11374,7 @@
 +
 +-- Plain dark text, as on MK1212's HRE parchment (no frame around it).
 +local function sotr_plain(parent, id, text, x, y, w, tip)
-+  parent:CreateComponent(id, "UI/new/tx_votes")
++  parent:CreateComponent(id, sotr_ui_width(nil, text) > SOTR_UI_LINE and "UI/new/sotr_txw_plain" or "UI/new/tx_votes")   -- 1.0.16
 +  local c = UIComponent(parent:Find(id))
 +  sotr_move(c, x, y)
 +  pcall(function() c:Resize(w, 22) end)
@@ -13276,6 +13284,8 @@
 +    pcall(sotr_gw_self_test)
 +    local ok, err = pcall(SotR_Goods_Load)
 +    if not ok then sotr_market_log("goods on load failed: " .. tostring(err)) end
++    pcall(sotr_load_hides)   -- 1.0.16
++    sotr_recount_soon("the save loaded", 1.5)   -- 1.0.16
 +    local ok2, err2 = pcall(sotr_market_button)
 +    if not ok2 then sotr_market_log("button failed: " .. tostring(err2)) end
 +    pcall(function() cm:add_time_trigger("sotr_hide_bundles", 3.0) end)
@@ -13283,6 +13293,11 @@
 +    local okh, errh = pcall(sotr_slaves_hook)
 +    if not okh then sotr_market_log("slaves hook failed: " .. tostring(errh)) end
 +    pcall(sotr_ui_probe)
++  elseif context.string == "sotr_recount" then   -- 1.0.16
++    local why = SOTR_RECOUNT_WHY
++    SOTR_RECOUNT_WHY = nil
++    local okrc, errrc = pcall(sotr_recount, why or "asked")
++    if not okrc then sotr_goods_log("the figures could not be worked out again: " .. tostring(errrc)) end
 +  elseif context.string == "sotr_hide_bundles" then
 +    pcall(sotr_hide_bundles, "panel")
 +  elseif context.string == "sotr_hide_loop" then
@@ -13355,7 +13370,7 @@
 +end
 +
 +-- 0.8.13: the pieces made at launch, at the sizes they are drawn
-+SOTR_Z = {["frame_864x296"]=true,["frame_148x196"]=true,["frame_148x328"]=true,["frame_148x460"]=true,["frame_272x196"]=true,["frame_272x328"]=true,["frame_272x460"]=true,["frame_396x196"]=true,["frame_396x328"]=true,["frame_396x460"]=true,["frame_520x196"]=true,["frame_520x328"]=true,["frame_520x460"]=true,["frame_644x196"]=true,["frame_644x328"]=true,["frame_644x460"]=true,["frame_768x196"]=true,["frame_768x328"]=true,["frame_768x460"]=true,["ptile_132x144"]=true,["ptile_132x276"]=true,["ptile_132x408"]=true,["ptile_256x144"]=true,["ptile_256x276"]=true,["ptile_256x408"]=true,["ptile_380x144"]=true,["ptile_380x276"]=true,["ptile_380x408"]=true,["ptile_504x144"]=true,["ptile_504x276"]=true,["ptile_504x408"]=true,["ptile_628x144"]=true,["ptile_628x276"]=true,["ptile_628x408"]=true,["ptile_752x144"]=true,["ptile_752x276"]=true,["ptile_752x408"]=true,["ptile_288x368"]=true,["ptile_288x408"]=true,["ptile_288x448"]=true,["ptile_288x488"]=true,["ptile_288x528"]=true,["ptile_288x568"]=true,["ptile_288x608"]=true,["ptile_288x648"]=true,["ptile_288x688"]=true,["ptile_288x728"]=true,["ptile_288x768"]=true,["ptile_288x808"]=true,["ptile_300x560"]=true,["ptile_852x560"]=true,["ptile_914x630"]=true,["hbar_132x19"]=true,["hbar_256x19"]=true,["hbar_380x19"]=true,["hbar_504x19"]=true,["hbar_628x19"]=true,["hbar_752x19"]=true,["hbar_1174x19"]=true,["tab_340x39"]=true,["tab_136x34"]=true,["tab_160x34"]=true,["tab_80x34"]=true,["tab_90x34"]=true,["tab_100x34"]=true,["tab_110x34"]=true,["tab_120x34"]=true,["tab_130x34"]=true,["tab_140x34"]=true,["tab_150x34"]=true,["tab_170x34"]=true,["tab_180x34"]=true,["tab2_136x34"]=true,["radar_300x380"]=true,["radar_300x420"]=true,["radar_300x460"]=true,["radar_300x500"]=true,["radar_300x540"]=true,["radar_300x580"]=true,["radar_300x620"]=true,["radar_300x660"]=true,["radar_300x700"]=true,["radar_300x740"]=true,["radar_300x780"]=true,["radar_300x820"]=true,["rule_264x19"]=true,["rule_240x19"]=true,["rule_600x19"]=true,["rule_300x19"]=true,["rule_360x19"]=true,["rule_874x19"]=true,["sframe_200x318"]=true,["sframe_94x62"]=true,["sel_38x38"]=true,["sel_124x92"]=true,["parch_848x190"]=true,["parchc_161x190"]=true,["plate2_360x50"]=true,["bframe_236x156"]=true,["dmg_92x60"]=true,["dmg_220x140"]=true,["redbar_7x30"]=true,["hbarf_7x30"]=true,["dframe_1240x840"]=true,["dframe_980x820"]=true,["plate_420x50"]=true,["veil_92x60"]=true,["veil_30x30"]=true,["veil_186x297"]=true,["veil2_92x60"]=true,["veil2_220x140"]=true,["carddark_92x60"]=true,["carddark_186x297"]=true,["emptybig_220x140"]=true,["band_252x21"]=true,["band_400x21"]=true,["band_874x42"]=true,["band_874x62"]=true,["sldframe_292x20"]=true,["sldframe_312x20"]=true,["sldframe_332x20"]=true,["sldframe_352x20"]=true,["sldframe_372x20"]=true,["sldframe_392x20"]=true,["sldframe_412x20"]=true,["sldframe_432x20"]=true,["sldframe_452x20"]=true,["sldframe_472x20"]=true,["sldframe_492x20"]=true,["sldframe_512x20"]=true,["sldframe_532x20"]=true,["sldframe_552x20"]=true,["sldframe_572x20"]=true,["sldframe_12x614"]=true,["sldtrack_280x8"]=true,["sldtrack_300x8"]=true,["sldtrack_320x8"]=true,["sldtrack_340x8"]=true,["sldtrack_360x8"]=true,["sldtrack_380x8"]=true,["sldtrack_400x8"]=true,["sldtrack_420x8"]=true,["sldtrack_440x8"]=true,["sldtrack_460x8"]=true,["sldtrack_480x8"]=true,["sldtrack_500x8"]=true,["sldtrack_520x8"]=true,["sldtrack_540x8"]=true,["sldtrack_560x8"]=true,["sldknob_24x24"]=true,["clear_70x28"]=true,["clear_75x28"]=true,["clear_80x28"]=true,["clear_85x28"]=true,["clear_90x28"]=true,["clear_95x28"]=true,["clear_100x28"]=true,["clear_105x28"]=true,["clear_110x28"]=true,["clear_115x28"]=true,["clear_120x28"]=true,["clear_125x28"]=true,["clear_130x28"]=true,["clear_135x28"]=true,["clear_140x28"]=true,["clear_22x614"]=true,["clear_22x307"]=true,["clear_22x204"]=true,["clear_22x153"]=true,["axis_520x2"]=true,["axis_2x260"]=true,["grid_520x1"]=true,["seg1_512x3"]=true,["seg1_256x3"]=true,["seg1_128x3"]=true,["seg1_64x3"]=true,["seg1_32x3"]=true,["seg1_16x3"]=true,["seg1_8x3"]=true,["seg1_4x3"]=true,["seg1_2x3"]=true,["seg1_1x3"]=true,["seg1_3x512"]=true,["seg1_3x256"]=true,["seg1_3x128"]=true,["seg1_3x64"]=true,["seg1_3x32"]=true,["seg1_3x16"]=true,["seg1_3x8"]=true,["seg1_3x4"]=true,["seg1_3x2"]=true,["seg1_3x1"]=true,["seg2_512x3"]=true,["seg2_256x3"]=true,["seg2_128x3"]=true,["seg2_64x3"]=true,["seg2_32x3"]=true,["seg2_16x3"]=true,["seg2_8x3"]=true,["seg2_4x3"]=true,["seg2_2x3"]=true,["seg2_1x3"]=true,["seg2_3x512"]=true,["seg2_3x256"]=true,["seg2_3x128"]=true,["seg2_3x64"]=true,["seg2_3x32"]=true,["seg2_3x16"]=true,["seg2_3x8"]=true,["seg2_3x4"]=true,["seg2_3x2"]=true,["seg2_3x1"]=true,["seg3_512x3"]=true,["seg3_256x3"]=true,["seg3_128x3"]=true,["seg3_64x3"]=true,["seg3_32x3"]=true,["seg3_16x3"]=true,["seg3_8x3"]=true,["seg3_4x3"]=true,["seg3_2x3"]=true,["seg3_1x3"]=true,["seg3_3x512"]=true,["seg3_3x256"]=true,["seg3_3x128"]=true,["seg3_3x64"]=true,["seg3_3x32"]=true,["seg3_3x16"]=true,["seg3_3x8"]=true,["seg3_3x4"]=true,["seg3_3x2"]=true,["seg3_3x1"]=true,["seg4_512x3"]=true,["seg4_256x3"]=true,["seg4_128x3"]=true,["seg4_64x3"]=true,["seg4_32x3"]=true,["seg4_16x3"]=true,["seg4_8x3"]=true,["seg4_4x3"]=true,["seg4_2x3"]=true,["seg4_1x3"]=true,["seg4_3x512"]=true,["seg4_3x256"]=true,["seg4_3x128"]=true,["seg4_3x64"]=true,["seg4_3x32"]=true,["seg4_3x16"]=true,["seg4_3x8"]=true,["seg4_3x4"]=true,["seg4_3x2"]=true,["seg4_3x1"]=true,["seg5_512x3"]=true,["seg5_256x3"]=true,["seg5_128x3"]=true,["seg5_64x3"]=true,["seg5_32x3"]=true,["seg5_16x3"]=true,["seg5_8x3"]=true,["seg5_4x3"]=true,["seg5_2x3"]=true,["seg5_1x3"]=true,["seg5_3x512"]=true,["seg5_3x256"]=true,["seg5_3x128"]=true,["seg5_3x64"]=true,["seg5_3x32"]=true,["seg5_3x16"]=true,["seg5_3x8"]=true,["seg5_3x4"]=true,["seg5_3x2"]=true,["seg5_3x1"]=true,["seg6_512x3"]=true,["seg6_256x3"]=true,["seg6_128x3"]=true,["seg6_64x3"]=true,["seg6_32x3"]=true,["seg6_16x3"]=true,["seg6_8x3"]=true,["seg6_4x3"]=true,["seg6_2x3"]=true,["seg6_1x3"]=true,["seg6_3x512"]=true,["seg6_3x256"]=true,["seg6_3x128"]=true,["seg6_3x64"]=true,["seg6_3x32"]=true,["seg6_3x16"]=true,["seg6_3x8"]=true,["seg6_3x4"]=true,["seg6_3x2"]=true,["seg6_3x1"]=true,["seg7_512x3"]=true,["seg7_256x3"]=true,["seg7_128x3"]=true,["seg7_64x3"]=true,["seg7_32x3"]=true,["seg7_16x3"]=true,["seg7_8x3"]=true,["seg7_4x3"]=true,["seg7_2x3"]=true,["seg7_1x3"]=true,["seg7_3x512"]=true,["seg7_3x256"]=true,["seg7_3x128"]=true,["seg7_3x64"]=true,["seg7_3x32"]=true,["seg7_3x16"]=true,["seg7_3x8"]=true,["seg7_3x4"]=true,["seg7_3x2"]=true,["seg7_3x1"]=true,["seg8_512x3"]=true,["seg8_256x3"]=true,["seg8_128x3"]=true,["seg8_64x3"]=true,["seg8_32x3"]=true,["seg8_16x3"]=true,["seg8_8x3"]=true,["seg8_4x3"]=true,["seg8_2x3"]=true,["seg8_1x3"]=true,["seg8_3x512"]=true,["seg8_3x256"]=true,["seg8_3x128"]=true,["seg8_3x64"]=true,["seg8_3x32"]=true,["seg8_3x16"]=true,["seg8_3x8"]=true,["seg8_3x4"]=true,["seg8_3x2"]=true,["seg8_3x1"]=true,["seg9_512x3"]=true,["seg9_256x3"]=true,["seg9_128x3"]=true,["seg9_64x3"]=true,["seg9_32x3"]=true,["seg9_16x3"]=true,["seg9_8x3"]=true,["seg9_4x3"]=true,["seg9_2x3"]=true,["seg9_1x3"]=true,["seg9_3x512"]=true,["seg9_3x256"]=true,["seg9_3x128"]=true,["seg9_3x64"]=true,["seg9_3x32"]=true,["seg9_3x16"]=true,["seg9_3x8"]=true,["seg9_3x4"]=true,["seg9_3x2"]=true,["seg9_3x1"]=true,["seg10_512x3"]=true,["seg10_256x3"]=true,["seg10_128x3"]=true,["seg10_64x3"]=true,["seg10_32x3"]=true,["seg10_16x3"]=true,["seg10_8x3"]=true,["seg10_4x3"]=true,["seg10_2x3"]=true,["seg10_1x3"]=true,["seg10_3x512"]=true,["seg10_3x256"]=true,["seg10_3x128"]=true,["seg10_3x64"]=true,["seg10_3x32"]=true,["seg10_3x16"]=true,["seg10_3x8"]=true,["seg10_3x4"]=true,["seg10_3x2"]=true,["seg10_3x1"]=true,["seg11_512x3"]=true,["seg11_256x3"]=true,["seg11_128x3"]=true,["seg11_64x3"]=true,["seg11_32x3"]=true,["seg11_16x3"]=true,["seg11_8x3"]=true,["seg11_4x3"]=true,["seg11_2x3"]=true,["seg11_1x3"]=true,["seg11_3x512"]=true,["seg11_3x256"]=true,["seg11_3x128"]=true,["seg11_3x64"]=true,["seg11_3x32"]=true,["seg11_3x16"]=true,["seg11_3x8"]=true,["seg11_3x4"]=true,["seg11_3x2"]=true,["seg11_3x1"]=true,["seg12_512x3"]=true,["seg12_256x3"]=true,["seg12_128x3"]=true,["seg12_64x3"]=true,["seg12_32x3"]=true,["seg12_16x3"]=true,["seg12_8x3"]=true,["seg12_4x3"]=true,["seg12_2x3"]=true,["seg12_1x3"]=true,["seg12_3x512"]=true,["seg12_3x256"]=true,["seg12_3x128"]=true,["seg12_3x64"]=true,["seg12_3x32"]=true,["seg12_3x16"]=true,["seg12_3x8"]=true,["seg12_3x4"]=true,["seg12_3x2"]=true,["seg12_3x1"]=true}
++SOTR_Z = {["frame_864x296"]=true,["frame_432x746"]=true,["frame_148x196"]=true,["frame_148x328"]=true,["frame_148x460"]=true,["frame_272x196"]=true,["frame_272x328"]=true,["frame_272x460"]=true,["frame_396x196"]=true,["frame_396x328"]=true,["frame_396x460"]=true,["frame_520x196"]=true,["frame_520x328"]=true,["frame_520x460"]=true,["frame_644x196"]=true,["frame_644x328"]=true,["frame_644x460"]=true,["frame_768x196"]=true,["frame_768x328"]=true,["frame_768x460"]=true,["ptile_132x144"]=true,["ptile_132x276"]=true,["ptile_132x408"]=true,["ptile_256x144"]=true,["ptile_256x276"]=true,["ptile_256x408"]=true,["ptile_380x144"]=true,["ptile_380x276"]=true,["ptile_380x408"]=true,["ptile_504x144"]=true,["ptile_504x276"]=true,["ptile_504x408"]=true,["ptile_628x144"]=true,["ptile_628x276"]=true,["ptile_628x408"]=true,["ptile_752x144"]=true,["ptile_752x276"]=true,["ptile_752x408"]=true,["ptile_288x368"]=true,["ptile_288x408"]=true,["ptile_288x448"]=true,["ptile_288x488"]=true,["ptile_288x528"]=true,["ptile_288x568"]=true,["ptile_288x608"]=true,["ptile_288x648"]=true,["ptile_288x688"]=true,["ptile_288x728"]=true,["ptile_288x768"]=true,["ptile_288x808"]=true,["ptile_300x560"]=true,["ptile_852x560"]=true,["ptile_914x630"]=true,["hbar_132x19"]=true,["hbar_256x19"]=true,["hbar_380x19"]=true,["hbar_504x19"]=true,["hbar_628x19"]=true,["hbar_752x19"]=true,["hbar_1174x19"]=true,["tab_340x39"]=true,["tab_136x34"]=true,["tab_160x34"]=true,["tab_80x34"]=true,["tab_90x34"]=true,["tab_100x34"]=true,["tab_110x34"]=true,["tab_120x34"]=true,["tab_130x34"]=true,["tab_140x34"]=true,["tab_150x34"]=true,["tab_170x34"]=true,["tab_180x34"]=true,["tab2_136x34"]=true,["radar_300x380"]=true,["radar_300x420"]=true,["radar_300x460"]=true,["radar_300x500"]=true,["radar_300x540"]=true,["radar_300x580"]=true,["radar_300x620"]=true,["radar_300x660"]=true,["radar_300x700"]=true,["radar_300x740"]=true,["radar_300x780"]=true,["radar_300x820"]=true,["rule_264x19"]=true,["rule_240x19"]=true,["rule_600x19"]=true,["rule_300x19"]=true,["rule_360x19"]=true,["rule_874x19"]=true,["sframe_200x318"]=true,["sframe_94x62"]=true,["sel_38x38"]=true,["sel_124x92"]=true,["parch_848x190"]=true,["parchc_161x190"]=true,["plate2_360x50"]=true,["bframe_236x156"]=true,["dmg_92x60"]=true,["dmg_220x140"]=true,["redbar_7x30"]=true,["hbarf_7x30"]=true,["dframe_1240x840"]=true,["dframe_980x820"]=true,["plate_420x50"]=true,["plate_392x50"]=true,["veil_92x60"]=true,["veil_30x30"]=true,["veil_186x297"]=true,["veil2_92x60"]=true,["veil2_220x140"]=true,["carddark_92x60"]=true,["carddark_186x297"]=true,["emptybig_220x140"]=true,["band_252x21"]=true,["band_400x21"]=true,["band_874x42"]=true,["band_874x62"]=true,["band_874x68"]=true,["band_874x86"]=true,["band_874x166"]=true,["band_874x184"]=true,["sldframe_292x20"]=true,["sldframe_312x20"]=true,["sldframe_332x20"]=true,["sldframe_352x20"]=true,["sldframe_372x20"]=true,["sldframe_392x20"]=true,["sldframe_412x20"]=true,["sldframe_432x20"]=true,["sldframe_452x20"]=true,["sldframe_472x20"]=true,["sldframe_492x20"]=true,["sldframe_512x20"]=true,["sldframe_532x20"]=true,["sldframe_552x20"]=true,["sldframe_572x20"]=true,["sldframe_12x614"]=true,["sldtrack_280x8"]=true,["sldtrack_300x8"]=true,["sldtrack_320x8"]=true,["sldtrack_340x8"]=true,["sldtrack_360x8"]=true,["sldtrack_380x8"]=true,["sldtrack_400x8"]=true,["sldtrack_420x8"]=true,["sldtrack_440x8"]=true,["sldtrack_460x8"]=true,["sldtrack_480x8"]=true,["sldtrack_500x8"]=true,["sldtrack_520x8"]=true,["sldtrack_540x8"]=true,["sldtrack_560x8"]=true,["sldknob_24x24"]=true,["clear_70x28"]=true,["clear_75x28"]=true,["clear_80x28"]=true,["clear_85x28"]=true,["clear_90x28"]=true,["clear_95x28"]=true,["clear_100x28"]=true,["clear_105x28"]=true,["clear_110x28"]=true,["clear_115x28"]=true,["clear_120x28"]=true,["clear_125x28"]=true,["clear_130x28"]=true,["clear_135x28"]=true,["clear_140x28"]=true,["clear_22x614"]=true,["clear_22x307"]=true,["clear_22x204"]=true,["clear_22x153"]=true,["axis_520x2"]=true,["axis_2x260"]=true,["grid_520x1"]=true,["seg1_512x3"]=true,["seg1_256x3"]=true,["seg1_128x3"]=true,["seg1_64x3"]=true,["seg1_32x3"]=true,["seg1_16x3"]=true,["seg1_8x3"]=true,["seg1_4x3"]=true,["seg1_2x3"]=true,["seg1_1x3"]=true,["seg1_3x512"]=true,["seg1_3x256"]=true,["seg1_3x128"]=true,["seg1_3x64"]=true,["seg1_3x32"]=true,["seg1_3x16"]=true,["seg1_3x8"]=true,["seg1_3x4"]=true,["seg1_3x2"]=true,["seg1_3x1"]=true,["seg2_512x3"]=true,["seg2_256x3"]=true,["seg2_128x3"]=true,["seg2_64x3"]=true,["seg2_32x3"]=true,["seg2_16x3"]=true,["seg2_8x3"]=true,["seg2_4x3"]=true,["seg2_2x3"]=true,["seg2_1x3"]=true,["seg2_3x512"]=true,["seg2_3x256"]=true,["seg2_3x128"]=true,["seg2_3x64"]=true,["seg2_3x32"]=true,["seg2_3x16"]=true,["seg2_3x8"]=true,["seg2_3x4"]=true,["seg2_3x2"]=true,["seg2_3x1"]=true,["seg3_512x3"]=true,["seg3_256x3"]=true,["seg3_128x3"]=true,["seg3_64x3"]=true,["seg3_32x3"]=true,["seg3_16x3"]=true,["seg3_8x3"]=true,["seg3_4x3"]=true,["seg3_2x3"]=true,["seg3_1x3"]=true,["seg3_3x512"]=true,["seg3_3x256"]=true,["seg3_3x128"]=true,["seg3_3x64"]=true,["seg3_3x32"]=true,["seg3_3x16"]=true,["seg3_3x8"]=true,["seg3_3x4"]=true,["seg3_3x2"]=true,["seg3_3x1"]=true,["seg4_512x3"]=true,["seg4_256x3"]=true,["seg4_128x3"]=true,["seg4_64x3"]=true,["seg4_32x3"]=true,["seg4_16x3"]=true,["seg4_8x3"]=true,["seg4_4x3"]=true,["seg4_2x3"]=true,["seg4_1x3"]=true,["seg4_3x512"]=true,["seg4_3x256"]=true,["seg4_3x128"]=true,["seg4_3x64"]=true,["seg4_3x32"]=true,["seg4_3x16"]=true,["seg4_3x8"]=true,["seg4_3x4"]=true,["seg4_3x2"]=true,["seg4_3x1"]=true,["seg5_512x3"]=true,["seg5_256x3"]=true,["seg5_128x3"]=true,["seg5_64x3"]=true,["seg5_32x3"]=true,["seg5_16x3"]=true,["seg5_8x3"]=true,["seg5_4x3"]=true,["seg5_2x3"]=true,["seg5_1x3"]=true,["seg5_3x512"]=true,["seg5_3x256"]=true,["seg5_3x128"]=true,["seg5_3x64"]=true,["seg5_3x32"]=true,["seg5_3x16"]=true,["seg5_3x8"]=true,["seg5_3x4"]=true,["seg5_3x2"]=true,["seg5_3x1"]=true,["seg6_512x3"]=true,["seg6_256x3"]=true,["seg6_128x3"]=true,["seg6_64x3"]=true,["seg6_32x3"]=true,["seg6_16x3"]=true,["seg6_8x3"]=true,["seg6_4x3"]=true,["seg6_2x3"]=true,["seg6_1x3"]=true,["seg6_3x512"]=true,["seg6_3x256"]=true,["seg6_3x128"]=true,["seg6_3x64"]=true,["seg6_3x32"]=true,["seg6_3x16"]=true,["seg6_3x8"]=true,["seg6_3x4"]=true,["seg6_3x2"]=true,["seg6_3x1"]=true,["seg7_512x3"]=true,["seg7_256x3"]=true,["seg7_128x3"]=true,["seg7_64x3"]=true,["seg7_32x3"]=true,["seg7_16x3"]=true,["seg7_8x3"]=true,["seg7_4x3"]=true,["seg7_2x3"]=true,["seg7_1x3"]=true,["seg7_3x512"]=true,["seg7_3x256"]=true,["seg7_3x128"]=true,["seg7_3x64"]=true,["seg7_3x32"]=true,["seg7_3x16"]=true,["seg7_3x8"]=true,["seg7_3x4"]=true,["seg7_3x2"]=true,["seg7_3x1"]=true,["seg8_512x3"]=true,["seg8_256x3"]=true,["seg8_128x3"]=true,["seg8_64x3"]=true,["seg8_32x3"]=true,["seg8_16x3"]=true,["seg8_8x3"]=true,["seg8_4x3"]=true,["seg8_2x3"]=true,["seg8_1x3"]=true,["seg8_3x512"]=true,["seg8_3x256"]=true,["seg8_3x128"]=true,["seg8_3x64"]=true,["seg8_3x32"]=true,["seg8_3x16"]=true,["seg8_3x8"]=true,["seg8_3x4"]=true,["seg8_3x2"]=true,["seg8_3x1"]=true,["seg9_512x3"]=true,["seg9_256x3"]=true,["seg9_128x3"]=true,["seg9_64x3"]=true,["seg9_32x3"]=true,["seg9_16x3"]=true,["seg9_8x3"]=true,["seg9_4x3"]=true,["seg9_2x3"]=true,["seg9_1x3"]=true,["seg9_3x512"]=true,["seg9_3x256"]=true,["seg9_3x128"]=true,["seg9_3x64"]=true,["seg9_3x32"]=true,["seg9_3x16"]=true,["seg9_3x8"]=true,["seg9_3x4"]=true,["seg9_3x2"]=true,["seg9_3x1"]=true,["seg10_512x3"]=true,["seg10_256x3"]=true,["seg10_128x3"]=true,["seg10_64x3"]=true,["seg10_32x3"]=true,["seg10_16x3"]=true,["seg10_8x3"]=true,["seg10_4x3"]=true,["seg10_2x3"]=true,["seg10_1x3"]=true,["seg10_3x512"]=true,["seg10_3x256"]=true,["seg10_3x128"]=true,["seg10_3x64"]=true,["seg10_3x32"]=true,["seg10_3x16"]=true,["seg10_3x8"]=true,["seg10_3x4"]=true,["seg10_3x2"]=true,["seg10_3x1"]=true,["seg11_512x3"]=true,["seg11_256x3"]=true,["seg11_128x3"]=true,["seg11_64x3"]=true,["seg11_32x3"]=true,["seg11_16x3"]=true,["seg11_8x3"]=true,["seg11_4x3"]=true,["seg11_2x3"]=true,["seg11_1x3"]=true,["seg11_3x512"]=true,["seg11_3x256"]=true,["seg11_3x128"]=true,["seg11_3x64"]=true,["seg11_3x32"]=true,["seg11_3x16"]=true,["seg11_3x8"]=true,["seg11_3x4"]=true,["seg11_3x2"]=true,["seg11_3x1"]=true,["seg12_512x3"]=true,["seg12_256x3"]=true,["seg12_128x3"]=true,["seg12_64x3"]=true,["seg12_32x3"]=true,["seg12_16x3"]=true,["seg12_8x3"]=true,["seg12_4x3"]=true,["seg12_2x3"]=true,["seg12_1x3"]=true,["seg12_3x512"]=true,["seg12_3x256"]=true,["seg12_3x128"]=true,["seg12_3x64"]=true,["seg12_3x32"]=true,["seg12_3x16"]=true,["seg12_3x8"]=true,["seg12_3x4"]=true,["seg12_3x2"]=true,["seg12_3x1"]=true}
 +
 +-- ---------------------------------------------------------------------------
 +-- State of the Realm 0.8.0: province estates. Each province (one settlement in
@@ -14342,26 +14357,29 @@
 +
 +cm:register_saving_game_callback(
 +  function(context)
-+    local out = {}
++    local out, count = {}, 0
 +    for r, slots in pairs(SOTR_EST) do
 +      local parts = {}
 +      for i, s in pairs(slots) do
 +        if s.c then table.insert(parts, string.format("%d:%s:%d:%d:%d:%d:%d:%s:%d:%d:%s:%d", i, s.c, s.t or 0, s.b or 0, s.n or 0, s.p or 0,
-+          s.d or 0, s.f or "-", s.x or 0, s.r or 0, s.nc or "-", s.dm or 0)) end
++          s.d or 0, s.f or "-", s.x or 0, s.r or 0, s.nc or "-", s.dm or 0)); count = count + 1 end
 +      end
 +      if #parts > 0 then out[r] = table.concat(parts, ",") end
 +    end
-+    cm:save_value("SOTR_ESTATES", sotr_gw_pack(out), context)
-+    cm:save_value("SOTR_ESTATES_ON", sotr_gw_pack(SOTR_EST_ON), context)
-+    cm:save_value("SOTR_ESTATES_CONVERTED", SOTR_EST_CONVERTED and 1 or 0, context)
-+    cm:save_value("SOTR_ESTATES_ROUND", SOTR_EST_ROUND_DONE or -1, context)
++    local text = sotr_gw_pack(out)
++    local in_parts = sotr_save("SOTR_ESTATES", text, context)
++    sotr_save("SOTR_ESTATES_COUNT", count, context)   -- 1.0.16
++    pcall(sotr_est_log, string.format("estates saved: %d, %d characters in %d part%s", count, string.len(text), in_parts, in_parts == 1 and "" or "s"))
++    sotr_save("SOTR_ESTATES_ON", sotr_gw_pack(SOTR_EST_ON), context)
++    sotr_save("SOTR_ESTATES_CONVERTED", SOTR_EST_CONVERTED and 1 or 0, context)
++    sotr_save("SOTR_ESTATES_ROUND", SOTR_EST_ROUND_DONE or -1, context)
 +  end
 +)
 +
 +cm:register_loading_game_callback(
 +  function(context)
-+    local raw = {}
-+    sotr_gw_unpack(cm:load_value("SOTR_ESTATES", "", context), raw, false)
++    local raw, count = {}, 0
++    sotr_gw_unpack(sotr_load("SOTR_ESTATES", "", context), raw, false)
 +    for r, text in pairs(raw) do
 +      local slots = {}
 +      for item in string.gmatch(text, "[^,]+") do
@@ -14374,14 +14392,17 @@
 +                                   x = tonumber(f[9] or 0) or 0, r = tonumber(f[10] or 0) or 0,
 +                                   nc = (f[11] and f[11] ~= "-" and SOTR_EST_CHAINS[f[11]]) and f[11] or nil,
 +                                   dm = (tonumber(f[12] or 0) or 0) > 0 and 1 or nil}
++          count = count + 1
 +        end
 +      end
 +      SOTR_EST[r] = slots
 +    end
-+    sotr_gw_unpack(cm:load_value("SOTR_ESTATES_ON", "", context), SOTR_EST_ON, false)
-+    if tonumber(cm:load_value("SOTR_ESTATES_CONVERTED", 0, context)) == 1 then SOTR_EST_CONVERTED = 1 end
++    local saved = tonumber(sotr_load("SOTR_ESTATES_COUNT", -1, context)) or -1   -- 1.0.16
++    pcall(sotr_est_log, string.format("estates loaded: %d%s", count, (saved >= 0 and saved ~= count) and (" OF " .. saved .. " SAVED") or ""))
++    sotr_gw_unpack(sotr_load("SOTR_ESTATES_ON", "", context), SOTR_EST_ON, false)
++    if tonumber(sotr_load("SOTR_ESTATES_CONVERTED", 0, context)) == 1 then SOTR_EST_CONVERTED = 1 end
 +    pcall(sotr_est_fit_layouts)   -- 1.0.1
-+    SOTR_EST_ROUND_DONE = tonumber(cm:load_value("SOTR_ESTATES_ROUND", -1, context)) or -1
++    SOTR_EST_ROUND_DONE = tonumber(sotr_load("SOTR_ESTATES_ROUND", -1, context)) or -1
 +  end
 +)
 +
@@ -14574,7 +14595,7 @@
 +end
 +
 +function sotr_est_label(parent, id, text, x, y, w, tip)
-+  parent:CreateComponent(id, "UI/new/tx_votes")
++  parent:CreateComponent(id, sotr_ui_width(nil, text) > SOTR_UI_LINE and "UI/new/sotr_txw_plain" or "UI/new/tx_votes")   -- 1.0.16
 +  local c = UIComponent(parent:Find(id))
 +  sotr_move(c, x, y)
 +  pcall(function() c:Resize(w, 22) end)
@@ -14670,6 +14691,7 @@
 +SOTR_UI_MISSING = {}
 +SOTR_UI_CACHE, SOTR_UI_CACHE_N = {}, 0
 +SOTR_UI_MEASURE = {}
++SOTR_UI_LINE = 470   -- 1.0.16: the longest text MK1212's own line (500 wide) takes unbroken
 +SOTR_UI_PER = {head = 10.2, sect = 11.6, para = 10.2, ital = 6.6, light = 6.6, small = 5.6, plain = 6.6}
 +function sotr_ui_log(text) pcall(sotr_goods_log, "interface: " .. text) end
 +
@@ -14732,12 +14754,16 @@
 +        local mid = "SotR_UI_Measure_" .. (style or "plain")
 +        local found = root:Find(mid)
 +        if not found then
-+          root:CreateComponent(mid, (style and SOTR_EST_TX_OK) and ("UI/new/sotr_tx_" .. style) or "UI/new/tx_votes")
++          -- 1.0.16: on a line 3000 wide: on the plain ones, 500 wide, a longer
++          -- text broke into two and measured as its longer half
++          if not pcall(function() root:CreateComponent(mid, "UI/new/sotr_txm_" .. (style or "plain")) end) or not root:Find(mid) then
++            root:CreateComponent(mid, (style and SOTR_EST_TX_OK) and ("UI/new/sotr_tx_" .. style) or "UI/new/tx_votes")
++          end
 +          found = root:Find(mid)
 +        end
 +        local c = UIComponent(found)
 +        pcall(function() c:SetInteractive(false) end)
-+        sotr_move(c, -4000, -4000)
++        sotr_move(c, -8000, -4000)
 +        return c
 +      end)
 +      m = okm and mc or false
@@ -14802,6 +14828,7 @@
 +function sotr_ui_text(parent, id, style, text, x, y, w, align, tip)
 +  text = sotr_ui_fit(style, text, w)
 +  local layout = (style and SOTR_EST_TX_OK) and ("UI/new/sotr_tx_" .. style) or "UI/new/tx_votes"
++  if SOTR_EST_TX_OK and sotr_ui_width(style, text) > SOTR_UI_LINE then layout = "UI/new/sotr_txw_" .. (style or "plain") end   -- 1.0.16
 +  local ok, c = pcall(function()
 +    parent:CreateComponent(id, layout)
 +    return UIComponent(parent:Find(id))
@@ -14898,8 +14925,8 @@
 +    if o.shut then
 +      sotr_ui_art(layer, sotr_est_id("SotR_Est_V" .. id), "sotr_est_shutfill", x + 2, y + 2, o.tip)
 +      sotr_ui_art(layer, sotr_est_id("SotR_Est_Z" .. id), "sotr_k_lock", x + 44, y + 16, o.tip)
-+      sotr_ui_text(layer, sotr_est_id("SotR_Est_U" .. id), "small", "Town level " .. (SOTR_EST_ROMAN[o.shut] or tostring(o.shut)),
-+        x + 4, y + 44, 100, "center", o.tip)
++      sotr_ui_text(layer, sotr_est_id("SotR_Est_U" .. id), "small", "Town " .. (SOTR_EST_ROMAN[o.shut] or tostring(o.shut)),
++        x + 4, y + 44, 100, "center", o.tip)   -- 1.0.16: "Town level III" did not fit
 +    else
 +      sotr_ui_art(layer, sotr_est_id("SotR_Est_Z" .. id), "sotr_k_plus", x + 31, y + 15, o.tip)
 +    end
@@ -15985,11 +16012,11 @@
 +  for f, list in pairs(SOTR_EST_MISSIONS) do
 +    for key, base in pairs(list) do table.insert(out, f .. "|" .. key .. "|" .. tostring(base)) end
 +  end
-+  cm:save_value("SOTR_EST_MISSIONS", table.concat(out, ";"), context)
++  sotr_save("SOTR_EST_MISSIONS", table.concat(out, ";"), context)
 +end)
 +cm:register_loading_game_callback(function(context)
 +  SOTR_EST_MISSIONS = {}
-+  for entry in string.gmatch(cm:load_value("SOTR_EST_MISSIONS", "", context) or "", "[^;]+") do
++  for entry in string.gmatch(sotr_load("SOTR_EST_MISSIONS", "", context) or "", "[^;]+") do
 +    local f, key, base = string.match(entry, "^([^|]+)|([^|]+)|(%-?%d+)$")
 +    if f then
 +      SOTR_EST_MISSIONS[f] = SOTR_EST_MISSIONS[f] or {}
@@ -16163,7 +16190,11 @@
 +SOTR_DEC_CLAN = false      -- the Faction panel is open
 +SOTR_DEC_GEN = 0
 +SOTR_DEC_LOGGED = {}
-+SOTR_DEC_ROW = 64          -- 1.0.1: a decree's row, three lines (was 44)
++SOTR_DEC_ROW, SOTR_DEC_ROW4 = 70, 88   -- 1.0.16: a row of up to three lines, of four (64)
++SOTR_DEC_HEAD = 38                     -- a heading
++SOTR_DEC_CARDS = 98                    -- unit cards below a row's lines
++SOTR_DEC_TEXT, SOTR_DEC_TEXT_WIDE = 476, 620   -- a line beside buttons, and with none
++SOTR_DEC_LINE1, SOTR_DEC_LINE2 = 61, 88   -- the two lines above the parchment (68 and 92)
 +SOTR_DEC_ROOM = 618        -- 1.0.1: the parchment's room for rows
 +SOTR_DEC_PAGE = 1          -- 1.0.1: the page shown
 +
@@ -16468,11 +16499,11 @@
 +    table.insert(out, string.format("%s:%d:%d:%d", fname, st.b or 0, st.broken and 1 or 0, st.warned and 1 or 0))
 +  end
 +  table.sort(out)
-+  cm:save_value("SOTR_CW", table.concat(out, ";"), context)
++  sotr_save("SOTR_CW", table.concat(out, ";"), context)
 +end)
 +cm:register_loading_game_callback(function(context)
 +  SOTR_CW = {}
-+  for entry in string.gmatch(cm:load_value("SOTR_CW", "", context) or "", "[^;]+") do
++  for entry in string.gmatch(sotr_load("SOTR_CW", "", context) or "", "[^;]+") do
 +    local f, b, br, w = string.match(entry, "^([^:]+):(%d+):(%d):(%d)$")
 +    if f then SOTR_CW[f] = {b = tonumber(b) or 0, broken = (br == "1") or nil, warned = (w == "1") or nil} end
 +  end
@@ -16539,11 +16570,11 @@
 +      table.insert(out, f .. "|" .. key .. "|" .. table.concat(q, ","))
 +    end
 +  end
-+  cm:save_value("SOTR_AGENT_MISSIONS", table.concat(out, ";"), context)
++  sotr_save("SOTR_AGENT_MISSIONS", table.concat(out, ";"), context)
 +end)
 +cm:register_loading_game_callback(function(context)
 +  SOTR_AGENT_MISSIONS = {}
-+  for entry in string.gmatch(cm:load_value("SOTR_AGENT_MISSIONS", "", context) or "", "[^;]+") do
++  for entry in string.gmatch(sotr_load("SOTR_AGENT_MISSIONS", "", context) or "", "[^;]+") do
 +    local f, key, qs = string.match(entry, "^([^|]+)|([^|]+)|(.*)$")
 +    if f then
 +      SOTR_AGENT_MISSIONS[f] = SOTR_AGENT_MISSIONS[f] or {}
@@ -17805,11 +17836,11 @@
 +  local hs = {}
 +  for k, h in pairs(SOTR_HOUSE) do table.insert(hs, k .. ":" .. tostring(h)) end
 +  table.sort(hs)
-+  cm:save_value("SOTR_HOUSE", table.concat(hs, ","), context)
++  sotr_save("SOTR_HOUSE", table.concat(hs, ","), context)
 +  local fv = {}
 +  for k, n in pairs(SOTR_HOUSE_FAVOUR) do table.insert(fv, k .. ":" .. tostring(n)) end
 +  table.sort(fv)
-+  cm:save_value("SOTR_HOUSE_FAVOUR", table.concat(fv, ","), context)
++  sotr_save("SOTR_HOUSE_FAVOUR", table.concat(fv, ","), context)
 +  local out = {}
 +  for fname, r in pairs(SOTR_HOUSE_REIGN) do
 +    local sn, se = {}, {}
@@ -17820,21 +17851,21 @@
 +    table.insert(out, string.format("%s~h=%d~q=%d~n=%s~s=%s", fname, r.h or 0, r.q or 0, table.concat(sn, ","), table.concat(se, ",")))
 +  end
 +  table.sort(out)
-+  cm:save_value("SOTR_HOUSE_REIGN", table.concat(out, ";"), context)
++  sotr_save("SOTR_HOUSE_REIGN", table.concat(out, ";"), context)
 +  local gr = {}   -- 1.0.12
 +  for f, n in pairs(SOTR_HOUSE_GRAFT) do table.insert(gr, f .. ":" .. tostring(n)) end
 +  table.sort(gr)
-+  cm:save_value("SOTR_HOUSE_GRAFT", table.concat(gr, ","), context)
++  sotr_save("SOTR_HOUSE_GRAFT", table.concat(gr, ","), context)
 +end)
 +cm:register_loading_game_callback(function(context)
 +  SOTR_HOUSE, SOTR_HOUSE_REIGN, SOTR_HOUSE_FAVOUR = {}, {}, {}
 +  SOTR_HOUSE_GRAFT = {}   -- 1.0.12: the bundle itself stays as saved
-+  for f, n in string.gmatch(cm:load_value("SOTR_HOUSE_GRAFT", "", context) or "", "([%w_]+):(%d+)") do
++  for f, n in string.gmatch(sotr_load("SOTR_HOUSE_GRAFT", "", context) or "", "([%w_]+):(%d+)") do
 +    if tonumber(n) > 0 then SOTR_HOUSE_GRAFT[f] = tonumber(n) end
 +  end
-+  for k, h in string.gmatch(cm:load_value("SOTR_HOUSE", "", context) or "", "(%d+):(%d)") do SOTR_HOUSE[k] = tonumber(h) end
-+  for k, n in string.gmatch(cm:load_value("SOTR_HOUSE_FAVOUR", "", context) or "", "(%d+):(%d+)") do SOTR_HOUSE_FAVOUR[k] = tonumber(n) end
-+  for entry in string.gmatch(cm:load_value("SOTR_HOUSE_REIGN", "", context) or "", "[^;]+") do
++  for k, h in string.gmatch(sotr_load("SOTR_HOUSE", "", context) or "", "(%d+):(%d)") do SOTR_HOUSE[k] = tonumber(h) end
++  for k, n in string.gmatch(sotr_load("SOTR_HOUSE_FAVOUR", "", context) or "", "(%d+):(%d+)") do SOTR_HOUSE_FAVOUR[k] = tonumber(n) end
++  for entry in string.gmatch(sotr_load("SOTR_HOUSE_REIGN", "", context) or "", "[^;]+") do
 +    local fname = string.match(entry, "^([^~]+)")
 +    if fname then
 +      local r = {snub = {}, sea = {}}
@@ -17858,7 +17889,8 @@
 +-- settlement in its lands nearest the capital, for a contract of 10 turns,
 +-- renewable in its last 3; the game charges its upkeep. It does not desert an
 +-- empty treasury (MK1212's pretenders' effect, in its force bundle): it
-+-- leaves. A realm whose treasury is below zero at the start of its turn has
++-- leaves. 1.0.16: it can be dismissed at any time, and one whose own units are
++-- all gone is no longer hired. A realm whose treasury is below zero at the start of its turn has
 +-- not paid: an AI realm's companies leave at once, a player's at the end of
 +-- that turn unless he promises one a city to sack within two turns (the loot
 +-- all its own). A company that leaves is offered, where it stands and for the
@@ -17886,6 +17918,8 @@
 +SOTR_CO_SNAP = SOTR_CO_SNAP or {} -- faction -> its treasury before a settlement's fate is chosen
 +SOTR_CO_TOLD = SOTR_CO_TOLD or {} -- messages given
 +SOTR_DEC_VIEW = SOTR_DEC_VIEW or "decrees"   -- the decrees window shows the decrees or the companies
++SOTR_CO_CARDS = SOTR_CO_CARDS or {}   -- 1.0.16: the launcher's data: the units with a card
++SOTR_CO_ASK = nil                  -- 1.0.16: the company whose dismissal waits for a second click
 +SOTR_CO_SEL = SOTR_CO_SEL or nil   -- 1.0.14: the player's selected army: {q = its general, f = realm}
 +SOTR_CO_BUTTON = "SotR_Companies_Button"   -- 1.0.14: in the army panel, beside Mercenaries (the launcher's layout)
 +SOTR_CO_LOGGED = SOTR_CO_LOGGED or {}
@@ -18044,6 +18078,145 @@
 +end
 +
 +-- the company's army in its employer's forces, by the force's number or its general's
++-- 1.0.16: its own units still in its army, by key (nil: the army cannot be read)
++function sotr_co_own(mf, c)
++  local mine = {}
++  for _, k in ipairs((c and c.units) or {}) do mine[k] = true end
++  local out, all = {}, 0
++  local ok = pcall(function()
++    local ul = mf:unit_list()
++    all = ul:num_items()
++    for i = 0, all - 1 do
++      local k = ul:item_at(i):unit_key()
++      if mine[k] then table.insert(out, k) end
++    end
++  end)
++  if not ok or type(all) ~= "number" then return nil, 0 end
++  return out, all
++end
++
++-- 1.0.16: what its army costs a turn, in the game's own figures (its general's
++-- guard and the realm's discounts in it); false: reckoned from the tables
++function sotr_co_cost(c)
++  local mf = sotr_co_find(c)
++  local n = nil
++  if mf then pcall(function() n = mf:upkeep() end) end
++  if type(n) == "number" and n > 0 then return math.floor(n + 0.5), true end
++  return sotr_co_upkeep(c.units), false
++end
++
++-- 1.0.16: a company none of whose own units are left in its army (disbanded
++-- by hand, or moved to other armies) is no longer under contract: its general
++-- goes too, if he stands alone with his guard. true: it is gone
++function sotr_co_check(key, why)
++  local c = SOTR_CO[key]
++  if not c or c.st ~= "hired" or (not c.gq and not c.fq) then return false end
++  local mf = sotr_co_find(c)
++  if not mf then return false end   -- its army is gone: the turn's start ends it
++  local own, all = sotr_co_own(mf, c)
++  if not own then return false end
++  if #own > 0 then c.sn = 1 return false end
++  if all > 1 and not c.sn then return false end   -- never yet read as its own: not taken for lost
++  if all > 1 then   -- he leads others now: he stays, the company's terms off him
++    if c.gq then pcall(function() cm:remove_effect_bundle_from_characters_force("sotr_co_" .. key, c.gq) end) end
++    c.gq, c.fq = nil, nil
++  end
++  sotr_co_end(key, "has none of its own units left (" .. tostring(why) .. ")", 1)
++  return true
++end
++
++-- 1.0.16: dismissed before its contract's end: the fee is not returned
++function sotr_co_dismiss(fname, key)
++  local c = SOTR_CO[key]
++  if not c or c.st ~= "hired" or c.emp ~= fname then return false end
++  if SOTR_CO_SEL and c.gq and SOTR_CO_SEL.q == c.gq then SOTR_CO_SEL = nil end
++  sotr_co_end(key, "is dismissed by its employer", 1)
++  if sotr_recount_soon then sotr_recount_soon("a company dismissed") end
++  return true
++end
++
++-- 1.0.16: a call of the game's interface, by whichever way this build has it
++function sotr_gi_call(name, ...)
++  local args = {...}
++  local tries = {}
++  pcall(function() table.insert(tries, cm:get_game_interface()) end)
++  pcall(function() table.insert(tries, scripting.game_interface) end)
++  table.insert(tries, cm)
++  local err = "no way to call it"
++  for _, obj in ipairs(tries) do
++    local okf, fn = pcall(function() return obj[name] end)
++    if okf and fn then
++      local ok, e = pcall(fn, obj, unpack(args))
++      if ok then return true end
++      err = e
++    end
++  end
++  return false, err
++end
++
++-- 1.0.16: the army raised stands where its employer's general stands: it is
++-- ordered a few paces off, each way in turn until it has moved (the game finds
++-- free ground near the place given)
++SOTR_CO_STEPS = {{4, 0}, {-4, 0}, {0, -4}, {0, 4}, {4, 4}, {-4, -4}, {4, -4}, {-4, 4}}
++SOTR_CO_STEP = nil
++function sotr_co_step()
++  local s = SOTR_CO_STEP
++  if not s then return end
++  local gen = sotr_co_char(s.f, s.q)
++  local x, y = nil, nil
++  if gen then pcall(function() x, y = gen:logical_position_x(), gen:logical_position_y() end) end
++  if type(x) == "number" and type(y) == "number" and (x - s.x) * (x - s.x) + (y - s.y) * (y - s.y) >= 4 then
++    sotr_co_log(string.format("%s stands at %d,%d, beside the army at %d,%d (order %d)", s.name, x, y, s.x, s.y, s.n))
++    SOTR_CO_STEP = nil
++    return
++  end
++  s.n = s.n + 1
++  local d = SOTR_CO_STEPS[s.n]
++  if not d then
++    sotr_co_log(s.name .. " could not be moved off the hiring army's place")
++    SOTR_CO_STEP = nil
++    return
++  end
++  if gen then
++    local who = "character_cqi:" .. tostring(s.q)
++    if s.n == 1 then sotr_gi_call("replenish_action_points", who) end
++    local ok, err = sotr_gi_call("move_to", who, s.x + d[1], s.y + d[2], true)
++    if not ok then sotr_co_log("move_to refused: " .. tostring(err)) end
++  end
++  pcall(function() cm:add_time_trigger("sotr_co_step", 2.5) end)
++end
++
++-- 1.0.16: every settlement's place (they do not move), read once
++function sotr_co_places()
++  if SOTR_CO_PLACES then return SOTR_CO_PLACES end
++  local out = {}
++  pcall(function()
++    local fl = cm:model():world():faction_list()
++    for i = 0, fl:num_items() - 1 do
++      local rl = fl:item_at(i):region_list()
++      for j = 0, rl:num_items() - 1 do
++        local at = sotr_co_at(rl:item_at(j))
++        if at then table.insert(out, at) end
++      end
++    end
++  end)
++  if #out > 0 then SOTR_CO_PLACES = out end
++  return out
++end
++
++-- the region of a company's lands nearest a place: its key, and how far (squared)
++function sotr_co_nearest(d, at)
++  local best, bd = nil, nil
++  if not at or not at.x then return nil, nil end
++  for _, p in ipairs(sotr_co_places()) do
++    if sotr_co_in_lands(d, p.key) then
++      local dist = (p.x - at.x) * (p.x - at.x) + (p.y - at.y) * (p.y - at.y)
++      if not bd or dist < bd then best, bd = p.key, dist end
++    end
++  end
++  return best, bd
++end
++
 +function sotr_co_find(c)
 +  local f = sotr_dec_faction(c.emp)
 +  if not f then return nil end
@@ -18144,6 +18317,13 @@
 +        local okb = pcall(function() cm:apply_effect_bundle_to_characters_force("sotr_co_" .. key, cqi, -1, true) end)
 +        sotr_co_log(string.format("%s: %s mustered at %s (its general %s; %s)", fname, d.name, sotr_co_rname(now.at), tostring(cqi),
 +          okb and "its bundle on" or "its bundle refused"))
++        if army then
++          local okh, human = pcall(function() return sotr_dec_faction(fname):is_human() end)
++          if okh and human then
++            SOTR_CO_STEP = {f = fname, q = cqi, x = army.x, y = army.y, n = 0, name = d.name}   -- 1.0.16
++            pcall(function() cm:add_time_trigger("sotr_co_step", 0.6) end)
++          end
++        end
 +      end
 +    end)
 +  end)
@@ -18261,6 +18441,8 @@
 +      elseif not mf then
 +        sotr_co_end(d.key, "was destroyed or disbanded", SOTR_CO_REFORM)
 +        if human then sotr_co_message(fname, "lost") end
++      elseif sotr_co_check(d.key, "at the turn's start") then   -- 1.0.16
++        if human then sotr_co_message(fname, "lost") end
 +      elseif tr < 0 then
 +        if not human then
 +          sotr_co_leave(d.key, "unpaid")
@@ -18333,7 +18515,8 @@
 +function sotr_co_turn_end(fname)
 +  for _, d in ipairs(SOTR_CO_DEFS) do
 +    local c = SOTR_CO[d.key]
-+    if c and c.st == "hired" and c.emp == fname and c.unpaid and not c.promise then sotr_co_leave(d.key, "unpaid at the end of the turn") end
++    if c and c.st == "hired" and c.emp == fname and not sotr_co_check(d.key, "at the turn's end")   -- 1.0.16
++       and c.unpaid and not c.promise then sotr_co_leave(d.key, "unpaid at the end of the turn") end
 +  end
 +end
 +
@@ -18367,6 +18550,13 @@
 +function sotr_co_click(me, kind, key)
 +  local c, d = SOTR_CO[key], sotr_co_def(key)
 +  if not d then return false end
++  if kind == "D" then   -- 1.0.16: dismissed on the second click
++    if not c or c.st ~= "hired" or c.emp ~= me then SOTR_CO_ASK = nil return false end
++    if SOTR_CO_ASK ~= key then SOTR_CO_ASK = key return true end
++    SOTR_CO_ASK = nil
++    return sotr_co_dismiss(me, key)
++  end
++  SOTR_CO_ASK = nil
 +  if kind == "Q" or kind == "B" then
 +    local ok, why = sotr_co_hire(me, key, kind == "B" and "buys" or "hires", sotr_co_sel_at(me))   -- 1.0.14: beside the selected army
 +    if not ok then sotr_co_log(string.format("%s could not hire %s: %s", me, d.name, tostring(why))) end
@@ -18387,17 +18577,17 @@
 +  local n, up = 0, 0
 +  for _, d in ipairs(SOTR_CO_DEFS) do
 +    local c = SOTR_CO[d.key]
-+    if c and c.st == "hired" and c.emp == me then n = n + 1; up = up + sotr_co_upkeep(c.units) end
++    if c and c.st == "hired" and c.emp == me then n = n + 1; up = up + sotr_co_cost(c) end
 +  end
-+  local tip = string.format("Free Companies||A company serves whole, under a contract of %d turns, renewable in its last %d. Hiring it costs %d turns of its upkeep; the game then charges its upkeep with your other armies'. An army standing in a company's lands, your own or an enemy's, can hire it, and it musters beside the army. A realm whose treasury is below zero at the start of its turn has not paid: its companies leave it, and its enemies may buy them where they stand. A company does not desert an empty treasury.",
++  local tip = string.format("Free Companies||A company serves whole, under a contract of %d turns, renewable in its last %d. Hiring it costs %d turns of its units' upkeep, once; the game then charges its army's upkeep each turn with your other armies', its general's guard included. An army standing in a company's lands, your own or an enemy's, can hire it, and it musters beside the army. It can be dismissed at any time: the fee is not returned, and its upkeep ends at once. A realm whose treasury is below zero at the start of its turn has not paid: its companies leave it, and its enemies may buy them where they stand. A company does not desert an empty treasury.",
 +    SOTR_CO_TERM, SOTR_CO_RENEW, SOTR_CO_FEE_TURNS)
-+  sotr_ui_text(p, id("s1"), "light", string.format("Contracts of %d turns, renewable in the last %d. The fee: %d turns of a company's upkeep.",
-+    SOTR_CO_TERM, SOTR_CO_RENEW, SOTR_CO_FEE_TURNS), X + 44, Y + 68, W - 88, nil, tip)
-+  sotr_ui_text(p, id("s2"), "light", string.format("Treasury: %s florins.   Your companies: %d, upkeep about %s florins a turn.",
-+    sotr_house_florins(sotr_co_treasury(me)), n, sotr_house_florins(up)), X + 44, Y + 92, W - 88, nil, tip)
++  sotr_ui_text(p, id("s1"), "light", string.format("Contracts of %d turns, renewable in the last %d. The fee, paid once: %d turns of a company's upkeep.",
++    SOTR_CO_TERM, SOTR_CO_RENEW, SOTR_CO_FEE_TURNS), X + 44, Y + SOTR_DEC_LINE1, W - 88, nil, tip)
++  sotr_ui_text(p, id("s2"), "light", string.format("Treasury: %s florins.   Your companies: %d, costing %s florins a turn in upkeep.",
++    sotr_house_florins(sotr_co_treasury(me)), n, sotr_house_florins(up)), X + 44, Y + SOTR_DEC_LINE2, W - 88, nil, tip)
 +end
 +
-+-- the window's rows
++-- the window's rows. 1.0.16: each with its unit cards; yours can be dismissed
 +function sotr_co_items(me, header, row)
 +  local turn = sotr_co_now()
 +  local f = sotr_dec_faction(me)
@@ -18407,6 +18597,10 @@
 +  if not SOTR_CO_DATA or #SOTR_CO_DEFS == 0 then
 +    header("No companies: build again with the launcher", "Free Companies||The companies are made by the launcher from MK1212's tables; their data is missing.")
 +    return
++  end
++  for _, d in ipairs(SOTR_CO_DEFS) do
++    local c = SOTR_CO[d.key]
++    if c and c.st == "hired" and c.emp == me then pcall(sotr_co_check, d.key, "seen in the window") end
 +  end
 +  local army = sotr_co_sel_at(me)   -- 1.0.14: hired by the selected army, where it stands
 +  local mine, offered, here, away = {}, {}, {}, {}
@@ -18421,11 +18615,15 @@
 +    return d.name .. "||" .. (d.about or "") .. nl .. nl .. sotr_co_summary(units) .. "." .. nl .. "Its lands: " .. (d.lands_text or "") .. "."
 +  end
 +  if #mine > 0 then
-+    header("Your companies", string.format("Your companies||Each serves to the end of its contract, and can be renewed in its last %d turns for its fee again. A realm that cannot pay loses it.", SOTR_CO_RENEW))
++    header("Your companies", string.format("Your companies||Each serves to the end of its contract, and can be renewed in its last %d turns for its fee again. It can be dismissed at any time. A realm that cannot pay loses it.", SOTR_CO_RENEW))
 +    for _, d in ipairs(mine) do
 +      local c = SOTR_CO[d.key]
 +      local units = c.units or {}
-+      local cost = string.format("Upkeep about %s florins a turn; renewal %s florins", sotr_house_florins(sotr_co_upkeep(units)), sotr_house_florins(c.fee or 0))
++      local mf = sotr_co_find(c)
++      local own = mf and sotr_co_own(mf, c) or nil
++      if own and #own > 0 then units = own end
++      local up, live = sotr_co_cost(c)
++      local cost = string.format("Upkeep %s%s florins a turn; renewal %s florins", live and "" or "about ", sotr_house_florins(up), sotr_house_florins(c.fee or 0))
 +      local status, note
 +      if c.promise then
 +        status = "Promised a sack"
@@ -18437,16 +18635,20 @@
 +        local left = (c.till or turn) - turn
 +        status = string.format("%d %s left", left, left == 1 and "turn" or "turns")
 +      end
++      local asked = SOTR_CO_ASK == d.key
++      if asked then note = "Dismiss it? Its fee is not returned: click again to be sure" end
++      local extra = {cards = units, b2 = {rid = "D_" .. d.key, label = asked and "Be sure" or "Dismiss", can = true,
++        tip = "Dismiss||The company leaves your service at once, its units with it, and its upkeep ends. The fee is not returned. It is on offer again from next turn. A second click confirms it."}}
 +      if c.unpaid and not c.promise then
 +        row("S_" .. d.key, d.short or d.name, sotr_co_summary(units), cost, status, "Promise", true, tip_of(d, units),
-+          string.format("Promise a sack||The company stays if its army sacks or loots a settlement within %d turns, and keeps all the loot. If it has not by the start of your turn after next, while you still cannot pay, it leaves.", SOTR_CO_PROMISE), note)
++          string.format("Promise a sack||The company stays if its army sacks or loots a settlement within %d turns, and keeps all the loot. If it has not by the start of your turn after next, while you still cannot pay, it leaves.", SOTR_CO_PROMISE), note, extra)
 +      else
 +        local early = turn < (c.till or 0) - SOTR_CO_RENEW
 +        local can = (not early) and (not c.promise) and tr >= (c.fee or 0)
 +        local btip = "Renew||" .. ((can and string.format("Another %d turns, for %s florins.", SOTR_CO_TERM, sotr_house_florins(c.fee or 0)))
 +          or (early and string.format("A contract can be renewed in its last %d turns.", SOTR_CO_RENEW))
 +          or (c.promise and "Not while it waits for its sack.") or "The treasury cannot pay the fee.")
-+        row("K_" .. d.key, d.short or d.name, sotr_co_summary(units), cost, status, "Renew", can, tip_of(d, units), btip, note)
++        row("K_" .. d.key, d.short or d.name, sotr_co_summary(units), cost, status, "Renew", can, tip_of(d, units), btip, note, extra)
 +      end
 +    end
 +  end
@@ -18459,7 +18661,7 @@
 +        sotr_house_florins(c.fee or 0), sotr_house_florins(sotr_co_upkeep(units))), "Left " .. sotr_co_fname(c.from), "Buy",
 +        tr >= (c.fee or 0), tip_of(d, units), "Buy||" .. (tr >= (c.fee or 0) and string.format("It joins you where it stands, for %d turns, for %s florins.",
 +        SOTR_CO_TERM, sotr_house_florins(c.fee or 0)) or "The treasury cannot pay the fee."),
-+        c.reg and ("It stands in " .. sotr_co_rname(c.reg)) or nil)
++        c.reg and ("It stands in " .. sotr_co_rname(c.reg)) or nil, {cards = units})
 +    end
 +  end
 +  if #here > 0 then
@@ -18470,22 +18672,32 @@
 +      row("Q_" .. d.key, d.short or d.name, sotr_co_summary(units), string.format("Fee %s florins; upkeep about %s florins a turn",
 +        sotr_house_florins(fee), sotr_house_florins(sotr_co_upkeep(units))), "On offer", "Hire", tr >= fee, tip_of(d, units),
 +        "Hire||" .. (tr >= fee and string.format("It musters beside this army, in %s, for %d turns, for %s florins.", sotr_co_rname(army.key),
-+        SOTR_CO_TERM, sotr_house_florins(fee)) or "The treasury cannot pay the fee."), "It musters beside this army")
++        SOTR_CO_TERM, sotr_house_florins(fee)) or "The treasury cannot pay the fee."), nil, {cards = units})
 +    end
 +  elseif not army then
 +    header("Select an army to hire a company", "Free Companies||A company is hired by an army standing in its lands, your own or an enemy's: select the army, and the button beside its Mercenaries button.")
 +  end
 +  if #away > 0 then
-+    header("Elsewhere", "Elsewhere||The companies of these years this army cannot hire: in another's pay, away, or on offer in lands where it does not stand.")
-+    for _, d in ipairs(away) do
++    local from = army or (f and sotr_co_home(f)) or nil
++    header(army and "Other companies, the nearest to this army first" or "Other companies, the nearest to your capital first",
++      "Other companies||Every other company of these years, wherever it is: on offer in lands where this army does not stand, in another realm's pay, or away. To hire one on offer, march an army into its lands. The nearest region of its lands is named.")
++    local far = {}
++    for i, d in ipairs(away) do
++      local key, dist = sotr_co_nearest(d, from)
++      table.insert(far, {d = d, key = key, dist = dist or 1e9, i = i})
++    end
++    table.sort(far, function(a, b) if a.dist ~= b.dist then return a.dist < b.dist end return a.i < b.i end)
++    for _, e in ipairs(far) do
++      local d = e.d
 +      local c = SOTR_CO[d.key] or {}
 +      local status = "On offer"
 +      if c.st == "hired" then status = "With " .. sotr_co_fname(c.emp)
 +      elseif c.st ~= "adrift" and sotr_co_on_offer(d, turn) then status = "On offer"
 +      elseif c.st == "adrift" then status = "Left " .. sotr_co_fname(c.from)
 +      elseif c.st == "away" and turn < (c.back or 0) then status = "Back " .. sotr_turn_date(c.back) end
-+      row("X_" .. d.key, d.short or d.name, "Its lands: " .. (d.lands_text or ""), d.about or "", status, "Hire", false, tip_of(d, sotr_co_units(d, year)),
-+        "Hire||Only an army standing in its lands can hire it, while it is on offer.")
++      local units = c.st == "hired" and c.units or sotr_co_units(d, year)
++      row("X_" .. d.key, d.short or d.name, "Its lands: " .. (d.lands_text or "") .. "." .. (e.key and (" Nearest: " .. sotr_co_rname(e.key) .. ".") or ""),
++        d.about or "", status, nil, false, tip_of(d, units), nil, nil, {cards = units})
 +    end
 +  end
 +  if #mine + #offered + #here + #away == 0 then
@@ -18576,6 +18788,7 @@
 +  end
 +  if SOTR_EL_PANEL then pcall(sotr_el_close) end
 +  SOTR_DEC_VIEW, SOTR_DEC_PAGE = "companies", 1
++  SOTR_CO_ASK = nil   -- 1.0.16
 +  local ok, err = pcall(sotr_dec_draw)
 +  if not ok then sotr_co_log("the window failed: " .. tostring(err)) end
 +  pcall(sotr_co_button_state, "selected")
@@ -18591,7 +18804,10 @@
 +      if context.string == SOTR_CO_BUTTON then pcall(sotr_co_button_clicked) end
 +    end},
 +    {"TimeTrigger", function(context)
-+      if context.string == "sotr_co_button" then
++      if context.string == "sotr_co_step" then   -- 1.0.16
++        local ok, err = pcall(sotr_co_step)
++        if not ok then sotr_co_log("the step aside failed: " .. tostring(err)); SOTR_CO_STEP = nil end
++      elseif context.string == "sotr_co_button" then
 +        local ok, err = pcall(sotr_co_button_update)
 +        if not ok then sotr_co_log("the button failed: " .. tostring(err)) end
 +      end
@@ -18627,14 +18843,14 @@
 +  end
 +end
 +
-+-- saved: key~s=state~e=employer~g=general~f=force~i=since~t=till~p=fee~u=unpaid~r=promise~b=back~o=from~w=left~x=~y=~a=region~m=muster~n=unit+unit~v=faction,faction;...
++-- saved: key~s=state~e=employer~g=general~f=force~i=since~t=till~p=fee~u=unpaid~r=promise~b=back~o=from~w=left~x=~y=~a=region~m=muster~k=its units seen~n=unit+unit~v=faction,faction;...
 +cm:register_saving_game_callback(function(context)
 +  local out = {}
 +  for key, c in pairs(SOTR_CO) do
 +    local parts = {key, "s=" .. tostring(c.st or "offer")}
 +    local function add(k, v) if v ~= nil then table.insert(parts, k .. "=" .. string.gsub(tostring(v), "[~;=]", "")) end end
 +    add("e", c.emp); add("g", c.gq); add("f", c.fq); add("i", c.since); add("t", c.till); add("p", c.fee); add("u", c.unpaid)
-+    add("r", c.promise); add("b", c.back); add("o", c.from); add("w", c.t); add("x", c.x); add("y", c.y); add("a", c.reg); add("m", c.at)
++    add("r", c.promise); add("b", c.back); add("o", c.from); add("w", c.t); add("x", c.x); add("y", c.y); add("a", c.reg); add("m", c.at); add("k", c.sn)
 +    if c.units and #c.units > 0 then add("n", table.concat(c.units, "+")) end
 +    if c.offer then
 +      local o = {}
@@ -18645,13 +18861,13 @@
 +    table.insert(out, table.concat(parts, "~"))
 +  end
 +  table.sort(out)
-+  cm:save_value("SOTR_CO", table.concat(out, ";"), context)
++  sotr_save("SOTR_CO", table.concat(out, ";"), context)
 +end)
 +cm:register_loading_game_callback(function(context)
 +  SOTR_CO = {}
-+  local nums = {g = "gq", f = "fq", i = "since", t = "till", p = "fee", u = "unpaid", r = "promise", b = "back", w = "t", x = "x", y = "y"}
++  local nums = {g = "gq", f = "fq", i = "since", t = "till", p = "fee", u = "unpaid", r = "promise", b = "back", w = "t", x = "x", y = "y", k = "sn"}
 +  local strs = {s = "st", e = "emp", o = "from", a = "reg", m = "at"}
-+  for entry in string.gmatch(cm:load_value("SOTR_CO", "", context) or "", "[^;]+") do
++  for entry in string.gmatch(sotr_load("SOTR_CO", "", context) or "", "[^;]+") do
 +    local key = string.match(entry, "^([^~]+)")
 +    if key then
 +      local c = {}
@@ -18739,12 +18955,12 @@
 +  if lender == "bank" then
 +    local okt, tier = pcall(sotr_bank_tier, fname)
 +    tier = okt and tier or 0
-+    if tier < 1 then return 0, nil, "Your realm has no Banking House.", 0 end
++    if tier < 1 then return 0, nil, "None in the realm.", 0 end
 +    tier = math.min(tier, 4)
 +    return math.floor(sotr_lo_wealth(fname) * SOTR_LO_BANK_CAP[tier]), SOTR_LO_BANK_RATE[tier], nil, tier
 +  end
 +  local all, big = sotr_lo_quarters(fname)
-+  if big < 1 then return 0, nil, "Your realm has no Jewish community of tier III or IV.", 0 end
++  if big < 1 then return 0, nil, "None of tier III or IV in the realm.", 0 end
 +  local rate = math.max(SOTR_LO_JEW_MIN, SOTR_LO_JEW_RATE - SOTR_LO_JEW_LESS * all)
 +  rate = math.floor(rate * 100 + 0.5) / 100
 +  return math.floor(sotr_lo_wealth(fname) * math.min(SOTR_LO_JEW_CAP, SOTR_LO_JEW_STEP * big)), rate, nil, big
@@ -18901,11 +19117,11 @@
 +function sotr_lo_lines(p, id, me, X, Y, W)
 +  local tip = sotr_lo_tip()
 +  sotr_ui_text(p, id("s1"), "light", string.format("Treasury: %s florins.   The realm's wealth: about %s florins a turn.",
-+    sotr_house_florins(sotr_co_treasury(me)), sotr_house_florins(sotr_lo_wealth(me))), X + 44, Y + 68, W - 88, nil, tip)
++    sotr_house_florins(sotr_co_treasury(me)), sotr_house_florins(sotr_lo_wealth(me))), X + 44, Y + SOTR_DEC_LINE1, W - 88, nil, tip)
 +  local late = sotr_lo_arrears(me)
 +  sotr_ui_text(p, id("s2"), "light", string.format("Loans: %d.   Owed: %s florins.   Due next turn: %s florins.%s", sotr_lo_count(me),
 +    sotr_house_florins(sotr_lo_owed(me)), sotr_house_florins(sotr_lo_due(me)),
-+    late > 0 and string.format("   Missed: %s florins.", sotr_house_florins(late)) or ""), X + 44, Y + 92, W - 88, nil, tip)
++    late > 0 and string.format("   Missed: %s florins.", sotr_house_florins(late)) or ""), X + 44, Y + SOTR_DEC_LINE2, W - 88, nil, tip)
 +end
 +
 +function sotr_lo_items(me, header, row)
@@ -18939,6 +19155,19 @@
 +      header(name .. ": " .. string.lower(string.sub(why, 1, 1)) .. string.sub(why, 2), htip)
 +    else
 +      header(string.format("%s: up to %s florins owed at once, at %s a turn", name, sotr_house_florins(cap), sotr_lo_rate_text(rate)), htip)
++    end
++    if lender == "jew" then   -- 1.0.16: their network, which every quarter earns by
++      local seen = SOTR_JQ_SEEN and SOTR_JQ_SEEN[me] or nil
++      local own = seen and seen.own or (sotr_lo_quarters(me))
++      local world = SOTR_JQ_WORLD or 0
++      local pct = own > 0 and sotr_jq_bonus(own, world) or 0
++      local jtip = string.format("The communities' network||Every Jewish community in the realm earns more for each community there: %d%% for each in the realm (up to %d%%), and %d%% for every five in the world (up to %d%%). It is added to the wealth of each region with a Jewish quarter, at the start of your turn, and shows among its province's effects as Jewish Communities.",
++        SOTR_JQ_OWN, SOTR_JQ_OWN_MAX, SOTR_JQ_WORLD_STEP, SOTR_JQ_WORLD_MAX)
++      row("LN_jew", "Their network", own > 0 and string.format("Each Jewish community in the realm earns %d%% more", pct) or "The realm has no Jewish community",
++        string.format("%d in the realm (%d%% for each), %d in the world (%d%% for every five)", own, SOTR_JQ_OWN, world, SOTR_JQ_WORLD_STEP),
++        own == 1 and "1 community" or (own .. " communities"), nil, false, jtip)
++    end
++    if rate then
 +      if why then
 +        row("LX_" .. lender, "No loan now", why, string.format("Owed to it: %s florins", sotr_house_florins(sotr_lo_owed(me, lender))),
 +          nil, "Borrow", false, htip, "Borrow||" .. why)
@@ -19024,11 +19253,11 @@
 +    if #parts > 0 then table.insert(out, f .. "=" .. table.concat(parts, "+")) end
 +  end
 +  table.sort(out)
-+  cm:save_value("SOTR_LO", table.concat(out, ";"), context)
++  sotr_save("SOTR_LO", table.concat(out, ";"), context)
 +end)
 +cm:register_loading_game_callback(function(context)
 +  SOTR_LO, SOTR_LO_BUNDLE = {}, {}
-+  for entry in string.gmatch(cm:load_value("SOTR_LO", "", context) or "", "[^;]+") do
++  for entry in string.gmatch(sotr_load("SOTR_LO", "", context) or "", "[^;]+") do
 +    local f, rest = string.match(entry, "^([^=]+)=(.*)$")
 +    if f then
 +      SOTR_LO[f] = {}
@@ -19072,26 +19301,24 @@
 +  local out = {}
 +  for f, b in pairs(SOTR_LEARN_BUNDLE) do if b then table.insert(out, f .. "=" .. b) end end
 +  table.sort(out)
-+  cm:save_value("SOTR_LEARN", table.concat(out, ";"), context)
++  sotr_save("SOTR_LEARN", table.concat(out, ";"), context)
 +end)
 +cm:register_loading_game_callback(function(context)
 +  SOTR_LEARN_BUNDLE = {}
-+  for f, b in string.gmatch(cm:load_value("SOTR_LEARN", "", context) or "", "([^;=]+)=([^;]+)") do SOTR_LEARN_BUNDLE[f] = b end
++  for f, b in string.gmatch(sotr_load("SOTR_LEARN", "", context) or "", "([^;=]+)=([^;]+)") do SOTR_LEARN_BUNDLE[f] = b end
 +end)
 +
 +-- ---------------------------------------------------------------------------
 +-- 1.0.9: the Doge's portrait beside the Election panel, as the College shows
-+-- the Pope's: a copy of the College's panel (ui/new/sotr_doge_panel, made at
-+-- launch) with the figure and flag MK1212's campaign menu shows for Venice. Only
-+-- its portrait, flag and name plate are shown; it stands left of the panel.
++-- the Pope's: MK1212's painting of Venice's ruler (its campaign menu's), in the
++-- College's portrait frame, his name on its plate and his house below.
++-- 1.0.16: made of our own pieces (1.0.9 to 1.0.15 used a copy of the College's
++-- panel, whose hidden parts still darkened the screen behind), and clear of the
++-- panel: the panel's frame is drawn wider than the size it reports.
 +-- ---------------------------------------------------------------------------
-+SOTR_EL_FIGURES = {mk_fact_venice = "ui/new/sotr_doge_panel"}
-+-- 1.0.11: MK1212's painting of the realm's ruler (its campaign menu's), over the
-+-- College's banner: the 3D figure drew nothing inside the Faction panel
-+SOTR_EL_FIGURE_PORTS = {mk_fact_venice = "ui/new/sotr_doge_port"}
-+SOTR_EL_FIGURE_GAP = 16
-+SOTR_EL_FIGURE_HIDE = {"parchment", "listview", "button_ok", "header_frame", "dog_model", "minspec_model_image", "regency_label",
-+  "3D_window"}
++SOTR_EL_FIGURES = {mk_fact_venice = "sotr_doge_port"}
++SOTR_EL_FIGURE_W, SOTR_EL_FIGURE_H, SOTR_EL_FIGURE_GAP = 432, 746, 8
++SOTR_EL_PANEL_LEFT, SOTR_EL_PANEL_RIGHT = 72, 591   -- the panel's frame, from its place: 72 to the left, 591 to the right
 +
 +-- Moves a component; if its children do not follow, each is moved with it.
 +function sotr_el_move(u, x, y)
@@ -19121,90 +19348,52 @@
 +end
 +
 +function sotr_el_figure_make(holder, layout)
-+  holder:CreateComponent("sotr_el_figure", layout)
++  holder:CreateComponent("sotr_el_figure", "UI/campaign ui/script_dummy")
 +  local fig = UIComponent(holder:Find("sotr_el_figure"))
-+  for _, id in ipairs(SOTR_EL_FIGURE_HIDE) do sotr_el_ui_show(fig, id, false) end
-+  fig:SetInteractive(false)
-+  for _, id in ipairs({"main", "tab_child", "fe_flag_background", "mon", "fe_floor", "3D_window", "title_plaque_pope", "tx_pope"}) do
-+    local u = sotr_el_ui(fig, id)
-+    if u then u:SetInteractive(false) end
-+  end
++  fig:SetVisible(true)
 +  return fig
 +end
 +
 +function sotr_el_figure_place(fig, panel, me, spec, mode, st)
-+  local pf = sotr_el_ui(fig, "portrait_frame")
-+  if not pf then return "no portrait frame in the layout" end
 +  local px, py = panel:Position()
 +  local pw, ph = panel:Bounds()
-+  local fx, fy = pf:Position()
-+  local fw, fh = pf:Bounds()
-+  local gap = SOTR_EL_FIGURE_GAP
-+  local left = px + math.floor(pw / 2) - math.floor((fw + gap + pw) / 2)
++  local fw, fh, gap = SOTR_EL_FIGURE_W, SOTR_EL_FIGURE_H, SOTR_EL_FIGURE_GAP
++  local whole = fw + gap + SOTR_EL_PANEL_LEFT + SOTR_EL_PANEL_RIGHT
++  local left = px + math.floor(pw / 2) - math.floor(whole / 2)
 +  if left < 4 then left = 4 end
-+  local top = py + math.floor((ph - fh) / 2)
-+  local cx, cy = fig:Position()
-+  local whole = sotr_el_move(fig, cx + left - fx, cy + top - fy)
-+  sotr_el_move(panel, left + fw + gap, py)
++  local top = math.max(44, py + math.floor((ph - fh) / 2))
++  local panel_x = left + fw + gap + SOTR_EL_PANEL_LEFT
++  sotr_el_move(panel, panel_x, py)
 +  local vacant = st.vac ~= nil and mode ~= "result"
 +  local lead = sotr_el_lead(me)
-+  local plaque, label, tip
-+  -- 1.0.11: the painting, centred on the banner (drawn under the plate and the house)
-+  local port, port_note = nil, "no painting"
-+  local port_layout = SOTR_EL_FIGURE_PORTS[sotr_el_base(me)]
-+  local fb = sotr_el_ui(fig, "fe_flag_background")
-+  if port_layout and fb then
-+    local okq, qerr = pcall(function()
-+      fb:CreateComponent("sotr_el_figure_port", port_layout)
-+      port = UIComponent(fb:Find("sotr_el_figure_port"))
-+      local bx, by = fb:Position()
-+      local bw, bh = fb:Bounds()
-+      local qw, qh = port:Bounds()
-+      sotr_el_move(port, bx + math.floor((bw - qw) / 2), by + math.floor((bh - qh) / 2))
-+      port:SetInteractive(false)
-+      local px2, py2 = port:Position()
-+      port_note = string.format("painting at %d,%d, %dx%d", px2, py2, qw, qh)
-+    end)
-+    if not okq then port, port_note = nil, "the painting failed: " .. tostring(qerr) end
-+  end
-+  if not lead then
-+    plaque = "The seat is vacant"
-+    label = ""
-+    sotr_el_ui_show(fig, "3D_window", false)
-+    if port then pcall(function() port:SetVisible(false) end) end
-+  elseif vacant then
-+    -- 1.0.12: no sede vacante: the heir acts in the dead man's place, shown
-+    -- as the ruler is; his house's terms wait for the vote
++  local plaque, label, tip = "The seat is vacant", "", nil
++  if lead then
 +    local q = sotr_el_num(function() return lead:command_queue_index() end)
-+    plaque = "Acting " .. spec.title .. " " .. sotr_el_name(lead)
 +    local h = sotr_house_on(me) and sotr_house_of(q) or nil
-+    label = h and SOTR_HOUSES[h].name or ""
-+    tip = string.format("Acting %s||%s acts as %s until %s votes, at the start of your next turn.%s", spec.title,
-+      sotr_el_name(lead), spec.title, spec.council,
-+      h and string.format(" He is of %s; the houses' terms wait for the vote.", SOTR_HOUSES[h].of) or "")
-+  else
-+    local q = sotr_el_num(function() return lead:command_queue_index() end)
-+    plaque = spec.title .. " " .. sotr_el_name(lead)
-+    local h = sotr_house_on(me) and sotr_house_of(q) or nil
-+    label = h and SOTR_HOUSES[h].name or ""
-+    if h then
-+      local H = SOTR_HOUSES[h]
-+      tip = string.format("%s||%s %s is of %s%s. %s.", H.name, spec.title, sotr_el_name(lead), H.of,
-+        H.party and (", " .. H.party) or "", sotr_el_cap(sotr_house_reign_terms(me, h)))
++    local H = h and SOTR_HOUSES[h] or nil
++    label = H and H.name or ""
++    if vacant then
++      -- 1.0.12: no sede vacante: the heir acts in the dead man's place, shown
++      -- as the ruler is; his house's terms wait for the vote
++      plaque = "Acting " .. spec.title .. " " .. sotr_el_name(lead)
++      tip = string.format("Acting %s||%s acts as %s until %s votes, at the start of your next turn.%s", spec.title,
++        sotr_el_name(lead), spec.title, spec.council,
++        H and string.format(" He is of %s; the houses' terms wait for the vote.", H.of) or "")
++    else
++      plaque = spec.title .. " " .. sotr_el_name(lead)
++      if H then
++        tip = string.format("%s||%s %s is of %s%s. %s.", H.name, spec.title, sotr_el_name(lead), H.of,
++          H.party and (", " .. H.party) or "", sotr_el_cap(sotr_house_reign_terms(me, h)))
++      end
 +    end
 +  end
-+  sotr_el_ui_text(fig, "tx_pope", plaque)
-+  local rl = sotr_el_ui_text(fig, "regency_label", label)
-+  if rl then rl:SetVisible(label ~= "") end
-+  if tip then
-+    pcall(function() pf:SetInteractive(true) end)
-+    pcall(function() pf:SetTooltipText(tip) end)
-+  end
-+  local nx, ny = pf:Position()
-+  local wx, wy = 0, 0
-+  pcall(function() wx, wy = sotr_el_ui(fig, "3D_window"):Position() end)
-+  return string.format("the %s's portrait at %d,%d, %dx%d (%s; %s); the panel at %d,%d", spec.title, nx, ny, fw, fh, port_note,
-+    whole and "moved whole" or "moved part by part", left + fw + gap, py)
++  local function id(n) return "SotR_ElFig_" .. n end
++  sotr_ui_piece(fig, id("frame"), "frame", left, top, fw, fh, tip)
++  if lead then sotr_ui_art(fig, id("port"), SOTR_EL_FIGURES[sotr_el_base(me)], left + 8, top + 10, tip) end
++  sotr_ui_piece(fig, id("plate"), "plate", left + math.floor((fw - 392) / 2), top - 38, 392, 50)
++  sotr_ui_text(fig, id("name"), "sect", plaque, left + math.floor((fw - 392) / 2) + 30, top - 24, 332, "center")
++  if label ~= "" then sotr_ui_text(fig, id("house"), "sect", label, left + 24, top + fh - 38, fw - 48, "center", tip) end
++  return string.format("the %s's portrait at %d,%d, %dx%d; the panel at %d,%d", spec.title, left, top, fw, fh, panel_x, py)
 +end
 +
 +-- saved: faction~v=turn~a=cqi~q=cqi~s=cqi:n,cqi:n~l=turn:votes:of:ok:name;...
@@ -19226,11 +19415,11 @@
 +    table.insert(out, e)
 +  end
 +  table.sort(out)
-+  cm:save_value("SOTR_EL", table.concat(out, ";"), context)
++  sotr_save("SOTR_EL", table.concat(out, ";"), context)
 +end)
 +cm:register_loading_game_callback(function(context)
 +  SOTR_EL = {}
-+  for entry in string.gmatch(cm:load_value("SOTR_EL", "", context) or "", "[^;]+") do
++  for entry in string.gmatch(sotr_load("SOTR_EL", "", context) or "", "[^;]+") do
 +    local fname = string.match(entry, "^([^~]+)")
 +    if fname then
 +      local st = {sway = {}}
@@ -19307,6 +19496,7 @@
 +  if d.kind == "ruler" then st.rcqi = sotr_dec_leader(fname) end
 +  sotr_dec_log(string.format("%s enacted on turn %d (%s)%s", d.name, st[d.kind][key], sotr_turn_date(st[d.kind][key]),
 +    d.gold and ", with the crown's outlay" or ""))
++  sotr_recount_soon("a decree")   -- 1.0.16
 +  return true
 +end
 +
@@ -19319,6 +19509,7 @@
 +  st.realm[key], st.ruler[key] = nil, nil
 +  if not quiet then sotr_dec_cost(fname, "revoke", SOTR_DEC_REVOKE_TURNS) end
 +  sotr_dec_log(d.name .. (quiet and " ended" or " revoked"))
++  sotr_recount_soon("a decree ended")   -- 1.0.16
 +  return true
 +end
 +
@@ -19504,11 +19695,11 @@
 +  elseif co then
 +    sotr_co_lines(p, id, me, X, Y, W)   -- 1.0.13
 +  elseif el then
-+    sotr_ui_text(p, id("s1"), "light", sotr_el_line(me, el), X + 44, Y + 68, W - 88, nil,
++    sotr_ui_text(p, id("s1"), "light", sotr_el_line(me, el), X + 44, Y + SOTR_DEC_LINE1, W - 88, nil,
 +      string.format("Election||%s elects the %s for life. When he dies the seat falls vacant: the heir acts for a turn, and at the start of the next %s votes.", el.council, el.title, el.council))
 +  else
 +  sotr_ui_text(p, id("s1"), "light", string.format("Realm decrees in force: %d of %d.   Ruler's decree: %d of %d.",
-+    sotr_dec_count(st.realm), SOTR_DEC_REALM_MAX, sotr_dec_count(st.ruler), SOTR_DEC_RULER_MAX), X + 44, Y + 68, W - 88, nil, power_tip)
++    sotr_dec_count(st.realm), SOTR_DEC_REALM_MAX, sotr_dec_count(st.ruler), SOTR_DEC_RULER_MAX), X + 44, Y + SOTR_DEC_LINE1, W - 88, nil, power_tip)
 +  end
 +  -- 1.0.4: the nobles, their oaths and the civil war threshold
 +  local _, _, dis = sotr_dec_nobles(me)
@@ -19523,15 +19714,35 @@
 +    cw_line = string.format("Nobles: %d.  Disloyal: %d (a civil war needs %d); close to defecting: %d.  Oaths of fealty: loyalty +%d.",
 +      nobles, dis, sotr_cw_need(nobles), low, cw.b or 0)
 +  end
-+  if not co and not lo then sotr_ui_text(p, id("s2"), "light", cw_line, X + 44, Y + 92, W - 88, nil, cw_tip) end
++  if not co and not lo then sotr_ui_text(p, id("s2"), "light", cw_line, X + 44, Y + SOTR_DEC_LINE2, W - 88, nil, cw_tip) end
 +  local px, py, pw = X + 33, Y + 122, W - 66
 +  sotr_ui_piece(p, id("parch"), "ptile", px, py, pw, 630)
 +  -- 1.0.1: the rows are gathered first, then laid out a page at a time
 +  local items = {}
-+  local function header(text, tip) table.insert(items, {h = 32, head = text, tip = tip}) end
-+  local function row(rid, name, does, cost, status, label, can, tip, btip, note)
-+    table.insert(items, {h = SOTR_DEC_ROW, rid = rid, name = name, does = does, cost = cost, status = status, label = label,
-+      can = can, tip = tip, btip = btip, note = note})
++  local function header(text, tip) table.insert(items, {h = SOTR_DEC_HEAD, head = text, tip = tip}) end
++  -- 1.0.16: a row's lines, each broken where it would run past its place, and
++  -- the row as high as they need; below them its unit cards, if it has any.
++  -- extra: {cards = unit keys, b2 = a second button {rid, label, can, tip}}
++  local function row(rid, name, does, cost, status, label, can, tip, btip, note, extra)
++    local b2 = extra and extra.b2 or nil
++    local tw = (label or b2) and SOTR_DEC_TEXT or SOTR_DEC_TEXT_WIDE
++    local lines = {}
++    local function add(style, text)
++      if not text or text == "" then return end
++      local ls = sotr_ui_wrap(style, text, tw)
++      for i, l in ipairs(ls) do
++        if i == 2 and #ls > 2 then l = sotr_ui_fit(style, l .. " " .. ls[3], tw) end   -- two lines at most
++        if i <= 2 then table.insert(lines, {style or "plain", l}) end
++      end
++    end
++    add(nil, does); add("small", cost); add("small", note)
++    while #lines > 4 do table.remove(lines, 4) end
++    local cards = extra and extra.cards or nil
++    if cards and #cards == 0 then cards = nil end
++    local text_h = #lines > 3 and SOTR_DEC_ROW4 or SOTR_DEC_ROW
++    if b2 and text_h < 84 and not cards then text_h = SOTR_DEC_ROW4 end
++    table.insert(items, {h = text_h + (cards and SOTR_DEC_CARDS or 0), text_h = text_h, rid = rid, name = name, lines = lines, tw = tw, status = status, label = label,
++      can = can, tip = tip, btip = btip, b2 = b2, cards = cards})
 +  end
 +  local gd = SOTR_GOODS and SOTR_GOODS[me]
 +  local charter_gain = gd and gd.prosp and gd.prosp.charter
@@ -19594,8 +19805,9 @@
 +  end   -- 1.0.5: the decrees, for a realm that is not elective
 +  -- 1.0.1: pages; a header is never left at the foot of a page
 +  local pages, cur, used = {}, {}, 0
-+  for _, it in ipairs(items) do
-+    local need = it.h + (it.head and SOTR_DEC_ROW or 0)
++  for i, it in ipairs(items) do
++    local after = items[i + 1]
++    local need = it.h + ((it.head and after) and after.h or 0)
 +    if used + need > SOTR_DEC_ROOM and #cur > 0 then table.insert(pages, cur); cur, used = {}, 0 end
 +    table.insert(cur, it); used = used + it.h
 +  end
@@ -19606,20 +19818,43 @@
 +  for _, it in ipairs(pages[SOTR_DEC_PAGE] or {}) do
 +    k = k + 1
 +    if it.head then
-+      sotr_ui_text(p, id("h" .. k), "head", it.head, px + 24, y + 2, pw - 48, nil, it.tip)
-+      sotr_ui_piece(p, id("hr" .. k), "rule", px + 20, y + 16, 874, 19)
-+      y = y + 32
++      sotr_ui_text(p, id("h" .. k), "head", it.head, px + 24, y + 3, pw - 72, nil, it.tip)
++      sotr_ui_piece(p, id("hr" .. k), "rule", px + 20, y + 19, 874, 19)
++      y = y + it.h
 +    else
-+      local RH = SOTR_DEC_ROW
++      local RH = it.h
 +      if k % 2 == 1 then sotr_ui_piece(p, id("b" .. k), "band", px + 20, y, 874, RH - 2) end
-+      sotr_ui_text(p, id("n" .. k), "head", it.name, px + 30, y + 7, 220, nil, it.tip)
-+      if it.status then sotr_ui_text(p, id("st" .. k), "ital", it.status, px + 30, y + 33, 220, nil, it.tip) end
-+      sotr_ui_text(p, id("d" .. k), nil, it.does, px + 258, y + 5, 476, nil, it.tip)
-+      sotr_ui_text(p, id("c" .. k), "small", it.cost, px + 258, y + 26, 476, nil, it.tip)
-+      if it.note then sotr_ui_text(p, id("o" .. k), "small", it.note, px + 258, y + 43, 476, nil, it.tip) end
-+      local bx, by = px + pw - 20 - 146, y + math.floor((RH - 2 - 34) / 2)
-+      sotr_ui_piece(p, "SotR_Dec_" .. it.rid .. "#" .. gen, it.can and "tab" or "tab2", bx, by, 136, 34, it.btip)
-+      sotr_ui_text(p, "SotR_Dec_" .. it.rid .. "~t#" .. gen, "head", it.label, bx + 4, by + 9, 128, "center", it.btip)
++      sotr_ui_text(p, id("n" .. k), "head", it.name, px + 30, it.status and (y + 8) or (y + math.floor((it.text_h - 2 - 24) / 2)), 220, nil, it.tip)
++      if it.status then sotr_ui_text(p, id("st" .. k), "ital", it.status, px + 30, y + 35, 220, nil, it.tip) end
++      -- the lines, 20 apart, in the middle of the row's text
++      local ty = y + math.max(5, math.floor((it.text_h - 2 - 20 * #it.lines) / 2) - 1)
++      for i, l in ipairs(it.lines) do
++        local style = l[1]
++        if style == "plain" then style = nil end
++        sotr_ui_text(p, id(({"d", "c", "o", "q"})[i] .. k), style, l[2], px + 258, ty + (i - 1) * 20, it.tw, nil, it.tip)
++      end
++      local bx = px + pw - 20 - 146
++      local by = y + math.floor((it.text_h - 2 - 34) / 2)
++      if it.b2 then by = y + 5 end
++      if it.label then
++        sotr_ui_piece(p, "SotR_Dec_" .. it.rid .. "#" .. gen, it.can and "tab" or "tab2", bx, by, 136, 34, it.btip)
++        sotr_ui_text(p, "SotR_Dec_" .. it.rid .. "~t#" .. gen, "head", it.label, bx + 4, by + 9, 128, "center", it.btip)
++      end
++      if it.b2 then
++        local b, by2 = it.b2, by + 38
++        sotr_ui_piece(p, "SotR_Dec_" .. b.rid .. "#" .. gen, b.can and "tab" or "tab2", bx, by2, 136, 34, b.tip)
++        sotr_ui_text(p, "SotR_Dec_" .. b.rid .. "~t#" .. gen, "head", b.label, bx + 4, by2 + 9, 128, "center", b.tip)
++      end
++      if it.cards then   -- its units' cards, MK1212's own, a tooltip on each
++        local n = #it.cards
++        local step = math.min(43, math.floor(700 / n))
++        for i, u in ipairs(it.cards) do
++          local cx, cy = px + 32 + (i - 1) * step, y + it.text_h
++          local ctip = sotr_co_unit_name(u) .. "||" .. (SOTR_CO_UPKEEP[u] and string.format("Upkeep about %s florins a turn.", sotr_house_florins(SOTR_CO_UPKEEP[u])) or "A unit of the company.")
++          sotr_ui_art(p, id("cb" .. k .. "_" .. i), "sotr_cardback", cx, cy, ctip)
++          if SOTR_CO_CARDS[u] then sotr_ui_art(p, id("cu" .. k .. "_" .. i), "sotr_card_" .. u, cx + 2, cy + 2, ctip) end
++        end
++      end
 +      y = y + RH
 +    end
 +  end
@@ -19713,7 +19948,7 @@
 +    elseif string.match(s, "^SotR_Dec_V_%d+$") then acted = sotr_el_canvass(me, tonumber(string.match(s, "(%d+)$"))) or true
 +    elseif string.match(s, "^SotR_Dec_L[BTRX]_") then   -- 1.0.15: the loans' buttons
 +      acted = sotr_lo_click(me, s) or true
-+    elseif string.match(s, "^SotR_Dec_[QKSB]_[%a_]+$") then   -- 1.0.13: the companies' buttons
++    elseif string.match(s, "^SotR_Dec_[QKSBD]_[%a_]+$") then   -- 1.0.13: the companies' buttons
 +      acted = sotr_co_click(me, string.sub(s, 10, 10), string.sub(s, 12)) or true
 +    end
 +  end
@@ -19790,13 +20025,13 @@
 +      if st.charter then e = e .. "~c=" .. tostring(st.charter.turn or 0) .. ":" .. tostring(st.charter.cqi or 0) end
 +      table.insert(out, e)
 +    end
-+    cm:save_value("SOTR_DEC", table.concat(out, ";"), context)
++    sotr_save("SOTR_DEC", table.concat(out, ";"), context)
 +  end
 +)
 +cm:register_loading_game_callback(
 +  function(context)
 +    SOTR_DEC = {}
-+    for entry in string.gmatch(cm:load_value("SOTR_DEC", "", context) or "", "[^;]+") do
++    for entry in string.gmatch(sotr_load("SOTR_DEC", "", context) or "", "[^;]+") do
 +      local fname = string.match(entry, "^([^~]+)")
 +      if fname then
 +        local st = sotr_dec_state(fname)
@@ -20364,27 +20599,27 @@
 +  function(context)
 +    local node_on = {}
 +    for f, v in pairs(SOTR_NODE_ON or {}) do table.insert(node_on, f .. "=" .. v) end
-+    cm:save_value("SOTR_NODE_ON", table.concat(node_on, ";"), context)
-+    cm:save_value("SOTR_RANK_TURNS", table.concat(SOTR_RANK_TURNS, ","), context)
++    sotr_save("SOTR_NODE_ON", table.concat(node_on, ";"), context)
++    sotr_save("SOTR_RANK_TURNS", table.concat(SOTR_RANK_TURNS, ","), context)
 +    for _, st in ipairs(SOTR_RANK_STATS) do
 +      local parts = {}
 +      for name, list in pairs(SOTR_RANK[st.key] or {}) do table.insert(parts, name .. "=" .. table.concat(list, ",")) end
-+      cm:save_value("SOTR_RANK_" .. st.key, table.concat(parts, ";"), context)
++      sotr_save("SOTR_RANK_" .. st.key, table.concat(parts, ";"), context)
 +    end
 +  end
 +)
 +cm:register_loading_game_callback(
 +  function(context)
 +    SOTR_NODE_ON = {}
-+    for entry in string.gmatch(cm:load_value("SOTR_NODE_ON", "", context) or "", "[^;]+") do
++    for entry in string.gmatch(sotr_load("SOTR_NODE_ON", "", context) or "", "[^;]+") do
 +      local f, v = string.match(entry, "^([^=]+)=(.*)$")
 +      if f then SOTR_NODE_ON[f] = v end
 +    end
 +    SOTR_RANK_TURNS = {}
-+    for v in string.gmatch(cm:load_value("SOTR_RANK_TURNS", "", context) or "", "[^,]+") do table.insert(SOTR_RANK_TURNS, tonumber(v)) end
++    for v in string.gmatch(sotr_load("SOTR_RANK_TURNS", "", context) or "", "[^,]+") do table.insert(SOTR_RANK_TURNS, tonumber(v)) end
 +    for _, st in ipairs(SOTR_RANK_STATS) do
 +      SOTR_RANK[st.key] = {}
-+      for entry in string.gmatch(cm:load_value("SOTR_RANK_" .. st.key, "", context) or "", "[^;]+") do
++      for entry in string.gmatch(sotr_load("SOTR_RANK_" .. st.key, "", context) or "", "[^;]+") do
 +        local name, vals = string.match(entry, "^([^=]+)=(.*)$")
 +        if name then
 +          local list = {}
@@ -21551,6 +21786,49 @@
 +  pcall(function() cm:add_time_trigger("sotr_hide_bundles", 0.3) end)
 +  pcall(sotr_goods_ledger2, fname, d, round)
 +  pcall(sotr_figures_log, "turn start, after State of the Realm's work")   -- 1.0.11
++  sotr_recount_soon("the turn's start", 0.6)   -- 1.0.16
++end
++
++-- 1.0.16: the game works a realm's income, food and upkeep out again when its
++-- tax rate is set, and when an army is given or loses an effect, but not when
++-- effects are set on the realm or its regions, nor after a load. So the figures
++-- stood as they were (after a load, without State of the Realm's effects) until
++-- the player moved the tax slider. An effect that does nothing, given to one of
++-- his armies and taken off at once, has it all worked out, the taxes untouched.
++SOTR_RECOUNT_BUNDLE = "sotr_bundle_recount"
++function sotr_recount(why)
++  local me = cm:get_local_faction()
++  local f = sotr_dec_faction(me)
++  if not f then return false end
++  local q, fq = nil, nil
++  pcall(function()
++    local mfl = f:military_force_list()
++    for i = 0, mfl:num_items() - 1 do
++      local mf = mfl:item_at(i)
++      if not fq then pcall(function() fq = mf:command_queue_index() end) end
++      if not q then pcall(function() if mf:has_general() and mf:is_army() then q = mf:general_character():command_queue_index() end end) end
++      if q then break end
++    end
++  end)
++  local ok, err, how
++  if q then
++    how = "general " .. tostring(q)
++    ok, err = sotr_gi_call("apply_effect_bundle_to_characters_force", SOTR_RECOUNT_BUNDLE, q, 1, false)
++    if ok then ok, err = sotr_gi_call("remove_effect_bundle_from_characters_force", SOTR_RECOUNT_BUNDLE, q) end
++  elseif fq then
++    how = "force " .. tostring(fq)
++    ok, err = sotr_gi_call("apply_effect_bundle_to_force", SOTR_RECOUNT_BUNDLE, fq, 1, false)
++    if ok then ok, err = sotr_gi_call("remove_effect_bundle_from_force", SOTR_RECOUNT_BUNDLE, fq) end
++  else
++    how, ok, err = "no force", false, "the realm has none"
++  end
++  sotr_goods_log("income, food and upkeep worked out again (" .. tostring(why) .. ", by " .. how .. ")" .. (ok and "" or (": failed: " .. tostring(err))))
++  return ok
++end
++SOTR_RECOUNT_WHY = nil
++function sotr_recount_soon(why, after)   -- once, however many changes there are together
++  if not SOTR_RECOUNT_WHY then pcall(function() cm:add_time_trigger("sotr_recount", after or 0.3) end) end
++  SOTR_RECOUNT_WHY = SOTR_RECOUNT_WHY and (SOTR_RECOUNT_WHY .. "; " .. why) or why
 +end
 +
 +-- On loading a save: the goods worked out at once, prices held, for the
@@ -21578,6 +21856,15 @@
 +  pcall(sotr_prosp_cleanup_old, sotr_region_call_global and sotr_region_call_global())
 +  local okr, round = pcall(function() return cm:model():turn_number() end)
 +  pcall(sotr_goods_ledger2, me, d, okr and round or "?")
++end
++
++-- 1.0.16: after a load, what the turn's start hides from the player's realm is
++-- hidden at once (the plain church of a realm with saints, a second Moneylenders)
++function sotr_load_hides()
++  local f = sotr_dec_faction(cm:get_local_faction())
++  if not f then return end
++  pcall(sotr_own_turn, f)
++  pcall(sotr_jq_turn, f, true)
 +end
 +
 +-- The player's ledger, written each turn (sotr_goods_ledger.txt).
@@ -21613,6 +21900,44 @@
 +-- Saving and loading. 0.8.14's values are read once, to carry a campaign
 +-- over: its trade tax becomes customs, its towns' wealth starting prosperity.
 +-- ---------------------------------------------------------------------------
++-- 1.0.16: the game keeps no text longer than 65,535 characters in a save: of a
++-- longer one only what runs past that is left. By turn 60 the world's estates
++-- came to more, and all but a few were lost at the next load. A long text is
++-- saved in parts, and its own key says how many and how long it was.
++SOTR_SAVE_PART = 30000
++function sotr_save(key, v, context)
++  if type(v) ~= "string" or string.len(v) <= SOTR_SAVE_PART then
++    cm:save_value(key, v, context)
++    return 1
++  end
++  local n, at, len = 0, 1, string.len(v)
++  while at <= len do
++    local to = math.min(len, at + SOTR_SAVE_PART - 1)
++    while to < len and to > at do   -- never inside one character
++      local b = string.byte(v, to + 1)
++      if b >= 128 and b < 192 then to = to - 1 else break end
++    end
++    n = n + 1
++    cm:save_value(key .. "_PART" .. n, string.sub(v, at, to), context)
++    at = to + 1
++  end
++  cm:save_value(key, "@parts:" .. n .. ":" .. len, context)
++  return n
++end
++function sotr_load(key, default, context)
++  local v = cm:load_value(key, default, context)
++  if type(v) ~= "string" then return v end
++  local n, len = string.match(v, "^@parts:(%d+):(%d+)$")
++  if not n then return v end
++  local parts = {}
++  for i = 1, tonumber(n) do parts[i] = tostring(cm:load_value(key .. "_PART" .. i, "", context) or "") end
++  local out = table.concat(parts)
++  if string.len(out) ~= tonumber(len) then
++    pcall(sotr_goods_log, string.format("save: %s came back as %d characters in %s parts, not %s", key, string.len(out), n, len))
++  end
++  return out
++end
++
 +function sotr_pack_numbers(map, digits)
 +  local out = {}
 +  for k, v in pairs(map or {}) do
@@ -21634,24 +21959,24 @@
 +
 +cm:register_saving_game_callback(
 +  function(context)
-+    cm:save_value("SOTR_PRICE", SOTR_PACK(SOTR_PRICE), context)
-+    cm:save_value("SOTR_PRICE_HIST", SOTR_PACK(SOTR_PRICE_HIST), context)
-+    cm:save_value("SOTR_SUPPLY_HIST", SOTR_PACK(SOTR_SUPPLY_HIST), context)
-+    cm:save_value("SOTR_DEMAND_HIST", SOTR_PACK(SOTR_DEMAND_HIST), context)
-+    cm:save_value("SOTR_WORLD_HIST", SOTR_PACK(SOTR_WORLD_HIST), context)
++    sotr_save("SOTR_PRICE", SOTR_PACK(SOTR_PRICE), context)
++    sotr_save("SOTR_PRICE_HIST", SOTR_PACK(SOTR_PRICE_HIST), context)
++    sotr_save("SOTR_SUPPLY_HIST", SOTR_PACK(SOTR_SUPPLY_HIST), context)
++    sotr_save("SOTR_DEMAND_HIST", SOTR_PACK(SOTR_DEMAND_HIST), context)
++    sotr_save("SOTR_WORLD_HIST", SOTR_PACK(SOTR_WORLD_HIST), context)
 +    local slaves = {}
 +    for k, v in pairs(SOTR_SLAVES) do if v >= 1 then slaves[k] = math.floor(v + 0.5) end end
-+    cm:save_value("SOTR_SLAVES", SOTR_PACK(slaves), context)
++    sotr_save("SOTR_SLAVES", SOTR_PACK(slaves), context)
 +    local gon = {}
 +    for k, v in pairs(SOTR_GROWTH_ON) do if v ~= 0 then gon[k] = v end end
-+    cm:save_value("SOTR_GROWTH_ON", SOTR_PACK(gon), context)
-+    if SOTR_GROWTH_SCALE then cm:save_value("SOTR_GROWTH_SCALE", tostring(SOTR_GROWTH_SCALE), context) end
-+    cm:save_value("SOTR_SLAVES_SEEDED", SOTR_PACK(SOTR_SLAVES_SEEDED), context)
++    sotr_save("SOTR_GROWTH_ON", SOTR_PACK(gon), context)
++    if SOTR_GROWTH_SCALE then sotr_save("SOTR_GROWTH_SCALE", tostring(SOTR_GROWTH_SCALE), context) end
++    sotr_save("SOTR_SLAVES_SEEDED", SOTR_PACK(SOTR_SLAVES_SEEDED), context)
 +    -- 0.8.15
-+    cm:save_value("SOTR_PROSP", SOTR_PACK(sotr_pack_numbers(SOTR_PROSP, 1)), context)
-+    cm:save_value("SOTR_RATE", SOTR_PACK(sotr_pack_numbers(SOTR_RATE, 6)), context)
-+    if SOTR_MONEY_SCALE then cm:save_value("SOTR_MONEY_SCALE", tostring(SOTR_MONEY_SCALE), context) end
-+    cm:save_value("SOTR_MONEY_BASIS", "0.8.31", context)
++    sotr_save("SOTR_PROSP", SOTR_PACK(sotr_pack_numbers(SOTR_PROSP, 1)), context)
++    sotr_save("SOTR_RATE", SOTR_PACK(sotr_pack_numbers(SOTR_RATE, 6)), context)
++    if SOTR_MONEY_SCALE then sotr_save("SOTR_MONEY_SCALE", tostring(SOTR_MONEY_SCALE), context) end
++    sotr_save("SOTR_MONEY_BASIS", "0.8.31", context)
 +    -- 0.8.31: the realms' own use taken out of the game's trade, by province
 +    local ko = {}
 +    for r, goods in pairs(SOTR_KEEP_ON or {}) do
@@ -21661,7 +21986,7 @@
 +      if #g > 0 then table.insert(ko, r .. "=" .. table.concat(g, ",")) end
 +    end
 +    table.sort(ko)
-+    cm:save_value("SOTR_KEEP_ON", table.concat(ko, ";"), context)
++    sotr_save("SOTR_KEEP_ON", table.concat(ko, ";"), context)
 +    -- 0.8.30: merchants' turns at trade nodes (those not seen for 20 rounds dropped)
 +    local cv, turn = {}, nil
 +    pcall(function() turn = cm:model():turn_number() end)
@@ -21670,47 +21995,47 @@
 +        table.insert(cv, string.format("%d=%d:%d:%d", cqi, rec.n or 0, rec.t or -1, rec.s or rec.t or -1))
 +      end
 +    end
-+    cm:save_value("SOTR_CARAVAN", table.concat(cv, ";"), context)
-+    cm:save_value("SOTR_CUSTOMS", SOTR_PACK(SOTR_CUSTOMS), context)
-+    cm:save_value("SOTR_CUSTOMS_V", 5, context)   -- 1.0.1: five settings
++    sotr_save("SOTR_CARAVAN", table.concat(cv, ";"), context)
++    sotr_save("SOTR_CUSTOMS", SOTR_PACK(SOTR_CUSTOMS), context)
++    sotr_save("SOTR_CUSTOMS_V", 5, context)   -- 1.0.1: five settings
 +    -- 1.0.3: the round whose world pass has run, so a loaded save does not run
 +    -- it again (it moved prices, the charts' histories and demand twice)
-+    cm:save_value("SOTR_GOODS_ROUND", SOTR_GOODS_ROUND or -1, context)
-+    cm:save_value("SOTR_FULFILLED", SOTR_PACK(sotr_set_list(SOTR_FULFILLED)), context)
-+    cm:save_value("SOTR_TMOD", SOTR_PACK(SOTR_TMOD), context)
-+    cm:save_value("SOTR_TBASE", SOTR_PACK(sotr_pack_numbers(SOTR_TBASE)), context)
-+    cm:save_value("SOTR_EST_WON", SOTR_PACK(SOTR_EST_WON), context)
-+    cm:save_value("SOTR_JQ_WON", SOTR_PACK(SOTR_JQ_WON), context)   -- 1.0.15
-+    if SOTR_TLINE_OFF then cm:save_value("SOTR_TLINE_OFF", "1", context) end
-+    cm:save_value("SOTR_ECONOMY", "0.8.15", context)
++    sotr_save("SOTR_GOODS_ROUND", SOTR_GOODS_ROUND or -1, context)
++    sotr_save("SOTR_FULFILLED", SOTR_PACK(sotr_set_list(SOTR_FULFILLED)), context)
++    sotr_save("SOTR_TMOD", SOTR_PACK(SOTR_TMOD), context)
++    sotr_save("SOTR_TBASE", SOTR_PACK(sotr_pack_numbers(SOTR_TBASE)), context)
++    sotr_save("SOTR_EST_WON", SOTR_PACK(SOTR_EST_WON), context)
++    sotr_save("SOTR_JQ_WON", SOTR_PACK(SOTR_JQ_WON), context)   -- 1.0.15
++    if SOTR_TLINE_OFF then sotr_save("SOTR_TLINE_OFF", "1", context) end
++    sotr_save("SOTR_ECONOMY", "0.8.15", context)
 +  end
 +)
 +
 +cm:register_loading_game_callback(
 +  function(context)
-+    SOTR_UNPACK(cm:load_value("SOTR_PRICE", "", context), SOTR_PRICE, true)
-+    SOTR_UNPACK(cm:load_value("SOTR_PRICE_HIST", "", context), SOTR_PRICE_HIST, false)
-+    SOTR_UNPACK(cm:load_value("SOTR_SUPPLY_HIST", "", context), SOTR_SUPPLY_HIST, false)
-+    SOTR_UNPACK(cm:load_value("SOTR_DEMAND_HIST", "", context), SOTR_DEMAND_HIST, false)
-+    SOTR_UNPACK(cm:load_value("SOTR_WORLD_HIST", "", context), SOTR_WORLD_HIST, false)
-+    SOTR_UNPACK(cm:load_value("SOTR_SLAVES", "", context), SOTR_SLAVES, true)
-+    SOTR_UNPACK(cm:load_value("SOTR_GROWTH_ON", "", context), SOTR_GROWTH_ON, true)
-+    local gs = tonumber(cm:load_value("SOTR_GROWTH_SCALE", "", context))
++    SOTR_UNPACK(sotr_load("SOTR_PRICE", "", context), SOTR_PRICE, true)
++    SOTR_UNPACK(sotr_load("SOTR_PRICE_HIST", "", context), SOTR_PRICE_HIST, false)
++    SOTR_UNPACK(sotr_load("SOTR_SUPPLY_HIST", "", context), SOTR_SUPPLY_HIST, false)
++    SOTR_UNPACK(sotr_load("SOTR_DEMAND_HIST", "", context), SOTR_DEMAND_HIST, false)
++    SOTR_UNPACK(sotr_load("SOTR_WORLD_HIST", "", context), SOTR_WORLD_HIST, false)
++    SOTR_UNPACK(sotr_load("SOTR_SLAVES", "", context), SOTR_SLAVES, true)
++    SOTR_UNPACK(sotr_load("SOTR_GROWTH_ON", "", context), SOTR_GROWTH_ON, true)
++    local gs = tonumber(sotr_load("SOTR_GROWTH_SCALE", "", context))
 +    if gs then SOTR_GROWTH_SCALE = gs end
-+    SOTR_UNPACK(cm:load_value("SOTR_SLAVES_SEEDED", "", context), SOTR_SLAVES_SEEDED, true)
-+    local economy = cm:load_value("SOTR_ECONOMY", "", context)
-+    SOTR_UNPACK(cm:load_value("SOTR_PROSP", "", context), SOTR_PROSP, true)
-+    SOTR_UNPACK(cm:load_value("SOTR_RATE", "", context), SOTR_RATE, true)
-+    local ms = tonumber(cm:load_value("SOTR_MONEY_SCALE", "", context))
++    SOTR_UNPACK(sotr_load("SOTR_SLAVES_SEEDED", "", context), SOTR_SLAVES_SEEDED, true)
++    local economy = sotr_load("SOTR_ECONOMY", "", context)
++    SOTR_UNPACK(sotr_load("SOTR_PROSP", "", context), SOTR_PROSP, true)
++    SOTR_UNPACK(sotr_load("SOTR_RATE", "", context), SOTR_RATE, true)
++    local ms = tonumber(sotr_load("SOTR_MONEY_SCALE", "", context))
 +    -- 0.8.30: realms sell their whole surplus now, so a campaign from before
 +    -- has its florins set again from the game's own trade income
-+    if ms and cm:load_value("SOTR_MONEY_BASIS", "", context) == "0.8.31" then SOTR_MONEY_SCALE = ms
++    if ms and sotr_load("SOTR_MONEY_BASIS", "", context) == "0.8.31" then SOTR_MONEY_SCALE = ms
 +    else
 +      SOTR_MONEY_SCALE, SOTR_MONEY_TRIES = nil, 0
 +      if ms then sotr_goods_log("florins: set again for 0.8.31's trade (were " .. tostring(ms) .. " a unit)") end
 +    end
 +    SOTR_KEEP_ON = {}
-+    for entry in string.gmatch(cm:load_value("SOTR_KEEP_ON", "", context) or "", "[^;]+") do
++    for entry in string.gmatch(sotr_load("SOTR_KEEP_ON", "", context) or "", "[^;]+") do
 +      local r, list = string.match(entry, "^([^=]+)=(.*)$")
 +      if r then
 +        for gq in string.gmatch(list, "[^,]+") do
@@ -21723,14 +22048,14 @@
 +      end
 +    end
 +    SOTR_CARAVAN = {}
-+    for entry in string.gmatch(cm:load_value("SOTR_CARAVAN", "", context) or "", "[^;]+") do
++    for entry in string.gmatch(sotr_load("SOTR_CARAVAN", "", context) or "", "[^;]+") do
 +      local q, cn, ct, cs = string.match(entry, "^(%d+)=(%d+):(%-?%d+):(%-?%d+)$")
 +      if q then SOTR_CARAVAN[tonumber(q)] = {n = tonumber(cn), t = tonumber(ct), s = tonumber(cs)} end
 +    end
-+    SOTR_UNPACK(cm:load_value("SOTR_CUSTOMS", "", context), SOTR_CUSTOMS, true)
-+    SOTR_GOODS_ROUND = tonumber(cm:load_value("SOTR_GOODS_ROUND", -1, context)) or -1   -- 1.0.3
++    SOTR_UNPACK(sotr_load("SOTR_CUSTOMS", "", context), SOTR_CUSTOMS, true)
++    SOTR_GOODS_ROUND = tonumber(sotr_load("SOTR_GOODS_ROUND", -1, context)) or -1   -- 1.0.3
 +    -- 1.0.1: a save of four settings (Low to Very high) moves up one
-+    if (tonumber(cm:load_value("SOTR_CUSTOMS_V", 0, context)) or 0) < 5 then
++    if (tonumber(sotr_load("SOTR_CUSTOMS_V", 0, context)) or 0) < 5 then
 +      local moved = 0
 +      for k, v in pairs(SOTR_CUSTOMS) do
 +        local n = tonumber(v)
@@ -21739,28 +22064,28 @@
 +      if moved > 0 then pcall(sotr_goods_log, string.format("customs: %d realms' settings moved to the five settings of 1.0.1", moved)) end
 +    end
 +    local fl = {}
-+    SOTR_UNPACK(cm:load_value("SOTR_FULFILLED", "", context), fl, false)
++    SOTR_UNPACK(sotr_load("SOTR_FULFILLED", "", context), fl, false)
 +    for k, v in pairs(fl) do
 +      SOTR_FULFILLED[k] = {}
 +      for g in string.gmatch(tostring(v), "[^,]+") do SOTR_FULFILLED[k][g] = true end
 +    end
-+    SOTR_UNPACK(cm:load_value("SOTR_TMOD", "", context), SOTR_TMOD, true)
-+    SOTR_UNPACK(cm:load_value("SOTR_TBASE", "", context), SOTR_TBASE, true)
-+    SOTR_UNPACK(cm:load_value("SOTR_EST_WON", "", context), SOTR_EST_WON, true)
-+    SOTR_UNPACK(cm:load_value("SOTR_JQ_WON", "", context), SOTR_JQ_WON, true)   -- 1.0.15
-+    if cm:load_value("SOTR_TLINE_OFF", "", context) == "1" then SOTR_TLINE_OFF = true end
++    SOTR_UNPACK(sotr_load("SOTR_TMOD", "", context), SOTR_TMOD, true)
++    SOTR_UNPACK(sotr_load("SOTR_TBASE", "", context), SOTR_TBASE, true)
++    SOTR_UNPACK(sotr_load("SOTR_EST_WON", "", context), SOTR_EST_WON, true)
++    SOTR_UNPACK(sotr_load("SOTR_JQ_WON", "", context), SOTR_JQ_WON, true)   -- 1.0.15
++    if sotr_load("SOTR_TLINE_OFF", "", context) == "1" then SOTR_TLINE_OFF = true end
 +    if economy == "" then
 +      -- a 0.8.14 campaign: its trade tax, its towns' wealth bundles (to take
 +      -- off), the trade tax adjustment in force, and its towns' wealth as
 +      -- starting prosperity where that is more than the starting level
 +      SOTR_TRADE_TAX = SOTR_TRADE_TAX or {}
-+      SOTR_UNPACK(cm:load_value("SOTR_TRADE_TAX", "", context), SOTR_TRADE_TAX, true)
++      SOTR_UNPACK(sotr_load("SOTR_TRADE_TAX", "", context), SOTR_TRADE_TAX, true)
 +      SOTR_TOWN_WEALTH, SOTR_TOWN_WEALTH_ON, SOTR_TOWN_PCT_ON = {}, {}, {}
-+      SOTR_UNPACK(cm:load_value("SOTR_TOWN_WEALTH2", "", context), SOTR_TOWN_WEALTH, true)
-+      SOTR_UNPACK(cm:load_value("SOTR_TOWN_WEALTH_ON2", "", context), SOTR_TOWN_WEALTH_ON, true)
-+      SOTR_UNPACK(cm:load_value("SOTR_TOWN_PCT_ON", "", context), SOTR_TOWN_PCT_ON, true)
++      SOTR_UNPACK(sotr_load("SOTR_TOWN_WEALTH2", "", context), SOTR_TOWN_WEALTH, true)
++      SOTR_UNPACK(sotr_load("SOTR_TOWN_WEALTH_ON2", "", context), SOTR_TOWN_WEALTH_ON, true)
++      SOTR_UNPACK(sotr_load("SOTR_TOWN_PCT_ON", "", context), SOTR_TOWN_PCT_ON, true)
 +      local last = {}
-+      for v in string.gmatch(cm:load_value("SOTR_TRADE_LAST", "", context) or "", "[^,]+") do table.insert(last, tonumber(v)) end
++      for v in string.gmatch(sotr_load("SOTR_TRADE_LAST", "", context) or "", "[^,]+") do table.insert(last, tonumber(v)) end
 +      if #last >= 8 then SOTR_TRADE_LAST = {mod = last[8] or 0} end
 +      local moved = 0
 +      for r, stock in pairs(SOTR_TOWN_WEALTH) do
@@ -21783,7 +22108,7 @@
  	cm:add_listener(
  		"FactionTurnStart_Global",
  		"FactionTurnStart",
-@@ -142,7 +21917,7 @@
+@@ -142,7 +22242,7 @@
  end
  
  function FactionTurnStart_Global(context)

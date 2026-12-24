@@ -56,7 +56,8 @@ v0.1, v0.2 and the first v0.3 releases have shipped. Every release is in the [Gi
 
 | Version | Date | State | What it holds |
 | --- | --- | --- | --- |
-| 1.0.15 | 23 Dec 2026 | In testing | v1.3 Religious flavour, built early: three saints for each Christian realm one can play, the Sunni schools of law and the other faiths' branches, each with a great work; the orders of the religious estates; the Jewish Quarter's three branches and its network; loans of the crown from the Banking House and the Jewish communities |
+| 1.0.16 | 24 Dec 2026 | In testing | Fixes from the first play of 1.0.15: the estates of a long campaign saved whole; income, food and upkeep worked out again after a load; each realm's saints and great works its own; free companies beside the hiring army, dismissed at will, with unit cards; the windows' text and the Doge's portrait |
+| 1.0.15 | 23 Dec 2026 | Played (Sicily, Venice) | v1.3 Religious flavour, built early: three saints for each Christian realm one can play, the Sunni schools of law and the other faiths' branches, each with a great work; the orders of the religious estates; the Jewish Quarter's three branches and its network; loans of the crown from the Banking House and the Jewish communities |
 | 1.0.14 | 23 Dec 2026 | Superseded (not played) | Free companies hired by an army standing in their lands (own or enemy), from a button beside Mercenaries in the army panel; decrees for the republics and other elective realms beside their Election; includes 0.8.17 to 1.0.13 |
 | 1.0.13 | 23 Dec 2026 | Superseded (not played) | v1.0 Governance, step 6: free companies (15 companies of MK1212's mercenary units, hired in their own lands and years; leaving an employer who cannot pay, to be bought by his enemies; a promised sack); includes 0.8.17 to 1.0.12 |
 | 1.0.12 | 23 Dec 2026 | Superseded (not played) | No sede vacante: the acting Doge shown in the Election panel; the Case fatte per soldo pay 2,000 florins a region (at least 10,000); bought offices: +4% corruption for each of their elections, -1% for each of the other houses', 0 to 30%; includes 0.8.17 to 1.0.11 |
@@ -857,6 +858,10 @@ Sweden, Ireland and Scotland rarely act. Which personality a faction starts with
 ### Regional unification events
 
 The Reconquista pattern repeated elsewhere: a Kalmar Union for the Scandinavian crowns, Rus' unification, Irish high kingship, Scottish independence, an Italian league. A territorial condition triggers a historic payoff, and passive factions gain a reason to move. The MK1212 team is already working in this area, so this comes last and should be coordinated with them. The Reconquista is a confirmed template: its script only detects completion and flips a mission, while the rewards are mission payload data. Roughly 60 lines of script and four data rows per event.
+
+## To design — decrees for republics
+
+Asked for on 24 December 2026, not urgent: a republic such as Venice should not have a kingdom's decrees. It needs a set of its own (the Great Council's laws, the arsenal, the fleets and convoys, the state loans), to be agreed before it is built.
 
 ## v1.3 — Religious flavour
 
