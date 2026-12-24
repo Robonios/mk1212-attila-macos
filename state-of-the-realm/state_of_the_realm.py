@@ -18,7 +18,7 @@ import struct
 from dataclasses import dataclass
 
 SOTR_NAME = "State of the Realm"
-SOTR_VERSION = "1.0.23"
+SOTR_VERSION = "1.0.24"
 
 
 class PatchError(RuntimeError):
@@ -6932,7 +6932,9 @@ SOTR_EST_HANDOVER = true
 SOTR_EST_PENDING_CHECK = {}
 
 function sotr_est_handover_plan(region)
-  local rname = region:name()
+  -- 1.0.24: a horde has no home region: the game gives one without a name
+  local okn, rname = pcall(function() return region:name() end)
+  if not okn or type(rname) ~= "string" then return {} end
   local okl, list = pcall(function() return region:slot_list() end)
   if not okl or not list then okl, list = pcall(function() return region:settlement():slot_list() end) end
   if not okl or not list then return {} end
@@ -6983,6 +6985,7 @@ function sotr_est_handover_one(item, stats)
 end
 
 function sotr_est_handover_all_factions(skip_key)
+  SOTR_EST_HANDED = 1   -- 1.0.24
   local stats = {moved = 0, demolished = 0, failed = 0, lost = 0}
   local factions = cm:model():world():faction_list()
   for f = 0, factions:num_items() - 1 do
@@ -7139,11 +7142,36 @@ function sotr_est_probe_slots()
   end
 end
 
+-- 1.0.24: until now a campaign begun as a horde without a town stopped at the
+-- first step (its home region has no name), and no farm in the world was handed
+-- over: its first load since does it, within the first 20 turns. Such a save
+-- has the hand-over ticked, no estate anywhere, and a horde for its player.
+SOTR_EST_HANDED = SOTR_EST_HANDED or nil
+function sotr_est_missed()
+  if not SOTR_EST_CONVERTED or SOTR_EST_HANDED then return false end
+  for _, slots in pairs(SOTR_EST) do if next(slots) then return false end end
+  local ok, missed = pcall(function()
+    if cm:model():turn_number() > 20 then return false end
+    local f = cm:model():world():faction_by_key(cm:get_local_faction())
+    if f:region_list():num_items() == 0 then return true end
+    local list = f:military_force_list()
+    for i = 0, list:num_items() - 1 do if list:item_at(i):is_horde() then return true end end
+    return false
+  end)
+  return ok and missed
+end
 function sotr_est_convert_all()
+  if sotr_est_missed() then
+    sotr_est_log("this campaign began as a horde's and missed the hand-over (before 1.0.24): done now")
+    local okh, errh = pcall(sotr_est_handover_start)
+    if not okh then sotr_est_log("the late hand-over failed: " .. tostring(errh)) end
+    return
+  end
   if SOTR_EST_CONVERTED then return end
   local okt, turn = pcall(function() return cm:model():turn_number() end)
   SOTR_EST_CONVERTED = 1
   if not okt or turn > 1 then
+    SOTR_EST_HANDED = 2   -- 1.0.24: left as it was, on purpose
     sotr_est_log("campaign already under way (turn " .. tostring(turn) .. "): settlement buildings stay where they are")
     return
   end
@@ -7192,6 +7220,7 @@ cm:register_saving_game_callback(
     pcall(sotr_est_log, string.format("estates saved: %d, %d characters in %d part%s", count, string.len(text), in_parts, in_parts == 1 and "" or "s"))
     sotr_save("SOTR_ESTATES_ON", sotr_gw_pack(SOTR_EST_ON), context)
     sotr_save("SOTR_ESTATES_CONVERTED", SOTR_EST_CONVERTED and 1 or 0, context)
+    sotr_save("SOTR_ESTATES_HANDED", SOTR_EST_HANDED or 0, context)   -- 1.0.24
     sotr_save("SOTR_ESTATES_ROUND", SOTR_EST_ROUND_DONE or -1, context)
   end
 )
@@ -7221,6 +7250,8 @@ cm:register_loading_game_callback(
     pcall(sotr_est_log, string.format("estates loaded: %d%s", count, (saved >= 0 and saved ~= count) and (" OF " .. saved .. " SAVED") or ""))
     sotr_gw_unpack(sotr_load("SOTR_ESTATES_ON", "", context), SOTR_EST_ON, false)
     if tonumber(sotr_load("SOTR_ESTATES_CONVERTED", 0, context)) == 1 then SOTR_EST_CONVERTED = 1 end
+    local handed = tonumber(sotr_load("SOTR_ESTATES_HANDED", 0, context)) or 0   -- 1.0.24
+    if handed > 0 then SOTR_EST_HANDED = handed end
     pcall(sotr_est_fit_layouts)   -- 1.0.1
     SOTR_EST_ROUND_DONE = tonumber(sotr_load("SOTR_ESTATES_ROUND", -1, context)) or -1
   end
@@ -8593,6 +8624,11 @@ function sotr_est_button()
   local b = root:Find("SotR_Est_Button")
   if not outer or not UIComponent(outer):Visible() or not inner or not UIComponent(inner):Visible() then
     if b then UIComponent(b):SetVisible(false) end
+    return
+  end
+  if SOTR_EL_PANEL and SOTR_EL_HOST == "root" then   -- 1.0.24: the Election panel is over the map: not over it
+    if b then UIComponent(b):SetVisible(false) end
+    if SOTR_EST_OPEN then sotr_est_close() end
     return
   end
   outer = UIComponent(outer)
@@ -10261,6 +10297,7 @@ function sotr_el_close()
       end
     end)
   end
+  if SOTR_EL_HOST == "root" then pcall(function() cm:add_time_trigger("sotr_est_button", 0.3) end) end   -- 1.0.24: the estates come back
   SOTR_EL_PANEL, SOTR_EL_TICKED, SOTR_EL_ROWS, SOTR_EL_HOST = nil, nil, {}, nil
 end
 
@@ -10501,9 +10538,10 @@ function sotr_el_build(me, spec, mode)
     if a then a:SetTooltipText("Close") end
   end
   end   -- 1.0.18
-  -- on the map, a hold on input as the College's panels have; in the Faction
-  -- panel none, as the decrees window has none (the hold put it behind)
-  if where == "root" then panel:LockPriority(60) end
+  -- 1.0.24: no hold on input anywhere. 1.0.6 to 1.0.23 took one over the map, as
+  -- the College's panels do, and it shut out the game's own windows: a Doge who
+  -- died at the head of an army left the game's "Duty Calls" over this panel, and
+  -- neither could be clicked.
   SOTR_EL_PANEL, SOTR_EL_HOST = mode, where
   if fig then
     local okp, note = pcall(sotr_el_figure_place, fig, panel, me, spec, mode, st)
@@ -10518,10 +10556,37 @@ function sotr_el_build(me, spec, mode)
 end
 
 -- Opens the panel; not while one of the College's own panels is open.
+-- 1.0.24: the game's windows that must be answered first (as PanelOpenedCampaign
+-- names them): a new general for a dead man's army, what to do with a town taken,
+-- a battle. While one is open the panel waits, and opens once it is closed.
+SOTR_EL_FIRST = {appoint_new_general = true, settlement_captured = true, popup_pre_battle = true, popup_battle_results = true}
+SOTR_EL_ASKING = {}    -- those open now
+SOTR_EL_WAITS = nil    -- the panel's mode, waiting
+function sotr_el_asked()
+  SOTR_EL_ASKING.appoint_new_general = true   -- looked for each time: its opening may have been missed
+  for name, _ in pairs(SOTR_EL_ASKING) do
+    local ok, seen = pcall(function()
+      local c = cm:ui_root():Find(name)
+      return c and UIComponent(c):Visible() == true
+    end)
+    if ok and seen then return name end
+    SOTR_EL_ASKING[name] = nil
+  end
+  return nil
+end
+function sotr_el_wait(mode, name)
+  if SOTR_EL_WAITS == nil then sotr_el_log(cm:get_local_faction(), "the Election panel waits for the game's own window: " .. tostring(name)) end
+  SOTR_EL_WAITS = mode or SOTR_EL_WAITS or "canvass"
+  pcall(function() cm:add_time_trigger("sotr_el_waits", 1.0) end)
+end
+
 function sotr_el_open(mode)
   local me = cm:get_local_faction()
   local spec = sotr_el_realm(me)
   if not spec then return false end
+  local asked = sotr_el_asked()
+  if asked then sotr_el_wait(mode, asked) return false end   -- 1.0.24
+  SOTR_EL_WAITS = nil
   if POPE_ELECTION_PANEL_OPEN == true or CRUSADE_PANEL_OPEN == true then
     sotr_el_log(me, "the Election panel waits: one of the College's panels is open")
     return false
@@ -10538,6 +10603,7 @@ function sotr_el_open(mode)
     sotr_el_close()
     return false
   end
+  if SOTR_EL_HOST == "root" then pcall(sotr_est_button) end   -- 1.0.24: the estates' strip and button step aside
   return true
 end
 
@@ -14848,6 +14914,13 @@ function SotR_Decrees_Add_Listeners()
         pcall(function() cm:add_time_trigger("sotr_dec_poll", 0.3) end)
         -- 1.0.7: an Election panel open over the map moves into the Faction panel
         if SOTR_EL_PANEL and SOTR_EL_HOST == "root" then pcall(function() cm:add_time_trigger("sotr_el_redraw", 0.3) end) end
+      elseif SOTR_EL_FIRST[context.string] then   -- 1.0.24: the game asks something: the panel gives way
+        SOTR_EL_ASKING[context.string] = true
+        if SOTR_EL_PANEL then
+          local mode = SOTR_EL_PANEL
+          pcall(sotr_el_close)
+          pcall(sotr_el_wait, mode, context.string)
+        end
       end
     end},
     {"PanelClosedCampaign", function(context)
@@ -14855,6 +14928,9 @@ function SotR_Decrees_Add_Listeners()
         SOTR_DEC_CLAN = false
         pcall(sotr_dec_hide)
         if SOTR_EL_HOST == "clan" then pcall(sotr_el_close) end   -- 1.0.7
+      elseif SOTR_EL_FIRST[context.string] then   -- 1.0.24
+        SOTR_EL_ASKING[context.string] = nil
+        if SOTR_EL_WAITS then pcall(function() cm:add_time_trigger("sotr_el_waits", 0.4) end) end
       end
     end},
     {"TimeTrigger", function(context)
@@ -14862,6 +14938,8 @@ function SotR_Decrees_Add_Listeners()
         pcall(sotr_agent_missions_check, cm:get_local_faction(), "recruited")
       elseif context.string == "sotr_el_open" then   -- 1.0.6: the Election panel
         sotr_el_open("canvass")
+      elseif context.string == "sotr_el_waits" then   -- 1.0.24
+        if SOTR_EL_WAITS and not SOTR_EL_PANEL then sotr_el_open(SOTR_EL_WAITS) end
       elseif context.string == "sotr_el_result" then
         sotr_el_open("result")
       elseif context.string == "sotr_ku_gather" then   -- 1.0.18: the steppe
@@ -14889,7 +14967,7 @@ function SotR_Decrees_Add_Listeners()
     {"FactionTurnEnd", function(context)
       SOTR_EL_ACTIVE = nil   -- 1.0.6
       local ok, human = pcall(function() return context:faction():is_human() end)
-      if ok and human then SOTR_DEC_CLAN = false; pcall(sotr_dec_hide); pcall(sotr_el_close) end
+      if ok and human then SOTR_DEC_CLAN = false; SOTR_EL_WAITS = nil; pcall(sotr_dec_hide); pcall(sotr_el_close) end
     end},
     {"CharacterBecomesFactionLeader", function(context)
       local ok, err = pcall(sotr_el_vacancy, context)   -- 1.0.5

@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.0.24 — 24 December 2026
+
+- **An election and a new general no longer block each other.** When a Doge or a khan dies at the head of an army, the game asks at once who will lead it. The Election panel opened a second later and held all input for itself, under the game's window, so neither could be answered. Now:
+  - the Election panel, and the Kurultai's, hold no input: whatever else is open can always be clicked;
+  - they wait while the game asks for a new general, what to do with a captured town, or about a battle, and open once that is answered;
+  - if the game asks while one is open, it gives way and comes back after. The election's result does the same.
+- **The estates step aside.** The province's estates and their button were drawn over an Election panel opened on the map. They hide while it is open.
+- **A campaign begun as a horde hands over its farms.** At a new campaign's start, every farm, resource building and monastery in the world's towns becomes an estate of its province. That began at the player's home region, which a horde without a town does not have, so it stopped there: no province in the world had an estate, and raids found none to rob. It now works for a horde. A campaign already begun as a horde is put right the first time it is loaded, up to turn 20.
+
 ## 1.0.23 — 24 December 2026
 
 - **A horde loses nothing for want of goods.** Each staple still gives its bonus while it lasts, and gifts still keep the chiefs loyal, but going without no longer costs replenishment or integrity. Goods are scarce as the campaign begins, and the penalties of 1.0.22 fell hardest then.

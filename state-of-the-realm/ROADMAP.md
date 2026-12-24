@@ -61,7 +61,8 @@ v0.1, v0.2 and the first v0.3 releases have shipped. Every release is in the [Gi
 
 | Version | Date | State | What it holds |
 | --- | --- | --- | --- |
-| 1.0.23 | 24 Dec 2026 | In testing | A horde loses nothing for want of goods; includes 1.0.22 |
+| 1.0.24 | 24 Dec 2026 | In testing | An election waits for the game's own windows, and holds no input; a horde's new campaign gets its estates; includes 1.0.23 |
+| 1.0.23 | 24 Dec 2026 | Superseded | A horde loses nothing for want of goods; includes 1.0.22 |
 | 1.0.22 | 24 Dec 2026 | Superseded | The hordes' wagons: a store of goods filled by herds, raiding and sacking, and used up each turn by the armies; includes 1.0.21 |
 | 1.0.21 | 24 Dec 2026 | Superseded | The decrees' control costs cut to a quarter, the lasting ones paid once; their influence cost made to work; includes 1.0.20 |
 | 1.0.20 | 24 Dec 2026 | Superseded | Five claimants to a khan's throne at most, the closest of his line; a new khan's grace period (influence, loyalty, control); an elected ruler's influence carried over; includes 1.0.19 |
