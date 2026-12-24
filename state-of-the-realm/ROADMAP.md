@@ -61,7 +61,8 @@ v0.1, v0.2 and the first v0.3 releases have shipped. Every release is in the [Gi
 
 | Version | Date | State | What it holds |
 | --- | --- | --- | --- |
-| 1.0.18 | 24 Dec 2026 | In testing | v1.0 Governance, step 4: the steppe succession (a khan's sons all claim his throne and the nobles choose; bribes, murder, and a throne yielded or kept against them); the republics' own laws in place of a kingdom's decrees; includes 1.0.17 |
+| 1.0.19 | 24 Dec 2026 | In testing | The steppe succession reworked: a regent, two turns, every grown man of the khans' line a claimant, the bowstring and the blade, rivals who murder too; larger families and natural sons; includes 1.0.18 |
+| 1.0.18 | 24 Dec 2026 | In testing (Venice) | v1.0 Governance, step 4: the steppe succession (a khan's sons all claim his throne and the nobles choose; bribes, murder, and a throne yielded or kept against them); the republics' own laws in place of a kingdom's decrees; includes 1.0.17 |
 | 1.0.17 | 24 Dec 2026 | Superseded | From the first play of 1.0.16: MK1212's plain churches, mosques and settlement monasteries gone from every menu; a new campaign's churches each realm's own; the great works of faith and the religious estates weighed again; the hiring army steps aside for a company, and a company recruits no one; copied buildings recruit what their originals do |
 | 1.0.16 | 24 Dec 2026 | Played (Sicily, Venice) | Fixes from the first play of 1.0.15: the estates of a long campaign saved whole; income, food and upkeep worked out again after a load; each realm's saints and great works its own; free companies beside the hiring army, dismissed at will, with unit cards; the windows' text and the Doge's portrait |
 | 1.0.15 | 23 Dec 2026 | Played (Sicily, Venice) | v1.3 Religious flavour, built early: three saints for each Christian realm one can play, the Sunni schools of law and the other faiths' branches, each with a great work; the orders of the religious estates; the Jewish Quarter's three branches and its network; loans of the crown from the Banking House and the Jewish communities |
@@ -776,7 +777,7 @@ Each family shares one structure; each government type within it has its own dec
 | --- | --- | --- |
 | Hereditary | Feudal monarchies, sultanates | The engine's own, as now |
 | Elective | Merchant republics, military orders, slave dynasties (Mamluks, Ghurids) | The nobles elect a successor from a limited pool of the realm's nobles, governors and generals, and the player sways the electors; the College of Cardinals is the template |
-| Steppe | Khanates | Every son of the khan, bastards included, is a candidate, and the nobles decide; the player can bribe them or have brothers killed. A khan who is not the nobles' choice faces his brother and that brother's backers turning disloyal |
+| Steppe | Khanates | Every grown man of the khans' line, bastards included, is a candidate, and the nobles decide after two turns under a regent; the player backs one man, bribes for him and has rivals murdered, and the rivals do the same. If he seats his own man against the nobles' choice, the man they chose and his backers turn disloyal |
 
 Not yet placed in a family: the Swiss Confederacy.
 

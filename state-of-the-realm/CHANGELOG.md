@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.0.19 — 24 December 2026
+
+- **The steppe succession, reworked.**
+  - *The regent.* The game never leaves a realm without a ruler: when a khan dies it seats a man of its own choice at once. He is now only regent, with no advantage in the vote. He may claim the throne himself if he is of the khans' line.
+  - *Two turns.* The player rules through the regent and backs one claimant. The nobles choose at the start of the third turn (it was the second).
+  - *Every man of the line.* Every man of the line aged 16 or more may claim the throne: sons, grandsons, brothers, nephews, uncles and cousins, not sons alone. Each bears the trait *Of the Khans' Line*.
+  - *Support* grows with rank, influence and years, and now with the command of an army; loyalty to the last khan no longer counts.
+  - *Bribes* cost money alone, as before. The man you bribe for is the man you back.
+  - *Murder, two ways,* one a turn. The Bowstring sheds no royal blood: 55 chances in 100, at no cost. The Blade: 85 in 100, but the nobles' loyalty is 2 lower for 10 turns for each, and only to the man it was done for, if he becomes khan. A man who escapes gains half as much support again, and is disloyal (-5) to that man if he becomes khan.
+  - *The rivals murder too.* Each other claimant has 35 chances in 100, at the start of the second turn and before the choice, of sending men at a rival, your man included. AI realms the same, though there the regent is spared. In trials with five claimants, about two died in each succession.
+  - *The choice.* Accept the man the nobles choose, or defy them and seat your own. If you end the turn undecided, their choice stands (you kept the throne before). In AI realms a passed-over claimant defies one time in three.
+- **Many Wives.** Steppe realms have a bundle with +50% to the chance of legitimate and of illegitimate children. The game gives a man no illegitimate child once he has any other, so State of the Realm adds natural sons: each turn, 3 chances in 100 for the khan and 1 for each kinsman of 34 or more, that he acknowledges a grown son, until the line has eight grown men.
+- **A regent for a boy.** With no man of the line of age, the game seats a regent for the boy, often his mother, and 1.0.18 made her khan: in the Venice campaign of 24 December, Tolui's widow Sorkhaghatani, for Mongke, aged 3. She is now regent until one of the line's boys is 16, and he takes the throne. Saves in which she was made khan are put right at that realm's next turn.
+- **Coming of age.** Where the game held the throne for a boy, it hands it to him at 16 even if the nobles have since chosen a khan. The khan is now put back, and the young man takes his place among the claimants.
+
 ## 1.0.18 — 24 December 2026
 
 - **The republics' own laws.** Venice, Genoa, Pisa, Milan, Bologna, Florence, Novgorod and the Swiss confederation no longer issue a kingdom's decrees. The Decrees button opens *Laws of the Republic*: eight laws, up to three at once, and four decrees of the ruler, one at a time, at the same cost in power as a kingdom's.
