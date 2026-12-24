@@ -18,7 +18,7 @@ import struct
 from dataclasses import dataclass
 
 SOTR_NAME = "State of the Realm"
-SOTR_VERSION = "1.0.19"
+SOTR_VERSION = "1.0.20"
 
 
 class PatchError(RuntimeError):
@@ -9817,11 +9817,13 @@ end
 -- What a man takes to his new character: name, age, rank and traits.
 function sotr_el_snapshot(c)
   local info = {traits = {}, ntraits = 0}
+  pcall(function() info.realm = c:faction():name() end)   -- 1.0.20
   pcall(function() info.fore = c:get_forename() end)
   pcall(function() info.sur = c:get_surname() end)
   info.age = sotr_el_num(function() return c:age() end)
   info.rank = sotr_el_num(function() return c:rank() end)
   info.cqi = sotr_el_num(function() return c:command_queue_index() end)
+  info.infl = sotr_el_num(function() return c:gravitas() end)   -- 1.0.20
   info.name = sotr_el_name(c)
   local okm, male = pcall(function() return c:is_male() end)   -- 1.0.19
   info.woman = okm and male == false
@@ -9848,7 +9850,52 @@ function sotr_el_restore(q, info)
     local okx = pcall(function() cm:add_agent_experience(s, xp) end)
     rank = okx and string.format("%d experience for rank %d", xp, info.rank) or "experience refused"
   end
-  return string.format("%d of %d traits given, %s", given, info.ntraits or 0, rank)
+  return string.format("%d of %d traits given, %s%s", given, info.ntraits or 0, rank, sotr_el_owe(q, info))
+end
+
+-- 1.0.20: a character the scripts make begins with no influence, and no script
+-- can set it; an effect can add some at each turn's start. So what the man had is
+-- owed to him: hidden traits worth 1, 2, 4 ... 64 (as many as make up the sum),
+-- put on now and taken off as soon as his influence has risen by it.
+SOTR_EL_OWED = SOTR_EL_OWED or {}   -- his number -> {n = owed, g = his influence then, t = the turn} (saved)
+SOTR_EL_INFL = "sotr_trait_influence_"
+function sotr_el_infl(q, n)
+  for i = 6, 0, -1 do
+    local v = 2 ^ i
+    if n >= v then
+      n = n - v
+      pcall(function() cm:force_add_trait("character_cqi:" .. tostring(q), SOTR_EL_INFL .. string.format("%d", v), false) end)
+    end
+  end
+end
+function sotr_el_owe(q, info)
+  if SOTR_KU_OK ~= true or not q or q == 0 or SOTR_EL_OWED[tostring(q)] then return "" end
+  local now = info.realm and sotr_el_chars(info.realm)[tostring(q)]
+  if not now then return "" end
+  local g = sotr_el_num(function() return now:gravitas() end)
+  local n = math.min(127, math.floor((info.infl or 0) - g + 0.5))
+  if n <= 0 then return string.format(", influence %d", g) end
+  SOTR_EL_OWED[tostring(q)] = {n = n, g = g, t = sotr_dec_turn()}
+  sotr_el_infl(q, n)
+  return string.format(", influence %d with %d owed", g, n)
+end
+-- At the realm's turn: whoever has been paid, or cannot be.
+function sotr_el_paid(fname)
+  local here = sotr_el_chars(fname)
+  for k, o in pairs(SOTR_EL_OWED) do
+    local c = here[k]
+    if c then
+      local g, turns = sotr_el_num(function() return c:gravitas() end), sotr_dec_turn() - o.t
+      if turns >= 1 and (g >= o.g + o.n / 2 or turns >= 3) then
+        sotr_el_infl(k, o.n)
+        SOTR_EL_OWED[k] = nil
+        sotr_el_log(fname, string.format("%s: influence %d, from %d with %d owed, after %d turns%s", sotr_el_name(c), g, o.g, o.n, turns,
+          g >= o.g + o.n / 2 and "" or " (the game did not pay it)"))
+      end
+    elseif sotr_dec_turn() - o.t > 5 then
+      SOTR_EL_OWED[k] = nil   -- dead, or gone from every realm
+    end
+  end
 end
 
 function sotr_el_chars(fname)
@@ -10027,6 +10074,12 @@ end
 function sotr_el_turn(fname, human)
   local spec, kind = sotr_el_realm(fname)
   if spec then pcall(sotr_el_finish, fname) end   -- 1.0.18
+  if spec then pcall(sotr_el_paid, fname) end   -- 1.0.20
+  if spec and human then   -- 1.0.20: what the decrees' and the reign's terms do to it
+    local lead = sotr_el_lead(fname)
+    if lead then sotr_el_log(fname, string.format("turn %d: %s's influence is %d", sotr_dec_turn(), sotr_el_name(lead),
+      sotr_el_num(function() return lead:gravitas() end))) end
+  end
   if spec and spec.steppe then return sotr_ku_turn(fname, spec, kind, human) end   -- 1.0.18
   local st = SOTR_EL[fname]
   if not spec or not st or not st.vac then return end
@@ -10306,7 +10359,7 @@ function sotr_el_build(me, spec, mode)
         council, r.name, spec.title, r.votes or 0, r.of or spec.electors, spec.council)
     elseif r.seated then
       sotr_el_ui_text(panel, "dy_pope_name", string.format("%s elected %s", r.name, spec.title) .. (r.house and (", of the " .. r.house) or ""))
-      text = string.format("%s has elected %s %s, with %d of %d votes. He keeps his name and age, his traits and rank are carried over where the game allows, and %s returns to the council.",
+      text = string.format("%s has elected %s %s, with %d of %d votes. He keeps his name and age, his traits, rank and influence are carried over where the game allows, and %s returns to the council.",
         council, r.name, spec.title, r.votes or 0, r.of or spec.electors, r.acting or "the acting ruler")
     else
       sotr_el_ui_text(panel, "dy_pope_name", "The election could not be carried out")
@@ -12590,8 +12643,16 @@ cm:register_saving_game_callback(function(context)
   end
   table.sort(out)
   sotr_save("SOTR_EL", table.concat(out, ";"), context)
+  local owed = {}   -- 1.0.20
+  for k, o in pairs(SOTR_EL_OWED) do table.insert(owed, string.format("%s:%d:%d:%d", k, o.n, o.g, o.t)) end
+  table.sort(owed)
+  sotr_save("SOTR_EL_OWED", table.concat(owed, ","), context)
 end)
 cm:register_loading_game_callback(function(context)
+  SOTR_EL_OWED = {}   -- 1.0.20
+  for k, n, g, t in string.gmatch(sotr_load("SOTR_EL_OWED", "", context) or "", "(%d+):(%d+):(%d+):(%d+)") do
+    SOTR_EL_OWED[k] = {n = tonumber(n), g = tonumber(g), t = tonumber(t)}
+  end
   SOTR_EL = {}
   for entry in string.gmatch(sotr_load("SOTR_EL", "", context) or "", "[^;]+") do
     local fname = string.match(entry, "^([^~]+)")
@@ -12660,10 +12721,12 @@ SOTR_KU_OK = SOTR_KU_OK or false      -- set by the launcher's database data onc
 SOTR_KU_NAMES = SOTR_KU_NAMES or {}   -- realm -> men's names of its people (from the launcher)
 SOTR_KU_MARK, SOTR_KU_MARKS = "sotr_trait_khan_", 6
 SOTR_KU_BLOOD = "sotr_trait_khan_blood"
+SOTR_KU_GRACE = "sotr_trait_khan_grace"   -- 1.0.20: odd levels: influence each turn; even levels: nothing
 SOTR_KU_TRAITS = {s = "sotr_trait_khan_slighted", b = "sotr_trait_khan_backer"}   -- odd levels: loyalty -5 and -3; even levels: nothing
 SOTR_KU_LEVELS = 10
 SOTR_KU_AGE = 16            -- the youngest who may claim the throne
-SOTR_KU_MAX = 8             -- claimants shown and voted on
+SOTR_KU_MAX = 5             -- claimants, the closest of the line (1.0.20)
+SOTR_KU_LEAST = 2           -- the rivals murder no one once this few are left (1.0.20)
 SOTR_KU_ROUNDS = 2          -- the turns the player has
 SOTR_KU_TURNS = 10          -- how long the slighted, the acclaim and the blood last
 SOTR_KU_WAYS = {bow = 55, blade = 85}   -- a murder's chances, in a hundred
@@ -12751,6 +12814,9 @@ function sotr_ku_kin(fname, c, q)
 end
 
 -- What he is to the last khan (or the living one).
+-- 1.0.20: who comes before whom, when more than five could claim the throne
+SOTR_KU_NEAR = {Son = 1, Brother = 2, Grandson = 3, Nephew = 3, Uncle = 4, Cousin = 5, Kinsman = 6}
+
 function sotr_ku_relation(fname, f, g, low)
   local ku = sotr_ku_state(fname)
   local n = ku.n or 0
@@ -12763,7 +12829,7 @@ function sotr_ku_relation(fname, f, g, low)
   elseif lf > 0 and g == lf then what = "Nephew"
   elseif lg > 0 and f == lg then what = "Uncle"
   elseif lg > 0 and g == lg then what = "Cousin" end
-  return what .. " of the " .. low
+  return what .. " of the " .. low, SOTR_KU_NEAR[what]
 end
 
 -- A man's new character (sotr_el_seat): the same line, the same grudge.
@@ -12821,7 +12887,7 @@ function sotr_ku_candidates(fname, vacant)
     if e.age >= SOTR_KU_AGE and (vacant or not e.lead) then
       local f, g = sotr_ku_lineage(fname, e.c, e.cqi)
       if f then
-        e.post = sotr_ku_relation(fname, f, g, spec.low)
+        e.post, e.near = sotr_ku_relation(fname, f, g, spec.low)
         e.name = sotr_el_name(e.c)
         e.rank = sotr_el_num(function() return e.c:rank() end)
         e.infl = sotr_el_num(function() return e.c:gravitas() end)
@@ -12842,11 +12908,30 @@ function sotr_ku_candidates(fname, vacant)
     e.symp = ku.symp[k] == true
     e.w = e.base * (1 + SOTR_EL_SWAY_STEP * e.sway + (e.symp and SOTR_EL_SWAY_STEP or 0))
   end
+  -- 1.0.20: the closest five. Once the khan is dead they are fixed: no one takes
+  -- a dead man's place, unless all of them are dead
+  local el = SOTR_EL[fname]
+  local held = {}
+  if vacant and el and el.vac and ku.field then
+    for _, e in ipairs(all) do if ku.field[tostring(e.cqi)] then table.insert(held, e) end end
+  end
+  if #held > 0 then
+    all = held
+  else
+    table.sort(all, function(a, b)
+      if a.near ~= b.near then return a.near < b.near end
+      if a.base ~= b.base then return a.base > b.base end
+      return a.cqi < b.cqi
+    end)
+    while #all > SOTR_KU_MAX do table.remove(all) end
+    if vacant and el and el.vac and #all > 0 then
+      ku.field = {}
+      for _, e in ipairs(all) do ku.field[tostring(e.cqi)] = true end
+    end
+  end
   table.sort(all, function(a, b) if a.w ~= b.w then return a.w > b.w end return a.cqi < b.cqi end)
   local out, sum = {}, 0
-  for _, e in ipairs(all) do
-    if #out < SOTR_KU_MAX then table.insert(out, e); sum = sum + e.w end
-  end
+  for _, e in ipairs(all) do table.insert(out, e); sum = sum + e.w end
   for _, e in ipairs(out) do
     e.share = sum > 0 and e.w / sum or 0
     e.expect = math.floor(spec.electors * e.share + 0.5)
@@ -12910,6 +12995,8 @@ function sotr_ku_ends(fname)
     ku.rival, ku.rtill = nil, nil
   end
   if ku.blood and now >= (ku.btill or 0) then ku.blood, ku.btill = nil, nil end
+  if ku.grace and now >= (ku.gtill or 0) then sotr_ku_grace_end(fname, "its turns are past")   -- 1.0.20
+  elseif ku.grace and not here[tostring(ku.grace)] then sotr_ku_grace_end(fname, "he is dead") end
   for k, _ in pairs(ku.kin) do if not here[k] then ku.kin[k] = nil end end
   for k, _ in pairs(SOTR_KU_STEPS) do
     -- a noble gone from every steppe realm is forgotten when his own realm's turn comes
@@ -12964,7 +13051,38 @@ end
 function sotr_ku_clear(fname)
   local ku, el = sotr_ku_state(fname), SOTR_EL[fname]
   if el then el.vac, el.wait, el.sway = nil, nil, {} end
-  ku.symp, ku.deeds, ku.grudge, ku.mine, ku.round, ku.struck = {}, {}, {}, nil, nil, nil
+  ku.symp, ku.deeds, ku.grudge, ku.mine, ku.round, ku.struck, ku.field = {}, {}, {}, nil, nil, nil, nil
+end
+
+-- 1.0.20: a new khan's grace period: SOTR_KU_TURNS turns of the nobles' loyalty
+-- (the bundle) and of influence (a trait the game does not show, as its own
+-- hidden trait att_trait_eos_queen_mavia gives a queen hers), and of control if
+-- the nobles chose him (the felt's bundle). Every man of the family dead took his
+-- influence with him, and the family's dominion is its share of all influence.
+function sotr_ku_grace(fname, q)
+  local ku = sotr_ku_state(fname)
+  sotr_ku_grace_end(fname, "another reigns")
+  if SOTR_KU_OK ~= true then return end
+  local c = sotr_el_chars(fname)[tostring(q)]
+  local lvl = c and sotr_el_num(function() return c:trait_level(SOTR_KU_GRACE) end) or 0
+  if lvl >= SOTR_KU_LEVELS then return end
+  if lvl % 2 == 0 then pcall(function() cm:force_add_trait("character_cqi:" .. tostring(q), SOTR_KU_GRACE, false) end) end
+  ku.grace, ku.gtill = q, sotr_dec_turn() + SOTR_KU_TURNS
+  sotr_ku_bundle(fname, "sotr_ku_grace", SOTR_KU_TURNS)
+  sotr_el_log(fname, string.format("a grace period for the new ruler, %s, until turn %d (influence %d now)", tostring(q), ku.gtill,
+    c and sotr_el_num(function() return c:gravitas() end) or 0))
+end
+
+function sotr_ku_grace_end(fname, why)
+  local ku = sotr_ku_state(fname)
+  if not ku.grace then return end
+  local c = sotr_el_chars(fname)[tostring(ku.grace)]
+  if c and sotr_el_num(function() return c:trait_level(SOTR_KU_GRACE) end) % 2 == 1 then
+    pcall(function() cm:force_add_trait("character_cqi:" .. tostring(ku.grace), SOTR_KU_GRACE, false) end)
+  end
+  pcall(function() cm:remove_effect_bundle("sotr_ku_grace", fname) end)
+  sotr_el_log(fname, string.format("the new ruler's grace period is over (%s); influence %d", why, c and sotr_el_num(function() return c:gravitas() end) or 0))
+  ku.grace, ku.gtill = nil, nil
 end
 
 function sotr_ku_fore(lead)
@@ -13012,6 +13130,7 @@ function sotr_ku_crown(fname, q, how)
   for k, by in pairs(ku.grudge) do if by == q then sotr_ku_slight(fname, "s", tonumber(k), nil) end end
   if how == "acclaimed" then sotr_ku_bundle(fname, "sotr_ku_acclaimed", SOTR_KU_TURNS)
   else pcall(function() cm:remove_effect_bundle("sotr_ku_acclaimed", fname) end) end
+  sotr_ku_grace(fname, seated)   -- 1.0.20
   sotr_ku_clear(fname)
   return true
 end
@@ -13087,8 +13206,10 @@ end
 function sotr_ku_rivals(fname, skip, human)
   local news, gone = {}, {}
   local cands = sotr_ku_candidates(fname, true)
+  local left = #cands
   for i = #cands, 1, -1 do
     local e = cands[i]
+    if left <= SOTR_KU_LEAST then break end   -- 1.0.20: of two, neither dares
     if e.cqi ~= skip and not gone[e.cqi] and sotr_ku_random(100, 100) <= SOTR_KU_RIVALS then
       local sum = 0
       local function mark(o) return o ~= e and not gone[o.cqi] and (human or not o.lead) end
@@ -13104,7 +13225,7 @@ function sotr_ku_rivals(fname, skip, human)
         local how = sotr_ku_random(100, 100) <= SOTR_KU_RIVALS_BLADE and "blade" or "bow"
         local fore = sotr_ku_fore(man.c)
         local dead = sotr_ku_strike(fname, e, man, how)
-        if dead then gone[man.cqi] = true end
+        if dead then gone[man.cqi] = true; left = left - 1 end
         table.insert(news, {by = e.name, man = man.name, fore = fore, how = how, dead = dead, mine = man.cqi == skip})
       end
     end
@@ -13438,9 +13559,9 @@ function sotr_ku_fill(panel, me, spec, mode, st, list_box)
   if mode == "result" and st.result then
     local r = st.result
     sotr_el_ui_text(panel, "dy_pope_name", string.format("%s acclaimed %s", r.name, spec.title))
-    sotr_el_ui_text(panel, "textpanel", string.format("%s have acclaimed %s, with %d of %d voices. The nobles' loyalty is +2 for %d turns%s.",
+    sotr_el_ui_text(panel, "textpanel", string.format("%s have acclaimed %s, with %d of %d voices. For %d turns the nobles' loyalty is +3%s, and his influence and the family's control grow.",
       council, r.name, r.votes or 0, r.of or spec.electors, SOTR_KU_TURNS,
-      ku.blood and string.format(", and %d lower for the royal blood spilt in his name", 2 * ku.blood) or ""))
+      ku.blood and string.format(" (-%d for the royal blood spilt)", 2 * ku.blood) or ""))
     sotr_el_ui_text(panel, "tx_preferati", "The voices")
     voices(r)
     list_box:Layout()
@@ -13460,7 +13581,7 @@ function sotr_ku_fill(panel, me, spec, mode, st, list_box)
       and string.format("No man of the %ss' line is of age. The regent holds the throne until one of its boys is %d, and he takes it.", spec.low, SOTR_KU_AGE)
       or #cands == 0
       and "No man of his line is of age to claim the throne. If he dies now, whoever the game seats in his place keeps it."
-      or string.format("At his death every grown man of his line may claim the throne, and %s choose. Tick a man to bribe for him now: support +50%%, up to %d times (tax -%d%%, %d turns).",
+      or string.format("At his death the five closest grown men of his line may claim the throne, and %s choose. Tick a man to bribe for him now: support +50%%, up to %d times (tax -%d%%, %d turns).",
         spec.council, SOTR_EL_SWAY_MAX, SOTR_EL_TAX, SOTR_EL_COST_TURNS)))
   end
   sotr_el_ui_text(panel, "tx_preferati", vacant and "Claimants" or "Men of his line")
@@ -13515,8 +13636,8 @@ function sotr_ku_buttons(panel, me, spec, mode)
   local list, w = nil, 136
   if mode == "choice" then
     list = {
-      {"Accept", true, string.format("Accept||The nobles' choice takes the throne, and they are pleased: loyalty +2 for %d turns.", SOTR_KU_TURNS)},
-      {"Defy", true, string.format("Defy||Your own man takes the throne against the nobles' choice. The man they chose has loyalty -5 and those who backed him -3, for %d turns or until he is dead. If a third of the nobles are disloyal, they may rise.", SOTR_KU_TURNS)},
+      {"Accept", true, string.format("Accept||The nobles' choice takes the throne. For %d turns the nobles' loyalty is +3, and his influence and the family's control grow.", SOTR_KU_TURNS)},
+      {"Defy", true, string.format("Defy||Your own man takes the throne against the nobles' choice. His influence grows and the nobles' loyalty is +1, but he gains no control. The man they chose has loyalty -5 and those who backed him -3, for %d turns or until he is dead. If a third of the nobles are disloyal, they may rise.", SOTR_KU_TURNS)},
       {"Close", true, "Later||Decide before the turn ends: the " .. (spec.button or "Election") .. " button in the Faction panel's Family tab opens this again. If you end the turn undecided, the nobles' choice stands.", "Later"},
     }
   else
@@ -13577,7 +13698,8 @@ end
 
 -- saved: faction~n=mark~q=the khan~l=mark:line,...~i=number:line,...~m=the player's man~u=the turn of the choice~o=the turn of his last murder
 --   ~y=escaped,...~g=number:who sent the men,...~k=number:times by the blade,...~s=number:kind:till:rival,...~b=blood:till~r=rival:till
---   ~c=choice:votes:of:turn:the player's man~d=its backers~w=1 (the wives' bundle)~e=1 (the line at the start)~f=1 (a regent for a boy)~h=1 (a khan of no line);...
+--   ~c=choice:votes:of:turn:the player's man~d=its backers~w=1 (the wives' bundle)~e=1 (the line at the start)~f=1 (a regent for a boy)~h=1 (a khan of no line)
+--   ~a=the claimants,...~j=the new khan:till (his grace period);...
 cm:register_saving_game_callback(function(context)
   local out = {}
   local function pairs_of(map)
@@ -13612,6 +13734,8 @@ cm:register_saving_game_callback(function(context)
     add("e", ku.begun)
     add("f", ku.regency)
     add("h", ku.founder)
+    add("a", pairs_of(ku.field))
+    if ku.grace then add("j", string.format("%d:%d", ku.grace, ku.gtill or 0)) end
     table.insert(out, e)
   end
   table.sort(out)
@@ -13661,6 +13785,10 @@ cm:register_loading_game_callback(function(context)
         elseif tag == "e" then ku.begun = 1
         elseif tag == "f" then ku.regency = 1
         elseif tag == "h" then ku.founder = 1
+        elseif tag == "a" then ku.field = {}; for k in string.gmatch(v, "%d+") do ku.field[k] = true end
+        elseif tag == "j" then
+          local g, till = string.match(v, "^(%d+):(%d+)$")
+          ku.grace, ku.gtill = tonumber(g), tonumber(till)
         end
       end
     end
@@ -20213,7 +20341,7 @@ for _k, (_title, _council, _realm) in ELECT_KINDS.items():
         f"until then the heir governs. The Election panel shows the candidates, and canvassing the electors can win "
         f"a man support; it is also beside the Power bar, in the Faction panel's Family tab.")
     LOCALISATION[f"message_event_text_text_sotr_el_{_k}_elected_secondary"] = (
-        f"{_council} has elected him {_title} of {_realm}, for life. He keeps his name and age; his traits and rank "
+        f"{_council} has elected him {_title} of {_realm}, for life. He keeps his name and age; his traits, rank and influence "
         f"are carried over where the game allows.")
     LOCALISATION[f"message_event_text_text_sotr_el_{_k}_failed"] = "The election could not be carried out"
     LOCALISATION[f"message_event_text_text_sotr_el_{_k}_failed_secondary"] = (
@@ -20231,18 +20359,20 @@ for _k, (_title, _low, _council, _head) in STEPPE_KINDS.items():
     _m = f"message_event_text_text_sotr_el_{_k}_"
     _nobles = _council.lower()
     for _which, _text in {
-        "vacant": f"Until there is a new {_low}, a regent holds the realm together. Every grown man of the {_low}s' line may claim the throne, "
-                  f"and {_nobles} will choose among them in two turns. You rule through the regent and back one claimant: bribe for him, or "
+        "vacant": f"Until there is a new {_low}, a regent holds the realm together. The closest grown men of the {_low}s' line, five at most, "
+                  f"claim the throne, and {_nobles} will choose among them in two turns. You rule through the regent and back one claimant: bribe for him, or "
                   f"have his rivals murdered. They will do the same.",
         "sole": f"The {_low} is dead, and no one else of his line is left, or of age, to dispute the throne. This man has it.",
-        "acclaimed": f"{_council} have chosen the man you backed: they raise him on the white felt, and he is {_low}. The nobles' loyalty is "
-                     f"+2 for {KU_TURNS} turns.",
+        "acclaimed": f"{_council} have chosen the man you backed: they raise him on the white felt, and he is {_low}. For {KU_TURNS} turns the "
+                     f"nobles' loyalty is +3, and his influence and the family's control grow.",
         "chosen": f"{_council} want this man for their {_low}, not the man you backed. Accept him, or defy them and seat your own man: he and "
                   f"those who backed him will resent it, and may rise. If you end the turn undecided, their choice stands.",
-        "elected": f"You accepted the choice of {_nobles}, and he is {_low}. He keeps his name and age; his traits and rank are carried over "
-                   f"where the game allows. The nobles' loyalty is +2 for {KU_TURNS} turns.",
+        "elected": f"You accepted the choice of {_nobles}, and he is {_low}. He keeps his name and age; his traits, rank and influence are "
+                   f"carried over where the game allows. For {KU_TURNS} turns the nobles' loyalty is +3, and his influence and the family's "
+                   f"control grow.",
         "kept": f"{_council} chose this man, and you seated your own. His loyalty is -5 and that of the nobles who backed him -3, for "
-                f"{KU_TURNS} turns or until he is dead. If a third of your nobles are disloyal, they may rise together.",
+                f"{KU_TURNS} turns or until he is dead. The other nobles give the new {_low} their loyalty, +1, for as long. If a third of "
+                f"your nobles are disloyal, they may rise together.",
         "failed": f"The game would not seat the man, and the regent keeps the throne as {_low}. State of the Realm's log (sotr_goods_log.txt) "
                   f"has the details.",
         "strangled": "A rival for the throne sent men with a bowstring in the night. No royal blood touched the ground, as custom demands, and "
@@ -20266,13 +20396,19 @@ for _k, (_title, _low, _council, _head) in STEPPE_KINDS.items():
     LOCALISATION[_m + "failed"] = "The throne could not be filled"
 KU_SLIGHT = ("sotr_effect_ku_slighted", "faction_to_faction_own")   # shown only: the traits do it
 KU_BACKERS = ("sotr_effect_ku_backers", "faction_to_faction_own")
+KU_INFLUENCE = ("sotr_effect_ku_influence", "faction_to_faction_own")   # 1.0.20, shown only: a hidden trait does it
+KU_GRACE = 5   # a new khan's influence each turn: over 10 turns, what MK1212's rulers begin with
 KU_SHOWN_EFFECTS = {   # effect: (icon, negative icon, description)
+    KU_INFLUENCE[0]: ("faction_leader_positive.png", "faction_leader_negative.png", "The ruler's influence: %+n each turn"),
     KU_SLIGHT[0]: ("dignitary_negative.png", "dignitary_negative.png", "The man the nobles chose: loyalty %+n"),
     KU_BACKERS[0]: ("dignitary_negative.png", "dignitary_negative.png", "The nobles who backed him: loyalty %+n"),
 }
 KU_BUNDLES = {   # bundle: (title, description, effects)
-    "sotr_ku_acclaimed": ("Raised on the White Felt", "The nobles chose the man who sits on the throne, and raised him on the white felt.",
-                          [(DEC_LOYALTY, 2)]),
+    # 1.0.20: the game adds control's points to the family's control at each turn's start
+    "sotr_ku_acclaimed": ("Raised on the White Felt", "The nobles chose the man who sits on the throne, and raised him on the white felt. "
+                          "The family's control grows by 2 each turn.", [(DEC_LOYALTY, 2), (DEC_CONTROL, 2)]),
+    "sotr_ku_grace": ("A New Reign", "The people rally to a new ruler, and the nobles wait to see what he will do.",
+                      [(DEC_LOYALTY, 1), (KU_INFLUENCE, KU_GRACE)]),
     "sotr_ku_contested": ("A Contested Throne", "The nobles chose another man, and the throne was kept from him. He and those who backed "
                           "him have not forgiven it.", [(KU_SLIGHT, -5), (KU_BACKERS, -3)]),
     # 1.0.19: the game's own chances, a man's chance of a child each turn times one and a half
@@ -20286,6 +20422,8 @@ for _n in range(1, 4):   # SOTR_KU_BLOOD_MAX
         "Royal Blood Spilt", "The man on the throne had his own kin cut down, and royal blood touched the ground. The nobles are appalled.",
         [(DEC_LOYALTY, -2 * _n)])
 KU_MARKS, KU_LEVELS = 6, 10   # SOTR_KU_MARKS, SOTR_KU_LEVELS
+KU_TRAIT_INFLUENCE = ("att_effect_character_gravitas_per_turn", "character_to_character_own")   # 1.0.20: as MK1212's crusaders' traits
+EL_INFLUENCE = (1, 2, 4, 8, 16, 32, 64)   # sotr_el_infl
 KU_TRAITS = {   # trait: (loyalty at the odd levels, name and text there, name and text at the even levels)
     "sotr_trait_khan_slighted": (-5, "Denied the Throne", "He claimed the throne, and does not forgive the man who sits on it.",
                                  "Reconciled", "He once claimed the throne; he has made his peace with the man who holds it."),
@@ -20299,19 +20437,25 @@ KU_BLOOD_TEXT = ("Of the Khans' Line", "He is of the ruling line. When the thron
 def _steppe_traits():
     """The rows of the steppe's traits, for the tables _house_trait makes."""
     out = {"character_traits": [], "character_trait_levels": [], "trait_level_effects": [], "trait_to_included_agents": [], "trait_info": []}
-    def trait(key, levels, icon):
-        out["character_traits"].append([key, 1, False, 1, icon, True, False, False])
+    def trait(key, levels, icon, hidden=False, effect=HOUSE_TRAIT_LOYALTY):   # 1.0.20: hidden ones, and influence
+        out["character_traits"].append([key, 1, hidden, 1, icon, True, False, False])
         out["trait_to_included_agents"].append([key, "general"])
         out["trait_info"].append([key, "agent"])
         for i, (name, text, loyalty) in enumerate(levels, 1):
             out["character_trait_levels"].append([f"{key}_{i}", i, key, i])
             if loyalty:
-                out["trait_level_effects"].append([f"{key}_{i}", HOUSE_TRAIT_LOYALTY[0], HOUSE_TRAIT_LOYALTY[1], float(loyalty)])
+                out["trait_level_effects"].append([f"{key}_{i}", effect[0], effect[1], float(loyalty)])
             LOCALISATION[f"character_trait_levels_onscreen_name_{key}_{i}"] = name
             LOCALISATION[f"character_trait_levels_colour_text_{key}_{i}"] = text
     for n in range(1, KU_MARKS + 1):
         trait(f"sotr_trait_khan_{n}", [(*KU_MARK_TEXT, 0)], "military_good")
     trait("sotr_trait_khan_blood", [(*KU_BLOOD_TEXT, 0)], "military_good")   # 1.0.19
+    # 1.0.20: odd levels on, even levels off
+    trait("sotr_trait_khan_grace", [("A New Reign", "The people rally to a new ruler.", KU_GRACE if i % 2 == 1 else 0)
+                                    for i in range(1, KU_LEVELS + 1)], "ruler_good", True, KU_TRAIT_INFLUENCE)
+    for n in EL_INFLUENCE:
+        trait(f"sotr_trait_influence_{n}", [("His Own Following", "He brings to the throne the following he had.", n if i % 2 == 1 else 0)
+                                            for i in range(1, KU_LEVELS + 1)], "ruler_good", True, KU_TRAIT_INFLUENCE)
     for key, (loyalty, on, on_text, off, off_text) in KU_TRAITS.items():
         trait(key, [(on, on_text, loyalty) if i % 2 == 1 else (off, off_text, 0) for i in range(1, KU_LEVELS + 1)], "status_bad")
     return out
@@ -20391,8 +20535,9 @@ NEW_TABLE_HEADS["trait_info"] = ("bb9d83ac-d983-4991-bb7c-68475428faa3", 0, "SS"
 def _house_trait(t: _Tables):
     global GOODS_LUA_DATA
     known = {r[0] for r in t.get("effects")}
-    if HOUSE_TRAIT_LOYALTY[0] not in known:
-        raise PatchError(f"{SOTR_NAME} {SOTR_VERSION}: effect {HOUSE_TRAIT_LOYALTY[0]} no longer exists in MK1212")
+    for effect in (HOUSE_TRAIT_LOYALTY[0], KU_TRAIT_INFLUENCE[0]):
+        if effect not in known:
+            raise PatchError(f"{SOTR_NAME} {SOTR_VERSION}: effect {effect} no longer exists in MK1212")
     levels = [[f"{HOUSE_TRAIT}_{i}", i, HOUSE_TRAIT, i] for i in range(1, HOUSE_TRAIT_LEVELS + 1)]
     effects = [[f"{HOUSE_TRAIT}_{i}", HOUSE_TRAIT_LOYALTY[0], HOUSE_TRAIT_LOYALTY[1], -1.0]
                for i in range(1, HOUSE_TRAIT_LEVELS + 1) if i % 2 == 1]

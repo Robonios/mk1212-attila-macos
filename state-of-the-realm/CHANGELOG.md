@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.20 — 24 December 2026
+
+- **Five claimants at most.** When a khan dies, the five closest grown men of his line claim the throne: his sons first, then his brothers, his grandsons and nephews, his uncles, and his cousins; support decides between equals. They are fixed at his death. No one else of the line can be murdered, and no one takes a dead claimant's place unless all five are dead.
+- **The rivals stop at two.** They send no more murderers once two claimants are left. The player still can. In trials where the player uses the bowstring both turns, a line of eight grown men is left with 5.8 on average (it was 4.7).
+- **A new khan's grace period,** of 10 turns, for the player and AI realms: every noble's loyalty +1, and the khan's influence +5 a turn. If the nobles chose him, the family's control also grows by 2 a turn, and *Raised on the White Felt* still gives loyalty +2, so +3 in all. A khan who defied the nobles gains no control.
+- **Influence carried over.** The scripts seat an elected ruler as a new character, and that character began with no influence, as did the acting ruler's when he returned to the council. Both now have what they had, from their realm's next turn. This also holds for the republics, the military orders, the Mamluks and the Ghurids.
+- **In the log:** the player's elected ruler's or khan's influence, each turn.
+
 ## 1.0.19 — 24 December 2026
 
 - **The steppe succession, reworked.**
