@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.25 — 24 December 2026
+
+- **The hordes' herds are back.** When the towns' farms became the provinces' estates (0.8.6), the hordes' herding tents were closed with them: they could not be built or upgraded, and those standing were marked as not available to the faction. The steppe's, the Moors' and the western hordes' herds open again, with every upgrade MK1212 gives them, for the player and the AI.
+- **The wagons show each good's icon.**
+- **A new campaign's hordes set out with their wagons loaded.** They stood empty until the second turn.
+- The hordes' tents no longer promise Prosperity, which belongs to a province and did nothing in a camp.
+
 ## 1.0.24 — 24 December 2026
 
 - **An election and a new general no longer block each other.** When a Doge or a khan dies at the head of an army, the game asks at once who will lead it. The Election panel opened a second later and held all input for itself, under the game's window, so neither could be answered. Now:

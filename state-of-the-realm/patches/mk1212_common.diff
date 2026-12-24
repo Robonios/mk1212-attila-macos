@@ -1,6 +1,6 @@
 --- a/campaigns/main_attila/common/mk1212_common.lua
 +++ b/campaigns/main_attila/common/mk1212_common.lua
-@@ -40,7 +40,24225 @@
+@@ -40,7 +40,24201 @@
  	end
  end
  
@@ -4799,14 +4799,6 @@
 +  ["mk_bld_cenkingdoms_town_2"]=2,
 +  ["mk_bld_cenkingdoms_town_3"]=3,
 +  ["mk_bld_cenkingdoms_town_4"]=4,
-+  ["mk_bld_cenmigs_agriculture_1"]=1,
-+  ["mk_bld_cenmigs_agriculture_2"]=2,
-+  ["mk_bld_cenmigs_agriculture_3"]=3,
-+  ["mk_bld_cenmigs_agriculture_4"]=4,
-+  ["mk_bld_cenmigs_civic_1"]=1,
-+  ["mk_bld_cenmigs_civic_2"]=2,
-+  ["mk_bld_cenmigs_civic_3"]=3,
-+  ["mk_bld_cenmigs_civic_4"]=4,
 +  ["mk_bld_crukingdoms_agriculture_cattle_2"]=2,
 +  ["mk_bld_crukingdoms_agriculture_cattle_3"]=3,
 +  ["mk_bld_crukingdoms_agriculture_cattle_4"]=4,
@@ -5262,14 +5254,6 @@
 +  ["mk_bld_mookingdoms_town_2"]=2,
 +  ["mk_bld_mookingdoms_town_3"]=3,
 +  ["mk_bld_mookingdoms_town_4"]=4,
-+  ["mk_bld_moomigs_agriculture_1"]=1,
-+  ["mk_bld_moomigs_agriculture_2"]=2,
-+  ["mk_bld_moomigs_agriculture_3"]=3,
-+  ["mk_bld_moomigs_agriculture_4"]=4,
-+  ["mk_bld_moomigs_civic_1"]=1,
-+  ["mk_bld_moomigs_civic_2"]=2,
-+  ["mk_bld_moomigs_civic_3"]=3,
-+  ["mk_bld_moomigs_civic_4"]=4,
 +  ["mk_bld_nomkingdoms_agriculture_cattle_2"]=2,
 +  ["mk_bld_nomkingdoms_agriculture_cattle_3"]=3,
 +  ["mk_bld_nomkingdoms_agriculture_cattle_4"]=4,
@@ -5331,30 +5315,6 @@
 +  ["mk_bld_nomkingdoms_town_2"]=2,
 +  ["mk_bld_nomkingdoms_town_3"]=3,
 +  ["mk_bld_nomkingdoms_town_4"]=4,
-+  ["mk_bld_nommigs_agriculture_1"]=1,
-+  ["mk_bld_nommigs_agriculture_2"]=2,
-+  ["mk_bld_nommigs_agriculture_3"]=3,
-+  ["mk_bld_nommigs_agriculture_4"]=4,
-+  ["mk_bld_nommigs_civic_generic"]=1,
-+  ["mk_bld_nommigs_civic_industry_1"]=2,
-+  ["mk_bld_nommigs_civic_industry_2"]=3,
-+  ["mk_bld_nommigs_civic_industry_3"]=4,
-+  ["mk_bld_nommigs_civic_market_1"]=4,
-+  ["mk_bld_nommigs_civic_market_2"]=8,
-+  ["mk_bld_nommigs_civic_market_3"]=12,
-+  ["mk_bld_nommigs_civic_noble_1"]=2,
-+  ["mk_bld_nommigs_civic_noble_2"]=3,
-+  ["mk_bld_nommigs_civic_noble_3"]=4,
-+  ["mk_bld_nommigs_civic_shaman_1"]=2,
-+  ["mk_bld_nommigs_civic_shaman_2"]=3,
-+  ["mk_bld_nommigs_civic_shaman_3"]=4,
-+  ["mk_bld_nommigs_civic_smith_1"]=2,
-+  ["mk_bld_nommigs_civic_smith_2"]=3,
-+  ["mk_bld_nommigs_civic_smith_3"]=4,
-+  ["mk_bld_nommigs_main_1"]=1,
-+  ["mk_bld_nommigs_main_2"]=2,
-+  ["mk_bld_nommigs_main_3"]=3,
-+  ["mk_bld_nommigs_main_4"]=4,
 +  ["mk_bld_ortkingdoms_agriculture_cattle_2"]=2,
 +  ["mk_bld_ortkingdoms_agriculture_cattle_3"]=3,
 +  ["mk_bld_ortkingdoms_agriculture_cattle_4"]=4,
@@ -8086,10 +8046,6 @@
 +  ["mk_bld_cenkingdoms_civic_minor_bricklayer_1"]=true,
 +  ["mk_bld_cenkingdoms_civic_minor_bricklayer_2"]=true,
 +  ["mk_bld_cenkingdoms_civic_minor_bricklayer_3"]=true,
-+  ["mk_bld_cenmigs_agriculture_1"]=true,
-+  ["mk_bld_cenmigs_agriculture_2"]=true,
-+  ["mk_bld_cenmigs_agriculture_3"]=true,
-+  ["mk_bld_cenmigs_agriculture_4"]=true,
 +  ["mk_bld_crukingdoms_agriculture_cattle_2"]=true,
 +  ["mk_bld_crukingdoms_agriculture_cattle_3"]=true,
 +  ["mk_bld_crukingdoms_agriculture_cattle_4"]=true,
@@ -8183,10 +8139,6 @@
 +  ["mk_bld_mookingdoms_civic_minor_architect_1"]=true,
 +  ["mk_bld_mookingdoms_civic_minor_architect_2"]=true,
 +  ["mk_bld_mookingdoms_civic_minor_architect_3"]=true,
-+  ["mk_bld_moomigs_agriculture_1"]=true,
-+  ["mk_bld_moomigs_agriculture_2"]=true,
-+  ["mk_bld_moomigs_agriculture_3"]=true,
-+  ["mk_bld_moomigs_agriculture_4"]=true,
 +  ["mk_bld_nomkingdoms_agriculture_cattle_2"]=true,
 +  ["mk_bld_nomkingdoms_agriculture_cattle_3"]=true,
 +  ["mk_bld_nomkingdoms_agriculture_cattle_4"]=true,
@@ -8200,10 +8152,6 @@
 +  ["mk_bld_nomkingdoms_agriculture_sheep_2"]=true,
 +  ["mk_bld_nomkingdoms_agriculture_sheep_3"]=true,
 +  ["mk_bld_nomkingdoms_agriculture_sheep_4"]=true,
-+  ["mk_bld_nommigs_agriculture_1"]=true,
-+  ["mk_bld_nommigs_agriculture_2"]=true,
-+  ["mk_bld_nommigs_agriculture_3"]=true,
-+  ["mk_bld_nommigs_agriculture_4"]=true,
 +  ["mk_bld_ortkingdoms_agriculture_cattle_2"]=true,
 +  ["mk_bld_ortkingdoms_agriculture_cattle_3"]=true,
 +  ["mk_bld_ortkingdoms_agriculture_cattle_4"]=true,
@@ -15967,6 +15915,8 @@
 +    pcall(SotR_Trace, line)
 +    local okc, errc = pcall(sotr_est_convert_all)
 +    if not okc then sotr_est_log("new-campaign hand-over failed: " .. tostring(errc)) end
++    local oks0, errs0 = pcall(sotr_tr_setout)   -- 1.0.25
++    if not oks0 then sotr_tr_log("setting out failed: " .. tostring(errs0)) end
 +    local ok, err = pcall(SotR_Estates_Load)
 +    if not ok then sotr_est_log("load failed: " .. tostring(err)) end
 +  end
@@ -21474,6 +21424,29 @@
 +  end)
 +end
 +
++-- 1.0.25: a new campaign's hordes set out with their wagons loaded. The player's
++-- first turn begins before the script hears of it, so they stood empty until
++-- the second. The message waits for that one.
++function sotr_tr_setout()
++  if SOTR_TR_OK ~= true then return 0 end
++  local n = 0
++  local list = cm:model():world():faction_list()
++  for i = 0, list:num_items() - 1 do
++    pcall(function()
++      local f = list:item_at(i)
++      local fname = f:name()
++      if fname == "rebels" or SOTR_TR[fname] or not f:is_horde() then return end
++      if sotr_tr_figures(fname).armies == 0 then return end
++      local st = sotr_tr_state(fname)
++      st.hail = true
++      sotr_tr_bundles(fname)
++      n = n + 1
++    end)
++  end
++  if n > 0 then sotr_tr_log(n .. " horde(s) set out with their wagons loaded") end
++  return n
++end
++
 +-- The start of every realm's turn.
 +function sotr_tr_turn(faction, human)
 +  if SOTR_TR_OK ~= true then return end
@@ -21495,7 +21468,8 @@
 +  local fig = sotr_tr_figures(fname)
 +  if fig.armies == 0 then return end
 +  local st, new = sotr_tr_state(fname)
-+  if new and human then sotr_tr_message(fname, "new") end
++  if (new or st.hail) and human then sotr_tr_message(fname, "new") end
++  st.hail = nil   -- 1.0.25
 +  local raid, where = {}, {}
 +  if not new then raid, where = sotr_tr_raids(fname, fig) end
 +  for good, q in pairs(st.e or {}) do raid[good] = (raid[good] or 0) + q end   -- from the estates its raiders damaged
@@ -21594,7 +21568,7 @@
 +      string.format("Used each turn: %s%s. Room for %s", sotr_tr_qty(use), herd > 0 and string.format(" (the herds give %s)", sotr_tr_qty(herd)) or "", sotr_tr_qty(fig.room[e.good])),
 +      held[e.good] and (e.staple and "Supplied" or "Held") or (have + herd > 0.05 and "Running out" or "None"), nil, false,
 +      name .. "||" .. (e.staple and string.format("While the horde has it: %s.", e.does) or "A gift for the chiefs. The more kinds the horde has, the more loyal its nobles."),
-+      nil, e.staple and ("While it lasts: " .. e.does) or nil)
++      nil, e.staple and ("While it lasts: " .. e.does) or nil, {icon = "sotr_res_" .. e.good})   -- 1.0.25: its icon
 +  end
 +  header("Staples: used every turn", "Staples||Each gives the horde a bonus while it lasts. Going without one costs nothing but its bonus.")
 +  for _, e in ipairs(SOTR_TR_GOODS) do if e.staple then good_row(e) end end
@@ -21831,7 +21805,7 @@
 +    local text_h = #lines > 3 and SOTR_DEC_ROW4 or SOTR_DEC_ROW
 +    if b2 and text_h < 84 and not cards then text_h = SOTR_DEC_ROW4 end
 +    table.insert(items, {h = text_h + (cards and SOTR_DEC_CARDS or 0), text_h = text_h, rid = rid, name = name, lines = lines, tw = tw, status = status, label = label,
-+      can = can, tip = tip, btip = btip, b2 = b2, cards = cards})
++      can = can, tip = tip, btip = btip, b2 = b2, cards = cards, icon = extra and extra.icon or nil})
 +  end
 +  local gd = SOTR_GOODS and SOTR_GOODS[me]
 +  local charter_gain = gd and gd.prosp and gd.prosp.charter
@@ -21916,8 +21890,10 @@
 +    else
 +      local RH = it.h
 +      if k % 2 == 1 then sotr_ui_piece(p, id("b" .. k), "band", px + 20, y, 874, RH - 2) end
-+      sotr_ui_text(p, id("n" .. k), "head", it.name, px + 30, it.status and (y + 8) or (y + math.floor((it.text_h - 2 - 24) / 2)), 220, nil, it.tip)
-+      if it.status then sotr_ui_text(p, id("st" .. k), "ital", it.status, px + 30, y + 35, 220, nil, it.tip) end
++      local nx = it.icon and 28 or 0   -- 1.0.25: a good's icon before its name
++      if it.icon then sotr_ui_art(p, id("ic" .. k), it.icon, px + 30, it.status and (y + 10) or (y + math.floor((it.text_h - 2 - 20) / 2)), it.tip) end
++      sotr_ui_text(p, id("n" .. k), "head", it.name, px + 30 + nx, it.status and (y + 8) or (y + math.floor((it.text_h - 2 - 24) / 2)), 220 - nx, nil, it.tip)
++      if it.status then sotr_ui_text(p, id("st" .. k), "ital", it.status, px + 30 + nx, y + 35, 220 - nx, nil, it.tip) end
 +      -- the lines, 20 apart, in the middle of the row's text
 +      local ty = y + math.max(5, math.floor((it.text_h - 2 - 20 * #it.lines) / 2) - 1)
 +      for i, l in ipairs(it.lines) do
@@ -21950,7 +21926,7 @@
 +      y = y + RH
 +    end
 +  end
-+  local close_tip = lo and "Close the loans." or co and "Close the companies." or el and "Close the election." or "Close the decrees."
++  local close_tip = tv and "Close the wagons." or lo and "Close the loans." or co and "Close the companies." or el and "Close the election." or "Close the decrees."
 +  sotr_ui_piece(p, id("close"), "tab", X + math.floor(W / 2) - 80, Y + H - 56, 160, 34, close_tip)
 +  sotr_ui_text(p, "SotR_Dec_Close~t#" .. gen, "head", "Close", X + math.floor(W / 2) - 66, Y + H - 47, 132, "center", close_tip)
 +  if np > 1 then
@@ -24226,7 +24202,7 @@
  	cm:add_listener(
  		"FactionTurnStart_Global",
  		"FactionTurnStart",
-@@ -142,7 +24360,7 @@
+@@ -142,7 +24336,7 @@
  end
  
  function FactionTurnStart_Global(context)

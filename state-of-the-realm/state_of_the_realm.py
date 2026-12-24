@@ -18,7 +18,7 @@ import struct
 from dataclasses import dataclass
 
 SOTR_NAME = "State of the Realm"
-SOTR_VERSION = "1.0.24"
+SOTR_VERSION = "1.0.25"
 
 
 class PatchError(RuntimeError):
@@ -8824,6 +8824,8 @@ function SotR_Estates_Timer(context)
     pcall(SotR_Trace, line)
     local okc, errc = pcall(sotr_est_convert_all)
     if not okc then sotr_est_log("new-campaign hand-over failed: " .. tostring(errc)) end
+    local oks0, errs0 = pcall(sotr_tr_setout)   -- 1.0.25
+    if not oks0 then sotr_tr_log("setting out failed: " .. tostring(errs0)) end
     local ok, err = pcall(SotR_Estates_Load)
     if not ok then sotr_est_log("load failed: " .. tostring(err)) end
   end
@@ -14331,6 +14333,29 @@ function sotr_tr_message(fname, which)
   end)
 end
 
+-- 1.0.25: a new campaign's hordes set out with their wagons loaded. The player's
+-- first turn begins before the script hears of it, so they stood empty until
+-- the second. The message waits for that one.
+function sotr_tr_setout()
+  if SOTR_TR_OK ~= true then return 0 end
+  local n = 0
+  local list = cm:model():world():faction_list()
+  for i = 0, list:num_items() - 1 do
+    pcall(function()
+      local f = list:item_at(i)
+      local fname = f:name()
+      if fname == "rebels" or SOTR_TR[fname] or not f:is_horde() then return end
+      if sotr_tr_figures(fname).armies == 0 then return end
+      local st = sotr_tr_state(fname)
+      st.hail = true
+      sotr_tr_bundles(fname)
+      n = n + 1
+    end)
+  end
+  if n > 0 then sotr_tr_log(n .. " horde(s) set out with their wagons loaded") end
+  return n
+end
+
 -- The start of every realm's turn.
 function sotr_tr_turn(faction, human)
   if SOTR_TR_OK ~= true then return end
@@ -14352,7 +14377,8 @@ function sotr_tr_turn(faction, human)
   local fig = sotr_tr_figures(fname)
   if fig.armies == 0 then return end
   local st, new = sotr_tr_state(fname)
-  if new and human then sotr_tr_message(fname, "new") end
+  if (new or st.hail) and human then sotr_tr_message(fname, "new") end
+  st.hail = nil   -- 1.0.25
   local raid, where = {}, {}
   if not new then raid, where = sotr_tr_raids(fname, fig) end
   for good, q in pairs(st.e or {}) do raid[good] = (raid[good] or 0) + q end   -- from the estates its raiders damaged
@@ -14451,7 +14477,7 @@ function sotr_tr_items(me, header, row)
       string.format("Used each turn: %s%s. Room for %s", sotr_tr_qty(use), herd > 0 and string.format(" (the herds give %s)", sotr_tr_qty(herd)) or "", sotr_tr_qty(fig.room[e.good])),
       held[e.good] and (e.staple and "Supplied" or "Held") or (have + herd > 0.05 and "Running out" or "None"), nil, false,
       name .. "||" .. (e.staple and string.format("While the horde has it: %s.", e.does) or "A gift for the chiefs. The more kinds the horde has, the more loyal its nobles."),
-      nil, e.staple and ("While it lasts: " .. e.does) or nil)
+      nil, e.staple and ("While it lasts: " .. e.does) or nil, {icon = "sotr_res_" .. e.good})   -- 1.0.25: its icon
   end
   header("Staples: used every turn", "Staples||Each gives the horde a bonus while it lasts. Going without one costs nothing but its bonus.")
   for _, e in ipairs(SOTR_TR_GOODS) do if e.staple then good_row(e) end end
@@ -14688,7 +14714,7 @@ function sotr_dec_draw()
     local text_h = #lines > 3 and SOTR_DEC_ROW4 or SOTR_DEC_ROW
     if b2 and text_h < 84 and not cards then text_h = SOTR_DEC_ROW4 end
     table.insert(items, {h = text_h + (cards and SOTR_DEC_CARDS or 0), text_h = text_h, rid = rid, name = name, lines = lines, tw = tw, status = status, label = label,
-      can = can, tip = tip, btip = btip, b2 = b2, cards = cards})
+      can = can, tip = tip, btip = btip, b2 = b2, cards = cards, icon = extra and extra.icon or nil})
   end
   local gd = SOTR_GOODS and SOTR_GOODS[me]
   local charter_gain = gd and gd.prosp and gd.prosp.charter
@@ -14773,8 +14799,10 @@ function sotr_dec_draw()
     else
       local RH = it.h
       if k % 2 == 1 then sotr_ui_piece(p, id("b" .. k), "band", px + 20, y, 874, RH - 2) end
-      sotr_ui_text(p, id("n" .. k), "head", it.name, px + 30, it.status and (y + 8) or (y + math.floor((it.text_h - 2 - 24) / 2)), 220, nil, it.tip)
-      if it.status then sotr_ui_text(p, id("st" .. k), "ital", it.status, px + 30, y + 35, 220, nil, it.tip) end
+      local nx = it.icon and 28 or 0   -- 1.0.25: a good's icon before its name
+      if it.icon then sotr_ui_art(p, id("ic" .. k), it.icon, px + 30, it.status and (y + 10) or (y + math.floor((it.text_h - 2 - 20) / 2)), it.tip) end
+      sotr_ui_text(p, id("n" .. k), "head", it.name, px + 30 + nx, it.status and (y + 8) or (y + math.floor((it.text_h - 2 - 24) / 2)), 220 - nx, nil, it.tip)
+      if it.status then sotr_ui_text(p, id("st" .. k), "ital", it.status, px + 30 + nx, y + 35, 220 - nx, nil, it.tip) end
       -- the lines, 20 apart, in the middle of the row's text
       local ty = y + math.max(5, math.floor((it.text_h - 2 - 20 * #it.lines) / 2) - 1)
       for i, l in ipairs(it.lines) do
@@ -14807,7 +14835,7 @@ function sotr_dec_draw()
       y = y + RH
     end
   end
-  local close_tip = lo and "Close the loans." or co and "Close the companies." or el and "Close the election." or "Close the decrees."
+  local close_tip = tv and "Close the wagons." or lo and "Close the loans." or co and "Close the companies." or el and "Close the election." or "Close the decrees."
   sotr_ui_piece(p, id("close"), "tab", X + math.floor(W / 2) - 80, Y + H - 56, 160, 34, close_tip)
   sotr_ui_text(p, "SotR_Dec_Close~t#" .. gen, "head", "Close", X + math.floor(W / 2) - 66, Y + H - 47, 132, "center", close_tip)
   if np > 1 then
@@ -18518,6 +18546,8 @@ def _goods_data(t: _Tables):
         chain = r[1]
         settlement = chain.endswith(("_castle", "_town")) or "_city" in chain or chain.endswith("_settlement")
         v = _town_growth_of(key, rank.get(key, int(r[2]) + 1), key in prod, settlement)
+        if chain.startswith(HORDE_CHAINS):   # 1.0.25: prosperity is a province's, and a camp stands in none
+            v = 0
         if v > 0:
             TOWN_GROWTH[key] = v
             display.append([key, TOWN_GROWTH_EFFECT, "building_to_building_own", float(v), 0.0, 0.0])
@@ -19010,9 +19040,12 @@ EST_MOVED_CHAINS = tuple(f"mk_bch_{k}kingdoms_agriculture" for k in
     "att_bch_resources_marble", "att_bch_resources_marble_dummy", "att_bch_resources_olives", "att_bch_resources_orchards",
     "att_bch_resources_orchards_dummy", "att_bch_resources_salt", "att_bch_resources_silk", "att_bch_resources_wood",
     "mk_bch_resources_sugar", "sotr_bch_resources_silver", "mk_bch_easkingdoms_grazing_grounds",
-    # 0.8.6: the farms of the settled migrant cultures and the game's own
-    # Attila farms (still offered to a few of its older culture sets)
-    "mk_bch_cenmigs_agriculture", "mk_bch_moomigs_agriculture", "mk_bch_nommigs_agriculture", "att_bch_all_agriculture")
+    # 0.8.6: the game's own Attila farms (still offered to a few of its older
+    # culture sets). 1.0.25: the "migs" chains are the hordes' camps, not a
+    # settled people's farms: 0.8.6 took their herding tents away with the rest.
+    "att_bch_all_agriculture")
+# 1.0.25: the hordes' buildings (their slots are the camps' own, never a town's)
+HORDE_CHAINS = tuple(f"mk_bch_{k}migs_" for k in ("nom", "cen", "moo"))
 # 0.8.8: research. An estate tier needs the research its settlement building
 # needs (any one of MK1212's trees' technologies for it, as the game does).
 # Estates with no settlement building of their own follow a similar one.
