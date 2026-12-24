@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.0.22 — 24 December 2026
+
+- **The hordes' wagons.** The goods of the world passed the hordes by: a realm without land had no needs, no shortages and no bonuses. The Ulus of Jochi and the Ulus of Tolui, any other realm that becomes a horde, and the player if he leads one, now carry a store of goods, by the same rules.
+  - *Used every turn,* by the size of the armies. Five staples each give a bonus while they last: grain (replenishment +3%), salt (integrity +1), iron (recruitment costs -10%), horses (armies' movement range +5%) and wool (horde growth +1). Without them the armies lose replenishment (-2% to -6%) and integrity (-1 to -3); grain counts double.
+  - *Gifts for the chiefs:* silk, fine clothing, furs, gold, silver, spices, wine and honey. One kind held gives the nobles' loyalty +1, three +2, six +3. A Muslim khan keeps no wine.
+  - *Herds* give horses and wool, more with the camps' herding tents.
+  - *Raiding* gives the half of the estates' goods that a raided province loses, a tenth of what its people use, and a turn's goods of each estate damaged, every turn.
+  - *Sacking or looting* a town gives four turns of what its province makes and its people use; razing it, six; occupying it, nothing.
+  - *Room:* the wagons hold 11 to 20 turns of each good, by the camps' main tents. The horde takes only what it can use. A new horde sets out with eight turns of the staples.
+  - *Settling:* what is left meets whatever need the new realm's trade does not, until it is gone.
+  - *The Market button* opens the wagons' window while the player's realm is a horde.
+
 ## 1.0.21 — 24 December 2026
 
 - **Decrees cost far less control.** The game adds *Control: due to recent events* to the family's control at every turn's start, not once, so a realm decree's -4 for 10 turns took 40 points. The costs are now given in all, and are:

@@ -61,7 +61,8 @@ v0.1, v0.2 and the first v0.3 releases have shipped. Every release is in the [Gi
 
 | Version | Date | State | What it holds |
 | --- | --- | --- | --- |
-| 1.0.21 | 24 Dec 2026 | In testing | The decrees' control costs cut to a quarter, the lasting ones paid once; their influence cost made to work; includes 1.0.20 |
+| 1.0.22 | 24 Dec 2026 | In testing | The hordes' wagons: a store of goods filled by herds, raiding and sacking, and used up each turn by the armies; includes 1.0.21 |
+| 1.0.21 | 24 Dec 2026 | Superseded | The decrees' control costs cut to a quarter, the lasting ones paid once; their influence cost made to work; includes 1.0.20 |
 | 1.0.20 | 24 Dec 2026 | Superseded | Five claimants to a khan's throne at most, the closest of his line; a new khan's grace period (influence, loyalty, control); an elected ruler's influence carried over; includes 1.0.19 |
 | 1.0.19 | 24 Dec 2026 | Superseded | The steppe succession reworked: a regent, two turns, every grown man of the khans' line a claimant, the bowstring and the blade, rivals who murder too; larger families and natural sons; includes 1.0.18 |
 | 1.0.18 | 24 Dec 2026 | In testing (Venice) | v1.0 Governance, step 4: the steppe succession (a khan's sons all claim his throne and the nobles choose; bribes, murder, and a throne yielded or kept against them); the republics' own laws in place of a kingdom's decrees; includes 1.0.17 |
@@ -709,6 +710,10 @@ One world price per good, from world supply against world demand. It sets what a
 - The crown's customs, and its port and technology bonuses, are paid each turn as a game effect, so the forecast shows them.
 - The game's own trade income is switched off with the game's own trade effect (`att_effect_economy_trade_tariff_mod`), so nothing is paid twice.
 - Estates add wealth to their region as game effects; the game taxes it at the realm's rate and shows it in the province panel's Wealth Breakdown and the forecast. The script's land tax payment on estates ends.
+
+### Hordes (agreed 24 December 2026)
+
+A horde has no provinces and does not trade, so it lives by a store of goods in its wagons. **Built in 1.0.22:** staples used every turn, gifts for the chiefs, herds, raiding, sacking and razing, room by the camps' size, and the store passing to the realm a horde founds. The changelog has the figures. **Next:** tribute, with subject realms sending goods each turn, as the princes of the Rus' did to the Golden Horde.
 
 ### What stays and what goes
 
