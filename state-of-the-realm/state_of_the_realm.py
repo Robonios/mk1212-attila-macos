@@ -18,7 +18,7 @@ import struct
 from dataclasses import dataclass
 
 SOTR_NAME = "State of the Realm"
-SOTR_VERSION = "1.0.17"
+SOTR_VERSION = "1.0.18"
 
 
 class PatchError(RuntimeError):
@@ -3532,7 +3532,7 @@ function sotr_prosperity_turn(faction, d)
     trade = trade * SOTR_PROSP_PER_FLORIN
     -- 1.0.0: Market Charters, half as much again (1.0.1 doubled it); its part kept to show
     local charter = 0
-    if sotr_dec_has and sotr_dec_has(fname, "charters") then charter = trade * 0.5; trade = trade + charter end
+    if sotr_dec_has and (sotr_dec_has(fname, "charters") or sotr_dec_has(fname, "r_fairs")) then charter = trade * 0.5; trade = trade + charter end
     -- the land tax takes its share, never below Poor (only sacking and raids go lower)
     local loss = before * rate
     if before - loss < SOTR_PROSP_FLOOR then loss = math.max(0, before - SOTR_PROSP_FLOOR) end
@@ -9065,6 +9065,8 @@ SOTR_DEC_OTHER = {
   mk_fact_mamluks = "a slave dynasty", mk_fact_ghurids = "a slave dynasty",
   mk_fact_goldenhorde = "a khanate", mk_fact_goldenhordecb = "a khanate", mk_fact_ilkhanate = "a khanate",
   mk_fact_ilkhanatecb = "a khanate", mk_fact_cumans = "a steppe confederation", mk_fact_qara_qoyunlu = "a steppe confederation",
+  mk_fact_aq_qoyunlu = "a steppe confederation", mk_fact_crimea = "a khanate", mk_fact_nogai = "a khanate",   -- 1.0.18
+  mk_fact_timurids = "a khanate", mk_fact_chagatai = "a khanate", mk_fact_kipchaks = "a steppe confederation",
 }
 
 SOTR_DEC_DEFS = {
@@ -9102,6 +9104,165 @@ SOTR_DEC_DEFS = {
    does = "+2 public order; nobles +1 loyalty; -6% tax",
    why = "Feasts, tournaments and gifts: the ruler is open-handed with nobles and people alike, at the treasury's expense."},
 }
+-- 1.0.18: the republics' own laws, in place of a kingdom's decrees (Sumptuary
+-- Laws are common to both). on: who has it: every republic ("all"), one of the
+-- groups or a realm (SOTR_DEC_REPUBLICS). as: the kingdom's decree whose
+-- script-made effect it shares.
+SOTR_DEC_REPUBLICS = {
+  mk_fact_venice = {title = "Doge", all = true, sea = true, venice = true},
+  mk_fact_genoa = {title = "Consul", all = true, sea = true, commune = true, feasts = true},
+  mk_fact_pisa = {title = "Consul", all = true, sea = true, commune = true, feasts = true},
+  mk_fact_milan = {title = "Consul", all = true, land = true, commune = true, contado = true, feasts = true},
+  mk_fact_bologna = {title = "Consul", all = true, land = true, commune = true, contado = true, feasts = true},
+  mk_fact_florence = {title = "Consul", all = true, land = true, commune = true, contado = true, feasts = true},
+  mk_fact_novgorod = {title = "Posadnik", all = true, land = true, novgorod = true, feasts = true},
+  mk_fact_schwyz = {title = "Landammann", all = true, land = true, schwyz = true, feasts = true, confederation = true},
+}
+SOTR_DEC_REP_DEFS = {
+  {key = "r_greatcouncil", on = "venice", kind = "realm", name = "The Great Council",
+   does = "Nobles +2 loyalty; the Doge's influence -1 a turn",
+   why = "New families are entered in the rolls of the Great Council and have their say in the republic's affairs. The houses are content; the Doge shares his influence with them."},
+  {key = "r_podesta", on = "commune", kind = "realm", name = "A Foreign Podestà",
+   does = "Nobles +2 loyalty; the Consul's influence -1 a turn",
+   why = "The commune calls a magistrate from another city, for a year at a time and beholden to none of its factions. The houses trust his judgement; the Consul gives up some of his own."},
+  {key = "r_veche", on = "novgorod", kind = "realm", name = "The Veche",
+   does = "Nobles +2 loyalty; the Posadnik's influence -1 a turn",
+   why = "The bell calls the free men of Novgorod to the assembly, and the boyars' quarrels are settled there before all. The boyars are content; the Posadnik shares his influence with them."},
+  {key = "r_landsgemeinde", on = "schwyz", kind = "realm", name = "Landsgemeinde",
+   does = "Nobles +2 loyalty; the Landammann's influence -1 a turn",
+   why = "The free men of the valleys meet under the open sky and vote with their hands. Their leading families are content; the Landammann shares his influence with them."},
+  {key = "r_statutes", on = "all", kind = "realm", name = "Written Statutes", gold = true,
+   does = "+2 public order everywhere; corruption -10%",
+   why = "The republic's customs are written down as law, and its courts judge rich and poor by the same book."},
+  {key = "r_arsenal", on = "sea", kind = "realm", name = "The Arsenal", gold = true,
+   does = "Ships' recruitment cost -30% and upkeep -15%; -4% tax",
+   why = "The state's own yards build, rig and store the republic's galleys. A fleet is cheap to raise and to keep; the yards are paid from the dues."},
+  {key = "r_convoys", on = "sea", kind = "realm", name = "State Convoys",
+   does = "+15% wealth from sea trade; ships' upkeep +20%",
+   why = "Twice a year the merchants' galleys sail for the Levant together, under a captain-general of the republic. The cargoes come home safe; the warships that guard them are always at sea."},
+  {key = "r_guilds", on = "land", kind = "realm", name = "Guild Charters",
+   does = "+10% wealth from industry; nobles -1 loyalty",
+   why = "The guilds write their own rules and sit in the city's councils. The workshops prosper; the old families do not care to be governed by weavers and smiths."},
+  {key = "r_contado", on = "contado", kind = "realm", name = "The Contado",
+   does = "+10% wealth from farms; nobles -1 loyalty",
+   why = "The commune rules the countryside around it as its own, and the lords of its castles must live part of the year within the walls. The land feeds the city; its lords lose their freedom."},
+  {key = "r_tribute", on = "novgorod", kind = "realm", name = "The Tribute Lands",
+   does = "+10% wealth from farms; nobles -1 loyalty",
+   why = "Novgorod's collectors go out along the northern rivers and take the tribute of the lands for the city, where the boyars took it for themselves."},
+  {key = "r_pastures", on = "schwyz", kind = "realm", name = "Common Pastures",
+   does = "+10% wealth from farms; nobles -1 loyalty",
+   why = "The high pastures are held in common, and no lord may fence them. The herds grow; the leading families lose their grazing rents."},
+  {key = "r_loans", on = "all", kind = "realm", name = "Forced Loans",
+   does = "+10% tax; nobles -2 loyalty; -1 public order",
+   why = "Every citizen of means must lend to the state by the assessors' rolls, at an interest it pays when it can. The treasury fills, and the rich and the middling grumble alike."},
+  {key = "r_militia", on = "all", kind = "realm", name = "Citizen Militia",
+   does = "Recruitment costs -20%; wealth from industry -10%",
+   why = "Each quarter of the city musters its own companies under its own banner. Armies are cheap to raise; the workshops stand idle while the craftsmen drill."},
+  {key = "r_fairs", on = "all", as = "charters", kind = "realm", name = "Free Fairs", gold = true,
+   does = "Prosperity from trade +50% in every province; -5% tax",
+   why = "Merchants of every nation trade free of tolls while the fairs last. Trade enriches the provinces; the treasury takes less from it."},
+  {key = "r_oath", on = "all", kind = "ruler", name = "Oath of Office",
+   does = "Nobles +3 loyalty; control -3",
+   why = "On taking office he swears an oath that lists what he may not do without the councils, as each Doge of Venice swore his promissione. The houses trust him the more; he governs with his hands tied."},
+  {key = "r_watch", on = "all", kind = "ruler", name = "The Night Watch",
+   does = "+3 control; -1 public order; -4% tax",
+   why = "Watchmen on the streets after dark, and informers in every quarter. Control grows, the people fear a knock at the door, and the watch is paid from the dues."},
+  {key = "r_ascension", on = "venice", kind = "ruler", name = "Ascension Day",
+   does = "+2 public order; nobles +1 loyalty; -6% tax",
+   why = "Each Ascension Day the Doge weds the sea with a ring cast from his galley, before nobles and people alike, and the feasts last a fortnight at the treasury's expense."},
+  {key = "r_feasts", on = "feasts", kind = "ruler", name = "Public Feasts",
+   does = "+2 public order; nobles +1 loyalty; -6% tax",
+   why = "Races, processions and tables in the square on the patron saint's day: nobles and people feast alike, at the treasury's expense."},
+  {key = "r_embassies", on = "all", kind = "ruler", name = "Embassies", gold = true,
+   does = "+15% income from trade agreements while he governs",
+   why = "Envoys go out in his name to every court the merchants deal with, and come home with better terms."},
+}
+-- What a kingdom's decrees in force in a republic's older save become; the
+-- rest end. (The council's is the realm's own.)
+SOTR_DEC_REP_FROM = {justice = "r_statutes", scutage = "r_loans", levy = "r_militia", charters = "r_fairs", sumptuary = "sumptuary",
+  council = {"r_greatcouncil", "r_podesta", "r_veche", "r_landsgemeinde"}, demesne = {"r_contado", "r_tribute", "r_pastures"},
+  ironhand = "r_watch", largesse = {"r_ascension", "r_feasts"}}
+
+-- The republic a realm is (its groups and its ruler's title), or nil.
+function sotr_dec_republic(fname)
+  if type(fname) ~= "string" or string.match(fname, "separatist") or string.match(fname, "rebel") then return nil end
+  return SOTR_DEC_REPUBLICS[(string.gsub(fname, "_lvl%d+$", ""))]
+end
+
+-- The decrees a realm can issue.
+function sotr_dec_list(fname)
+  local rep = sotr_dec_republic(fname)
+  if not rep then return SOTR_DEC_DEFS end
+  local out = {}
+  for _, d in ipairs(SOTR_DEC_REP_DEFS) do
+    if rep[d.on] then table.insert(out, d) end
+  end
+  -- Sumptuary Laws, after the last of the realm's laws
+  local at = 1
+  for i, d in ipairs(out) do if d.kind == "realm" then at = i + 1 end end
+  for _, d in ipairs(SOTR_DEC_DEFS) do if d.key == "sumptuary" then table.insert(out, at, d) end end
+  return out
+end
+
+function sotr_dec_charter_words(fname)
+  if sotr_dec_republic(fname) then
+    return {bundle = "sotr_concord", revoked = "sotr_concord_broken", head = "Concord of the houses", name = "The Concord",
+      what = "Concord||When a quarter of the nobles are close to defecting, the republic can bring its houses to swear a concord, as the communes of Italy did to end their feuds. Every noble gains loyalty; the ruler's control is lowered for good. A later ruler can break it, at great cost.",
+      tip = "Concord of the houses||Every noble +3 loyalty; the ruler's control -4, for good. Swearing it costs nothing more. A successor can break it: control -6, nobles -4 loyalty and tax -20% for 10 turns.",
+      does = "Nobles +3 loyalty; the ruler's control -4, for good", grant = "Swear", granted = "Sworn ", gtip = "The houses swear the concord at once.",
+      revoke = "Break", rdoes = "Breaking it: control -6, nobles -4 loyalty and tax -20% for 10 turns", rtip = "The concord is broken: control -6, nobles -4 loyalty and tax -20% for 10 turns.",
+      own = "The ruler under whom it was sworn cannot break it; a successor can."}
+  end
+  return {bundle = "sotr_charter", revoked = "sotr_charter_revoked", head = "Charter of liberties", name = "The Charter",
+    what = "Charter||When a quarter of the nobles are close to defecting, the ruler can grant a charter of their liberties, as King John did at Runnymede in 1215. Every noble gains loyalty; the dynasty's control is lowered for good. A later ruler can revoke it, at great cost.",
+    tip = "Charter of liberties||Every noble +3 loyalty; the dynasty's control -4, for good. Granting it costs nothing more. A successor can revoke it: control -6, nobles -4 loyalty and tax -20% for 10 turns.",
+    does = "Nobles +3 loyalty; the dynasty's control -4, for good", grant = "Grant", granted = "Granted ", gtip = "The charter is granted at once.",
+    revoke = "Revoke", rdoes = "Revoking it: control -6, nobles -4 loyalty and tax -20% for 10 turns", rtip = "The charter is torn up: control -6, nobles -4 loyalty and tax -20% for 10 turns.",
+    own = "The ruler who granted it cannot revoke it; a successor can."}
+end
+
+-- A republic's save from before 1.0.18: a kingdom's decrees in force pass into
+-- the republic's nearest laws (or end), and a charter becomes a concord. Once.
+function sotr_dec_republic_sync(fname)
+  local rep, st = sotr_dec_republic(fname), SOTR_DEC[fname]
+  if not rep or not st or st.rep then return end
+  st.rep = 1
+  local have = {}
+  for _, d in ipairs(sotr_dec_list(fname)) do have[d.key] = d end
+  local notes = {}
+  for _, kind in ipairs({"realm", "ruler"}) do
+    local old = {}
+    for key, since in pairs(st[kind] or {}) do if not have[key] then table.insert(old, {key, since}) end end
+    table.sort(old, function(a, b) return a[1] < b[1] end)
+    for _, o in ipairs(old) do
+      local to = SOTR_DEC_REP_FROM[o[1]]
+      if type(to) == "string" then to = {to} end
+      local new = nil
+      for _, key in ipairs(to or {}) do if have[key] and have[key].kind == kind then new = key; break end end
+      pcall(function() cm:remove_effect_bundle("sotr_decree_" .. o[1], fname) end)
+      st[kind][o[1]] = nil
+      if new then
+        pcall(function() cm:apply_effect_bundle("sotr_decree_" .. new, fname, 0) end)
+        st[kind][new] = o[2]
+      end
+      table.insert(notes, o[1] .. (new and (" is now " .. new) or " ends"))
+    end
+  end
+  if st.charter then
+    pcall(function() cm:remove_effect_bundle("sotr_charter", fname) end)
+    pcall(function() cm:apply_effect_bundle("sotr_concord", fname, 0) end)
+    table.insert(notes, "the charter is now a concord")
+  end
+  if #notes > 0 then
+    sotr_dec_log(fname .. ": the republic's own laws: " .. table.concat(notes, "; "))
+    pcall(function()
+      cm:show_message_event(fname, "message_event_text_text_sotr_decree_title", "message_event_text_text_sotr_decree_republic",
+        "message_event_text_text_sotr_decree_republic_secondary", true, 936)
+    end)
+    pcall(sotr_recount_soon, "the republic's laws")
+  end
+end
+
 SOTR_DEC_POWER = {   -- the power a decree spends when enacted: control, the ruler's influence a turn
   realm = {control = 4, influence = 2}, ruler = {control = 2, influence = 1},
 }
@@ -9121,7 +9282,8 @@ end
 function sotr_dec_allowed(fname)
   if sotr_dec_hereditary(fname) then return true end
   if type(fname) ~= "string" or string.match(fname, "separatist") or string.match(fname, "rebel") then return false end
-  if sotr_el_realm(fname) then return true end
+  local spec = sotr_el_realm(fname)
+  if spec then return not spec.steppe end   -- 1.0.18: the khanates choose a khan, but issue no decrees
   local base = string.gsub(fname, "_lvl%d+$", "")
   local kind = SOTR_DEC_OTHER[base]
   return kind == "a republic" or kind == "a confederation"
@@ -9130,7 +9292,7 @@ end
 function sotr_dec_state(fname)
   local st = SOTR_DEC[fname]
   if not st then
-    st = {realm = {}, ruler = {}, costs = {}}
+    st = {realm = {}, ruler = {}, costs = {}, rep = sotr_dec_republic(fname) and 1 or nil}   -- 1.0.18
     SOTR_DEC[fname] = st
   end
   st.realm, st.ruler, st.costs = st.realm or {}, st.ruler or {}, st.costs or {}
@@ -9139,6 +9301,7 @@ end
 
 function sotr_dec_def(key)
   for _, d in ipairs(SOTR_DEC_DEFS) do if d.key == key then return d end end
+  for _, d in ipairs(SOTR_DEC_REP_DEFS) do if d.key == key then return d end end   -- 1.0.18
   return nil
 end
 
@@ -9497,11 +9660,19 @@ SOTR_EL_KINDS = {
   novgorod = {title = "Posadnik", council = "the Veche", of = "the Veche's", electors = 31, w = {infl = 2, rank = 1, sen = 1, loy = 0.5}},
   order = {title = "Grand Master", council = "the Chapter", of = "the Chapter's", electors = 13, w = {infl = 1, rank = 2, sen = 1, loy = 0.5}},
   sultanate = {title = "Sultan", council = "the emirs", of = "the emirs'", electors = 12, w = {infl = 1, rank = 2.5, sen = 0.5, loy = 0.5}},
+  -- 1.0.18: the steppe: the khan's sons (SOTR_KU)
+  steppe = {title = "Khan", low = "khan", council = "the noyans", of = "the noyans'", electors = 21, w = {infl = 1.5, rank = 2, sen = 0.5, loy = 0.5},
+    steppe = true, heading = "The Kurultai", button = "Kurultai"},
+  turkmen = {title = "Beg", low = "beg", council = "the begs", of = "the begs'", electors = 21, w = {infl = 1.5, rank = 2, sen = 0.5, loy = 0.5},
+    steppe = true, heading = "Council of the Begs", button = "Council"},
 }
 SOTR_EL_REALMS = {
   mk_fact_venice = "venice", mk_fact_genoa = "republic", mk_fact_pisa = "republic", mk_fact_milan = "republic",
   mk_fact_bologna = "republic", mk_fact_florence = "republic", mk_fact_novgorod = "novgorod",
   mk_fact_teutonicorder = "order", mk_fact_hospitaller = "order", mk_fact_mamluks = "sultanate", mk_fact_ghurids = "sultanate",
+  mk_fact_cumans = "steppe", mk_fact_goldenhorde = "steppe", mk_fact_goldenhordecb = "steppe", mk_fact_ilkhanate = "steppe",   -- 1.0.18
+  mk_fact_ilkhanatecb = "steppe", mk_fact_crimea = "steppe", mk_fact_nogai = "steppe", mk_fact_timurids = "steppe",
+  mk_fact_chagatai = "steppe", mk_fact_kipchaks = "steppe", mk_fact_qara_qoyunlu = "turkmen", mk_fact_aq_qoyunlu = "turkmen",
 }
 SOTR_EL_CANDIDATES = 4      -- men who stand
 SOTR_EL_MIN_AGE = 25        -- the youngest who may
@@ -9545,6 +9716,7 @@ function sotr_el_candidates(fname, include_leader)
   local spec = sotr_el_realm(fname)
   local f = sotr_dec_faction(fname)
   if not spec or not f then return {} end
+  if spec.steppe then return sotr_ku_candidates(fname, include_leader) end   -- 1.0.18
   local sway = (SOTR_EL[fname] or {}).sway or {}
   local oath = sotr_cw_oath(fname)
   local all, mi, mr = {}, 0, 0
@@ -9719,6 +9891,33 @@ function sotr_el_leader(fname)
   return sotr_dec_leader(fname)   -- 1.0.8: nil when the realm has no ruler
 end
 
+-- 1.0.18: a seating left when the realm had no ruler for the moment, finished
+-- at the start of its next turn, once the game has named him.
+SOTR_EL_PEND = SOTR_EL_PEND or {}
+function sotr_el_finish(fname)
+  local p = SOTR_EL_PEND[fname]
+  if not p then return end
+  SOTR_EL_PEND[fname] = nil
+  local here, q = sotr_el_chars(fname), sotr_el_leader(fname)
+  SOTR_EL_SEATING = true
+  if q == p.cq then
+    local got = sotr_el_restore(p.cq, p.w)
+    if here[tostring(p.w.cqi)] then sotr_el_kill(p.w.cqi) end
+    local back = sotr_el_spawn(fname, p.a, false)
+    if back then
+      local bq = sotr_el_num(function() return back:command_queue_index() end)
+      pcall(sotr_house_copy, p.a.cqi, bq)
+      pcall(sotr_ku_copy, fname, p.a.cqi, bq)
+      sotr_el_restore(bq, p.a)
+    end
+    sotr_el_log(fname, string.format("%s rules, as elected (%s); %s returns to the council", p.w.name, got, p.a.name))
+  elseif q and here[tostring(p.cq)] then
+    sotr_el_kill(p.cq)
+    sotr_el_log(fname, string.format("the game named another ruler (%d), not the elected %s: his new character is removed", q, p.w.name))
+  end
+  SOTR_EL_SEATING = false
+end
+
 -- The elected takes the seat. Returns whether he sits on it.
 function sotr_el_seat(fname, win, acting)
   local w, a = sotr_el_snapshot(win.c), sotr_el_snapshot(acting)
@@ -9743,7 +9942,8 @@ function sotr_el_seat(fname, win, acting)
     SOTR_EL_SEATING = false
     sotr_el_log(fname, string.format("the elected %s: the acting ruler %s removed, and the realm has no ruler for the moment; the game will name him (the new character is the heir)",
       w.name, a.name))
-    return false
+    SOTR_EL_PEND[fname] = {w = w, a = a, cq = cq}   -- 1.0.18: the rest at the realm's next turn
+    return true
   end
   if not killed or lead ~= cq then
     -- not seated: the new character goes, and the realm keeps its ruler
@@ -9753,6 +9953,7 @@ function sotr_el_seat(fname, win, acting)
       local c2 = sotr_el_spawn(fname, a, false)
       back = c2 and ("; " .. a.name .. " back in the council") or ""
       if c2 then pcall(sotr_house_copy, a.cqi, sotr_el_num(function() return c2:command_queue_index() end)) end   -- 1.0.9
+      if c2 then pcall(sotr_ku_copy, fname, a.cqi, sotr_el_num(function() return c2:command_queue_index() end)) end   -- 1.0.18
     end
     SOTR_EL_SEATING = false
     sotr_el_log(fname, string.format("the elected %s was not seated (the acting ruler %s, the leader now %s)%s", w.name,
@@ -9764,6 +9965,7 @@ function sotr_el_seat(fname, win, acting)
   sotr_el_kill(w.cqi)
   local back, why = sotr_el_spawn(fname, a, false)
   if back then pcall(sotr_house_copy, a.cqi, sotr_el_num(function() return back:command_queue_index() end)) end   -- 1.0.9
+  if back then pcall(sotr_ku_copy, fname, a.cqi, sotr_el_num(function() return back:command_queue_index() end)) end   -- 1.0.18: whose son he is
   local got2 = back and sotr_el_restore(sotr_el_num(function() return back:command_queue_index() end), a) or tostring(why)
   SOTR_EL_SEATING = false
   sotr_el_log(fname, string.format("%s seated as %s (portrait %s; %s); %s returns to the council (%s)", w.name,
@@ -9804,15 +10006,20 @@ function sotr_el_vacancy(context)
   if not (okh and human) and first then   -- 1.0.8: AI realms too, in the log
     sotr_el_log(fname, string.format("the seat is vacant; %s acts (the vote waits %d turn start)", sotr_el_name(c), st.wait or 0))
   end
+  if spec.steppe then sotr_ku_state(fname).choice = nil end   -- 1.0.18
   if okh and human then
     sotr_el_log(fname, string.format("the seat is vacant; %s acts until %s votes", sotr_el_name(c), spec.council))
-    if first then sotr_el_message(fname, kind, "vacant") end
+    if first and spec.steppe then   -- 1.0.18: who can claim it is looked up once the game has settled
+      if st.wait == 0 then pcall(function() cm:add_time_trigger("sotr_ku_gather", 1.5) end) end
+    elseif first then sotr_el_message(fname, kind, "vacant") end
   end
 end
 
 -- At the start of the realm's next turn: the vote, and the elected seated.
 function sotr_el_turn(fname, human)
   local spec, kind = sotr_el_realm(fname)
+  if spec then pcall(sotr_el_finish, fname) end   -- 1.0.18
+  if spec and spec.steppe then return sotr_ku_turn(fname, spec, kind, human) end   -- 1.0.18
   local st = SOTR_EL[fname]
   if not spec or not st or not st.vac then return end
   local turn = sotr_dec_turn()
@@ -9830,6 +10037,7 @@ function sotr_el_turn(fname, human)
   if not win then st.sway = {}; return end
   local aq = sotr_el_num(function() return acting:command_queue_index() end)
   local acting_name = sotr_el_name(acting)
+  local win_fore = sotr_ku_fore(win.c)   -- 1.0.18: read before his old character goes
   local tally = {}
   for _, e in ipairs(cands) do table.insert(tally, string.format("%s %d", e.name, e.votes)) end
   local seated = win.cqi == aq or sotr_el_seat(fname, win, acting)
@@ -9858,7 +10066,7 @@ function sotr_el_turn(fname, human)
       local fore = nil
       local nl = sotr_el_lead(fname)   -- 1.0.8
       if nl then pcall(function() fore = nl:get_forename() end) end
-      sotr_el_message(fname, kind, "elected", fore)
+      sotr_el_message(fname, kind, "elected", fore or win_fore)
     else
       sotr_el_message(fname, kind, "failed")
     end
@@ -10071,7 +10279,7 @@ function sotr_el_build(me, spec, mode)
     local w, h = tp:Bounds()
     tp:Resize(w, h + 20)
   end
-  sotr_el_ui_text(panel, "tx_title", "Election of the " .. spec.title)
+  sotr_el_ui_text(panel, "tx_title", spec.heading or ("Election of the " .. spec.title))   -- 1.0.18: the Kurultai
   local st = SOTR_EL[me] or {}
   local list_box = sotr_el_ui(panel, "list_box")
   list_box:DestroyChildren()
@@ -10079,7 +10287,9 @@ function sotr_el_build(me, spec, mode)
   local lead = sotr_el_lead(me)   -- 1.0.8
   local lname = lead and sotr_el_name(lead) or "-"
   local council = sotr_el_cap(spec.council)
-  if mode == "result" and st.result then
+  if spec.steppe then
+    mode = sotr_ku_fill(panel, me, spec, mode, st, list_box)   -- 1.0.18
+  elseif mode == "result" and st.result then
     local r = st.result
     local text
     if r.seated and r.confirmed then
@@ -10156,6 +10366,9 @@ function sotr_el_build(me, spec, mode)
     end
   end
   -- canvassing: Canvass and Close; the result: only OK
+  if spec.steppe and mode ~= "result" then
+    sotr_ku_buttons(panel, me, spec, mode)   -- 1.0.18: Bribe, Murder and Close, or Yield, Keep and Later
+  else
   sotr_el_ui_show(panel, "button_set", true)
   local ad = sotr_el_ui_show(panel, "accept_decline", mode == "canvass")
   local ok = sotr_el_ui_show(panel, "accept", mode ~= "canvass")
@@ -10170,6 +10383,7 @@ function sotr_el_build(me, spec, mode)
     local a = sotr_el_ui_show(ok, "button_accept", mode ~= "canvass")
     if a then a:SetTooltipText("Close") end
   end
+  end   -- 1.0.18
   -- on the map, a hold on input as the College's panels have; in the Faction
   -- panel none, as the decrees window has none (the hold put it behind)
   if where == "root" then panel:LockPriority(60) end
@@ -10200,6 +10414,7 @@ function sotr_el_open(mode)
     if p then UIComponent(p):SetVisible(false) end
   end)
   SOTR_DEC_OPEN = false
+  if spec.steppe and mode ~= "result" then mode = sotr_ku_state(me).choice and "choice" or "canvass" end   -- 1.0.18
   local ok, err = pcall(sotr_el_build, me, spec, mode or "canvass")
   if not ok then
     sotr_el_log(me, "the Election panel failed: " .. tostring(err))
@@ -10223,6 +10438,7 @@ function SotR_El_Clicked(context)
     end
     return
   end
+  if string.match(id, "^SotR_Ku_") then return sotr_ku_click(id) end   -- 1.0.18
   if (id == "button_accept" or id == "button_decline") and sotr_el_in_panel(context.component) then
     local me = cm:get_local_faction()
     if SOTR_EL_PANEL == "result" or id == "button_decline" then
@@ -12390,6 +12606,710 @@ cm:register_loading_game_callback(function(context)
   end
 end)
 
+-- ---------------------------------------------------------------------------
+-- 1.0.18: the steppe succession (v1.0 Governance, step 4). A khan's throne does
+-- not pass to the eldest son: every son of his of age, a bastard as good as
+-- any, claims it, and the nobles choose. The game names an heir, who holds the
+-- throne for a turn. In that turn the player can bribe the nobles for a man
+-- (support +50%, up to three times, tax -10% for 5 turns each) or have a rival
+-- murdered (7 in 10; it costs the nobles' loyalty either way, and a man who
+-- escapes gains support and does not forgive). At the start of the next turn
+-- the nobles choose, each voice by lot in proportion to a man's support. If
+-- they choose the man on the throne, he is acclaimed (nobles' loyalty +2 for
+-- 10 turns). If another, the player yields the throne to him, or keeps it: then
+-- the slighted man (loyalty -5) and those who backed him (-3) stay so for 10
+-- turns or until he is dead, which can bring on a civil war. AI khans yield two
+-- times in three. A khan with no other son of age to follow the heir leaves his
+-- brothers to dispute it; with none of them either, the heir rules unopposed.
+--
+-- Whose son a man is: the game tells a script that a character has a father and
+-- the father's traits, never his name or number. So each khan is given a mark
+-- when he takes the throne (the traits sotr_trait_khan_1 to 6, in turn): the
+-- sons of the last khan are the men whose father bears his mark.
+-- ---------------------------------------------------------------------------
+SOTR_KU = SOTR_KU or {}               -- faction -> its state (sotr_ku_state; saved)
+SOTR_KU_STEPS = SOTR_KU_STEPS or {}   -- "s" or "b" and a noble's number -> the steps of that trait he has had (saved)
+SOTR_KU_OK = SOTR_KU_OK or false      -- set by the launcher's database data once the traits are there
+SOTR_KU_MARK, SOTR_KU_MARKS = "sotr_trait_khan_", 6
+SOTR_KU_TRAITS = {s = "sotr_trait_khan_slighted", b = "sotr_trait_khan_backer"}   -- odd levels: loyalty -5 and -3; even levels: nothing
+SOTR_KU_LEVELS = 10
+SOTR_KU_AGE = 16            -- the youngest who may claim the throne
+SOTR_KU_MAX = 8             -- claimants shown and voted on
+SOTR_KU_HEIR = 1.5          -- the weight of already sitting on the throne
+SOTR_KU_TURNS = 10          -- how long the slighted, the acclaim and the blood last
+SOTR_KU_MURDER = 70         -- in a hundred
+SOTR_KU_BLOOD_MAX = 3
+SOTR_KU_YIELD = 67          -- AI khans who yield to the nobles' choice, in a hundred
+SOTR_KU_NOTE = nil          -- a line for the panel after a deed
+SOTR_KU_DEED = nil          -- {what, cqi} asked for by a click, done a moment after
+
+function sotr_ku_state(fname)
+  local ku = SOTR_KU[fname]
+  if not ku then ku = {n = 0, prev = 0}; SOTR_KU[fname] = ku end
+  ku.kin, ku.tried, ku.symp, ku.slight = ku.kin or {}, ku.tried or {}, ku.symp or {}, ku.slight or {}
+  return ku
+end
+
+function sotr_ku_random(n, default)
+  local ok, r = pcall(function() return cm:random_number(n) end)
+  return (ok and type(r) == "number") and r or default
+end
+
+-- The mark of the khan whose son a man is (the last khan's or the one's before
+-- him), or nil. A script-made character has no father in the game: his is kept.
+function sotr_ku_rel(fname, c, q)
+  local ku = sotr_ku_state(fname)
+  local kept = ku.kin[tostring(q)]
+  if kept then return kept end
+  if (ku.n or 0) < 1 then return nil end
+  if sotr_el_base(fname) == "mk_fact_ilkhanate" then
+    -- MK1212 brings Hulegu, a son of Tolui (the realm's first khan), into the family without a father
+    local okn, fore = pcall(function() return c:get_forename() end)
+    if okn and fore == "names_name_2147363467" then return 1 end
+  end
+  if SOTR_KU_OK ~= true then return nil end
+  local okh, has = pcall(function() return c:has_father() end)
+  if not okh or has ~= true then return nil end
+  local okf, fam = pcall(function() return c:father() end)
+  if not okf or not fam then return nil end
+  local okn, null = pcall(function() return fam:is_null_interface() end)
+  if not okn or null then return nil end
+  for _, m in ipairs({ku.n, ku.prev or 0}) do
+    if m > 0 then
+      local okt, is = pcall(function() return fam:has_trait(SOTR_KU_MARK .. m) end)
+      if okt and is == true then return m end
+    end
+  end
+  return nil
+end
+
+-- A man's new character (sotr_el_seat): the same father.
+function sotr_ku_copy(fname, from, to)
+  local ku = SOTR_KU[fname]
+  if ku and ku.kin and ku.kin[tostring(from)] and tonumber(to) then ku.kin[tostring(tonumber(to))] = ku.kin[tostring(from)] end
+end
+
+-- Who claims the throne, by support: the last (or the living) khan's sons of
+-- age, or if none but the heir, his brothers; include_leader: the man on the
+-- throne as well, whoever he is.
+function sotr_ku_candidates(fname, include_leader)
+  local spec = sotr_el_realm(fname)
+  local f = sotr_dec_faction(fname)
+  if not spec or not f then return {} end
+  local ku = sotr_ku_state(fname)
+  local sway = (SOTR_EL[fname] or {}).sway or {}
+  local oath = sotr_cw_oath(fname)
+  local sons, brothers, lead_e = {}, {}, nil
+  pcall(function()
+    local list = f:character_list()
+    for i = 0, list:num_items() - 1 do
+      local c = list:item_at(i)
+      local okg, gen = pcall(function() return c:character_type("general") end)
+      local okl, lead = pcall(function() return c:is_faction_leader() end)
+      lead = okl and lead == true
+      local q = sotr_el_num(function() return c:command_queue_index() end)
+      if lead and not include_leader then
+        -- the living khan: his sons only
+      elseif lead or (okg and gen and sotr_noble_ok(c)) then
+        local rel = (not lead) and sotr_ku_rel(fname, c, q) or nil
+        if lead or rel then
+          local e = {c = c, lead = lead, cqi = q, age = sotr_el_num(function() return c:age() end), rank = sotr_el_num(function() return c:rank() end),
+            infl = sotr_el_num(function() return c:gravitas() end), loy = sotr_el_num(function() return c:loyalty() end) - oath}
+          local oka, army = pcall(function() return c:has_military_force() end)
+          e.army = oka and army == true
+          e.name = sotr_el_name(c)
+          if lead then
+            e.post = "On the throne"
+            lead_e = e
+          elseif e.age >= SOTR_KU_AGE then
+            if rel == ku.n then e.post = "Son of the " .. spec.low; table.insert(sons, e)
+            else e.post = "Brother of the " .. spec.low; table.insert(brothers, e) end
+          end
+        end
+      end
+    end
+  end)
+  local all = #sons > 0 and sons or brothers
+  if lead_e then table.insert(all, lead_e) end
+  local mi, mr = 0, 0
+  for _, e in ipairs(all) do
+    if e.infl > mi then mi = e.infl end
+    if e.rank > mr then mr = e.rank end
+  end
+  local w = spec.w
+  for _, e in ipairs(all) do
+    local k = tostring(e.cqi)
+    e.base = 1 + w.infl * (mi > 0 and e.infl / mi or 0) + w.rank * (mr > 0 and e.rank / mr or 0)
+      + w.sen * math.max(0, math.min(1, (e.age - SOTR_KU_AGE) / 30)) + w.loy * math.max(0, math.min(10, e.loy)) / 10 + (e.lead and SOTR_KU_HEIR or 0)
+    e.sway = sway[k] or 0
+    e.symp = ku.symp[k] == true
+    e.tried = ku.tried[k] == true
+    e.w = e.base * (1 + SOTR_EL_SWAY_STEP * e.sway + (e.symp and SOTR_EL_SWAY_STEP or 0))
+  end
+  table.sort(all, function(a, b) if a.w ~= b.w then return a.w > b.w end return a.cqi < b.cqi end)
+  local out, sum = {}, 0
+  for _, e in ipairs(all) do
+    -- the man on the throne always stands, whatever his support
+    if #out < SOTR_KU_MAX - ((lead_e and not lead_e.on and not e.lead) and 1 or 0) then
+      e.on = true
+      table.insert(out, e)
+      sum = sum + e.w
+    end
+  end
+  for _, e in ipairs(out) do
+    e.share = sum > 0 and e.w / sum or 0
+    e.expect = math.floor(spec.electors * e.share + 0.5)
+  end
+  return out
+end
+
+-- One step of the slighted man's or a backer's trait (the game's scripts can
+-- add a trait but not take one away: odd steps on, even steps off).
+function sotr_ku_trait(kind, q, on)
+  if SOTR_KU_OK ~= true or not SOTR_KU_TRAITS[kind] then return false end
+  local k = kind .. tostring(q)
+  local steps = SOTR_KU_STEPS[k] or 0
+  if on and (steps % 2 == 1 or steps >= SOTR_KU_LEVELS - 1) then return false end
+  if not on and steps % 2 == 0 then return false end
+  local ok = pcall(function() cm:force_add_trait("character_cqi:" .. tostring(q), SOTR_KU_TRAITS[kind], false) end)
+  if ok then SOTR_KU_STEPS[k] = steps + 1 end
+  return ok
+end
+
+function sotr_ku_slight(fname, kind, q, rival)
+  local ku, k = sotr_ku_state(fname), tostring(q)
+  sotr_ku_trait(kind, q, true)
+  ku.slight[k] = {k = kind, till = sotr_dec_turn() + SOTR_KU_TURNS, r = rival}
+end
+
+-- What has run its course: the slighted, the murders' blood. A backer's grudge
+-- ends with the man he backed.
+function sotr_ku_ends(fname)
+  local ku = sotr_ku_state(fname)
+  local now, here = sotr_dec_turn(), sotr_el_chars(fname)
+  local n = 0
+  for q, s in pairs(ku.slight) do
+    if not here[q] then
+      ku.slight[q] = nil
+    elseif now >= (s.till or 0) or (s.k == "b" and s.r and not here[tostring(s.r)]) then
+      sotr_ku_trait(s.k, q, false)
+      ku.slight[q] = nil
+      n = n + 1
+    end
+  end
+  if ku.rival and (now >= (ku.rtill or 0) or not here[tostring(ku.rival)]) then
+    pcall(function() cm:remove_effect_bundle("sotr_ku_contested", fname) end)
+    sotr_el_log(fname, string.format("the quarrel over the throne is over (%s); %d nobles reconciled",
+      here[tostring(ku.rival)] and "time has passed" or "the slighted man is gone", n))
+    ku.rival, ku.rtill = nil, nil
+  end
+  if ku.blood and now >= (ku.btill or 0) then ku.blood, ku.btill = nil, nil end
+  for k, _ in pairs(ku.kin) do if not here[k] then ku.kin[k] = nil end end
+  for k, _ in pairs(SOTR_KU_STEPS) do
+    -- a noble gone from every steppe realm is forgotten when his own realm's turn comes
+    local q = string.match(k, "(%d+)$")
+    if q and SOTR_KU_STEPS[k] and ku.seen and ku.seen[q] and not here[q] then SOTR_KU_STEPS[k] = nil end
+  end
+  ku.seen = {}
+  for q, _ in pairs(here) do ku.seen[q] = true end
+end
+
+-- The man on the throne is khan: the next mark.
+function sotr_ku_mark(fname, q, why)
+  local ku = sotr_ku_state(fname)
+  local new = (ku.n or 0) % SOTR_KU_MARKS + 1
+  if SOTR_KU_OK == true then pcall(function() cm:force_add_trait("character_cqi:" .. tostring(q), SOTR_KU_MARK .. new, false) end) end
+  ku.prev, ku.n, ku.q = ku.n or 0, new, q
+  for k, m in pairs(ku.kin) do if m ~= ku.n and m ~= ku.prev then ku.kin[k] = nil end end
+  sotr_el_log(fname, string.format("%s: number %s, mark %d", why, tostring(q), new))
+end
+
+function sotr_ku_bundle(fname, key, turns)
+  pcall(function() cm:remove_effect_bundle(key, fname) end)
+  return (pcall(function() cm:apply_effect_bundle(key, fname, turns) end))
+end
+
+function sotr_ku_clear(fname)
+  local ku, el = sotr_ku_state(fname), SOTR_EL[fname]
+  if el then el.vac, el.wait, el.sway = nil, nil, {} end
+  ku.tried, ku.symp = {}, {}
+end
+
+function sotr_ku_fore(lead)
+  local fore = nil
+  if lead then pcall(function() fore = lead:get_forename() end) end
+  return fore
+end
+
+-- One heir and no one to dispute him.
+function sotr_ku_sole(fname, kind, lead, human)
+  sotr_ku_clear(fname)
+  sotr_ku_mark(fname, sotr_el_num(function() return lead:command_queue_index() end), sotr_el_name(lead) .. " follows unopposed")
+  if human then sotr_el_message(fname, kind, "sole", sotr_ku_fore(lead)) end
+end
+
+-- The khan is dead: who claims his throne, and for the player the panel.
+function sotr_ku_gather(fname, human)
+  local spec, kind = sotr_el_realm(fname)
+  local el = SOTR_EL[fname]
+  if not spec or not spec.steppe or not el or not el.vac then return end
+  local lead = sotr_el_lead(fname)
+  if not lead then return end
+  local cands = sotr_ku_candidates(fname, true)
+  local names = {}
+  for _, e in ipairs(cands) do table.insert(names, string.format("%s (%s, %d)", e.name, e.post, e.age)) end
+  sotr_el_log(fname, "the throne is claimed by " .. table.concat(names, ", "))
+  if #cands < 2 then return sotr_ku_sole(fname, kind, lead, human) end
+  if human then
+    sotr_el_message(fname, kind, "vacant")
+    pcall(function() cm:add_time_trigger("sotr_el_open", 1.5) end)
+  end
+end
+
+-- At the start of a steppe realm's turn.
+function sotr_ku_turn(fname, spec, kind, human)
+  if string.match(fname, "separatist") or string.match(fname, "rebel") then return end
+  pcall(sotr_ku_stopgap)
+  local el = SOTR_EL[fname] or {}
+  SOTR_EL[fname] = el
+  local ku = sotr_ku_state(fname)
+  sotr_ku_ends(fname)
+  if ku.choice then sotr_ku_choose(fname, false, human, true) end
+  local lead = sotr_el_lead(fname)
+  if not lead then return end
+  local q = sotr_el_num(function() return lead:command_queue_index() end)
+  if not el.vac then
+    if ku.q ~= q then sotr_ku_mark(fname, q, sotr_el_name(lead) .. " reigns") end
+    return
+  end
+  if (el.wait or 0) > 0 then
+    el.wait = el.wait - 1
+    return sotr_ku_gather(fname, human)
+  end
+  if sotr_dec_turn() <= el.vac then return end
+  sotr_ku_vote(fname, spec, kind, human)
+end
+
+-- The nobles who backed a man: each noble who claims nothing himself picks one
+-- of the claimants by lot, in proportion to the voices each won.
+function sotr_ku_backers(fname, cands, win)
+  local claims, sum = {}, 0
+  for _, e in ipairs(cands) do claims[tostring(e.cqi)] = true; sum = sum + (e.votes or 0) end
+  local out = {}
+  if sum <= 0 then return out end
+  local here, keys = sotr_el_chars(fname), {}
+  for q, _ in pairs(here) do if not claims[q] then table.insert(keys, q) end end
+  table.sort(keys)
+  for _, q in ipairs(keys) do
+    local c = here[q]
+    local okg, gen = pcall(function() return c:character_type("general") end)
+    if okg and gen and sotr_noble_ok(c) then
+      local x, acc = (sotr_ku_random(1000, 500) - 0.5) / 1000 * sum, 0
+      for _, e in ipairs(cands) do
+        acc = acc + (e.votes or 0)
+        if x <= acc then
+          if e.cqi == win.cqi then table.insert(out, tonumber(q)) end
+          break
+        end
+      end
+    end
+  end
+  return out
+end
+
+function sotr_ku_vote(fname, spec, kind, human)
+  local el, ku = SOTR_EL[fname], sotr_ku_state(fname)
+  local lead = sotr_el_lead(fname)
+  local cands = sotr_ku_candidates(fname, true)
+  if #cands < 2 then return sotr_ku_sole(fname, kind, lead, human) end
+  local win = sotr_el_ballot(fname, cands)
+  if not win then return sotr_ku_sole(fname, kind, lead, human) end
+  local aq, acting = sotr_el_num(function() return lead:command_queue_index() end), sotr_el_name(lead)
+  local tally, rows = {}, {}
+  for _, e in ipairs(cands) do
+    table.insert(tally, string.format("%s %d", e.name, e.votes))
+    table.insert(rows, {name = e.name, post = e.post, votes = e.votes or 0, won = (e == win)})
+  end
+  table.sort(rows, function(a, b)
+    if a.votes ~= b.votes then return a.votes > b.votes end
+    return a.won and not b.won
+  end)
+  sotr_ku_clear(fname)
+  el.result = {rows = rows, name = win.name, votes = win.votes, of = spec.electors, seated = true, confirmed = (win.cqi == aq), acting = acting}
+  el.last = {turn = sotr_dec_turn(), votes = win.votes, of = spec.electors, ok = 1, name = win.name}
+  if win.cqi == aq then
+    sotr_el_log(fname, string.format("%s choose: %s; %s, on the throne, acclaimed", spec.council, table.concat(tally, ", "), win.name))
+    sotr_ku_mark(fname, aq, win.name .. " is " .. spec.low)
+    sotr_ku_bundle(fname, "sotr_ku_acclaimed", SOTR_KU_TURNS)
+    if human then
+      pcall(function() cm:add_time_trigger("sotr_el_result", 1.5) end)
+      sotr_el_message(fname, kind, "acclaimed", sotr_ku_fore(lead))
+    end
+    return
+  end
+  local backers = sotr_ku_backers(fname, cands, win)
+  ku.choice = {q = win.cqi, votes = win.votes, of = spec.electors, turn = sotr_dec_turn(), b = backers}
+  sotr_el_log(fname, string.format("%s choose: %s; they want %s, not %s on the throne (%d nobles back him)", spec.council, table.concat(tally, ", "),
+    win.name, acting, #backers))
+  if human then
+    pcall(function() cm:add_time_trigger("sotr_el_open", 1.5) end)
+    sotr_el_message(fname, kind, "chosen", sotr_ku_fore(win.c))
+  else
+    sotr_ku_choose(fname, sotr_ku_random(100, 50) <= SOTR_KU_YIELD, false, false)
+  end
+end
+
+-- The nobles chose another: the man on the throne yields it to him, or keeps it.
+function sotr_ku_choose(fname, yield, human, lapsed)
+  local spec, kind = sotr_el_realm(fname)
+  local ku = sotr_ku_state(fname)
+  local ch = ku.choice
+  ku.choice = nil
+  if not spec or not ch then return end
+  local lead = sotr_el_lead(fname)
+  if not lead then return end
+  local aq = sotr_el_num(function() return lead:command_queue_index() end)
+  local win = sotr_el_chars(fname)[tostring(ch.q)]
+  if not win then
+    sotr_ku_mark(fname, aq, "the nobles' choice is gone; " .. sotr_el_name(lead) .. " is " .. spec.low)
+    return
+  end
+  local name, fore = sotr_el_name(win), sotr_ku_fore(win)
+  if yield then
+    ku.kin[tostring(aq)] = sotr_ku_rel(fname, lead, aq)   -- his new character in the council keeps his father
+    -- the chosen man's own character bears the mark too: his sons are its sons
+    local new = (ku.n or 0) % SOTR_KU_MARKS + 1
+    if SOTR_KU_OK == true then pcall(function() cm:force_add_trait("character_cqi:" .. tostring(ch.q), SOTR_KU_MARK .. new, false) end) end
+    SOTR_EL[fname] = SOTR_EL[fname] or {}
+    local ok = sotr_el_seat(fname, {c = win, cqi = ch.q}, lead)
+    if ok then
+      sotr_ku_mark(fname, SOTR_EL[fname].seated, name .. " is " .. spec.low)
+      sotr_ku_bundle(fname, "sotr_ku_acclaimed", SOTR_KU_TURNS)
+      if human then sotr_el_message(fname, kind, "elected", sotr_ku_fore(sotr_el_lead(fname)) or fore) end
+    else
+      ku.prev, ku.n = ku.n, new   -- that mark is spent
+      local l2 = sotr_el_lead(fname)
+      if l2 then sotr_ku_mark(fname, sotr_el_num(function() return l2:command_queue_index() end), "the seating failed; " .. sotr_el_name(l2) .. " stays") end
+      if human then sotr_el_message(fname, kind, "failed") end
+    end
+    return
+  end
+  sotr_ku_mark(fname, aq, string.format("%s keeps the throne against %s", sotr_el_name(lead), name))
+  sotr_ku_slight(fname, "s", ch.q, nil)
+  local n = 0
+  for _, q in ipairs(ch.b or {}) do
+    if sotr_el_chars(fname)[tostring(q)] and q ~= aq then sotr_ku_slight(fname, "b", q, ch.q); n = n + 1 end
+  end
+  ku.rival, ku.rtill = ch.q, sotr_dec_turn() + SOTR_KU_TURNS
+  sotr_ku_bundle(fname, "sotr_ku_contested", SOTR_KU_TURNS)
+  sotr_el_log(fname, string.format("%s slighted, and %d nobles who backed him%s", name, n, lapsed and " (no answer was given in time)" or ""))
+  if human then sotr_el_message(fname, kind, "kept", fore) end
+end
+
+-- A rival murdered, or not.
+function sotr_ku_murder(fname, cqi)
+  local spec = sotr_el_realm(fname)
+  local el, ku = SOTR_EL[fname] or {}, sotr_ku_state(fname)
+  local k = tostring(cqi)
+  if not spec or not el.vac then return "Only once the throne is empty." end
+  local man = nil
+  for _, e in ipairs(sotr_ku_candidates(fname, true)) do if e.cqi == cqi then man = e end end
+  if not man then return "He is no longer a claimant." end
+  if man.lead then return "He holds the throne." end
+  if ku.tried[k] then return man.name .. " is on his guard: there is no second chance." end
+  ku.tried[k] = true
+  local old = ku.blood or 0
+  ku.blood, ku.btill = math.min(SOTR_KU_BLOOD_MAX, old + 1), sotr_dec_turn() + SOTR_KU_TURNS
+  if old > 0 then pcall(function() cm:remove_effect_bundle("sotr_ku_blood_" .. old, fname) end) end
+  sotr_ku_bundle(fname, "sotr_ku_blood_" .. ku.blood, SOTR_KU_TURNS)
+  if sotr_ku_random(100, 50) <= SOTR_KU_MURDER then
+    local ok = sotr_el_kill(cqi)
+    sotr_el_log(fname, string.format("%s murdered%s", man.name, ok and "" or " (the game refused)"))
+    return string.format("%s is dead: his back was broken, that no royal blood be spilt. The nobles are appalled, and their loyalty is %d lower for %d turns.",
+      man.name, 2 * ku.blood, SOTR_KU_TURNS)
+  end
+  ku.symp[k] = true
+  sotr_ku_slight(fname, "s", cqi, nil)
+  sotr_el_log(fname, man.name .. " escaped the murderers")
+  return string.format("%s escaped the murderers. His support grows by half and he will not forgive it (loyalty -5); the nobles' loyalty is %d lower for %d turns.",
+    man.name, 2 * ku.blood, SOTR_KU_TURNS)
+end
+
+-- What a click asked for, done a moment after it.
+function sotr_ku_deed()
+  local d = SOTR_KU_DEED
+  SOTR_KU_DEED = nil
+  if not d then return end
+  local me = cm:get_local_faction()
+  if d[1] == "murder" then
+    SOTR_KU_NOTE = sotr_ku_murder(me, d[2])
+    sotr_el_open("canvass")
+  else
+    sotr_el_close()
+    sotr_ku_choose(me, d[1] == "yield", true, false)
+  end
+end
+
+function sotr_ku_click(id)
+  local what = string.match(id, "^SotR_Ku_(%a+)")
+  local me = cm:get_local_faction()
+  if what == "Close" then
+    pcall(function() cm:add_time_trigger("sotr_el_close", 0.1) end)
+  elseif what == "Yield" or what == "Keep" then
+    if not sotr_ku_state(me).choice then return end
+    SOTR_KU_DEED = {string.lower(what)}
+    pcall(function() cm:add_time_trigger("sotr_ku_deed", 0.1) end)
+  elseif what == "Bribe" or what == "Murder" then
+    local sel = sotr_el_ticked()
+    local q = sel and SOTR_EL_ROWS[sel] or nil
+    if not q then
+      SOTR_KU_NOTE = "Tick a man first, then " .. (what == "Bribe" and "bribe for him." or "have him murdered.")
+      pcall(function() cm:add_time_trigger("sotr_el_redraw", 0.1) end)
+    elseif what == "Bribe" then
+      if not sotr_el_canvass(me, q) then SOTR_KU_NOTE = "The nobles have had all the gifts they will take for him." end
+      pcall(function() cm:add_time_trigger("sotr_el_redraw", 0.1) end)
+    else
+      SOTR_KU_DEED = {"murder", q}
+      pcall(function() cm:add_time_trigger("sotr_ku_deed", 0.1) end)
+    end
+  end
+end
+
+-- The Election panel's words and cards for a steppe realm. Returns the mode.
+function sotr_ku_fill(panel, me, spec, mode, st, list_box)
+  local ku = sotr_ku_state(me)
+  local lead = sotr_el_lead(me)
+  local lname = lead and sotr_el_name(lead) or "-"
+  local age = lead and sotr_el_num(function() return lead:age() end) or 0
+  local note = SOTR_KU_NOTE
+  SOTR_KU_NOTE = nil
+  local council = sotr_el_cap(spec.council)
+  local function line(i, text)
+    local id = "sotr_el_result_" .. tostring(i)
+    list_box:CreateComponent(id, "UI/new/tx_votes")
+    UIComponent(list_box:Find(id)):SetStateText(text)
+  end
+  local function voices(r)
+    for i, e in ipairs((r or {}).rows or {}) do
+      line(i, string.format("%s (%s): %d %s%s", e.name, string.lower(e.post), e.votes, e.votes == 1 and "voice" or "voices", e.won and " - chosen" or ""))
+    end
+    return #((r or {}).rows or {})
+  end
+  if mode == "choice" and ku.choice then
+    local ch = ku.choice
+    local here = sotr_el_chars(me)
+    local name = here[tostring(ch.q)] and sotr_el_name(here[tostring(ch.q)]) or "another"
+    sotr_el_ui_text(panel, "dy_pope_name", string.format("%s chose %s", council, name))
+    sotr_el_ui_text(panel, "textpanel", string.format("%s has %d of %d voices. Yield, and he is %s; %s returns to the council. Keep the throne, and he (loyalty -5) and those who backed him (-3) will resent it for %d turns.",
+      name, ch.votes or 0, ch.of or spec.electors, spec.low, lname, SOTR_KU_TURNS))
+    sotr_el_ui_text(panel, "tx_preferati", "The voices")
+    local n = voices(st.result)
+    for _, q in ipairs(ch.b or {}) do
+      if here[tostring(q)] then n = n + 1; line(n, string.format("%s backs %s", sotr_el_name(here[tostring(q)]), name)) end
+    end
+    if #(ch.b or {}) == 0 then line(n + 1, "No other noble of yours has taken his side") end
+    list_box:Layout()
+    return "choice"
+  end
+  if mode == "result" and st.result then
+    local r = st.result
+    sotr_el_ui_text(panel, "dy_pope_name", string.format("%s acclaimed %s", r.name, spec.title))
+    sotr_el_ui_text(panel, "textpanel", string.format("%s have acclaimed %s, with %d of %d voices. The nobles' loyalty is +2 for %d turns.",
+      council, r.name, r.votes or 0, r.of or spec.electors, SOTR_KU_TURNS))
+    sotr_el_ui_text(panel, "tx_preferati", "The voices")
+    voices(r)
+    list_box:Layout()
+    return "result"
+  end
+  local vacant = st.vac ~= nil
+  local cands = sotr_ku_candidates(me, vacant)
+  local rules = string.format("Tick a man to bribe for him: support +50%%, up to %d times (tax -%d%%, %d turns).", SOTR_EL_SWAY_MAX, SOTR_EL_TAX, SOTR_EL_COST_TURNS)
+  if vacant then
+    sotr_el_ui_text(panel, "dy_pope_name", string.format("%s, %d, holds the throne", lname, age))
+    sotr_el_ui_text(panel, "textpanel", note or string.format("The %s is dead. Next turn %s choose, each voice by lot in proportion to a man's support. Tick a man, then bribe for him (support +50%%, tax -%d%%, %d turns) or have him murdered.",
+      spec.low, spec.council, SOTR_EL_TAX, SOTR_EL_COST_TURNS))
+  else
+    sotr_el_ui_text(panel, "dy_pope_name", string.format("%s %s, %d", spec.title, lname, age))
+    local who = (cands[1] and string.match(cands[1].post, "^Son")) and "sons" or "brothers"
+    sotr_el_ui_text(panel, "textpanel", note or (#cands == 0
+      and string.format("He has no son of age, nor a brother, to claim the throne at his death: whoever the game names his heir rules unopposed.")
+      or string.format("At his death his %s claim the throne, and %s choose, each voice by lot in proportion to a man's support. %s", who, spec.council, rules)))
+  end
+  sotr_el_ui_text(panel, "tx_preferati", vacant and "Claimants" or (cands[1] and string.match(cands[1].post, "^Brother")) and "His brothers" or "His sons")
+  local rows, meta = {}, {}
+  for i, e in ipairs(cands) do
+    local top = string.format("Expected %d of %d voices (%d%%)", e.expect, spec.electors, math.floor(e.share * 100 + 0.5))
+    if e.sway > 0 then top = top .. string.format(", bribed %d of %d", e.sway, SOTR_EL_SWAY_MAX) end
+    local tip = string.format("%s||%s; rank %d, loyalty %d. Support grows with a man's influence, rank, years and loyalty%s%s%s.%s", e.name, e.post, e.rank,
+      math.max(0, e.loy), e.lead and ", and with the throne under him" or "",
+      e.sway > 0 and string.format(", and by half for each bribe (%d of %d)", e.sway, SOTR_EL_SWAY_MAX) or "",
+      e.symp and ", and by half since he escaped his murderers" or "",
+      (e.army and not e.lead) and " If he is chosen and you yield, he leaves his army for the throne." or "")
+    rows[i] = sotr_el_card(list_box, "sotr_el_row_" .. tostring(i), me, e.name, e.post, e.age, e.infl, top, tip, "Claim:")
+    meta[i] = {cqi = e.cqi, name = e.name, tick = e.sway < SOTR_EL_SWAY_MAX or (vacant and not e.lead and not e.tried), lead = e.lead}
+  end
+  list_box:Layout()
+  for i, row in ipairs(rows) do
+    if meta[i].tick then
+      local rx, ry = row:Position()
+      list_box:CreateComponent("sotr_el_tick_" .. tostring(i), "UI/new/basic_toggle_accept")
+      local tick = UIComponent(list_box:Find("sotr_el_tick_" .. tostring(i)))
+      tick:SetMoveable(true)
+      tick:MoveTo(rx + 448, ry + 30)
+      tick:SetMoveable(false)
+      tick:SetTooltipText((vacant and not meta[i].lead) and string.format("Tick %s, then Bribe or Murder.", meta[i].name) or string.format("Tick %s, then Bribe.", meta[i].name))
+      tick:SetState("active")
+      SOTR_EL_ROWS[i] = meta[i].cqi
+    end
+  end
+  return "canvass"
+end
+
+-- Its buttons, with words, where the College's two stand.
+function sotr_ku_buttons(panel, me, spec, mode)
+  local px, py = panel:Position()
+  local pw, ph = panel:Bounds()
+  local cx, cy = px + math.floor(pw / 2), py + ph - 28
+  pcall(function()
+    local ad = sotr_el_ui(panel, "accept_decline")
+    local a, d = sotr_el_ui(ad, "button_accept"), sotr_el_ui(ad, "button_decline")
+    local ax, ay = a:Position()
+    local dx = d:Position()
+    local dw, dh = d:Bounds()
+    local x, y = math.floor((ax + dx + dw) / 2), ay + math.floor(dh / 2) + 12
+    -- only if it is where the panel's foot is
+    if x > px + pw / 4 and x < px + pw * 3 / 4 and y > py + ph - 90 and y < py + ph + 10 then cx, cy = x, y end
+  end)
+  sotr_el_ui_show(panel, "button_set", false)
+  local vacant = (SOTR_EL[me] or {}).vac ~= nil
+  local list
+  if mode == "choice" then
+    list = {
+      {"Yield", true, string.format("Yield||The nobles' choice takes the throne, and the nobles are pleased: loyalty +2 for %d turns. The man on it now returns to the council.", SOTR_KU_TURNS)},
+      {"Keep", true, string.format("Keep||The throne stays as it is. The man the nobles chose has loyalty -5 and those who backed him -3, for %d turns or until he is dead. If a third of the nobles are disloyal, they may rise.", SOTR_KU_TURNS)},
+      {"Close", true, "Later||Decide before the turn ends: the " .. (spec.button or "Election") .. " button in the Faction panel's Family tab opens this again. If you end the turn undecided, you keep the throne.", "Later"},
+    }
+  else
+    list = {
+      {"Bribe", true, string.format("Bribe||Gifts to the nobles in the ticked man's name: his support +50%%, up to %d times. Tax -%d%% for %d turns each time.",
+        SOTR_EL_SWAY_MAX, SOTR_EL_TAX, SOTR_EL_COST_TURNS)},
+      {"Murder", vacant, "Murder||" .. (vacant and string.format("Have the ticked man killed: 7 chances in 10. Whether he dies or not, the nobles' loyalty is 2 lower for %d turns for each attempt. If he escapes, his support grows by half and he will not forgive it.", SOTR_KU_TURNS)
+        or string.format("Only once the %s is dead, against the men who claim his throne.", spec.low))},
+      {"Close", true, "Close"},
+    }
+  end
+  local x = cx - 210
+  for _, b in ipairs(list) do
+    sotr_ui_piece(panel, "SotR_Ku_" .. b[1], b[2] and "tab" or "tab2", x, cy - 17, 136, 34, b[3])
+    sotr_ui_text(panel, "SotR_Ku_" .. b[1] .. "~t", "head", b[4] or b[1], x + 4, cy - 8, 128, "center", b[3])
+    x = x + 142
+  end
+end
+
+-- MK1212 wipes out the Cumans', the Ulus of Jochi's and the Ulus of Tolui's
+-- rebels at once, since they crashed the game when down to one region
+-- (pretender_crash_stopgap.lua). It means to give their lands back to the realm
+-- they rose from, but the test it makes can never be true, so the lands were
+-- left in ruins. Here they go back, if that realm still stands.
+SOTR_KU_STOPGAP = false
+function sotr_ku_stopgap()
+  if SOTR_KU_STOPGAP or type(Check_Pretender_Factions_Stopgap) ~= "function" or type(FACTIONS_CAUSING_CRASHING) ~= "table"
+    or type(FACTIONS_CAUSING_CRASHING_ALT_FACTIONS) ~= "table" then return end
+  SOTR_KU_STOPGAP = true
+  Check_Pretender_Factions_Stopgap = function()
+    local world = cm:model():world()
+    for i = 1, #FACTIONS_CAUSING_CRASHING do
+      local rebels = world:faction_by_key(FACTIONS_CAUSING_CRASHING[i])
+      if rebels and (rebels:region_list():num_items() > 0 or rebels:military_force_list():num_items() > 0) then
+        local home = world:faction_by_key(FACTIONS_CAUSING_CRASHING_ALT_FACTIONS[i])
+        local stands = home and (home:region_list():num_items() > 0 or home:military_force_list():num_items() > 0)
+        local regions, men = {}, {}
+        local rl, cl = rebels:region_list(), rebels:character_list()
+        for k = 0, cl:num_items() - 1 do table.insert(men, cl:item_at(k):command_queue_index()) end
+        for k = 0, rl:num_items() - 1 do table.insert(regions, rl:item_at(k):name()) end
+        for _, q in ipairs(men) do cm:kill_character("character_cqi:" .. q, true, false) end
+        for _, r in ipairs(regions) do
+          if stands then cm:transfer_region_to_faction(r, FACTIONS_CAUSING_CRASHING_ALT_FACTIONS[i])
+          else cm:set_region_abandoned(r) end
+        end
+        pcall(sotr_goods_log, string.format("the rebels %s are wiped out, as MK1212 does; %d regions %s", FACTIONS_CAUSING_CRASHING[i], #regions,
+          stands and ("back to " .. FACTIONS_CAUSING_CRASHING_ALT_FACTIONS[i]) or "abandoned"))
+      end
+    end
+  end
+end
+
+-- saved: faction~n=mark~p=the mark before~q=the khan~i=number:mark,...~t=tried,...~y=escaped,...~s=number:kind:till:rival,...
+--   ~b=blood:till~r=rival:till~c=choice:votes:of:turn~d=its backers;...
+cm:register_saving_game_callback(function(context)
+  local out = {}
+  local function keys(map)
+    local l = {}
+    for k, v in pairs(map or {}) do if v then table.insert(l, tostring(k)) end end
+    table.sort(l)
+    return table.concat(l, ",")
+  end
+  for fname, ku in pairs(SOTR_KU) do
+    local e = string.format("%s~n=%d~p=%d", fname, ku.n or 0, ku.prev or 0)
+    if ku.q then e = e .. "~q=" .. tostring(ku.q) end
+    local kin, sl = {}, {}
+    for k, m in pairs(ku.kin or {}) do table.insert(kin, k .. ":" .. tostring(m)) end
+    for k, s in pairs(ku.slight or {}) do table.insert(sl, string.format("%s:%s:%d:%d", k, s.k, s.till or 0, s.r or 0)) end
+    table.sort(kin)
+    table.sort(sl)
+    if #kin > 0 then e = e .. "~i=" .. table.concat(kin, ",") end
+    if #sl > 0 then e = e .. "~s=" .. table.concat(sl, ",") end
+    if next(ku.tried or {}) then e = e .. "~t=" .. keys(ku.tried) end
+    if next(ku.symp or {}) then e = e .. "~y=" .. keys(ku.symp) end
+    if ku.blood then e = e .. string.format("~b=%d:%d", ku.blood, ku.btill or 0) end
+    if ku.rival then e = e .. string.format("~r=%d:%d", ku.rival, ku.rtill or 0) end
+    if ku.choice then
+      e = e .. string.format("~c=%d:%d:%d:%d~d=%s", ku.choice.q or 0, ku.choice.votes or 0, ku.choice.of or 0, ku.choice.turn or 0, table.concat(ku.choice.b or {}, ","))
+    end
+    table.insert(out, e)
+  end
+  table.sort(out)
+  sotr_save("SOTR_KU", table.concat(out, ";"), context)
+  local steps = {}
+  for k, n in pairs(SOTR_KU_STEPS) do table.insert(steps, k .. ":" .. tostring(n)) end
+  table.sort(steps)
+  sotr_save("SOTR_KU_STEPS", table.concat(steps, ","), context)
+end)
+cm:register_loading_game_callback(function(context)
+  SOTR_KU, SOTR_KU_STEPS = {}, {}
+  for entry in string.gmatch(sotr_load("SOTR_KU", "", context) or "", "[^;]+") do
+    local fname = string.match(entry, "^([^~]+)")
+    if fname then
+      local ku = sotr_ku_state(fname)
+      for part in string.gmatch(entry, "~([^~]+)") do
+        local tag, v = string.match(part, "^(%a)=(.*)$")
+        if tag == "n" then ku.n = tonumber(v) or 0
+        elseif tag == "p" then ku.prev = tonumber(v) or 0
+        elseif tag == "q" then ku.q = tonumber(v)
+        elseif tag == "i" then for k, m in string.gmatch(v, "(%d+):(%d+)") do ku.kin[k] = tonumber(m) end
+        elseif tag == "s" then
+          for k, kind, till, r in string.gmatch(v, "(%d+):(%a):(%d+):(%d+)") do
+            ku.slight[k] = {k = kind, till = tonumber(till), r = tonumber(r) ~= 0 and tonumber(r) or nil}
+          end
+        elseif tag == "t" then for k in string.gmatch(v, "%d+") do ku.tried[k] = true end
+        elseif tag == "y" then for k in string.gmatch(v, "%d+") do ku.symp[k] = true end
+        elseif tag == "b" then
+          local n, till = string.match(v, "^(%d+):(%d+)$")
+          ku.blood, ku.btill = tonumber(n), tonumber(till)
+        elseif tag == "r" then
+          local r, till = string.match(v, "^(%d+):(%d+)$")
+          ku.rival, ku.rtill = tonumber(r), tonumber(till)
+        elseif tag == "c" then
+          local q, vo, of, t = string.match(v, "^(%d+):(%d+):(%d+):(%d+)$")
+          if q then ku.choice = {q = tonumber(q), votes = tonumber(vo), of = tonumber(of), turn = tonumber(t), b = {}} end
+        elseif tag == "d" and ku.choice then for k in string.gmatch(v, "%d+") do table.insert(ku.choice.b, tonumber(k)) end
+        end
+      end
+    end
+  end
+  for k, n in string.gmatch(sotr_load("SOTR_KU_STEPS", "", context) or "", "(%a%d+):(%d+)") do SOTR_KU_STEPS[k] = tonumber(n) end
+end)
+
 function sotr_dec_charter_open(fname)
   local n, low = sotr_dec_nobles(fname)
   return n >= SOTR_DEC_CHARTER_NOBLES and low >= math.ceil(n * SOTR_DEC_CHARTER_SHARE), n, low
@@ -12422,6 +13342,9 @@ function sotr_dec_can(fname, key)
   local d = sotr_dec_def(key)
   if not d then return false, "No such decree." end
   if not sotr_dec_allowed(fname) then return false, "This realm issues no decrees." end
+  local own = false   -- 1.0.18: a republic has its own
+  for _, x in ipairs(sotr_dec_list(fname)) do if x.key == key then own = true end end
+  if not own then return false, "Not among this realm's decrees." end
   local st = sotr_dec_state(fname)
   if sotr_dec_has(fname, key) then return false, "Already in force." end
   if d.kind == "realm" and sotr_dec_count(st.realm) >= SOTR_DEC_REALM_MAX then
@@ -12467,7 +13390,7 @@ function sotr_dec_charter_can(fname)
   local st = sotr_dec_state(fname)
   if st.charter then
     local cqi = sotr_dec_leader(fname)
-    if cqi and cqi == st.charter.cqi then return false, "The ruler who granted it cannot revoke it; a successor can." end
+    if cqi and cqi == st.charter.cqi then return false, sotr_dec_charter_words(fname).own end
     return true, nil
   end
   if not sotr_dec_allowed(fname) then return false, "This realm grants no charter." end
@@ -12482,13 +13405,14 @@ function sotr_dec_charter(fname)
   local ok, why = sotr_dec_charter_can(fname)
   if not ok then sotr_dec_log("charter: " .. tostring(why)) return false end
   local st = sotr_dec_state(fname)
+  local cwords = sotr_dec_charter_words(fname)   -- 1.0.18
   if st.charter then
-    cm:remove_effect_bundle("sotr_charter", fname)
-    cm:apply_effect_bundle("sotr_charter_revoked", fname, 10)
+    cm:remove_effect_bundle(cwords.bundle, fname)
+    cm:apply_effect_bundle(cwords.revoked, fname, 10)
     sotr_dec_log(string.format("the charter of turn %d revoked", st.charter.turn or 0))
     st.charter = nil
   else
-    cm:apply_effect_bundle("sotr_charter", fname, 0)
+    cm:apply_effect_bundle(cwords.bundle, fname, 0)
     st.charter = {turn = sotr_dec_turn(), cqi = sotr_dec_leader(fname)}
     sotr_dec_log("a charter granted on turn " .. st.charter.turn)
   end
@@ -12497,6 +13421,7 @@ end
 
 -- At the start of the player's turn: the ruler's decrees end with him.
 function sotr_dec_turn_start(fname)
+  sotr_dec_republic_sync(fname)   -- 1.0.18
   local st = SOTR_DEC[fname]
   if not st then return end
   local cqi = sotr_dec_leader(fname)
@@ -12592,8 +13517,13 @@ function sotr_dec_place()
       local etip = string.format("Election||%s elects the %s for life. See who would stand at his death, and canvass the electors." ..
         " Nobles: %d, disloyal %d (a civil war needs %d); oaths of fealty: loyalty +%d.",
         sotr_el_cap(elective.council), elective.title, nobles, dis, sotr_cw_need(nobles), cw.b or 0)
+      if elective.steppe then   -- 1.0.18
+        etip = string.format("%s||When the %s dies, all his sons claim his throne, and %s choose among them. See who they are; bribe for one of them now, or then." ..
+          " Nobles: %d, disloyal %d (a civil war needs %d); oaths of fealty: loyalty +%d.",
+          elective.button, elective.low, elective.council, nobles, dis, sotr_cw_need(nobles), cw.b or 0)
+      end
       sotr_ui_piece(b, "SotR_Dec_El", "tab", ex, by, 136, 34, etip)
-      sotr_ui_text(b, "SotR_Dec_El~t", "head", "Election", ex + 4, by + 9, 128, "center", etip)
+      sotr_ui_text(b, "SotR_Dec_El~t", "head", elective.button or "Election", ex + 4, by + 9, 128, "center", etip)
     end
     SOTR_DEC_BTN_AT = at
   end
@@ -12610,6 +13540,9 @@ end
 
 function sotr_dec_draw()
   local me = cm:get_local_faction()
+  pcall(sotr_dec_republic_sync, me)   -- 1.0.18
+  local rep = sotr_dec_republic(me)
+  local RT = rep and rep.title or "ruler"
   SOTR_DEC_GEN = SOTR_DEC_GEN + 1
   local gen = SOTR_DEC_GEN
   local function id(n) return "SotR_Dec_" .. n .. "#" .. gen end
@@ -12632,10 +13565,10 @@ function sotr_dec_draw()
   local lo = SOTR_DEC_VIEW == "loans"   -- 1.0.15: the crown's loans
   pcall(sotr_lo_button_state, lo and "selected" or "active")
   if SOTR_DEC_VIEW ~= "election" then el = nil end   -- 1.0.14: an elective realm's decrees (the Election panel has its election)
-  sotr_ui_text(p, id("title"), "sect", lo and "Loans of the Crown" or co and "Free Companies" or (el and ("Election of the " .. el.title) or "Decrees of the Realm"), X + math.floor(W / 2) - 190, Y - 2, 380, "center")
+  sotr_ui_text(p, id("title"), "sect", lo and "Loans of the Crown" or co and "Free Companies" or (el and ("Election of the " .. el.title) or (rep and (rep.confederation and "Laws of the Confederacy" or "Laws of the Republic") or "Decrees of the Realm")), X + math.floor(W / 2) - 190, Y - 2, 380, "center")
   local st = sotr_dec_state(me)
   local open, nobles, low = sotr_dec_charter_open(me)
-  local power_tip = string.format("Power||Enacting a realm decree spends power: control -%d, and the ruler's influence -%d a turn, for %d turns. A ruler's decree: control -%d and influence -%d a turn, for %d turns. Revoking one: control -2 for %d turns. Some cost the crown's outlay too: tax -%d%% for %d turns. The costs of several decrees add up. Raise your power before you enact.",
+  local power_tip = string.format("Power||Enacting a realm decree spends power: control -%d, and the ruler's influence -%d a turn, for %d turns. A ruler's decree: control -%d and influence -%d a turn, for %d turns. Revoking one: control -2 for %d turns. Some cost the treasury's outlay too: tax -%d%% for %d turns. The costs of several decrees add up. Raise your power before you enact.",
     SOTR_DEC_POWER.realm.control, SOTR_DEC_POWER.realm.influence, SOTR_DEC_COST_TURNS, SOTR_DEC_POWER.ruler.control, SOTR_DEC_POWER.ruler.influence,
     SOTR_DEC_COST_TURNS, SOTR_DEC_REVOKE_TURNS, SOTR_DEC_GOLD_TAX, SOTR_DEC_GOLD_TURNS)
   if lo then
@@ -12646,7 +13579,7 @@ function sotr_dec_draw()
     sotr_ui_text(p, id("s1"), "light", sotr_el_line(me, el), X + 44, Y + SOTR_DEC_LINE1, W - 88, nil,
       string.format("Election||%s elects the %s for life. When he dies the seat falls vacant: the heir acts for a turn, and at the start of the next %s votes.", el.council, el.title, el.council))
   else
-  sotr_ui_text(p, id("s1"), "light", string.format("Realm decrees in force: %d of %d.   Ruler's decree: %d of %d.",
+  sotr_ui_text(p, id("s1"), "light", string.format((rep and "Laws in force: %d of %d.   The " .. RT .. "'s decree: %d of %d." or "Realm decrees in force: %d of %d.   Ruler's decree: %d of %d."),
     sotr_dec_count(st.realm), SOTR_DEC_REALM_MAX, sotr_dec_count(st.ruler), SOTR_DEC_RULER_MAX), X + 44, Y + SOTR_DEC_LINE1, W - 88, nil, power_tip)
   end
   -- 1.0.4: the nobles, their oaths and the civil war threshold
@@ -12711,25 +13644,28 @@ function sotr_dec_draw()
   else
   for _, kind in ipairs({"realm", "ruler"}) do
     if kind == "realm" then
-      header(string.format("Realm decrees: in force until revoked (up to %d)", SOTR_DEC_REALM_MAX),
-        "Realm decrees||A realm decree stays in force under every ruler, until it is revoked. Revoking one costs control -2 for 5 turns.")
+      header(string.format(rep and "Laws: in force until revoked (up to %d)" or "Realm decrees: in force until revoked (up to %d)", SOTR_DEC_REALM_MAX),
+        (rep and "Laws||A law" or "Realm decrees||A realm decree") .. " stays in force under every ruler, until it is revoked. Revoking one costs control -2 for 5 turns.")
+    elseif rep then   -- 1.0.18
+      header(string.format("The %s's decree: ends with him (one at a time)", RT),
+        string.format("The %s's decrees||Issued in his own name, it ends when he dies, at no cost. Revoking it while he lives costs control -2 for 5 turns.", RT))
     else
       header("The ruler's decree: ends with the ruler (one at a time)",
         "Ruler's decrees||A ruler's decree is issued in his own name and ends when he dies, at no cost. Revoking it while he lives costs control -2 for 5 turns.")
     end
-    for _, d in ipairs(SOTR_DEC_DEFS) do
+    for _, d in ipairs(sotr_dec_list(me)) do   -- 1.0.18: a republic's own
       if d.kind == kind then
         local since = st[kind][d.key]
         local tip = d.name .. "||" .. d.why .. string.char(10) .. string.char(10) .. d.does .. "." .. string.char(10) .. "Enacting it costs: " .. cost_text(d) .. "."
         if since then
           local note = nil
-          if d.key == "charters" then
-            note = charter_gain and string.format("Last turn: %+d prosperity from trade across the realm, from the charters", math.floor(charter_gain + 0.5))
+          if d.key == "charters" or d.as == "charters" then
+            note = charter_gain and string.format("Last turn: %+d prosperity from trade across the realm, from the %s", math.floor(charter_gain + 0.5), rep and "fairs" or "charters")
               or "Its prosperity shows from the end of your turn, in each province's prosperity"
           end
           row("R_" .. d.key, d.name, d.does, cost_text(d), "In force since " .. sotr_turn_date(since),
             "Revoke", true, tip, "Revoke||" .. d.name .. " ends at once. Revoking costs control -2 for 5 turns.",
-            kind == "ruler" and "In force while the ruler lives; it ends with him, at no cost" or note)
+            kind == "ruler" and string.format("In force while the %s lives; it ends with him, at no cost", RT) or note)
         else
           local can, why = sotr_dec_can(me, d.key)
           row("E_" .. d.key, d.name, d.does, cost_text(d), nil, "Enact", can, tip,
@@ -12738,17 +13674,17 @@ function sotr_dec_draw()
       end
     end
   end
-  header("Charter of liberties", "Charter||When a quarter of the nobles are close to defecting, the ruler can grant a charter of their liberties, as King John did at Runnymede in 1215. Every noble gains loyalty; the dynasty's control is lowered for good. A later ruler can revoke it, at great cost.")
-  local ctip = "Charter of liberties||Every noble +3 loyalty; the dynasty's control -4, for good. Granting it costs nothing more. A successor can revoke it: control -6, nobles -4 loyalty and tax -20% for 10 turns."
+  local cw2 = sotr_dec_charter_words(me)   -- 1.0.18: a republic's concord
+  header(cw2.head, cw2.what)
+  local ctip = cw2.tip
   local ccan, cwhy = sotr_dec_charter_can(me)
   if st.charter then
-    row("C_charter", "The Charter", "Nobles +3 loyalty; the dynasty's control -4, for good",
-      "Revoking it: control -6, nobles -4 loyalty and tax -20% for 10 turns", "Granted " .. sotr_turn_date(st.charter.turn or 1),
-      "Revoke", ccan, ctip, "Revoke||" .. (ccan and "The charter is torn up: control -6, nobles -4 loyalty and tax -20% for 10 turns." or cwhy))
+    row("C_charter", cw2.name, cw2.does, cw2.rdoes, cw2.granted .. sotr_turn_date(st.charter.turn or 1),
+      cw2.revoke, ccan, ctip, cw2.revoke .. "||" .. (ccan and cw2.rtip or cwhy))
   else
-    row("C_charter", "The Charter", "Nobles +3 loyalty; the dynasty's control -4, for good",
+    row("C_charter", cw2.name, cw2.does,
       string.format("Only when a quarter of the nobles are close to defecting: now %d of %d", low, nobles), nil,
-      "Grant", ccan, ctip, "Grant||" .. (ccan and "The charter is granted at once." or cwhy))
+      cw2.grant, ccan, ctip, cw2.grant .. "||" .. (ccan and cw2.gtip or cwhy))
   end
   end   -- 1.0.5: the decrees, for a realm that is not elective
   -- 1.0.1: pages; a header is never left at the foot of a page
@@ -12929,6 +13865,12 @@ function SotR_Decrees_Add_Listeners()
         sotr_el_open("canvass")
       elseif context.string == "sotr_el_result" then
         sotr_el_open("result")
+      elseif context.string == "sotr_ku_gather" then   -- 1.0.18: the steppe
+        local okk, kerr = pcall(sotr_ku_gather, cm:get_local_faction(), true)
+        if not okk then sotr_dec_log("kurultai failed: " .. tostring(kerr)) end
+      elseif context.string == "sotr_ku_deed" then
+        local okk, kerr = pcall(sotr_ku_deed)
+        if not okk then sotr_dec_log("kurultai failed: " .. tostring(kerr)) end
       elseif context.string == "sotr_el_redraw" then
         if SOTR_EL_PANEL then sotr_el_open(SOTR_EL_PANEL) end
       elseif context.string == "sotr_el_close" then
@@ -12971,6 +13913,7 @@ cm:register_saving_game_callback(
       end
       local e = fname .. "~r=" .. list(st.realm) .. "~u=" .. list(st.ruler) .. "~k=" .. list(st.costs)
       if st.rcqi then e = e .. "~q=" .. tostring(st.rcqi) end
+      if st.rep then e = e .. "~v=1" end   -- 1.0.18
       if st.charter then e = e .. "~c=" .. tostring(st.charter.turn or 0) .. ":" .. tostring(st.charter.cqi or 0) end
       table.insert(out, e)
     end
@@ -12984,6 +13927,7 @@ cm:register_loading_game_callback(
       local fname = string.match(entry, "^([^~]+)")
       if fname then
         local st = sotr_dec_state(fname)
+        st.rep = nil   -- 1.0.18: only as saved
         for part in string.gmatch(entry, "~([^~]+)") do
           local tag, body = string.match(part, "^(%a)=(.*)$")
           if tag == "r" or tag == "u" or tag == "k" then
@@ -12993,6 +13937,7 @@ cm:register_loading_game_callback(
               if key then map[key] = tonumber(v) end
             end
           elseif tag == "q" then st.rcqi = tonumber(body)
+          elseif tag == "v" then st.rep = 1   -- 1.0.18
           elseif tag == "c" then
             local t, q = string.match(body, "^(%-?%d+):(%-?%d+)$")
             if t then st.charter = {turn = tonumber(t), cqi = tonumber(q)} end
@@ -18709,15 +19654,70 @@ DECREES = {   # bundle: (title, description, effects)
     "sotr_charter_revoked": ("Charter revoked", "The ruler has torn up the charter his forebear granted. The nobles are outraged, the realm is in uproar, and the crown pays to keep order.",
                              [(DEC_LOYALTY, -4), (DEC_CONTROL, -6), (DEC_TAX, -20)]),
 }
+# 1.0.18: the republics' laws (SOTR_DEC_REP_DEFS in the script has their words)
+DEC_SHIPS = ("att_effect_force_navy_campaign_recruitment_cost_naval", "faction_to_force_own")
+DEC_SHIPS_UPKEEP = ("att_effect_force_navy_campaign_upkeep_naval", "faction_to_force_own")
+DEC_SEA = ("att_effect_economy_gdp_mod_commerce_sea", "faction_to_region_own")
+DEC_INDUSTRY = ("att_effect_economy_gdp_mod_industry", "faction_to_region_own")
+DEC_TARIFFS = ("att_effect_economy_trade_tariff_mod", "faction_to_faction_own")
+REPUBLIC_LAWS = {
+    "r_greatcouncil": [(DEC_LOYALTY, 2), (DEC_INFLUENCE, -1)],
+    "r_podesta": [(DEC_LOYALTY, 2), (DEC_INFLUENCE, -1)],
+    "r_veche": [(DEC_LOYALTY, 2), (DEC_INFLUENCE, -1)],
+    "r_landsgemeinde": [(DEC_LOYALTY, 2), (DEC_INFLUENCE, -1)],
+    "r_statutes": [(DEC_ORDER, 2), (DEC_CORRUPTION, -10)],
+    "r_arsenal": [(DEC_SHIPS, -30), (DEC_SHIPS_UPKEEP, -15), (DEC_TAX, -4)],
+    "r_convoys": [(DEC_SEA, 15), (DEC_SHIPS_UPKEEP, 20)],
+    "r_guilds": [(DEC_INDUSTRY, 10), (DEC_LOYALTY, -1)],
+    "r_contado": [(DEC_FARMS, 10), (DEC_LOYALTY, -1)],
+    "r_tribute": [(DEC_FARMS, 10), (DEC_LOYALTY, -1)],
+    "r_pastures": [(DEC_FARMS, 10), (DEC_LOYALTY, -1)],
+    "r_loans": [(DEC_TAX, 10), (DEC_LOYALTY, -2), (DEC_ORDER, -1)],
+    "r_militia": [(DEC_RECRUIT, -20), (DEC_INDUSTRY, -10)],
+    "r_fairs": [(DEC_TRADE_PROSP, 50), (DEC_TAX, -5)],
+    "r_oath": [(DEC_LOYALTY, 3), (DEC_CONTROL, -3)],
+    "r_watch": [(DEC_CONTROL, 3), (DEC_ORDER, -1), (DEC_TAX, -4)],
+    "r_ascension": [(DEC_ORDER, 2), (DEC_LOYALTY, 1), (DEC_TAX, -6)],
+    "r_feasts": [(DEC_ORDER, 2), (DEC_LOYALTY, 1), (DEC_TAX, -6)],
+    "r_embassies": [(DEC_TARIFFS, 15)],
+}
+
+
+def _republic_words():
+    """Each law's kind, name and reason, read from the script's own list."""
+    a = ESTATES_LUA.index("SOTR_DEC_REP_DEFS = {")
+    b = ESTATES_LUA.index("SOTR_DEC_REP_FROM = {", a)
+    out = {}
+    for m in re.finditer(r'{key = "(r_[a-z]+)", on = "[a-z]+",(?: as = "[a-z]+",)? kind = "([a-z]+)", name = "([^"]+)".*?why = "([^"]+)"}',
+                         ESTATES_LUA[a:b], re.S):
+        out[m.group(1)] = (m.group(2), m.group(3), m.group(4))
+    return out
+
+
+for _key, (_kind, _name, _why) in _republic_words().items():
+    DECREES[f"sotr_decree_{_key}"] = (f"{'Law' if _kind == 'realm' else 'Decree'}: {_name}", _why, REPUBLIC_LAWS[_key])
+if len(REPUBLIC_LAWS) != sum(k.startswith("sotr_decree_r_") for k in DECREES):
+    raise RuntimeError("the republics' laws do not match the script's list")
+DECREES["sotr_concord"] = (
+    "Concord of the Houses", "Weary of their feuds, the republic's houses have sworn a concord before the altar, as the communes of Italy "
+    "did. The nobles are reconciled; whoever governs is bound by its terms for good.", [(DEC_LOYALTY, 3), (DEC_CONTROL, -4)])
+DECREES["sotr_concord_broken"] = (
+    "Concord broken", "The ruler has broken the concord the houses swore under his forebear. The nobles are outraged, the city is in "
+    "uproar, and the treasury pays to keep order.", [(DEC_LOYALTY, -4), (DEC_CONTROL, -6), (DEC_TAX, -20)])
+LOCALISATION["message_event_text_text_sotr_decree_republic"] = "The republic's own laws"
+LOCALISATION["message_event_text_text_sotr_decree_republic_secondary"] = (
+    "A republic is not governed by a king's decrees. The decrees you had in force have passed into the nearest of the republic's own "
+    "laws, at no cost, and any with no equivalent have ended. The Decrees button beside the Power bar, in the Faction panel's Family "
+    "tab, shows them all.")
 DECREE_COSTS = {   # kind: (title, description, effects)
     "realm": ("Power spent on a decree", "Enacting a realm decree spends power: control falls, and the ruler's influence each turn, for 10 turns.",
               [(DEC_CONTROL, -4), (DEC_INFLUENCE, -2)]),
     "ruler": ("Power spent on a decree", "Enacting a ruler's decree spends power: control falls, and the ruler's influence each turn, for 10 turns.",
               [(DEC_CONTROL, -2), (DEC_INFLUENCE, -1)]),
-    "revoke": ("A decree revoked", "Revoking a decree costs the crown control for 5 turns.", [(DEC_CONTROL, -2)]),
-    "gold": ("The crown's outlay", "Paying for a decree: the crown's tax income falls by a quarter for 5 turns.", [(DEC_TAX, -25)]),
+    "revoke": ("A decree revoked", "Revoking a decree costs control for 5 turns.", [(DEC_CONTROL, -2)]),
+    "gold": ("The treasury's outlay", "Paying for a decree: tax income falls by a quarter for 5 turns.", [(DEC_TAX, -25)]),
     # 1.0.5: canvassing the electors (SOTR_EL_TAX, SOTR_EL_COST_TURNS)
-    "elect": ("Gifts to the Electors", "Canvassing the electors for a candidate: the crown's tax income falls by a tenth for 5 turns.",
+    "elect": ("Gifts to the Electors", "Gifts to those who choose the ruler, on a candidate's behalf: tax income falls by a tenth for 5 turns.",
               [(DEC_TAX, -10)]),
 }
 DECREE_COST_SLOTS = 6
@@ -18782,6 +19782,12 @@ LOCALISATION["message_event_text_text_sotr_decree_ruler_secondary"] = (
 # character_experience_skill_tiers).
 ELECT_REALMS = ("mk_fact_venice", "mk_fact_genoa", "mk_fact_pisa", "mk_fact_milan", "mk_fact_bologna", "mk_fact_florence",
                 "mk_fact_novgorod", "mk_fact_teutonicorder", "mk_fact_hospitaller", "mk_fact_mamluks", "mk_fact_ghurids")
+# 1.0.18: the steppe realms. Those with no portraits of their own take the
+# nomads' common ones, as the game gives them (MK1212's mk_campaign_gol_*).
+STEPPE_REALMS = ("mk_fact_cumans", "mk_fact_goldenhorde", "mk_fact_goldenhordecb", "mk_fact_ilkhanate", "mk_fact_ilkhanatecb",
+                 "mk_fact_crimea", "mk_fact_nogai", "mk_fact_timurids", "mk_fact_chagatai", "mk_fact_kipchaks",
+                 "mk_fact_qara_qoyunlu", "mk_fact_aq_qoyunlu")
+STEPPE_ART = r"mk_campaign_gol_t1_general_0[0-9]"
 GENERAL_RANK_XP = (10, 30, 60, 100, 150, 210, 280, 360, 450)
 # realms with no portraits of their own take a neighbour's: Florence Pisa's
 # (Tuscany), Novgorod Kiev's (the Rus'), the Hospitallers Jerusalem's
@@ -18809,6 +19815,84 @@ for _k, (_title, _council, _realm) in ELECT_KINDS.items():
     LOCALISATION[f"message_event_text_text_sotr_el_{_k}_failed_secondary"] = (
         f"The game would not seat the man {_council.lower()} elected, and the acting ruler keeps the seat. "
         f"State of the Realm's log (sotr_goods_log.txt) has the details.")
+
+# 1.0.18: the steppe succession (SOTR_KU in the script): its messages, the
+# realm's bundles and the traits
+STEPPE_KINDS = {   # kind: (title, its small letters, the nobles, the gathering)
+    "steppe": ("Khan", "khan", "The noyans", "The Kurultai"),
+    "turkmen": ("Beg", "beg", "The begs", "Council of the Begs"),
+}
+KU_TURNS = 10   # SOTR_KU_TURNS
+for _k, (_title, _low, _council, _head) in STEPPE_KINDS.items():
+    _m = f"message_event_text_text_sotr_el_{_k}_"
+    LOCALISATION[_m + "title"] = _head
+    LOCALISATION[_m + "vacant"] = f"The {_low} is dead"
+    LOCALISATION[_m + "vacant_secondary"] = (
+        f"His heir sits on the throne, but every son of the {_low} has as good a claim to it. {_council} will choose among them at the "
+        f"start of your next turn. Until then you can bribe them for one man, or have another murdered. The panel shows the claimants; "
+        f"it is also beside the Power bar, in the Faction panel's Family tab.")
+    LOCALISATION[_m + "sole_secondary"] = (
+        f"The {_low} is dead, and his heir follows him. No other son of his is of age, nor any brother, and no one disputes the throne.")
+    LOCALISATION[_m + "acclaimed_secondary"] = (
+        f"{_council} have acclaimed the man on the throne: they raise him on the white felt, and he is {_low}. The nobles' loyalty is +2 "
+        f"for {KU_TURNS} turns.")
+    LOCALISATION[_m + "chosen_secondary"] = (
+        f"{_council} want this man for their {_low}, not the heir who sits on the throne. Yield it to him, or keep it: he and those who "
+        f"backed him will resent it, and may rise. If you end the turn undecided, you keep the throne.")
+    LOCALISATION[_m + "elected_secondary"] = (
+        f"The throne was yielded to the man {_council.lower()} chose, and he is {_low}. He keeps his name and age; his traits and rank are "
+        f"carried over where the game allows. The nobles' loyalty is +2 for {KU_TURNS} turns.")
+    LOCALISATION[_m + "kept_secondary"] = (
+        f"{_council} chose this man, and the throne was kept from him. His loyalty is -5 and that of the nobles who backed him -3, for "
+        f"{KU_TURNS} turns or until he is dead. If a third of your nobles are disloyal, they may rise together.")
+    LOCALISATION[_m + "failed"] = "The throne could not be yielded"
+    LOCALISATION[_m + "failed_secondary"] = (
+        f"The game would not seat the man {_council.lower()} chose, and the throne stays as it was. State of the Realm's log "
+        f"(sotr_goods_log.txt) has the details.")
+KU_SLIGHT = ("sotr_effect_ku_slighted", "faction_to_faction_own")   # shown only: the traits do it
+KU_BACKERS = ("sotr_effect_ku_backers", "faction_to_faction_own")
+KU_SHOWN_EFFECTS = {   # effect: (icon, negative icon, description)
+    KU_SLIGHT[0]: ("dignitary_negative.png", "dignitary_negative.png", "The man the nobles chose: loyalty %+n"),
+    KU_BACKERS[0]: ("dignitary_negative.png", "dignitary_negative.png", "The nobles who backed him: loyalty %+n"),
+}
+KU_BUNDLES = {   # bundle: (title, description, effects)
+    "sotr_ku_acclaimed": ("Raised on the White Felt", "The nobles chose the man who sits on the throne, and raised him on the white felt.",
+                          [(DEC_LOYALTY, 2)]),
+    "sotr_ku_contested": ("A Contested Throne", "The nobles chose another man, and the throne was kept from him. He and those who backed "
+                          "him have not forgiven it.", [(KU_SLIGHT, -5), (KU_BACKERS, -3)]),
+}
+for _n in range(1, 4):   # SOTR_KU_BLOOD_MAX
+    KU_BUNDLES[f"sotr_ku_blood_{_n}"] = (
+        "Blood of the Kin", "The man on the throne sent murderers against his own kin. The nobles are appalled, and wonder who is next.",
+        [(DEC_LOYALTY, -2 * _n)])
+KU_MARKS, KU_LEVELS = 6, 10   # SOTR_KU_MARKS, SOTR_KU_LEVELS
+KU_TRAITS = {   # trait: (loyalty at the odd levels, name and text there, name and text at the even levels)
+    "sotr_trait_khan_slighted": (-5, "Denied the Throne", "The throne should have been his, and he does not forgive the man who sits on it.",
+                                 "Reconciled", "He once claimed the throne; he has made his peace with the man who holds it."),
+    "sotr_trait_khan_backer": (-3, "Backed Another", "He wanted another man on the throne, and says so still.",
+                               "Reconciled", "He once backed another man for the throne; that quarrel is over."),
+}
+KU_MARK_TEXT = ("Lord of the Steppe", "He has sat on the throne of his people. After him, every one of his sons has a claim to it.")
+
+
+def _steppe_traits():
+    """The rows of the steppe's traits, for the tables _house_trait makes."""
+    out = {"character_traits": [], "character_trait_levels": [], "trait_level_effects": [], "trait_to_included_agents": [], "trait_info": []}
+    def trait(key, levels, icon):
+        out["character_traits"].append([key, 1, False, 1, icon, True, False, False])
+        out["trait_to_included_agents"].append([key, "general"])
+        out["trait_info"].append([key, "agent"])
+        for i, (name, text, loyalty) in enumerate(levels, 1):
+            out["character_trait_levels"].append([f"{key}_{i}", i, key, i])
+            if loyalty:
+                out["trait_level_effects"].append([f"{key}_{i}", HOUSE_TRAIT_LOYALTY[0], HOUSE_TRAIT_LOYALTY[1], float(loyalty)])
+            LOCALISATION[f"character_trait_levels_onscreen_name_{key}_{i}"] = name
+            LOCALISATION[f"character_trait_levels_colour_text_{key}_{i}"] = text
+    for n in range(1, KU_MARKS + 1):
+        trait(f"sotr_trait_khan_{n}", [(*KU_MARK_TEXT, 0)], "military_good")
+    for key, (loyalty, on, on_text, off, off_text) in KU_TRAITS.items():
+        trait(key, [(on, on_text, loyalty) if i % 2 == 1 else (off, off_text, 0) for i in range(1, KU_LEVELS + 1)], "status_bad")
+    return out
 
 
 # 1.0.9: the houses of Venice (SOTR_HOUSES in the script): the terms of the
@@ -18897,24 +19981,30 @@ def _house_trait(t: _Tables):
         "trait_to_included_agents": [[HOUSE_TRAIT, "general"]],
         "trait_info": [[HOUSE_TRAIT, "agent"]],
     }
+    for table, rows in _steppe_traits().items():   # 1.0.18: one file for each table
+        tables[table] = tables[table] + rows
     for table, rows in tables.items():
-        NEW_TABLES[f"db/{table}_tables/sotr_state_of_the_realm"] = (_new_table(table, rows), "the Out of Favour trait (the houses of Venice)")
+        NEW_TABLES[f"db/{table}_tables/sotr_state_of_the_realm"] = (_new_table(table, rows), "traits: Out of Favour (the houses of Venice), the steppe's khans")
     for i in range(1, HOUSE_TRAIT_LEVELS + 1):
         name, text = HOUSE_TRAIT_TEXT[i % 2 == 1]
         LOCALISATION[f"character_trait_levels_onscreen_name_{HOUSE_TRAIT}_{i}"] = name
         LOCALISATION[f"character_trait_levels_colour_text_{HOUSE_TRAIT}_{i}"] = text
     GOODS_LUA_DATA = GOODS_LUA_DATA + (chr(10) + "-- 1.0.9: the Out of Favour trait is in the database" + chr(10)
-                                       + "SOTR_HOUSE_TRAIT_OK = true" + chr(10)).encode()
+                                       + "SOTR_HOUSE_TRAIT_OK = true" + chr(10)
+                                       + "SOTR_KU_OK = true   -- 1.0.18: and the steppe's" + chr(10)).encode()
 
 
 def _houses(t: _Tables):
-    t.append("effects", [[k, icon, 1, neg] for k, (icon, neg, _) in HOUSE_SHOWN_EFFECTS.items()], label="the houses' own effects")
-    for k, (_, _, text) in HOUSE_SHOWN_EFFECTS.items():
+    shown = {**HOUSE_SHOWN_EFFECTS, **KU_SHOWN_EFFECTS}   # 1.0.18
+    t.append("effects", [[k, icon, 1, neg] for k, (icon, neg, _) in shown.items()], label="the houses' and the steppe's own effects")
+    for k, (_, _, text) in shown.items():
         LOCALISATION[f"effects_description_{k}"] = text
     known = {r[0] for r in t.get("effects")}
     bundles, rows = [], []
-    for key, (title, text, effects) in HOUSE_BUNDLES.items():
-        bundles.append([key, text, title, "wealth_negative.png" if key.startswith("sotr_house_graft_") else "political_power_5.png", "faction"])
+    for key, (title, text, effects) in {**HOUSE_BUNDLES, **KU_BUNDLES}.items():
+        bad = key.startswith(("sotr_ku_blood_", "sotr_ku_contested"))   # 1.0.18
+        bundles.append([key, text, title, "wealth_negative.png" if key.startswith("sotr_house_graft_") else
+                        "political_power_1.png" if bad else "political_power_5.png", "faction"])
         for (effect, scope), value in effects:
             if effect not in known:
                 raise PatchError(f"{SOTR_NAME} {SOTR_VERSION}: effect {effect} no longer exists in MK1212")
@@ -19255,7 +20345,7 @@ def _elect_data(t: _Tables):
     sets = strings_of("db/campaign_character_art_sets_tables/")
     for i in range(1, len(sets) - 2):
         art, culture, fac = sets[i], sets[i + 1], sets[i + 2]
-        if sets[i - 1] == "general" and (fac in ELECT_REALMS or fac in ELECT_ART_BORROW.values()) and "general" in art                 and "wife" not in art and "_cult_" in culture:
+        if sets[i - 1] == "general" and (fac in ELECT_REALMS + STEPPE_REALMS or fac in ELECT_ART_BORROW.values()) and "general" in art                 and "wife" not in art and "_cult_" in culture:
             if art not in arts.setdefault(fac, []):
                 arts[fac].append(art)
     traits = []
@@ -19266,8 +20356,12 @@ def _elect_data(t: _Tables):
     for f, other in ELECT_ART_BORROW.items():
         if f not in arts and other in arts:
             arts[f] = list(arts[other])
-    arts = {f: v for f, v in arts.items() if f in ELECT_REALMS}
-    missing = [f for f in ELECT_REALMS if f not in arts]
+    common = sorted({x for x in sets if re.fullmatch(STEPPE_ART, x)})   # 1.0.18
+    for f in STEPPE_REALMS:
+        if f not in arts and common:
+            arts[f] = common
+    arts = {f: v for f, v in arts.items() if f in ELECT_REALMS + STEPPE_REALMS}
+    missing = [f for f in ELECT_REALMS + STEPPE_REALMS if f not in arts]
     lua = (chr(10) + "-- 1.0.5: elective succession: portraits, traits and ranks" + chr(10)
            + "SOTR_EL_ART = {" + ",".join(f'["{f}"]={{' + ",".join(f'"{a}"' for a in sorted(v)) + "}" for f, v in sorted(arts.items())) + "}" + chr(10)
            + "SOTR_EL_TRAITS = {" + ",".join(f'"{k}"' for k in sorted(traits)) + "}" + chr(10)

@@ -1,5 +1,24 @@
 # Changelog
 
+## 1.0.18 — 24 December 2026
+
+- **The republics' own laws.** Venice, Genoa, Pisa, Milan, Bologna, Florence, Novgorod and the Swiss confederation no longer issue a kingdom's decrees. The Decrees button opens *Laws of the Republic*: eight laws, up to three at once, and four decrees of the ruler, one at a time, at the same cost in power as a kingdom's.
+  - *Every republic:* Written Statutes (public order +2, corruption -10%), Forced Loans (tax +10%, nobles' loyalty -2, public order -1), Citizen Militia (recruitment -20%, wealth from industry -10%), Free Fairs (prosperity from trade +50%, tax -5%) and Sumptuary Laws.
+  - *Its council* (nobles' loyalty +2, the ruler's influence -1 a turn): the Great Council in Venice, a foreign podestà in the communes, the Veche in Novgorod, the Landsgemeinde in Schwyz.
+  - *At sea* (Venice, Genoa, Pisa): the Arsenal (ships' recruitment -30%, upkeep -15%, tax -4%) and State Convoys (wealth from sea trade +15%, ships' upkeep +20%).
+  - *Inland* (Milan, Bologna, Florence, Novgorod, Schwyz): Guild Charters (wealth from industry +10%, nobles' loyalty -1), and the Contado, the Tribute Lands or the Common Pastures (wealth from farms +10%, nobles' loyalty -1).
+  - *The ruler's:* Oath of Office (nobles' loyalty +3, control -3), the Night Watch (control +3, public order -1, tax -4%), Public Feasts, or Ascension Day in Venice (public order +2, nobles' loyalty +1, tax -6%), and Embassies (income from trade agreements +15%).
+  - A *Concord of the houses* stands in place of the Charter of Liberties, on the same terms.
+  - In a save, a kingdom's decrees in force pass into the nearest law at no cost, and the rest end. A message says so.
+- **The steppe succession.** For the Cumans, the Ulus of Jochi (and the Golden Horde), the Ulus of Tolui, Crimea, the Nogai, the Timurids and the Qoyunlu. When a khan dies his heir sits on the throne, and every other son of his of 16 or more claims it; if there is none, his brothers do. At the start of the realm's next turn but one the nobles choose, 21 voices by lot in proportion to each man's influence, rank, years and loyalty. The man on the throne has the advantage.
+  - *Until then* the player can bribe the nobles for one man (support +50%, up to three times, tax -10% for 5 turns each) or have a rival murdered: 7 chances in 10, and each attempt costs the nobles' loyalty 2 for 10 turns. A man who escapes gains support and does not forgive (loyalty -5).
+  - *If they choose the man on the throne*, he is raised on the white felt: nobles' loyalty +2 for 10 turns.
+  - *If they choose another*, the player yields the throne to him, with the same +2, or keeps it: the slighted man has loyalty -5 and the nobles who backed him -3, for 10 turns or until he is dead. A third of the nobles disloyal can rise. AI khans yield two times in three.
+  - It is shown in the Election panel, under a *Kurultai* button beside the Power bar. While the khan lives it shows his sons, who can be bribed for already.
+  - Each khan is given a trait, *Lord of the Steppe*. The game tells a script whether a man has a father and what traits that father has, but not who he is, so this is how his sons are known.
+- **Lands of steppe rebels.** MK1212 wipes out the rebels of the Cumans, the Ulus of Jochi and the Ulus of Tolui as soon as they rise, since they crashed the game. It means to return their lands to the realm, but the condition it tests can never be true, so the lands were left in ruins. They now go back.
+- **Elections.** Where the game leaves a realm without a ruler for a moment while the elected man is seated, the seating is finished at the realm's next turn; his old character had stayed beside the new one.
+
 ## 1.0.17 — 24 December 2026
 
 - **The plain church line is gone for realms with saints.** MK1212's own churches, mosques, temples and synagogues from tier II, and the settlement's monasteries, khanqahs and masons, are shut through the game's list of levels nobody may build, so they leave the build and Convert menus. The Building Browser of a realm with saints shows its saints and the military orders alone. Realms without saints of their own build a plain church as before. A plain church or mosque already standing grows into the next tier of any branch open to its realm, or converts to one at its own tier.

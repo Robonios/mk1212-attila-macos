@@ -50,11 +50,10 @@ Five rules, each learned from what the investigation found the engine will and w
 
 The order runs from most certain to least. Data-only releases come first because they are low risk and the AI follows them without any script. The goods model precedes slavery and merchants, which depend on it. The panel framework is built once at v0.8 and reused by every version after it. Three later releases follow v1.0: religion and local traditions (v1.1), AI behaviour and regional events (v1.2), then religious flavour: patron saints, orders and schools (v1.3). This is a working draft: versions will be reordered and split as discussion continues.
 
-**Where it stands (24 December 2026).** v1.3, religious flavour, was built before v1.1 and v1.2 (in 1.0.15). Of v1.0, governance, steps 1, 2, 3, 5 and 6 are built. Left, in order:
+**Where it stands (24 December 2026).** v1.3, religious flavour, was built before v1.1 and v1.2 (in 1.0.15). All six steps of v1.0, governance, are built (the last, steppe succession, in 1.0.18). Left, in order:
 
-1. v1.0: steppe succession (step 4), and decrees for the republics, to be designed first
-2. v1.1: religion and local traditions (traditions that grow and fade, funded missions, heretics)
-3. v1.2: AI behaviour and regional events
+1. v1.1: religion and local traditions (traditions that grow and fade, funded missions, heretics)
+2. v1.2: AI behaviour and regional events
 
 ## Release status
 
@@ -62,7 +61,8 @@ v0.1, v0.2 and the first v0.3 releases have shipped. Every release is in the [Gi
 
 | Version | Date | State | What it holds |
 | --- | --- | --- | --- |
-| 1.0.17 | 24 Dec 2026 | In testing | From the first play of 1.0.16: MK1212's plain churches, mosques and settlement monasteries gone from every menu; a new campaign's churches each realm's own; the great works of faith and the religious estates weighed again; the hiring army steps aside for a company, and a company recruits no one; copied buildings recruit what their originals do |
+| 1.0.18 | 24 Dec 2026 | In testing | v1.0 Governance, step 4: the steppe succession (a khan's sons all claim his throne and the nobles choose; bribes, murder, and a throne yielded or kept against them); the republics' own laws in place of a kingdom's decrees; includes 1.0.17 |
+| 1.0.17 | 24 Dec 2026 | Superseded | From the first play of 1.0.16: MK1212's plain churches, mosques and settlement monasteries gone from every menu; a new campaign's churches each realm's own; the great works of faith and the religious estates weighed again; the hiring army steps aside for a company, and a company recruits no one; copied buildings recruit what their originals do |
 | 1.0.16 | 24 Dec 2026 | Played (Sicily, Venice) | Fixes from the first play of 1.0.15: the estates of a long campaign saved whole; income, food and upkeep worked out again after a load; each realm's saints and great works its own; free companies beside the hiring army, dismissed at will, with unit cards; the windows' text and the Doge's portrait |
 | 1.0.15 | 23 Dec 2026 | Played (Sicily, Venice) | v1.3 Religious flavour, built early: three saints for each Christian realm one can play, the Sunni schools of law and the other faiths' branches, each with a great work; the orders of the religious estates; the Jewish Quarter's three branches and its network; loans of the crown from the Banking House and the Jewish communities |
 | 1.0.14 | 23 Dec 2026 | Superseded (not played) | Free companies hired by an army standing in their lands (own or enemy), from a button beside Mercenaries in the army panel; decrees for the republics and other elective realms beside their Election; includes 0.8.17 to 1.0.13 |
@@ -866,9 +866,9 @@ Sweden, Ireland and Scotland rarely act. Which personality a faction starts with
 
 The Reconquista pattern repeated elsewhere: a Kalmar Union for the Scandinavian crowns, Rus' unification, Irish high kingship, Scottish independence, an Italian league. A territorial condition triggers a historic payoff, and passive factions gain a reason to move. The MK1212 team is already working in this area, so this comes last and should be coordinated with them. The Reconquista is a confirmed template: its script only detects completion and flips a mission, while the rewards are mission payload data. Roughly 60 lines of script and four data rows per event.
 
-## To design — decrees for republics
+## Decrees for republics
 
-Asked for on 24 December 2026, not urgent: a republic such as Venice should not have a kingdom's decrees. It needs a set of its own (the Great Council's laws, the arsenal, the fleets and convoys, the state loans), to be agreed before it is built.
+Built in 1.0.18: a republic such as Venice has laws of its own in place of a kingdom's decrees (its council, the statutes, the Arsenal and the convoys or the guilds and the contado, forced loans, the militia, free fairs), decrees of its ruler, and a concord of its houses in place of a charter. The changelog has their terms. The military orders and the slave dynasties still use a kingdom's decrees, and the khanates and the Papacy have none.
 
 ## v1.3 — Religious flavour
 
