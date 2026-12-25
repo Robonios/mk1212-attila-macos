@@ -1,5 +1,32 @@
 # Changelog
 
+## 1.0.28 — 25 December 2026
+
+- **The hordes' wagons count in whole numbers.** Use was reckoned from the people in the camps, by class, at the towns' rates per head, which gave tenths. Now an army uses 1 of each good its camps can make for every 10 of its units, rounded up, and 1 of every other good a turn. Each tent's card says how many it makes a turn:
+
+  | Tents | A turn |
+  |---|---|
+  | Main tent, any tier | 1 horse |
+  | Herd I | 1 horse, 1 wool |
+  | Horse Breeders II, III, IV | 2, 3, 4 horses |
+  | Herders II, III, IV | 2, 3, 4 wool |
+  | Hunters II, III, IV | 2, 3, 4 furs |
+  | Gatherers I, II, III, IV | salt and timber 1, 2, 2, 3; iron 1, 1, 2, 3 |
+  | Artisans' Yurts | 2 fine clothing |
+
+- **Each good has a use of its own.** Silk and gold keep the nobles loyal (+1 each). Furs cut losses to attrition by 25%, silver cuts upkeep by 5%, fine clothing raises standing with every realm by 10, spices raise the research rate by 10%, and wine or honey raises battle morale by 3. Grain is no longer a staple, since no camp grows it: it is taken or bought, and speeds replenishment by 3%. Furs join the goods the camps make.
+- **No horses, no cavalry.** While the player's horde has not the horses its armies use, it cannot recruit cavalry. Camel riders and elephants are not affected, nor are the AI's hordes.
+- **Towns taken give goods worth having.** A town sacked gives 4 turns of what its province makes and 3 of each good its people have; razed, 6 turns and 6 of each. Razing never gives less than sacking.
+- **Captives.** A town sacked or razed gives up all its slaves, and a tenth of its people (a fifth if it is razed). Three in four are sold at once for the goods the wagons are shortest of, 1 for every 200, as far as there is room. The rest work in the camps: from 5%, 10%, 20% and 35% of the camps' people they add 5%, 10%, 15% and 20% to herding and industry wealth, and one in twenty is lost each turn. If the horde settles, they become its realm's slaves. In settled realms, slaves work the farms and herds only, as before.
+- **What a raid takes is shown.** Select a horde's general in another realm's land, and a plaque over his details says what a raid there takes, or would take. A raid takes half of what the province's estates make, and 1 of each good its people have.
+- **A horde can give a sacked town to a subject.** MK1212's gift button, on the window of a town taken, works with Occupy, which a horde has no use for. For a horde it now goes with Sack: press it, choose a subject or an ally, and *Sack and grant*. Other hordes are not listed. Settled realms keep MK1212's own.
+- **The Merchant is called a Merchant everywhere:** over his details, in the recruitment window, and in the event that brings one. MK1212 names its Assassin again for each realm.
+- **A horde's merchant** buys up to three kinds of goods a turn in a town (4 of a good made there, 2 of one its people only have), or 10 of a trade node's goods.
+- **The Volga's wax and honey** is further south, and where two trade nodes' reaches overlap, a merchant works the nearer. Its marker stood within the Fur road's reach, which won.
+- **No Loans button for a horde**, which nobody lends to.
+
+A save from an earlier version has its wagons counted again once: the camps' own goods as a new horde has them, and five for one of the rest.
+
 ## 1.0.27 — 25 December 2026
 
 - **Hunters.** A horde's herd has a third branch at tier II, for furs (50%, 100%, 150% of what the camp uses). Its food lies between the horse breeders' and the herders' (65, 85, 110). Its army's general sees further on the campaign map (+10%, +20%, +30%), is as much harder to ambush, and has the game's Reconnaissance in battle: friendly units near him spot the enemy 10%, 30% or 50% further away for 30 seconds. MK1212 keeps that ability and gives it to nobody.

@@ -1,6 +1,6 @@
 --- a/campaigns/main_attila/common/mk1212_common.lua
 +++ b/campaigns/main_attila/common/mk1212_common.lua
-@@ -40,7 +40,24380 @@
+@@ -40,7 +40,24711 @@
  	end
  end
  
@@ -9821,50 +9821,63 @@
 +
 +SOTR_TR_OK = true   -- 1.0.22: the wagons' bundles are in the database
 +SOTR_TR_TENTS = {
-+  ["mk_bld_cenmigs_agriculture_1"] = {res_sotr_horses = 0.25, res_sotr_wool = 0.25},
-+  ["mk_bld_cenmigs_agriculture_2"] = {res_sotr_wool = 0.5},
-+  ["mk_bld_cenmigs_agriculture_3"] = {res_sotr_wool = 1},
-+  ["mk_bld_cenmigs_agriculture_4"] = {res_sotr_wool = 1.5},
-+  ["mk_bld_moomigs_agriculture_1"] = {res_sotr_horses = 0.25, res_sotr_wool = 0.25},
-+  ["mk_bld_moomigs_agriculture_2"] = {res_sotr_wool = 0.5},
-+  ["mk_bld_moomigs_agriculture_3"] = {res_sotr_wool = 1},
-+  ["mk_bld_moomigs_agriculture_4"] = {res_sotr_wool = 1.5},
-+  ["mk_bld_nommigs_agriculture_1"] = {res_sotr_horses = 0.25, res_sotr_wool = 0.25},
-+  ["mk_bld_nommigs_agriculture_2"] = {res_sotr_wool = 0.5},
-+  ["mk_bld_nommigs_agriculture_3"] = {res_sotr_wool = 1},
-+  ["mk_bld_nommigs_agriculture_4"] = {res_sotr_wool = 1.5},
-+  ["mk_bld_nommigs_civic_industry_3"] = {res_sotr_fine_clothing = 0.5},
-+  ["sotr_bld_cenmigs_agriculture_horses_2"] = {res_sotr_horses = 0.5},
-+  ["sotr_bld_cenmigs_agriculture_horses_3"] = {res_sotr_horses = 1},
-+  ["sotr_bld_cenmigs_agriculture_horses_4"] = {res_sotr_horses = 1.5},
-+  ["sotr_bld_cenmigs_agriculture_hunt_2"] = {res_rom_leather = 0.5},
-+  ["sotr_bld_cenmigs_agriculture_hunt_3"] = {res_rom_leather = 1},
-+  ["sotr_bld_cenmigs_agriculture_hunt_4"] = {res_rom_leather = 1.5},
-+  ["sotr_bld_cenmigs_gatherers_1"] = {res_att_salt = 0.5, res_rom_iron = 0.25, res_rom_timber = 0.5},
-+  ["sotr_bld_cenmigs_gatherers_2"] = {res_att_salt = 1, res_rom_iron = 0.5, res_rom_timber = 0.75},
-+  ["sotr_bld_cenmigs_gatherers_3"] = {res_att_salt = 1.5, res_rom_iron = 0.75, res_rom_timber = 1},
-+  ["sotr_bld_cenmigs_gatherers_4"] = {res_att_salt = 2, res_rom_iron = 1, res_rom_timber = 1.5},
-+  ["sotr_bld_moomigs_agriculture_horses_2"] = {res_sotr_horses = 0.5},
-+  ["sotr_bld_moomigs_agriculture_horses_3"] = {res_sotr_horses = 1},
-+  ["sotr_bld_moomigs_agriculture_horses_4"] = {res_sotr_horses = 1.5},
-+  ["sotr_bld_moomigs_agriculture_hunt_2"] = {res_rom_leather = 0.5},
-+  ["sotr_bld_moomigs_agriculture_hunt_3"] = {res_rom_leather = 1},
-+  ["sotr_bld_moomigs_agriculture_hunt_4"] = {res_rom_leather = 1.5},
-+  ["sotr_bld_moomigs_gatherers_1"] = {res_att_salt = 0.5, res_rom_iron = 0.25, res_rom_timber = 0.5},
-+  ["sotr_bld_moomigs_gatherers_2"] = {res_att_salt = 1, res_rom_iron = 0.5, res_rom_timber = 0.75},
-+  ["sotr_bld_moomigs_gatherers_3"] = {res_att_salt = 1.5, res_rom_iron = 0.75, res_rom_timber = 1},
-+  ["sotr_bld_moomigs_gatherers_4"] = {res_att_salt = 2, res_rom_iron = 1, res_rom_timber = 1.5},
-+  ["sotr_bld_nommigs_agriculture_horses_2"] = {res_sotr_horses = 0.5},
-+  ["sotr_bld_nommigs_agriculture_horses_3"] = {res_sotr_horses = 1},
-+  ["sotr_bld_nommigs_agriculture_horses_4"] = {res_sotr_horses = 1.5},
-+  ["sotr_bld_nommigs_agriculture_hunt_2"] = {res_rom_leather = 0.5},
-+  ["sotr_bld_nommigs_agriculture_hunt_3"] = {res_rom_leather = 1},
-+  ["sotr_bld_nommigs_agriculture_hunt_4"] = {res_rom_leather = 1.5},
-+  ["sotr_bld_nommigs_gatherers_1"] = {res_att_salt = 0.5, res_rom_iron = 0.25, res_rom_timber = 0.5},
-+  ["sotr_bld_nommigs_gatherers_2"] = {res_att_salt = 1, res_rom_iron = 0.5, res_rom_timber = 0.75},
-+  ["sotr_bld_nommigs_gatherers_3"] = {res_att_salt = 1.5, res_rom_iron = 0.75, res_rom_timber = 1},
-+  ["sotr_bld_nommigs_gatherers_4"] = {res_att_salt = 2, res_rom_iron = 1, res_rom_timber = 1.5}
++  ["mk_bld_cenmigs_agriculture_1"] = {res_sotr_horses = 1, res_sotr_wool = 1},
++  ["mk_bld_cenmigs_agriculture_2"] = {res_sotr_wool = 2},
++  ["mk_bld_cenmigs_agriculture_3"] = {res_sotr_wool = 3},
++  ["mk_bld_cenmigs_agriculture_4"] = {res_sotr_wool = 4},
++  ["mk_bld_cenmigs_main_1"] = {res_sotr_horses = 1},
++  ["mk_bld_cenmigs_main_2"] = {res_sotr_horses = 1},
++  ["mk_bld_cenmigs_main_3"] = {res_sotr_horses = 1},
++  ["mk_bld_cenmigs_main_4"] = {res_sotr_horses = 1},
++  ["mk_bld_moomigs_agriculture_1"] = {res_sotr_horses = 1, res_sotr_wool = 1},
++  ["mk_bld_moomigs_agriculture_2"] = {res_sotr_wool = 2},
++  ["mk_bld_moomigs_agriculture_3"] = {res_sotr_wool = 3},
++  ["mk_bld_moomigs_agriculture_4"] = {res_sotr_wool = 4},
++  ["mk_bld_moomigs_main_1"] = {res_sotr_horses = 1},
++  ["mk_bld_moomigs_main_2"] = {res_sotr_horses = 1},
++  ["mk_bld_moomigs_main_3"] = {res_sotr_horses = 1},
++  ["mk_bld_moomigs_main_4"] = {res_sotr_horses = 1},
++  ["mk_bld_nommigs_agriculture_1"] = {res_sotr_horses = 1, res_sotr_wool = 1},
++  ["mk_bld_nommigs_agriculture_2"] = {res_sotr_wool = 2},
++  ["mk_bld_nommigs_agriculture_3"] = {res_sotr_wool = 3},
++  ["mk_bld_nommigs_agriculture_4"] = {res_sotr_wool = 4},
++  ["mk_bld_nommigs_civic_industry_3"] = {res_sotr_fine_clothing = 2},
++  ["mk_bld_nommigs_main_1"] = {res_sotr_horses = 1},
++  ["mk_bld_nommigs_main_2"] = {res_sotr_horses = 1},
++  ["mk_bld_nommigs_main_3"] = {res_sotr_horses = 1},
++  ["mk_bld_nommigs_main_4"] = {res_sotr_horses = 1},
++  ["sotr_bld_cenmigs_agriculture_horses_2"] = {res_sotr_horses = 2},
++  ["sotr_bld_cenmigs_agriculture_horses_3"] = {res_sotr_horses = 3},
++  ["sotr_bld_cenmigs_agriculture_horses_4"] = {res_sotr_horses = 4},
++  ["sotr_bld_cenmigs_agriculture_hunt_2"] = {res_rom_leather = 2},
++  ["sotr_bld_cenmigs_agriculture_hunt_3"] = {res_rom_leather = 3},
++  ["sotr_bld_cenmigs_agriculture_hunt_4"] = {res_rom_leather = 4},
++  ["sotr_bld_cenmigs_gatherers_1"] = {res_att_salt = 1, res_rom_iron = 1, res_rom_timber = 1},
++  ["sotr_bld_cenmigs_gatherers_2"] = {res_att_salt = 2, res_rom_iron = 1, res_rom_timber = 2},
++  ["sotr_bld_cenmigs_gatherers_3"] = {res_att_salt = 2, res_rom_iron = 2, res_rom_timber = 2},
++  ["sotr_bld_cenmigs_gatherers_4"] = {res_att_salt = 3, res_rom_iron = 3, res_rom_timber = 3},
++  ["sotr_bld_moomigs_agriculture_horses_2"] = {res_sotr_horses = 2},
++  ["sotr_bld_moomigs_agriculture_horses_3"] = {res_sotr_horses = 3},
++  ["sotr_bld_moomigs_agriculture_horses_4"] = {res_sotr_horses = 4},
++  ["sotr_bld_moomigs_agriculture_hunt_2"] = {res_rom_leather = 2},
++  ["sotr_bld_moomigs_agriculture_hunt_3"] = {res_rom_leather = 3},
++  ["sotr_bld_moomigs_agriculture_hunt_4"] = {res_rom_leather = 4},
++  ["sotr_bld_moomigs_gatherers_1"] = {res_att_salt = 1, res_rom_iron = 1, res_rom_timber = 1},
++  ["sotr_bld_moomigs_gatherers_2"] = {res_att_salt = 2, res_rom_iron = 1, res_rom_timber = 2},
++  ["sotr_bld_moomigs_gatherers_3"] = {res_att_salt = 2, res_rom_iron = 2, res_rom_timber = 2},
++  ["sotr_bld_moomigs_gatherers_4"] = {res_att_salt = 3, res_rom_iron = 3, res_rom_timber = 3},
++  ["sotr_bld_nommigs_agriculture_horses_2"] = {res_sotr_horses = 2},
++  ["sotr_bld_nommigs_agriculture_horses_3"] = {res_sotr_horses = 3},
++  ["sotr_bld_nommigs_agriculture_horses_4"] = {res_sotr_horses = 4},
++  ["sotr_bld_nommigs_agriculture_hunt_2"] = {res_rom_leather = 2},
++  ["sotr_bld_nommigs_agriculture_hunt_3"] = {res_rom_leather = 3},
++  ["sotr_bld_nommigs_agriculture_hunt_4"] = {res_rom_leather = 4},
++  ["sotr_bld_nommigs_gatherers_1"] = {res_att_salt = 1, res_rom_iron = 1, res_rom_timber = 1},
++  ["sotr_bld_nommigs_gatherers_2"] = {res_att_salt = 2, res_rom_iron = 1, res_rom_timber = 2},
++  ["sotr_bld_nommigs_gatherers_3"] = {res_att_salt = 2, res_rom_iron = 2, res_rom_timber = 2},
++  ["sotr_bld_nommigs_gatherers_4"] = {res_att_salt = 3, res_rom_iron = 3, res_rom_timber = 3}
 +}
++SOTR_TR_RIDERS = {["mk_alm_t1_asnaf_al_berber"] = 1, ["mk_alm_t1_jund_cavalry"] = 1, ["mk_alm_t2_asnaf_al_berber"] = 1, ["mk_alm_t2_jund_cavalry"] = 1, ["mk_alm_t3_asnaf_al_berber"] = 1, ["mk_alm_t3_jund_cavalry"] = 1, ["mk_cuman_t1_guards"] = 1, ["mk_cuman_t1_heavy_HA"] = 1, ["mk_cuman_t1_heavy_lancers"] = 1, ["mk_cuman_t1_light_HA"] = 1, ["mk_cuman_t1_light_lancers"] = 1, ["mk_cuman_t1_nogers"] = 1, ["mk_cuman_t1_skirmisher_cavalry"] = 1, ["mk_cuman_t1_subject_cavalry"] = 1, ["mk_cuman_t1_tribal_HA"] = 1, ["mk_cuman_t1_uzdens"] = 1, ["mk_cuman_t2_heavy_HA"] = 1, ["mk_cuman_t2_heavy_lancers"] = 1, ["mk_cuman_t2_light_HA"] = 1, ["mk_cuman_t2_light_lancers"] = 1, ["mk_cuman_t2_medium_HA"] = 1, ["mk_cuman_t2_nogers"] = 1, ["mk_cuman_t2_tribal_HA"] = 1, ["mk_cuman_t3_heavy_HA"] = 1, ["mk_cuman_t3_heavy_lancers"] = 1, ["mk_cuman_t3_light_HA"] = 1, ["mk_cuman_t3_light_lancers"] = 1, ["mk_cuman_t3_medium_HA"] = 1, ["mk_cuman_t3_nogers"] = 1, ["mk_cuman_t3_tribal_HA"] = 1, ["mk_gold_t1_baatar_khisigten"] = 1, ["mk_gold_t1_khorchi_khisigten"] = 1, ["mk_gold_t1_mangudai"] = 1, ["mk_gold_t1_mongol_horse_archers"] = 1, ["mk_gold_t1_mongol_lancers"] = 1, ["mk_gold_t1_nokor"] = 1, ["mk_gold_t1_tammachi_horse_archers"] = 1, ["mk_gold_t1_tammachi_lancers"] = 1, ["mk_gold_t2_baatar_khisigten"] = 1, ["mk_gold_t2_khisigten"] = 1, ["mk_gold_t2_khorchi_khisigten"] = 1, ["mk_gold_t2_lubchiten_cavalry"] = 1, ["mk_gold_t2_mongol_horse_archers"] = 1, ["mk_gold_t2_mongol_lancers"] = 1, ["mk_gold_t2_nokor"] = 1, ["mk_gold_t3_baatar_khisigten"] = 1, ["mk_gold_t3_khisigten"] = 1, ["mk_gold_t3_khorchi_khisigten"] = 1, ["mk_gold_t3_lubchiten_cavalry"] = 1, ["mk_gold_t3_mongol_horse_archers"] = 1, ["mk_gold_t3_mongol_lancers"] = 1, ["mk_gold_t3_nokor"] = 1, ["mk_haf_t1_ifriqyan_cavalry"] = 1, ["mk_haf_t1_kabyle_tribal_horsemen"] = 1, ["mk_haf_t2_kabyle_tribal_horsemen"] = 1, ["mk_haf_t3_kabyle_tribal_horsemen"] = 1, ["mk_ilkhan_t1_mongol_horse_archers"] = 1, ["mk_ilkhan_t1_mongol_lancers"] = 1, ["mk_ilkhan_t1_nokor"] = 1, ["mk_ilkhan_t1_tammachi_lancers"] = 1, ["mk_ilkhan_t2_mongol_horse_archers"] = 1, ["mk_ilkhan_t2_mongol_lancers"] = 1, ["mk_ilkhan_t2_nokor"] = 1, ["mk_ilkhan_t2_tirkash_band"] = 1, ["mk_ilkhan_t2_tserig_cavalry"] = 1, ["mk_ilkhan_t3_mongol_horse_archers"] = 1, ["mk_ilkhan_t3_mongol_lancers"] = 1, ["mk_ilkhan_t3_nokor"] = 1, ["mk_ilkhan_t3_tirkash_band"] = 1, ["mk_ilkhan_t3_tserig_cavalry"] = 1, ["mk_mar_t1_beni_merin_lancers"] = 1, ["mk_mar_t1_zenata_skirmish_cavalry"] = 1, ["mk_mar_t2_beni_merin_lancers"] = 1, ["mk_mar_t2_zenata_skirmish_cavalry"] = 1, ["mk_mar_t3_zanata_berber_cavalry"] = 1, ["mk_mar_t3_zenata_skirmish_cavalry"] = 1, ["mk_mon_t1_asudai_khisigten"] = 1, ["mk_mon_t1_qaraghul"] = 1}
 +-- 1.0.15: research from the realm's learned orders (estates)
 +SOTR_EST_LEARN = {["ord_benedictine"] = {0, 1, 1, 2}, ["ord_coenobitic"] = {0, 1, 1, 2}, ["ord_daremehr"] = {0, 1, 1, 2}, ["ord_kubrawiyya"] = {0, 1, 1, 2}, ["ord_pachomian"] = {0, 1, 1, 2}, ["ord_studyhouse"] = {0, 1, 1, 2}, ["ord_teaching"] = {0, 1, 1, 2}}
 +SOTR_LEARN_MAX = 5
@@ -10111,7 +10124,7 @@
 +  {key = "fur_road", name = "Fur road", where = "the Kama east of Bilyar, below the Urals",
 +   x = 838, y = 610, reach = 32, anchors = {"att_reg_scythia_bolghar"}, goods = {res_rom_leather = 30}},
 +  {key = "volga_wax", name = "Volga wax and honey", where = "the foot of the Urals south-east of Bilyar",
-+   x = 855, y = 590, anchors = {"att_reg_scythia_bolghar"}, goods = {res_att_gems = 30}},
++   x = 862, y = 575, reach = 18, anchors = {"att_reg_scythia_bolghar"}, goods = {res_att_gems = 30}},   -- 1.0.28: was 855,590, inside the Fur road's reach
 +}
 +SOTR_NODE_REACH, SOTR_NODE_DISCOUNT = 20, 0.5
 +SOTR_NODE_BY_KEY = {}
@@ -10303,10 +10316,13 @@
 +
 +function sotr_node_at(x, y, fname)
 +  sotr_node_anchors()
++  local best, bd = nil, nil
 +  for _, nd in ipairs(SOTR_NODES) do
-+    if sotr_node_open(nd, fname) and (x - nd.x) ^ 2 + (y - nd.y) ^ 2 <= (nd.reach or SOTR_NODE_REACH) ^ 2 then return nd end
++    -- 1.0.28: the nearest of those in reach; the Fur road's reach lay over the Volga's marker
++    local d = (x - nd.x) ^ 2 + (y - nd.y) ^ 2
++    if sotr_node_open(nd, fname) and d <= (nd.reach or SOTR_NODE_REACH) ^ 2 and (not bd or d < bd) then best, bd = nd, d end
 +  end
-+  return nil
++  return best
 +end
 +
 +-- 0.7.11: a merchant reaching a node is noticed when he stops moving (the
@@ -10959,19 +10975,41 @@
 +      env[name] = function(context)
 +        pcall(function()
 +          local region = FindClosestRegion(context:character():logical_position_x(), context:character():logical_position_y(), "none")
++          -- 1.0.28: a horde that sacks or razes leads away all its slaves
++          local people, slaves, march = 0, 0, false
++          if region then
++            people, slaves = sotr_mk_population(region:name()), sotr_slaves_of(region:name())
++            march = name ~= "CharacterPerformsOccupationDecisionOccupy_Population" and sotr_tr_horde(context:character():faction():name())
++          end
 +          if region and SOTR_SLAVES[region:name()] then
-+            SOTR_SLAVES[region:name()] = math.floor(SOTR_SLAVES[region:name()] * factor)
++            SOTR_SLAVES[region:name()] = march and 0 or math.floor(SOTR_SLAVES[region:name()] * factor)
 +          end
 +          local how = ({CharacterPerformsOccupationDecisionOccupy_Population = "occupy",
 +                        CharacterPerformsOccupationDecisionLootSack_Population = "sack",
 +                        CharacterPerformsOccupationDecisionRaze_Population = "raze"})[name]
 +          if region and how then
-+            pcall(function() sotr_tr_town(context:character():faction():name(), region:name(), how) end)   -- 1.0.22
++            pcall(function() sotr_tr_town(context:character():faction():name(), region:name(), how, people, slaves) end)   -- 1.0.22
++            if how == "sack" then pcall(function() sotr_grant_sacked(context:character():faction():name(), region:name()) end) end   -- 1.0.28
 +            sotr_prosp_occupied(region:name(), how)
 +          end
 +        end)
 +        return orig(context)
 +      end
++    end
++  end
++  -- 1.0.28: MK1212's gift button on the window of a town taken, for hordes too
++  for name, mine in pairs({OnPanelOpenedCampaign_Occupation_Decisions = function(context) if context.string == "settlement_captured" then sotr_grant_panel() end end,
++                           OnComponentLClickUp_Occupation_Decisions = sotr_grant_click}) do
++    local env = getfenv(1)
++    local orig = env[name]
++    if type(orig) == "function" then
++      env[name] = function(context)
++        orig(context)
++        local ok, err = pcall(mine, context)
++        if not ok then sotr_tr_log("the gift of a town failed: " .. tostring(err)) end
++      end
++    else
++      sotr_tr_log("the gift of a town: MK1212's " .. name .. " not found")
 +    end
 +  end
 +  local units = sotr_slave_units_take()
@@ -11542,6 +11580,7 @@
 +        sotr_move(loans, lx, oy)
 +        pcall(function() loans:SetTooltipText(SOTR_LO_TIP) end)
 +        rank_note = rank_note .. "; loans button at " .. lx
++        pcall(sotr_lo_show_button)   -- 1.0.28
 +      end
 +      sotr_market_log("button bar: " .. table.concat(seen, " ") .. "; market button moved to " .. target .. "," .. oy .. "; " .. rank_note)
 +    end
@@ -12921,7 +12960,10 @@
 +  local pos = nil
 +  pcall(function()
 +    local c = cm:model():character_for_command_queue_index(cqi)
-+    if c and not c:is_null_interface() then pos = c:logical_position_x() .. "," .. c:logical_position_y() end
++    if c and not c:is_null_interface() then
++      pos = c:logical_position_x() .. "," .. c:logical_position_y()
++      if not c:character_type("champion") then pcall(function() pos = pos .. "," .. tostring(c:military_force():active_stance()) end) end   -- 1.0.28: a general who starts to raid
++    end
 +  end)
 +  if not pos then return end
 +  if SOTR_MPOLL_POS and pos ~= SOTR_MPOLL_POS then
@@ -12971,6 +13013,7 @@
 +    local c = list:item_at(i)
 +    if c:command_queue_index() == cqi then ch = c break end
 +  end
++  if ch and not ch:character_type("champion") and sotr_tr_horde(me) then return sotr_tr_general(me, ch) end   -- 1.0.28
 +  if not ch or not ch:character_type("champion") then return nil end
 +  if sotr_tr_horde(me) then return sotr_tr_plaque(me, ch) end   -- 1.0.26
 +  local px, py = ch:logical_position_x(), ch:logical_position_y()
@@ -13061,7 +13104,8 @@
 +      pcall(function() SOTR_LAST_CHAR_CQI = context:character():command_queue_index() end)
 +      pcall(function()
 +        local c = context:character()
-+        if c:character_type("champion") and c:faction():name() == cm:get_local_faction() then
++        local me = cm:get_local_faction()
++        if c:faction():name() == me and (c:character_type("champion") or (c:character_type("general") and sotr_tr_horde(me))) then   -- 1.0.28: a horde's generals too
 +          SOTR_MTAG_CQI = c:command_queue_index()
 +          SOTR_MPOLL_POS = nil
 +          cm:add_time_trigger("sotr_mtag", 0.4)
@@ -13088,6 +13132,11 @@
 +    {"FactionTurnEnd", function(context) pcall(sotr_mtag_hide) end},
 +    {"TimeTrigger", function(context)
 +      if context.string == "SotRMPoll" then pcall(sotr_mpoll) return end
++      if context.string == "sotr_grant" then   -- 1.0.28
++        local ok, err = pcall(sotr_grant_done)
++        if not ok then sotr_tr_log("the gift of a town failed: " .. tostring(err)) end
++        return
++      end
 +      if context.string == "sotr_mtag" or (context.string == "sotr_node_check" and SOTR_MTAG_CQI) then
 +        local ok, err = pcall(sotr_mtag_draw)
 +        if not ok then pcall(sotr_market_log, "merchant plaque failed: " .. tostring(err)) end
@@ -19707,7 +19756,19 @@
 +  if found then UIComponent(found):SetState(state) end
 +end
 +
++-- 1.0.28: nobody lends to a horde, so it has no Loans button (unless it still
++-- owes something from the time it had towns).
++function sotr_lo_barred()
++  local me = cm:get_local_faction()
++  return sotr_tr_horde(me) and sotr_lo_count(me) == 0
++end
++function sotr_lo_show_button()
++  local b = cm:ui_root():Find(SOTR_LO_BUTTON)
++  if b then UIComponent(b):SetVisible(not sotr_lo_barred()) end
++end
++
 +function sotr_lo_button_clicked()
++  if sotr_lo_barred() then return end   -- 1.0.28
 +  if SOTR_DEC_OPEN and SOTR_DEC_VIEW == "loans" then
 +    pcall(function() local p = sotr_dec_host():Find("SotR_Dec_Panel"); if p then UIComponent(p):SetVisible(false) end end)
 +    SOTR_DEC_OPEN = false
@@ -21208,31 +21269,37 @@
 +SOTR_TR_ON = {}              -- realm -> bundle -> on (this session)
 +SOTR_TR_OK = SOTR_TR_OK or false   -- set by the launcher's database data once the bundles are there
 +SOTR_TR_GOODS = {
-+  {good = "res_mk_grain", staple = "grain", does = "replenishment +3%"},
-+  {good = "res_att_salt", staple = "salt", does = "integrity +1"},
-+  {good = "res_rom_iron", staple = "iron", does = "recruitment costs -10%"},
-+  {good = "res_rom_timber", staple = "timber", does = "the camps' buildings cost 10% less"},   -- 1.0.27
-+  {good = "res_sotr_horses", staple = "horses", does = "armies' movement range +5%"},
-+  {good = "res_sotr_wool", staple = "wool", does = "horde growth +1"},
-+  {good = "res_rom_textiles"}, {good = "res_sotr_fine_clothing"}, {good = "res_rom_leather"}, {good = "res_sotr_gold"},
-+  {good = "res_mk_silver"}, {good = "res_att_spices"}, {good = "res_rom_wine"}, {good = "res_sotr_honey"},
++  -- what the camps can make: an army uses 1 of each a turn for every 10 of its
++  -- units (1.0.28: whole numbers, and a use of its own for every good)
++  {good = "res_sotr_horses", key = "horses", staple = true, does = "armies' movement range +5%"},
++  {good = "res_sotr_wool", key = "wool", staple = true, does = "horde growth +1"},
++  {good = "res_rom_leather", key = "furs", staple = true, does = "losses to attrition -25%"},
++  {good = "res_att_salt", key = "salt", staple = true, does = "integrity +1"},
++  {good = "res_rom_timber", key = "timber", staple = true, does = "the camps' buildings cost 10% less"},
++  {good = "res_rom_iron", key = "iron", staple = true, does = "recruitment costs -10%"},
++  -- what has to be taken or bought: every army uses 1 of each a turn
++  {good = "res_mk_grain", key = "grain", does = "replenishment +3%"},
++  {good = "res_rom_textiles", key = "silk", does = "nobles' loyalty +1"},
++  {good = "res_sotr_gold", key = "gold", does = "nobles' loyalty +1"},
++  {good = "res_mk_silver", key = "silver", does = "army upkeep -5%"},
++  {good = "res_sotr_fine_clothing", key = "robes", does = "diplomatic standing +10 with every realm"},
++  {good = "res_att_spices", key = "spices", does = "research rate +10%"},
++  {good = "res_rom_wine", key = "feast", does = "battle morale +3 (wine or honey)"},
++  {good = "res_sotr_honey", key = "feast", does = "battle morale +3 (wine or honey)"},
 +}
-+SOTR_TR_AS = {res_sotr_rice = "res_mk_grain"}   -- rice goes in with the grain
-+SOTR_TR_FOLK = 250                              -- the people who travel with each unit: its men, their families and servants
-+SOTR_TR_SHARE = {0.5, 0.15, 0.04}               -- of them, who use the peasants' (they live by their herds too), the burghers' and the nobles' goods
-+SOTR_TR_WAR = {res_rom_iron = 0.05, res_sotr_horses = 0.05, res_rom_timber = 0.05}   -- used by the armies: for each unit
-+-- 1.0.26: what the camps make, as a share of what each uses: every camp's own
-+-- beasts, and the rest by its tents (SOTR_TR_TENTS, from the launcher: horse
-+-- breeders, herders, hunters, gatherers, artisans; 1.0.27: no furs or salt
-+-- without a tent for them)
-+SOTR_TR_CAMP = {res_sotr_horses = 0.5, res_sotr_wool = 0.5}
-+SOTR_TR_TENTS = SOTR_TR_TENTS or {}
-+SOTR_TR_BUY = {kinds = 3, turns = 3}            -- a merchant in a foreign town: kinds of goods a turn, and turns' use of each
++SOTR_TR_AS = {res_sotr_rice = "res_mk_grain", res_att_gems = "res_sotr_honey"}   -- rice goes in with the grain; beeswax comes with its honey
++SOTR_TR_FOLK = 250           -- the people who travel with each unit: its men, their families and servants
++SOTR_TR_PER = 10             -- units of an army to each good of the camps' own used a turn
++SOTR_TR_TENTS = SOTR_TR_TENTS or {}   -- what each tent makes a turn (from the launcher, as its card says)
++SOTR_TR_RIDERS = SOTR_TR_RIDERS or {} -- the hordes' cavalry units (from the launcher)
 +SOTR_TR_ROOM = {8, 3}        -- turns of each good the wagons hold: 8, and 3 for each tier of the camp
-+SOTR_TR_START = 8            -- turns of the staples a new horde sets out with
-+SOTR_TR_RAID = 0.1           -- the share of what a raided province's people have that is taken, a turn
-+SOTR_TR_DAMAGE = 1           -- turns of an estate's goods taken as it is damaged
-+SOTR_TR_TOWN = {sack = 4, raze = 6}   -- turns of a town's goods
++SOTR_TR_START = 8            -- turns of the camps' own goods a new horde sets out with
++SOTR_TR_BUY = {kinds = 3, made = 4, has = 2, node = 10}   -- a merchant in a town: kinds of goods a turn; of each, if it is made there, or only had; at a node
++SOTR_TR_RAID = 1             -- of each good a raided province's people have, a turn (and half of what its estates make)
++SOTR_TR_TOWN = {sack = 4, raze = 6}   -- turns of what a taken town's province makes
++SOTR_TR_EACH = {sack = 3, raze = 6}   -- and of each good its people have
++SOTR_TR_CAPTIVES = {sack = 0.1, raze = 0.2}   -- the share of its people led away (its slaves all go)
++SOTR_TR_KEEP, SOTR_TR_PRICE, SOTR_TR_LOST = 0.25, 200, 0.05   -- captives kept to work; sold for one good; lost a turn
 +
 +function sotr_tr_log(text) pcall(sotr_goods_log, "wagons: " .. text) end
 +
@@ -21256,7 +21323,6 @@
 +      local oku, n = pcall(function() return mf:unit_list():num_items() end)
 +      if oka and army and oku and n > 0 then
 +        local camp = {n = n, main = 1, made = {}}
-+        for good, share in pairs(SOTR_TR_CAMP) do camp.made[good] = share end
 +        local okh, horde = pcall(function() return mf:is_horde() end)
 +        if okh and horde then
 +          pcall(function()
@@ -21265,7 +21331,7 @@
 +              local key = b:item_at(k):name()
 +              local m = tonumber(string.match(key, "_main_(%d)$") or string.match(key, "_city_(%d)$") or "")
 +              if m and m > camp.main then camp.main = m end
-+              for good, share in pairs(SOTR_TR_TENTS[key] or {}) do camp.made[good] = (camp.made[good] or 0) + share end   -- 1.0.26
++              for good, q in pairs(SOTR_TR_TENTS[key] or {}) do camp.made[good] = (camp.made[good] or 0) + q end   -- 1.0.26
 +            end
 +          end)
 +        end
@@ -21282,12 +21348,10 @@
 +  return ok and SOTR_GOODS_MUSLIM ~= nil and SOTR_GOODS_MUSLIM[rel] ~= nil
 +end
 +
-+-- What so many units use of a good in a turn.
-+function sotr_tr_use(good, units, muslim)
-+  if muslim and SOTR_GOODS_BASKET and SOTR_GOODS_BASKET[good] and SOTR_GOODS_BASKET[good].halal == 0 then return 0 end
-+  if SOTR_TR_WAR[good] then return units * SOTR_TR_WAR[good] end
-+  local cls = (SOTR_PEOPLE_GOODS or {})[good]
-+  return cls and units * SOTR_TR_FOLK / 1000 * (SOTR_RATE[good] or 0) * (SOTR_TR_SHARE[cls] or 0) or 0
++-- What an army of so many units uses of a good in a turn.
++function sotr_tr_use(e, units, muslim)
++  if muslim and SOTR_GOODS_BASKET and SOTR_GOODS_BASKET[e.good] and SOTR_GOODS_BASKET[e.good].halal == 0 then return 0 end
++  return e.staple and math.ceil(units / SOTR_TR_PER) or 1
 +end
 +
 +-- For each good the horde carries: used a turn, the room for it, what the camps make.
@@ -21298,9 +21362,9 @@
 +  for _, e in ipairs(SOTR_TR_GOODS) do
 +    local u, r, h = 0, 0, 0
 +    for _, c in ipairs(camps) do
-+      local n = sotr_tr_use(e.good, c.n, muslim)
++      local n = sotr_tr_use(e, c.n, muslim)
 +      u, r = u + n, r + n * (SOTR_TR_ROOM[1] + SOTR_TR_ROOM[2] * c.main)
-+      h = h + n * (c.made[e.good] or 0)
++      h = h + (c.made[e.good] or 0)
 +    end
 +    fig.use[e.good], fig.room[e.good], fig.herd[e.good] = u, r, h
 +    if u > 0 and fig.turns == 0 then fig.turns = math.floor(r / u + 0.5) end
@@ -21308,11 +21372,7 @@
 +  return fig
 +end
 +
-+-- An amount: whole above ten, one decimal below, and nothing shown as none.
-+function sotr_tr_qty(v)
-+  if v > 0 and v < 0.05 then return "under 0.1" end
-+  return sotr_qty(v)
-+end
++function sotr_tr_up(q) return math.ceil(q - 0.0001) end   -- to a whole number, never less than one of anything there is
 +
 +function sotr_tr_list(l)   -- "salt, iron and wool"
 +  if #l < 2 then return l[1] or "" end
@@ -21321,29 +21381,38 @@
 +
 +function sotr_tr_words(goods, most)
 +  local l = {}
-+  for good, q in pairs(goods or {}) do if q >= 0.05 then table.insert(l, {good, q}) end end
++  for good, q in pairs(goods or {}) do if q >= 0.5 then table.insert(l, {good, q}) end end
 +  table.sort(l, function(a, b) if a[2] ~= b[2] then return a[2] > b[2] end return a[1] < b[1] end)
 +  local t = {}
 +  for i, e in ipairs(l) do
-+    if i > (most or 5) then break end
-+    table.insert(t, sotr_qty(e[2]) .. " " .. string.lower(SOTR_GOODS_NAMES[e[1]] or e[1]))
++    if i > (most or 6) then break end
++    table.insert(t, string.format("%d %s", math.floor(e[2] + 0.5), string.lower(SOTR_GOODS_NAMES[e[1]] or e[1])))
 +  end
 +  if #t == 0 then return nil end
 +  return table.concat(t, ", ") .. (#l > #t and " and more" or "")
 +end
 +
-+-- Goods into the wagons, as far as there is room and use for them.
-+function sotr_tr_take(fname, goods, fig)
-+  local st = SOTR_TR[fname]
++-- Of these goods, what the horde has use and room for, in whole numbers.
++function sotr_tr_fit(fname, goods, fig)
++  local st = SOTR_TR[fname] or {g = {}}
 +  local got = {}
-+  if not st then return got end
 +  fig = fig or sotr_tr_figures(fname)
 +  for good, q in pairs(goods or {}) do
 +    local g = SOTR_TR_AS[good] or good
-+    local room = (fig.room[g] or 0) - (st.g[g] or 0)
-+    local n = math.min(q, room)
-+    if n > 0 then st.g[g] = (st.g[g] or 0) + n; got[g] = (got[g] or 0) + n end
++    if (fig.use[g] or 0) > 0 then
++      local n = math.min(sotr_tr_up(q), math.floor((fig.room[g] or 0) - (st.g[g] or 0) - (got[g] or 0)))
++      if n > 0 then got[g] = (got[g] or 0) + n end
++    end
 +  end
++  return got
++end
++
++-- Goods into the wagons.
++function sotr_tr_take(fname, goods, fig)
++  local st = SOTR_TR[fname]
++  if not st then return {} end
++  local got = sotr_tr_fit(fname, goods, fig)
++  for g, n in pairs(got) do st.g[g] = (st.g[g] or 0) + n end
 +  return got
 +end
 +
@@ -21363,39 +21432,68 @@
 +  return {}, {}
 +end
 +
++-- What a raid takes from a province in a turn: half of what its estates make
++-- (raided already, that is what they still make), and 1 of each good its people have.
++function sotr_tr_raid_goods(rname)
++  local goods = {}
++  local raided = (SOTR_EST_RAIDED or {})[rname] ~= nil
++  for good, q in pairs(sotr_est_goods(rname) or {}) do if q > 0 then goods[good] = sotr_tr_up(raided and q or q / 2) end end
++  local _, met = sotr_tr_region(rname)
++  for good, q in pairs(met) do if q > 0 then goods[good] = (goods[good] or 0) + SOTR_TR_RAID end end
++  return goods
++end
++
 +-- A horde's raids this turn: each province its armies are raiding, once.
 +function sotr_tr_raids(fname, fig)
-+  local seen, all, where = {}, {}, {}
++  local all, titles, where = {}, {}, {}
 +  pcall(sotr_est_scan_raids)
 +  for rname, by in pairs(SOTR_EST_RAIDED or {}) do if by == fname then table.insert(where, rname) end end
 +  table.sort(where)
 +  for _, rname in ipairs(where) do
-+    local goods = {}
-+    for good, q in pairs(sotr_est_goods(rname) or {}) do goods[good] = q end   -- what the estates still make is half, and the raiders have the other
-+    local _, met = sotr_tr_region(rname)
-+    for good, q in pairs(met) do goods[good] = (goods[good] or 0) + q * SOTR_TR_RAID end
-+    for good, q in pairs(sotr_tr_take(fname, goods, fig)) do all[good] = (all[good] or 0) + q end
-+    table.insert(seen, sotr_region_title(rname))
++    for good, q in pairs(sotr_tr_take(fname, sotr_tr_raid_goods(rname), fig)) do all[good] = (all[good] or 0) + q end
++    table.insert(titles, sotr_region_title(rname))
 +  end
-+  return all, seen
++  return all, titles
++end
++
++-- The words of the plaque of a general at the head of one of the horde's armies:
++-- what a raid here takes, or would take.
++function sotr_tr_general(me, ch)
++  if not ch:has_region() then return nil end
++  local region = ch:region()
++  local rname = region:name()
++  local okn, owner = pcall(function() return region:owning_faction():name() end)
++  if not okn or type(owner) ~= "string" or owner == me or owner == "rebels" or owner == "" then return nil end
++  local raiding = false
++  pcall(function() raiding = sotr_est_is_raid(ch:military_force():active_stance()) end)
++  local goods = sotr_tr_raid_goods(rname)
++  local fits = sotr_tr_fit(me, goods)
++  local title = sotr_region_title(rname)
++  local first = nil
++  for _, e in ipairs(SOTR_TR_GOODS) do if fits[e.good] and (not first or fits[e.good] > fits[first]) then first = e.good end end
++  local brief = sotr_tr_words(fits, 2) or "nothing the wagons need"
++  return {icon = first, text = raiding and ("Raiding: " .. brief) or ("A raid: " .. brief), raid = true,
++    tip = (raiding and "Raiding " or "A raid on ") .. title .. "||" .. (raiding and "At the start of each turn this army stays here in the raiding stance, the horde takes: " or
++      "If this army stays here in the raiding stance, the horde takes at the start of each turn: ") .. (sotr_tr_words(fits, 14) or "nothing the wagons have use or room for")
++      .. "." .. string.char(10) .. string.char(10) .. "A raid takes half of what the province's estates make, and 1 of each good its people have. An estate the raiders damage gives a turn of its goods as well. The Market button shows what the last raid took."}
 +end
 +
 +-- 1.0.26: a horde's merchants. What one finds where he stands: at a trade node
-+-- its goods; in a foreign town at peace, what the province makes and its people
-+-- have; in a realm's capital, all that the realm makes. A second value says why
-+-- there is nothing.
++-- its goods; in a foreign town at peace, what the province makes and what its
++-- people have; in a realm's capital, all that the realm makes. A second value
++-- says why there is nothing.
 +function sotr_tr_offers(f, c)
 +  local fname = f:name()
 +  local offers = {}
-+  local function add(goods, k)
++  local function add(goods, n)
 +    for good, q in pairs(goods or {}) do
 +      local g = SOTR_TR_AS[good] or good
-+      if q > 0 then offers[g] = (offers[g] or 0) + q * (k or 1) end
++      if q > 0 then offers[g] = math.max(offers[g] or 0, n) end
 +    end
 +  end
 +  local nd = sotr_node_at(c:logical_position_x(), c:logical_position_y(), fname)
 +  if nd then
-+    add(nd.goods, 1 + SOTR_CARAVAN_BONUS * sotr_caravan_level(c:command_queue_index()))
++    add(nd.goods, SOTR_TR_BUY.node + (sotr_caravan_level(c:command_queue_index())))
 +    return offers, "node", nd.name
 +  end
 +  if not c:has_region() then return nil, "nowhere" end
@@ -21410,8 +21508,8 @@
 +  local cap = nil
 +  pcall(function() cap = region:owning_faction():home_region():name() end)
 +  local d = (SOTR_GOODS or {})[owner]
-+  add(cap == rname and d and d.prod or made)
-+  add(met)
++  add(met, SOTR_TR_BUY.has)
++  add(cap == rname and d and d.prod or made, SOTR_TR_BUY.made)
 +  return offers, "town", sotr_region_title(rname)
 +end
 +
@@ -21419,13 +21517,10 @@
 +-- wagons are shortest of, a few kinds a turn.
 +function sotr_tr_buys(fname, offers, kind, fig)
 +  local st = SOTR_TR[fname] or {g = {}}
++  local fits = sotr_tr_fit(fname, offers, fig)
 +  local l = {}
 +  for i, e in ipairs(SOTR_TR_GOODS) do
-+    local use, have = fig.use[e.good] or 0, st.g[e.good] or 0
-+    local room = (fig.room[e.good] or 0) - have
-+    local q = math.min(offers[e.good] or 0, room)
-+    if kind == "town" then q = math.min(q, use * SOTR_TR_BUY.turns) end
-+    if use > 0 and q >= use * 0.05 then table.insert(l, {good = e.good, q = q, left = have / use, i = i}) end
++    if fits[e.good] then table.insert(l, {good = e.good, q = fits[e.good], left = (st.g[e.good] or 0) / fig.use[e.good], i = i}) end
 +  end
 +  table.sort(l, function(a, b) if a.left ~= b.left then return a.left < b.left end return a.i < b.i end)
 +  local out, n = {}, 0
@@ -21433,7 +21528,7 @@
 +    if kind == "town" and n >= SOTR_TR_BUY.kinds then break end
 +    out[x.good] = x.q; n = n + 1
 +  end
-+  return out, n
++  return out, n, l[1] and l[1].good or nil
 +end
 +
 +-- Every merchant of the horde, at the start of its turn.
@@ -21464,61 +21559,100 @@
 +  return all, where, men
 +end
 +
++function sotr_tr_merchant_text()
++  return string.format("In a foreign town at peace with the horde a merchant buys up to %d kinds of goods a turn, those the wagons are shortest of: %d of a good the province makes, %d of one its people only have. In a realm's capital he finds all that the realm makes. At a trade node on the edge of the map he takes %d of its goods a turn.",
++    SOTR_TR_BUY.kinds, SOTR_TR_BUY.made, SOTR_TR_BUY.has, SOTR_TR_BUY.node)
++end
++
 +-- The words of a horde's merchant's plaque.
 +function sotr_tr_plaque(me, ch)
 +  local f = cm:model():world():faction_by_key(me)
 +  local offers, kind, at = sotr_tr_offers(f, ch)
-+  local tip = "The horde's merchant||In a foreign town at peace with the horde he buys, each turn, up to " .. SOTR_TR_BUY.kinds
-+    .. " kinds of goods for the wagons: those they are shortest of, up to " .. SOTR_TR_BUY.turns .. " turns' use of each. He finds what the province makes and its people have; in a realm's capital, all that the realm makes. At a trade node on the edge of the map he fills the wagons with its goods."
++  local tip = "The horde's merchant||" .. sotr_tr_merchant_text()
 +  if not offers then
 +    local why = {war = "at war, no trade", own = "the horde's own land", empty = "nobody to trade with"}
 +    return {text = why[kind] and (at .. ": " .. why[kind]) or "No trade here: send him to a town", tip = tip}
 +  end
-+  local buys, n = sotr_tr_buys(me, offers, kind, sotr_tr_figures(me))
-+  local l, first = {}, nil
-+  for _, e in ipairs(SOTR_TR_GOODS) do
-+    if buys[e.good] then first = first or e.good; table.insert(l, string.lower(SOTR_GOODS_NAMES[e.good] or e.good)) end
-+  end
-+  if n == 0 then return {text = at .. ": nothing the wagons need", tip = tip} end
-+  return {icon = first, text = at .. ": buys " .. sotr_tr_list(l), tip = tip}
++  local buys, n, first = sotr_tr_buys(me, offers, kind, sotr_tr_figures(me))
++  if n == 0 then return {text = at .. ": wagons full", tip = tip} end
++  return {icon = first, text = at .. ": " .. sotr_tr_words(buys, 3), tip = tip}
 +end
 +
-+-- An estate damaged by a horde's raiders: some turns of its goods with them.
++-- An estate damaged by a horde's raiders: a turn of its goods with them.
 +function sotr_tr_estate(by, chain, tier)
 +  if not SOTR_TR[by] or not sotr_tr_horde(by) then return end
-+  local goods = {}
 +  local c = SOTR_EST_CHAINS[chain]
-+  for good, q in pairs((c and c.goods and c.goods[tier]) or {}) do goods[good] = q * SOTR_TR_DAMAGE end
-+  local got = sotr_tr_take(by, goods)
-+  local text = sotr_tr_words(got)
-+  if text then
++  local got = sotr_tr_take(by, (c and c.goods and c.goods[tier]) or {})
++  if next(got) then
 +    SOTR_TR[by].e = SOTR_TR[by].e or {}
 +    for good, q in pairs(got) do SOTR_TR[by].e[good] = (SOTR_TR[by].e[good] or 0) + q end
 +  end
 +end
 +
-+-- A town sacked or razed (MK1212's occupation handlers).
-+function sotr_tr_town(fname, rname, how)
++-- Captives sold to the dealers who follow the army, for the goods the wagons are shortest of.
++function sotr_tr_sell(fname, n, fig)
++  local st, got = SOTR_TR[fname], {}
++  for _ = 1, n do
++    local best, low = nil, nil
++    for _, e in ipairs(SOTR_TR_GOODS) do
++      local use, have = fig.use[e.good] or 0, st.g[e.good] or 0
++      if use > 0 and have + 1 <= (fig.room[e.good] or 0) and (not low or have / use < low) then best, low = e.good, have / use end
++    end
++    if not best then break end
++    st.g[best] = (st.g[best] or 0) + 1
++    got[best] = (got[best] or 0) + 1
++  end
++  return got
++end
++
++-- A town sacked or razed (MK1212's occupation handlers): goods, and captives.
++function sotr_tr_town(fname, rname, how, people, slaves)
 +  local k = SOTR_TR_TOWN[how]
 +  if not k or SOTR_TR_OK ~= true or not sotr_tr_horde(fname) then return end
-+  sotr_tr_state(fname)
++  local st = sotr_tr_state(fname)
++  local fig = sotr_tr_figures(fname)
 +  local made, met = sotr_tr_region(rname)
 +  local goods = {}
-+  for good, q in pairs(made) do goods[good] = (goods[good] or 0) + q * k end
-+  for good, q in pairs(met) do goods[good] = (goods[good] or 0) + q * k end
-+  local got = sotr_tr_take(fname, goods)
-+  local text = sotr_tr_words(got) or "nothing there was use or room for"
-+  SOTR_TR[fname].s = string.format("%s %s, %s: %s", sotr_region_title(rname), how == "raze" and "razed" or "sacked", sotr_turn_date(sotr_dec_turn()), text)
-+  sotr_tr_log(fname .. ": " .. SOTR_TR[fname].s)
++  for good, q in pairs(made) do if q > 0 then goods[good] = (goods[good] or 0) + sotr_tr_up(q * k) end end
++  for good, q in pairs(met) do if q > 0 then goods[good] = (goods[good] or 0) + SOTR_TR_EACH[how] end end
++  local text = sotr_tr_words(sotr_tr_take(fname, goods, fig)) or "nothing there was use or room for"
++  st.s = string.format("%s %s, %s: %s", sotr_region_title(rname), how == "raze" and "razed" or "sacked", sotr_turn_date(sotr_dec_turn()), text)
++  local captives = math.floor((slaves or 0) + (people or 0) * SOTR_TR_CAPTIVES[how])
++  if captives >= 1 then
++    -- three in four are sold, as far as there is room for the goods; the rest work
++    local sold = sotr_tr_sell(fname, math.floor(captives * (1 - SOTR_TR_KEEP) / SOTR_TR_PRICE), fig)
++    local n = 0
++    for _, q in pairs(sold) do n = n + q * SOTR_TR_PRICE end
++    st.c = (st.c or 0) + captives - n
++    st.k = string.format("%s: %s%s kept", sotr_region_title(rname), n > 0 and string.format("%s sold for %s, ", sotr_tr_count(n), sotr_tr_words(sold, 4)) or "", sotr_tr_count(captives - n))
++    sotr_tr_log(fname .. ": captives from " .. st.k)
++  end
++  sotr_tr_log(fname .. ": " .. st.s)
 +  pcall(sotr_tr_bundles, fname)
 +end
 +
-+-- A horde's store; a new one sets out with some turns of the staples.
++function sotr_tr_count(n)   -- 12500 -> "12,500"
++  n = math.floor(n)
++  if n < 1000 then return tostring(n) end
++  return string.format("%d,%03d", math.floor(n / 1000), n % 1000)
++end
++
++-- How far the captives' work goes: their share of the camps' people, in the
++-- slaves' own steps, and the wealth it adds.
++function sotr_tr_labour(st, fig)
++  local c = st and st.c or 0
++  if c < 1 or fig.units == 0 then return 0, 0, 0 end
++  local share, band = c / (c + fig.units * SOTR_TR_FOLK), 0
++  for i, row in ipairs(SOTR_SLAVE_SHARES or {}) do if share >= row[1] then band = i end end
++  return band, share, band > 0 and SOTR_SLAVE_SHARES[band][2] or 0
++end
++
++-- A horde's store; a new one sets out with some turns of its camps' own goods.
 +function sotr_tr_state(fname)
 +  local st = SOTR_TR[fname]
 +  if st and not st.town then return st, false end
 +  st = st or {g = {}}
-+  st.town = nil
++  st.town, st.v = nil, 2
 +  SOTR_TR[fname] = st
 +  local fig = sotr_tr_figures(fname)
 +  for _, e in ipairs(SOTR_TR_GOODS) do
@@ -21531,23 +21665,34 @@
 +  return st, true
 +end
 +
-+-- Which goods last the next turn, the staples that do not, and the kinds of gifts held.
++-- 1.0.28: a store counted in the old way (tenths, by the head), once, in whole
++-- numbers: the camps' own goods as a new horde has them, five for one of the rest.
++function sotr_tr_convert(fname, st)
++  local fig = sotr_tr_figures(fname)
++  for _, e in ipairs(SOTR_TR_GOODS) do
++    local have, room = st.g[e.good] or 0, fig.room[e.good] or 0
++    local n = e.staple and math.max(sotr_tr_up(have), (fig.use[e.good] or 0) * SOTR_TR_START) or sotr_tr_up(have * 5)
++    st.g[e.good] = math.min(n, room)
++  end
++  st.v, st.h = 2, nil
++  sotr_tr_log(fname .. ": the wagons counted again in whole numbers: " .. (sotr_tr_words(st.g, 14) or "nothing"))
++end
++
++-- Which goods the horde has the use of this turn, and the camps' own it has not.
 +function sotr_tr_judge(fname, fig)
 +  local st = SOTR_TR[fname]
 +  fig = fig or sotr_tr_figures(fname)
-+  local short, kinds, held = {}, 0, {}
++  local short, held = {}, {}
 +  for _, e in ipairs(SOTR_TR_GOODS) do
 +    local use, have = fig.use[e.good] or 0, (st and st.g[e.good] or 0) + (fig.herd[e.good] or 0)
 +    if use > 0 then
 +      -- 1.0.27: what was used in full this turn counts for it, though none is left
-+      local ok = have >= use * 0.95 or (st and st.h and st.h[e.good]) == true
++      local ok = have >= use or (st and st.h and st.h[e.good]) == true
 +      held[e.good] = ok
-+      if e.staple then
-+        if not ok then table.insert(short, string.lower(SOTR_GOODS_NAMES[e.good])) end
-+      elseif ok then kinds = kinds + 1 end
++      if e.staple and not ok then table.insert(short, string.lower(SOTR_GOODS_NAMES[e.good])) end
 +    end
 +  end
-+  return short, kinds, held
++  return short, held
 +end
 +function sotr_tr_had(st)   -- 1.0.27: for the save
 +  local l = {}
@@ -21555,7 +21700,25 @@
 +  table.sort(l)
 +  return #l > 0 and "~u=" .. table.concat(l, ",") or ""
 +end
-+function sotr_tr_gifts(kinds) return kinds >= 6 and 3 or (kinds >= 3 and 2 or (kinds >= 1 and 1 or 0)) end
++
++-- 1.0.28: no horses, no riders. The player's horde cannot recruit cavalry while
++-- its wagons and herds have not the horses its armies use.
++SOTR_TR_CAV = {}   -- realm -> closed, this session
++function sotr_tr_cavalry(fname, shut)
++  local okl, me = pcall(function() return cm:get_local_faction() end)
++  if not okl or fname ~= me or SOTR_TR_CAV[fname] == shut then return end
++  local first, n = SOTR_TR_CAV[fname] == nil, 0
++  for unit, _ in pairs(SOTR_TR_RIDERS) do
++    pcall(function()
++      if shut then cm:add_event_restricted_unit_record_for_faction(unit, fname)
++      else cm:remove_event_restricted_unit_record_for_faction(unit, fname) end
++    end)
++    n = n + 1
++  end
++  SOTR_TR_CAV[fname] = shut
++  if shut or not first then sotr_tr_log(string.format("%s: cavalry recruitment %s (%d units)", fname, shut and "closed: no horses" or "open again", n)) end
++  if shut and not first then sotr_tr_message(fname, "horses") end
++end
 +
 +function sotr_tr_bundles(fname, off)
 +  if SOTR_TR_OK ~= true then return end
@@ -21563,8 +21726,12 @@
 +  local fresh = on == nil
 +  on = on or {}
 +  SOTR_TR_ON[fname] = on
-+  local _, kinds, held = nil, 0, {}
-+  if not off then _, kinds, held = sotr_tr_judge(fname) end
++  local held, band = {}, 0
++  if not off then
++    local fig, _ = sotr_tr_figures(fname), nil
++    _, held = sotr_tr_judge(fname, fig)
++    band = sotr_tr_labour(SOTR_TR[fname], fig)
++  end
 +  local function set(key, yes)
 +    yes = yes == true
 +    if not fresh and (on[key] or false) == yes then return end
@@ -21572,8 +21739,12 @@
 +    else pcall(function() cm:remove_effect_bundle(key, fname) end) end
 +    on[key] = yes
 +  end
-+  for _, e in ipairs(SOTR_TR_GOODS) do if e.staple then set("sotr_bundle_wagons_" .. e.staple, held[e.good]) end end
-+  for i = 1, 3 do set("sotr_bundle_wagons_gifts_" .. i, sotr_tr_gifts(kinds) == i) end
++  local want = {}
++  for _, e in ipairs(SOTR_TR_GOODS) do want[e.key] = want[e.key] or held[e.good] or false end
++  for key, yes in pairs(want) do set("sotr_bundle_wagons_" .. key, yes) end
++  for i = 1, 4 do set("sotr_bundle_wagons_captives_" .. i, band == i) end
++  for i = 1, 3 do set("sotr_bundle_wagons_gifts_" .. i, false) end   -- 1.0.22 to 1.0.27
++  sotr_tr_cavalry(fname, not off and (held.res_sotr_horses == false))
 +end
 +
 +function sotr_tr_message(fname, which)
@@ -21594,7 +21765,17 @@
 +    pcall(function()
 +      local f = list:item_at(i)
 +      local fname = f:name()
-+      if fname == "rebels" or SOTR_TR[fname] or not f:is_horde() then return end
++      if fname == "rebels" or not f:is_horde() then return end
++      local old = SOTR_TR[fname]
++      if old then
++        if old.town then return end
++        if not old.v then sotr_tr_convert(fname, old); sotr_tr_bundles(fname)   -- 1.0.28
++        else
++          local _, held = sotr_tr_judge(fname)
++          sotr_tr_cavalry(fname, held.res_sotr_horses == false)
++        end
++        return
++      end
 +      if sotr_tr_figures(fname).armies == 0 then return end
 +      local st = sotr_tr_state(fname)
 +      st.hail = true
@@ -21618,7 +21799,9 @@
 +      st.town = 1
 +      sotr_tr_bundles(fname, true)
 +      SOTR_TR_ON[fname] = nil
-+      sotr_tr_log(fname .. " has settled, with " .. (sotr_tr_words(st.g, 13) or "nothing") .. " in its wagons")
++      sotr_tr_log(fname .. " has settled, with " .. (sotr_tr_words(st.g, 14) or "nothing") .. " in its wagons, and " .. (st.c or 0) .. " captives")
++      if (st.c or 0) >= 1 then pcall(sotr_slaves_add_now, fname, st.c) end   -- 1.0.28
++      st.c = nil
 +      if human then sotr_tr_message(fname, "settled") end
 +    end
 +    return
@@ -21627,6 +21810,7 @@
 +  local fig = sotr_tr_figures(fname)
 +  if fig.armies == 0 then return end
 +  local st, new = sotr_tr_state(fname)
++  if not st.v then sotr_tr_convert(fname, st) end   -- 1.0.28
 +  if (new or st.hail) and human then sotr_tr_message(fname, "new") end
 +  st.hail = nil   -- 1.0.25
 +  local raid, where = {}, {}
@@ -21649,16 +21833,20 @@
 +    if use > 0 then
 +      local n = math.min(have + herd, use)
 +      used[e.good] = n
-+      if n >= use * 0.95 then st.h[e.good] = true end   -- 1.0.27
++      if n >= use then st.h[e.good] = true end   -- 1.0.27
 +      st.g[e.good] = math.max(0, math.min(fig.room[e.good] or 0, have + herd - n))
 +    end
 +  end
++  if st.c then   -- 1.0.28: some of the captives die, are ransomed or escape
++    st.c = math.floor(st.c * (1 - SOTR_TR_LOST))
++    if st.c < 1 then st.c = nil end
++  end
 +  sotr_tr_bundles(fname)
-+  local short, kinds = sotr_tr_judge(fname, fig)
-+  sotr_tr_log(string.format("%s: %d armies, %d units; used %s; the camps make %s; raided %s; %d merchants bought %s; left %s; without: %s; %d kinds of gifts", fname, fig.armies, fig.units,
-+    sotr_tr_words(used, 13) or "nothing", sotr_tr_words(fig.herd, 13) or "nothing", (#where > 0 or rtext) and st.r or "nothing",
-+    men, #stalls > 0 and table.concat(stalls, ". ") or "nothing", sotr_tr_words(st.g, 13) or "nothing",
-+    #short > 0 and table.concat(short, ", ") or "none", kinds))
++  local short = sotr_tr_judge(fname, fig)
++  sotr_tr_log(string.format("%s: %d armies, %d units; used %s; the camps make %s; raided %s; %d merchants bought %s; left %s; without: %s; %d captives", fname, fig.armies, fig.units,
++    sotr_tr_words(used, 14) or "nothing", sotr_tr_words(fig.herd, 14) or "nothing", (#where > 0 or rtext) and st.r or "nothing",
++    men, #stalls > 0 and table.concat(stalls, ". ") or "nothing", sotr_tr_words(st.g, 14) or "nothing",
++    #short > 0 and table.concat(short, ", ") or "none", st.c or 0))
 +end
 +
 +-- What a settled horde still has in its wagons meets what trade does not.
@@ -21686,6 +21874,140 @@
 +-- ---------------------------------------------------------------------------
 +-- the window: the Market button opens it while the realm is a horde
 +-- ---------------------------------------------------------------------------
++-- ---------------------------------------------------------------------------
++-- 1.0.28: a horde may sack a town and give it to a subject. MK1212's gift button
++-- on the window of a town taken stands in for Occupy, which a horde is not
++-- offered; for a horde it goes with Sack. The town is sacked, and passes from
++-- its old owner to the subject.
++-- ---------------------------------------------------------------------------
++SOTR_GRANT = nil        -- {faction = the subject chosen, region = the town} while a gift is on
++SOTR_GRANT_SACK = nil   -- the game's own word on the Sack button
++
++function sotr_grant_subjects(me)
++  local world = cm:model():world()
++  local f = world:faction_by_key(me)
++  local tracked = {}
++  for _, n in ipairs((FACTIONS_TO_FACTIONS_VASSALIZED or {})[me] or {}) do tracked[n] = true end
++  local vassals, allies = {}, {}
++  local list = world:faction_list()
++  for i = 0, list:num_items() - 1 do
++    pcall(function()
++      local c = list:item_at(i)
++      local n = c:name()
++      if n == me or n == "rebels" or c:is_horde() then return end
++      if tracked[n] then if FactionIsAlive == nil or FactionIsAlive(n) then table.insert(vassals, n) end
++      elseif c:allied_with(f) then table.insert(allies, n) end
++    end)
++  end
++  return vassals, allies
++end
++
++-- A choice's own button and its words, if it is offered.
++function sotr_grant_sack(panel) return sotr_grant_choice(panel, "occupation_decision_sack") end
++function sotr_grant_occupy(panel) return sotr_grant_choice(panel, "occupation_decision_occupy") end
++function sotr_grant_choice(panel, name)
++  local parent = panel:Find("button_parent")
++  local choice = parent and UIComponent(parent):Find(name)
++  if not choice or not UIComponent(choice):Visible() then return nil end
++  local b = UIComponent(choice):Find("option_button")
++  if not b then return nil end
++  b = UIComponent(b)
++  local t = b:Find("dy_option")
++  return b, t and UIComponent(t) or nil
++end
++
++function sotr_grant_panel()
++  SOTR_GRANT = nil
++  local me = cm:get_local_faction()
++  if not sotr_tr_horde(me) then return end
++  local panel = cm:ui_root():Find("settlement_captured")
++  if not panel then return end
++  panel = UIComponent(panel)
++  local gift, box = panel:Find("button_gift_region"), panel:Find("faction_panel")
++  box = box and UIComponent(box):Find("list_box")
++  local button, words = sotr_grant_sack(panel)
++  if not gift or not box or not button then
++    sotr_tr_log("a town taken: no gift offered (" .. (not gift and "no gift button" or not box and "no list" or "no Sack") .. ")")
++    return
++  end
++  SOTR_GRANT_SACK = words and words:GetStateText() or nil
++  gift, box = UIComponent(gift), UIComponent(box)
++  local vassals, allies = sotr_grant_subjects(me)
++  -- a horde offered Occupy would settle there: MK1212 has then listed its own
++  -- rows already, and the gift goes with Sack all the same
++  local settle = sotr_grant_occupy(panel) ~= nil
++  gift:SetVisible(true)
++  gift:SetState(#vassals + #allies > 0 and "active" or "inactive")
++  for _, group in ipairs({{vassals, "tx_vassals_gift", "ui/new/vassals_hbar"}, {allies, "tx_allies_gift", "ui/new/allies_hbar"}}) do
++    if #group[1] > 0 and not box:Find(group[2]) then box:CreateComponent(group[2], group[3]) end
++    for _, n in ipairs(group[1]) do if not box:Find("faction_row_" .. n) then
++      box:CreateComponent("faction_row_" .. n, "ui/new/gift_region_faction_row")
++      local r = UIComponent(box:Find("faction_row_" .. n))
++      pcall(function() UIComponent(r:Find("name")):SetStateText(sotr_faction_title(n)) end)
++      pcall(function()
++        local known = HasValue(FACTIONS_WITH_IMAGES, n)
++        r:CreateComponent("faction_logo_" .. n, "UI/new/faction_flags/" .. (known and n or "mk_fact_unknown") .. "_flag_big")
++        local logo = UIComponent(r:Find("faction_logo_" .. n))
++        local x, y = r:Position()
++        logo:Resize(48, 48)
++        logo:SetMoveable(true)
++        logo:MoveTo(x, y)
++        logo:SetMoveable(false)
++        logo:SetInteractive(false)
++      end)
++    end end
++  end
++  pcall(function() box:Layout() end)
++  sotr_tr_log(string.format("a town taken: it can be sacked and given to %d subjects and %d allies%s", #vassals, #allies, settle and "; Occupy is offered too" or ""))
++end
++
++-- After MK1212's own handler, which closes every choice but Occupy.
++function sotr_grant_click(context)
++  local which = context.string
++  local picked = string.match(which, "^faction_row_(.+)$")
++  if which ~= "button_gift_region" and not picked then return end
++  if not sotr_tr_horde(cm:get_local_faction()) then return end
++  if picked and not SOTR_GRANT then return end
++  local panel = cm:ui_root():Find("settlement_captured")
++  if not panel then return end
++  local button, words = sotr_grant_sack(UIComponent(panel))
++  if not button then return end
++  if picked then
++    SOTR_GRANT.faction = picked
++    button:SetState("active")
++    if words then words:SetStateText("Sack and grant") end
++  elseif UIComponent(context.component):CurrentState() == "down" then
++    SOTR_GRANT = {}   -- Sack waits, closed with the rest, until a subject is chosen
++    if words then words:SetStateText("Choose a realm") end
++    local settle, swords = sotr_grant_occupy(UIComponent(panel))
++    if settle then
++      settle:SetState("inactive")
++      if swords and UI_LOCALISATION and UI_LOCALISATION["occupy"] then swords:SetStateText(UI_LOCALISATION["occupy"]) end
++    end
++  else
++    SOTR_GRANT = nil
++    local settle = sotr_grant_occupy(UIComponent(panel))
++    if settle then settle:SetState("active") end
++    if words and SOTR_GRANT_SACK then words:SetStateText(SOTR_GRANT_SACK) end
++  end
++end
++
++-- The town sacked: a moment later it changes hands, as MK1212's own gift does.
++function sotr_grant_sacked(fname, rname)
++  if not SOTR_GRANT or not SOTR_GRANT.faction or fname ~= cm:get_local_faction() then return end
++  SOTR_GRANT.region = rname
++  cm:add_time_trigger("sotr_grant", 0.3)
++end
++
++function sotr_grant_done()
++  local g = SOTR_GRANT
++  SOTR_GRANT = nil
++  if not g or not g.faction or not g.region then return end
++  cm:transfer_region_to_faction(g.region, g.faction)
++  sotr_tr_log(string.format("%s given to %s", g.region, g.faction))
++  sotr_tr_message(cm:get_local_faction(), "grant")
++end
++
 +function sotr_tr_open()
 +  if SOTR_DEC_OPEN and SOTR_DEC_VIEW == "store" then
 +    pcall(function() local p = sotr_dec_host():Find("SotR_Dec_Panel"); if p then UIComponent(p):SetVisible(false) end end)
@@ -21706,61 +22028,65 @@
 +
 +function sotr_tr_lines(p, id, me, X, Y, W)
 +  local fig = sotr_tr_figures(me)
-+  local short = sotr_tr_judge(me, fig)
-+  local tip = string.format("The horde's wagons||A horde has no towns to trade from: it lives by its herds, by what it takes, and by what its merchants buy. Its people use goods every turn, the more armies the more. The wagons hold %d turns of each good, and more as the camps' main tents grow.", fig.turns)
++  local short, held = sotr_tr_judge(me, fig)
++  local tip = string.format("The horde's wagons||A horde has no towns to trade from: it lives by its herds, by what it takes, and by what its merchants buy. Its armies use goods every turn. The wagons hold %d turns of each good, and more as the camps' main tents grow.", fig.turns)
 +  sotr_ui_text(p, id("s1"), "light", string.format("Armies: %d, with %d units and %s people in the camps.   Room for %d turns of each good.", fig.armies, fig.units,
 +    sotr_tr_people(fig.units), fig.turns), X + 44, Y + SOTR_DEC_LINE1, W - 88, nil, tip)
-+  sotr_ui_text(p, id("s2"), "light", #short == 0 and "The horde has every staple, and the bonus of each."
-+    or string.format("Without %s: no bonus from %s, and no harm done.", sotr_tr_list(short), #short == 1 and "it" or "them"),
++  sotr_ui_text(p, id("s2"), "light", held.res_sotr_horses == false and "There are no horses for the riders: no cavalry can be recruited."
++    or #short == 0 and "The horde has all that its camps can make, and the bonus of each."
++    or string.format("Without %s: no bonus from that, and no harm done.", sotr_tr_list(short)),
 +    X + 44, Y + SOTR_DEC_LINE2, W - 88, nil, tip)
 +end
 +
 +function sotr_tr_items(me, header, row)
 +  local st = SOTR_TR[me] or {g = {}}
 +  local fig = sotr_tr_figures(me)
-+  local _, kinds, held = sotr_tr_judge(me, fig)
++  local _, held = sotr_tr_judge(me, fig)
 +  local function good_row(e)
-+    local use, have, herd = fig.use[e.good] or 0, st.g[e.good] or 0, fig.herd[e.good] or 0
++    local use, have, made, room = fig.use[e.good] or 0, math.floor((st.g[e.good] or 0) + 0.5), fig.herd[e.good] or 0, fig.room[e.good] or 0
 +    if use <= 0 then return end
 +    local name = SOTR_GOODS_NAMES[e.good] or e.good
-+    local net = use - herd
-+    local does
-+    if net <= 0.01 then does = string.format("In the wagons: %s. The camps make all that is used", sotr_tr_qty(have))
-+    elseif held[e.good] and have + herd < use * 0.95 then does = string.format("In the wagons: %s. There was enough for this turn only", sotr_tr_qty(have))
++    local after = ""
++    if made >= use then after = ". The camps make all that is used"
++    elseif held[e.good] and have + made < use then after = ". There was enough for this turn only"
 +    else
-+      local turns = math.floor(have / net + 1e-6)
-+      does = string.format("In the wagons: %s%s", sotr_tr_qty(have), turns >= 1 and string.format(", enough for %d turn%s", turns, turns == 1 and "" or "s") or "")
++      local turns = math.floor(have / (use - made))
++      if turns >= 1 then after = string.format(", enough for %d turn%s", turns, turns == 1 and "" or "s") end
 +    end
-+    row("TG_" .. string.gsub(e.good, "^res_%a+_", ""), name, does,
-+      string.format("Used each turn: %s%s. Room for %s", sotr_tr_qty(use), herd > 0 and string.format(" (the camps make %s)", sotr_tr_qty(herd)) or "", sotr_tr_qty(fig.room[e.good])),
-+      held[e.good] and (e.staple and "Supplied" or "Held") or (have + herd > 0.05 and "Running out" or "None"), nil, false,
-+      name .. "||" .. (e.staple and string.format("While the horde has it: %s.", e.does) or "A gift for the chiefs. The more kinds the horde has, the more loyal its nobles."),
-+      nil, e.staple and ("While it lasts: " .. e.does) or nil, {icon = "sotr_res_" .. e.good})   -- 1.0.25: its icon
++    row("TG_" .. string.gsub(e.good, "^res_%a+_", ""), name, string.format("In the wagons: %d of %d%s", have, room, after),
++      string.format("Each turn: %d used, %s made", use, made > 0 and tostring(made) or "none"),
++      held[e.good] and "Supplied" or (have + made > 0 and "Running out" or "None"), nil, false,
++      name .. "||" .. string.format("While the horde has it: %s.%s", e.does, e.key == "horses" and " Without it, no cavalry can be recruited." or ""),
++      nil, "While it lasts: " .. e.does, {icon = "sotr_res_" .. e.good})
 +  end
-+  header("Staples: used every turn", "Staples||Each gives the horde a bonus while it lasts. Going without one costs nothing but its bonus.")
++  header("What the camps can make", "What the camps can make||Each army uses 1 of each a turn for every 10 of its units. Each good gives the horde a bonus while it lasts. Going without costs nothing but the bonus, except for horses: without them no cavalry can be recruited.")
 +  for _, e in ipairs(SOTR_TR_GOODS) do if e.staple then good_row(e) end end
-+  local gifts = sotr_tr_gifts(kinds)
-+  header(string.format("Gifts for the chiefs: %d kind%s, nobles' loyalty +%d", kinds, kinds == 1 and "" or "s", gifts),
-+    "Gifts for the chiefs||A khan keeps his chiefs by what he gives them: silk robes, furs, gold and wine. One kind of gift: loyalty +1. Three: +2. Six: +3.")
++  header("What has to be taken or bought", "What has to be taken or bought||Each army uses 1 of each a turn. Each good gives the horde a bonus while it lasts, and going without costs nothing.")
 +  for _, e in ipairs(SOTR_TR_GOODS) do if not e.staple then good_row(e) end end
-+  header("How the wagons are filled", "How the wagons are filled||By what the camps make, by merchants, by raiding and by sacking towns. The horde takes only what it can use and has room for.")
-+  row("TH_raid", "Raiding", "Half of what the province's estates make, and a tenth of its people's goods, each turn",
++  header("How the wagons are filled", "How the wagons are filled||By what the camps make, by merchants, by raiding and by taking towns. The horde takes only what it can use and has room for.")
++  row("TH_herds", "The camps", "Horse breeders: horses. Herders: wool. Hunters: furs. Artisans: fine clothing",
++    "Gatherers: salt, timber and iron. Every camp's main tent: 1 horse a turn", nil, nil, false,
++    "The camps||Each tent's card says what it makes a turn. What one camp does not use, the others share. All else has to be taken or bought.")
++  row("TH_raid", "Raiding", "Each turn: half of what the estates there make, 1 of each good the people have",
 +    st.r and ("Last: " .. st.r) or "No raid yet", nil, nil, false,
-+    "Raiding||An army in raiding stance in another realm's province. Each estate it damages (two a turn) gives a turn of its goods as well.")
-+  row("TH_town", "Sacking", string.format("%d turns of what the province makes and its people use; %d if it is razed", SOTR_TR_TOWN.sack, SOTR_TR_TOWN.raze),
-+    st.s and ("Last: " .. st.s) or "No town sacked yet", nil, nil, false, "Sacking||A town sacked, looted or razed. A town only occupied gives nothing.")
++    "Raiding||An army in raiding stance in another realm's province. Select its general to see what the raid takes. Each estate it damages (two a turn) gives a turn of its goods as well.")
++  row("TH_town", "Taking towns", string.format("Sacked: %d turns of what the province makes, %d of each good its people have", SOTR_TR_TOWN.sack, SOTR_TR_EACH.sack),
++    string.format("Razed: %d turns of what it makes, and %d of each good", SOTR_TR_TOWN.raze, SOTR_TR_EACH.raze), nil, nil, false,
++    "Taking towns||A town sacked, looted or razed. A town only occupied gives nothing.", nil, st.s and ("Last: " .. st.s) or "No town taken yet")
 +  local men = 0
 +  pcall(function()
 +    local list = cm:model():world():faction_by_key(me):character_list()
 +    for i = 0, list:num_items() - 1 do if list:item_at(i):character_type("champion") then men = men + 1 end end
 +  end)
-+  row("TH_merch", "Merchants", string.format("Each buys %d kinds of goods a turn in a foreign town at peace, or a trade node's", SOTR_TR_BUY.kinds),
++  row("TH_merch", "Merchants", string.format("Each turn: %d kinds of goods in a foreign town at peace, or %d at a trade node", SOTR_TR_BUY.kinds, SOTR_TR_BUY.node),
 +    st.m and ("Last: " .. st.m) or men > 0 and "Nothing bought yet: send them to foreign towns" or "None yet: recruit them from an army with a market tent", nil, nil, false,
-+    "Merchants||A horde's merchants are recruited from an army with a market tent, and each tent lets it have one more. In a foreign town at peace with the horde a merchant buys the goods the wagons are shortest of, up to "
-+      .. SOTR_TR_BUY.turns .. " turns' use of each. He finds what the province makes and its people have; in a realm's capital, all that the realm makes. At a trade node on the edge of the map he fills the wagons with its goods.")
-+  row("TH_herds", "The camps", "Horse breeders: horses. Herders: wool. Hunters: furs. Artisans: fine clothing",
-+    "Gatherers: salt, timber and iron. Any camp has half the horses and wool it uses", nil, nil, false,
-+    "The camps||Without any tents for it, a camp's own beasts give half the horses and wool it uses. The rest comes from its tents, and each tent's card says how much it adds. What one camp does not use, the others share. Grain, silk, gold, silver, spices, wine and honey have to be taken or bought.")
++    "Merchants||A horde's merchants are recruited from an army with a market tent, and each tent lets it have one more. " .. sotr_tr_merchant_text())
++  local band, share, wealth = sotr_tr_labour(st, fig)
++  row("TH_capt", "Captives", (st.c or 0) >= 1 and string.format("%s at work in the camps, %d%% of their people: %s", sotr_tr_count(st.c), math.floor(share * 100 + 0.5),
++      band > 0 and string.format("herding and industry wealth +%d%%", wealth) or "too few to add to its wealth") or "None in the camps",
++    "Taken with towns: three in four are sold at once for goods, the rest work", nil, nil, false,   -- the last, below
++    "Captives||A town sacked or razed gives up its slaves, and a tenth of its people (a fifth if it is razed). Three in four are sold at once to the dealers who follow the army, for the goods the wagons are shortest of (one for every " .. SOTR_TR_PRICE .. " captives), as far as there is room. The rest work in the camps, and one in twenty of them is lost each turn. From 5%, 10%, 20% and 35% of the camps' people they add 5%, 10%, 15% and 20% to herding and industry wealth. If the horde settles, they become its new realm's slaves.",
++    nil, st.k and ("Last: " .. st.k) or nil)
 +end
 +
 +-- saved: realm~g=good:units,...~r=raids~s=sack~d=1 (settled);...
@@ -21772,7 +22098,8 @@
 +    for good, q in pairs(st.g or {}) do if q >= 0.05 then table.insert(l, string.format("%s:%.1f", good, q)) end end
 +    table.sort(l)
 +    table.insert(out, fname .. "~g=" .. table.concat(l, ",") .. (st.r and ("~r=" .. clean(st.r)) or "")
-+      .. (st.s and ("~s=" .. clean(st.s)) or "") .. (st.m and ("~m=" .. clean(st.m)) or "") .. sotr_tr_had(st) .. (st.town and "~d=1" or ""))
++      .. (st.s and ("~s=" .. clean(st.s)) or "") .. (st.m and ("~m=" .. clean(st.m)) or "") .. sotr_tr_had(st)
++      .. (st.c and ("~c=" .. math.floor(st.c)) or "") .. (st.k and ("~k=" .. clean(st.k)) or "") .. (st.v and ("~v=" .. st.v) or "") .. (st.town and "~d=1" or ""))   -- 1.0.28
 +  end
 +  table.sort(out)
 +  sotr_save("SOTR_TR", table.concat(out, ";"), context)
@@ -21789,6 +22116,9 @@
 +        elseif tag == "r" then st.r = v
 +        elseif tag == "s" then st.s = v
 +        elseif tag == "m" then st.m = v   -- 1.0.26
++        elseif tag == "c" then st.c = tonumber(v)   -- 1.0.28
++        elseif tag == "k" then st.k = v
++        elseif tag == "v" then st.v = tonumber(v)
 +        elseif tag == "u" then st.h = {}; for good in string.gmatch(v, "[%a_]+") do st.h[good] = true end   -- 1.0.27
 +        elseif tag == "d" then st.town = 1 end
 +      end
@@ -24009,6 +24339,7 @@
 +  local okp, prosp = pcall(sotr_prosperity_turn, faction, d)
 +  if not okp then sotr_goods_log("prosperity failed for " .. fname .. ": " .. tostring(prosp)) end
 +  local oktr, trerr = pcall(sotr_tr_turn, faction, human)   -- 1.0.22: the hordes' wagons
++  if human then pcall(sotr_lo_show_button) end   -- 1.0.28: a horde has none, and a realm that has settled does
 +  if not oktr then sotr_goods_log("wagons failed for " .. fname .. ": " .. tostring(trerr)) end
 +  if not d then
 +    if human and not sotr_tr_horde(fname) then sotr_goods_log("no goods data for " .. fname .. " this round") end
@@ -24381,7 +24712,7 @@
  	cm:add_listener(
  		"FactionTurnStart_Global",
  		"FactionTurnStart",
-@@ -142,7 +24515,7 @@
+@@ -142,7 +24846,7 @@
  end
  
  function FactionTurnStart_Global(context)

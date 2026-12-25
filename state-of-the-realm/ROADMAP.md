@@ -61,7 +61,8 @@ v0.1, v0.2 and the first v0.3 releases have shipped. Every release is in the [Gi
 
 | Version | Date | State | What it holds |
 | --- | --- | --- | --- |
-| 1.0.27 | 25 Dec 2026 | In testing | The hordes' hunters and gatherers, and timber in the wagons; includes 1.0.26 |
+| 1.0.28 | 25 Dec 2026 | In testing | The hordes' wagons in whole numbers, a use for every good, captives, and towns given to subjects; includes 1.0.27 |
+| 1.0.27 | 25 Dec 2026 | Superseded | The hordes' hunters and gatherers, and timber in the wagons; includes 1.0.26 |
 | 1.0.26 | 25 Dec 2026 | Superseded | The hordes' horse breeders and herders, their merchants, and what their camps make; includes 1.0.25 |
 | 1.0.25 | 24 Dec 2026 | Superseded | The hordes' herds open again; icons in the wagons, loaded from the first turn; includes 1.0.24 |
 | 1.0.24 | 24 Dec 2026 | Superseded | An election waits for the game's own windows, and holds no input; a horde's new campaign gets its estates; includes 1.0.23 |
@@ -725,7 +726,7 @@ One world price per good, from world supply against world demand. It sets what a
 
 ### Hordes (agreed 24 December 2026)
 
-A horde has no provinces and does not trade, so it lives by a store of goods in its wagons. **Built in 1.0.22:** staples used every turn, gifts for the chiefs, herds, raiding, sacking and razing, room by the camps' size, and the store passing to the realm a horde founds. **Decided (24 December 2026):** goods only give a horde bonuses; going without them costs it nothing (1.0.23). The changelog has the figures. **Built in 1.0.26 and 1.0.27:** horse breeders, herders and hunters; gatherers; merchants from the market tents, who buy for the wagons. **Next:** tribute, with subject realms sending goods each turn, as the princes of the Rus' did to the Golden Horde.
+A horde has no provinces and does not trade, so it lives by a store of goods in its wagons. **Built in 1.0.22:** staples used every turn, gifts for the chiefs, herds, raiding, sacking and razing, room by the camps' size, and the store passing to the realm a horde founds. **Decided (24 December 2026):** goods only give a horde bonuses; going without them costs it nothing (1.0.23). The changelog has the figures. **Built in 1.0.26 and 1.0.27:** horse breeders, herders and hunters; gatherers; merchants from the market tents, who buy for the wagons. **Built in 1.0.28:** whole numbers, a use of its own for every good, no cavalry without horses, captives, and a sacked town given to a subject. **Decided (25 December 2026):** hordes do not trade with each other, and their merchants do not buy in other hordes' camps. **Next:** tribute, with subject realms sending goods each turn, as the princes of the Rus' did to the Golden Horde.
 
 ### What stays and what goes
 
