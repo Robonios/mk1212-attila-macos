@@ -61,7 +61,8 @@ v0.1, v0.2 and the first v0.3 releases have shipped. Every release is in the [Gi
 
 | Version | Date | State | What it holds |
 | --- | --- | --- | --- |
-| 1.0.25 | 24 Dec 2026 | In testing | The hordes' herds open again; icons in the wagons, loaded from the first turn; includes 1.0.24 |
+| 1.0.26 | 25 Dec 2026 | In testing | The hordes' horse breeders and herders, their merchants, and what their camps make; includes 1.0.25 |
+| 1.0.25 | 24 Dec 2026 | Superseded | The hordes' herds open again; icons in the wagons, loaded from the first turn; includes 1.0.24 |
 | 1.0.24 | 24 Dec 2026 | Superseded | An election waits for the game's own windows, and holds no input; a horde's new campaign gets its estates; includes 1.0.23 |
 | 1.0.23 | 24 Dec 2026 | Superseded | A horde loses nothing for want of goods; includes 1.0.22 |
 | 1.0.22 | 24 Dec 2026 | Superseded | The hordes' wagons: a store of goods filled by herds, raiding and sacking, and used up each turn by the armies; includes 1.0.21 |

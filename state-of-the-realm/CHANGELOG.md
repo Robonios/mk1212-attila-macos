@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.0.26 — 25 December 2026
+
+- **The hordes' herds in two.** A horde's herd (tier I) grows into one of two branches at tier II, as the game's own Huns' does:
+  - *Herders*, for food (90, 120, 150), wool, and a few furs;
+  - *Horse Breeders*, for horses and faster cavalry (battle speed +5%, +10%, +15%), with less food (50, 60, 75). At tier IV, cavalry recruited in that army starts with +1 experience.
+- **Hordes have merchants.** They are recruited from an army with a market tent, and each tent raises the limit by one. In a foreign town at peace with the horde, a merchant buys up to three kinds of goods a turn for the wagons: those they are shortest of, up to three turns' use of each. He finds what the province makes and its people have; in a realm's capital, all that the realm makes. At a trade node he fills the wagons with its goods. The plaque over his details says what he buys.
+- **What the camps make for themselves.** Horse breeders give horses, herders wool and furs, smiths a little iron, and the Artisans' Yurts fine clothing. Any camp has half the horses and wool it uses, a fifth of its furs from its hunts, and a quarter of its salt from the steppe's lakes. Each tent's card says what it adds. Grain, silk, gold, silver, spices, wine and honey still have to be taken or bought.
+- **The hordes' top cavalry tents can be built.** They needed horses from trade, which a horde cannot have.
+
 ## 1.0.25 — 24 December 2026
 
 - **The hordes' herds are back.** When the towns' farms became the provinces' estates (0.8.6), the hordes' herding tents were closed with them: they could not be built or upgraded, and those standing were marked as not available to the faction. The steppe's, the Moors' and the western hordes' herds open again, with every upgrade MK1212 gives them, for the player and the AI.
