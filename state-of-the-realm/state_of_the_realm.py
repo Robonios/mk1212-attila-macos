@@ -18,7 +18,7 @@ import struct
 from dataclasses import dataclass
 
 SOTR_NAME = "State of the Realm"
-SOTR_VERSION = "1.0.26"
+SOTR_VERSION = "1.0.27"
 
 
 class PatchError(RuntimeError):
@@ -868,22 +868,61 @@ HORDE_HORSE_TEXTS = ("A rider without a horse is a bird without wings.",
                      "Each man rides out with three or four mounts behind him, and is never on a tired one.",
                      "White mares by the thousand, and none but the khan's own kin may drink their milk.")
 HORDE_HORSE_FOOD = {"2": 50, "3": 60, "4": 75}   # the herders' 90, 120 and 150; tier I gives 50
+# 1.0.27: a third branch, the Hunters: furs, food between the other two, and
+# eyes. The general sees further on the map and is harder to ambush, and has the
+# game's own Reconnaissance in battle (nearby units' spotting range up for 30
+# seconds), an ability MK1212 keeps and gives to nobody.
+HORDE_HUNT = {k: [f"sotr_bld_{k}migs_agriculture_hunt_{n}" for n in (2, 3, 4)] for k in HORDE_KINDS}
+HORDE_HUNT_NAMES = {"nom": ("Hunters' Yurts", "Trappers' Camp", "Khan's Great Hunt"),
+                    "cen": ("Hunters' Tents", "Trappers' Camp", "Royal Hunt"), "moo": ("Hunters' Tents", "Trappers' Camp", "Royal Hunt")}
+HORDE_HUNT_ART = {"2": "att_bld_all_resources_furs_1", "3": "att_bld_all_resources_furs_3", "4": "att_bld_all_resources_furs_4"}
+HORDE_HUNT_TEXTS = ("They read the grass as other men read books.",
+                    "Pelts by the hundred, scraped and stretched before the snow.",
+                    "The ring of riders closes for a month, and no beast may slip through it. So are armies taught.")
+HORDE_HUNT_FOOD = {"2": 65, "3": 85, "4": 110}
+HORDE_HUNT_SIGHT = {"2": 10, "3": 20, "4": 30}      # % on the campaign map, and % against ambushes
+HORDE_HUNT_SCOUTS = {"2": 1, "3": 3, "4": 5}        # the ability's rank: spotting range +10%, +30%, +50%
+for _n, _roman in ((1, "I"), (2, "II"), (3, "III"), (4, "IV"), (5, "V")):
+    LOCALISATION[f"effects_description_att_effect_general_ability_enable_reconnaisance_{_n}"] = (
+        f"General's battle ability: Reconnaissance {_roman} (nearby units spot {_n * 10}% further for 30 seconds)")
+    LOCALISATION[f"unit_abilities_tooltip_text_att_gen_recon_0{_n}"] = (
+        f"Reconnaissance {_roman}||For 30 seconds, friendly units near the general spot the enemy {_n * 10}% further away.")
+# The Gatherers: a line of tents of their own, for salt, timber and iron.
+HORDE_GATHER_CHAIN = {k: f"sotr_bch_{k}migs_gatherers" for k in HORDE_KINDS}
+HORDE_GATHER = {k: [f"sotr_bld_{k}migs_gatherers_{n}" for n in (1, 2, 3, 4)] for k in HORDE_KINDS}
+HORDE_GATHER_NAMES = ("Gatherers' Camp", "Woodcutters and Salters", "Bog-Iron Furnace", "Miners' Encampment")
+HORDE_GATHER_ART = ("att_bld_nomad_artisan_carpenter_2", "att_bld_nomad_artisan_carpenter_4", "att_bld_nomad_artisan_forge_2", "att_bld_nomad_artisan_forge_3")
+HORDE_GATHER_TEXTS = ("Whatever the camp passes, somebody stoops to pick up.",
+                      "Poles for the yurts from the river woods, and salt from the edges of the lakes.",
+                      "The marsh gives up its iron to those who can feed a fire for three days.",
+                      "Captives dig, and the wagons leave full.")
+HORDE_GATHER_WEALTH = (50, 100, 150, 200)
+HORDE_GATHER_EATS = (10, 20, 30, 40)
+HORDE_GATHER_TECHS = {3: "mk_noma_military_decimal_system", 4: "mk_noma_military_slave_raiding"}   # the smiths' own first two
+for _k, _chain in HORDE_GATHER_CHAIN.items():
+    LOCALISATION[f"building_chains_encyclopedia_name_{_chain}"] = "Gatherers"
+    LOCALISATION[f"building_chains_chain_tooltip_{_chain}"] = "Gatherers"
+    LOCALISATION[f"building_chains_encyclopedia_description_{_chain}"] = (
+        "Gatherers bring salt, timber and iron to the horde's wagons, wherever it camps.")
 # What the camps make for the wagons: percent of what the camp itself uses.
 HORDE_MAKES_EFFECTS = {
     "res_sotr_horses": ("sotr_effect_wagons_horses", "Horses for the wagons: %+n% of what the camp uses"),
     "res_sotr_wool": ("sotr_effect_wagons_wool", "Wool for the wagons: %+n% of what the camp uses"),
     "res_rom_leather": ("sotr_effect_wagons_furs", "Furs for the wagons: %+n% of what the camp uses"),
     "res_rom_iron": ("sotr_effect_wagons_iron", "Iron for the wagons: %+n% of what the camp uses"),
+    "res_att_salt": ("sotr_effect_wagons_salt", "Salt for the wagons: %+n% of what the camp uses"),
+    "res_rom_timber": ("sotr_effect_wagons_timber", "Timber for the wagons: %+n% of what the camp uses"),
     "res_sotr_fine_clothing": ("sotr_effect_wagons_cloth", "Fine clothing for the wagons: %+n% of what the camp uses"),
 }
 HORDE_MAKES = {}
 for _k in HORDE_KINDS:
     HORDE_MAKES[f"mk_bld_{_k}migs_agriculture_1"] = {"res_sotr_horses": 25, "res_sotr_wool": 25}
-    for _n, _wool, _furs, _horses in ((2, 50, 20, 50), (3, 100, 30, 100), (4, 150, 40, 150)):
-        HORDE_MAKES[f"mk_bld_{_k}migs_agriculture_{_n}"] = {"res_sotr_wool": _wool, "res_rom_leather": _furs}
-        HORDE_MAKES[f"sotr_bld_{_k}migs_agriculture_horses_{_n}"] = {"res_sotr_horses": _horses}
-    for _n, _iron in (((1, 10), (2, 25), (3, 50)) if _k == "nom" else ((1, 10), (2, 20), (3, 35), (4, 50))):
-        HORDE_MAKES[f"mk_bld_{_k}migs_{'civic_' if _k == 'nom' else ''}smith_{_n}"] = {"res_rom_iron": _iron}
+    for _n, _share in ((2, 50), (3, 100), (4, 150)):   # 1.0.27: one good to each branch
+        HORDE_MAKES[f"mk_bld_{_k}migs_agriculture_{_n}"] = {"res_sotr_wool": _share}
+        HORDE_MAKES[f"sotr_bld_{_k}migs_agriculture_horses_{_n}"] = {"res_sotr_horses": _share}
+        HORDE_MAKES[f"sotr_bld_{_k}migs_agriculture_hunt_{_n}"] = {"res_rom_leather": _share}
+    for _n, _salt, _timber, _iron in ((1, 50, 50, 25), (2, 100, 75, 50), (3, 150, 100, 75), (4, 200, 150, 100)):
+        HORDE_MAKES[f"sotr_bld_{_k}migs_gatherers_{_n}"] = {"res_att_salt": _salt, "res_rom_timber": _timber, "res_rom_iron": _iron}
 HORDE_MAKES["mk_bld_nommigs_civic_industry_3"] = {"res_sotr_fine_clothing": 50}
 
 
@@ -913,6 +952,59 @@ def _horde_tents(t: _Tables):
             extra.append([new, speed + "i" * (n - 1), "force_to_force_own", 5.0 * (n - 1), 5.0 * (n - 1), 0.0])
         extra.append([HORDE_HORSES[k][2], "att_effect_force_army_campaign_experience_base_cavalry", "force_to_force_own", 1.0, 1.0, 0.0])
         t.append("building_effects_junction", extra, (0, 1, 2), "horse breeders of the hordes")
+
+        # 1.0.27: the hunters
+        def hunters(row):
+            if row[1].startswith("att_effect_food_production"):
+                row[3] = float(HORDE_HUNT_FOOD[row[0][-1]]); row[4] = row[3] / 2
+            return row
+
+        variants = _copy_levels(t, {f"mk_bld_{k}migs_agriculture_{n}": HORDE_HUNT[k][n - 2] for n in (2, 3, 4)}, effects=hunters,
+                                label=f"hunters of the hordes ({k})", copy_sets=False)
+        for row in variants:
+            row[6] = HORDE_HUNT_ART[row[0][-1]]
+            row[10] = row[11] = row[0]
+        extra = []
+        for n, new in zip("234", HORDE_HUNT[k]):
+            LOCALISATION[f"building_culture_variants_name_{new}"] = HORDE_HUNT_NAMES[k][int(n) - 2]
+            LOCALISATION[f"building_short_description_texts_short_description_{new}"] = HORDE_HUNT_TEXTS[int(n) - 2]
+            sight = float(HORDE_HUNT_SIGHT[n])
+            extra += [[new, "att_effect_force_all_campaign_line_of_sight", "force_to_general_own", sight, sight, 0.0],
+                      [new, "att_effect_force_army_campaign_ambush_defence_success_chance", "force_to_force_own", sight, sight, 0.0],
+                      [new, f"att_effect_general_ability_enable_reconnaisance_{HORDE_HUNT_SCOUTS[n]}", "force_to_general_own", 1.0, 1.0, 0.0]]
+        t.append("building_effects_junction", extra, (0, 1, 2), "hunters of the hordes")
+
+        # and the gatherers, a line of their own
+        chain = HORDE_GATHER_CHAIN[k]
+        t.append("building_chains", [[chain, "", "money", True, "att_sch_nomad_yurth_artisans"]], label="gatherers of the hordes")
+        t.append("building_chain_availability_sets", [[chain, f"mk_bas_{k}migs"]], (0, 1), "gatherers of the hordes")
+        t.append("building_set_to_building_junctions", [[chain, None, "att_building_set_industry", None]], (0, 1, 2), "gatherers of the hordes")
+        mapping = {f"mk_bld_{k}migs_agriculture_{n}": HORDE_GATHER[k][n - 1] for n in (1, 2, 3, 4)}
+        variants = _copy_levels(t, mapping, chain=chain, effects=lambda row: None, label=f"gatherers of the hordes ({k})", copy_sets=False)
+        for row in variants:
+            n = int(row[0][-1])
+            row[6] = HORDE_GATHER_ART[n - 1]
+            row[10] = row[11] = row[0]
+        own = set(HORDE_GATHER[k])
+        for table in ("building_upgrades_junction", "building_downgrade_junctions"):   # not to the other branches of the herd copied
+            links = t.get(table)
+            links[:] = [r for r in links if (r[0] in own) == (r[1] in own)]
+        needs = t.get("building_level_required_technology_junctions")
+        needs[:] = [r for r in needs if r[0] not in own]
+        if k == "nom":
+            known = {r[1] for r in needs}
+            for n, tech in HORDE_GATHER_TECHS.items():
+                if tech not in known:
+                    raise PatchError(f"{SOTR_NAME} {SOTR_VERSION}: technology {tech} no longer exists in MK1212")
+            t.append("building_level_required_technology_junctions", [[HORDE_GATHER[k][n - 1], tech] for n, tech in HORDE_GATHER_TECHS.items()], (0, 1),
+                     "gatherers of the hordes")
+        extra = []
+        for n, new in enumerate(HORDE_GATHER[k]):
+            LOCALISATION[f"building_culture_variants_name_{new}"] = HORDE_GATHER_NAMES[n]
+            LOCALISATION[f"building_short_description_texts_short_description_{new}"] = HORDE_GATHER_TEXTS[n]
+            extra += [[new, "att_effect_economy_gdp_industry", "force_to_force_building", float(HORDE_GATHER_WEALTH[n]), HORDE_GATHER_WEALTH[n] / 2, 0.0],
+                      [new, "att_effect_food_consumption", "force_to_force_own", float(HORDE_GATHER_EATS[n]), float(HORDE_GATHER_EATS[n]), 0.0]]
+        t.append("building_effects_junction", extra, (0, 1, 2), "gatherers of the hordes")
     t.append("effects", [[key, "resource_positive.png", 2, "resource_negative.png"] for key, _ in HORDE_MAKES_EFFECTS.values()],
              label="what the hordes' tents make")
     for key, text in HORDE_MAKES_EFFECTS.values():
@@ -14151,6 +14243,7 @@ SOTR_TR_GOODS = {
   {good = "res_mk_grain", staple = "grain", does = "replenishment +3%"},
   {good = "res_att_salt", staple = "salt", does = "integrity +1"},
   {good = "res_rom_iron", staple = "iron", does = "recruitment costs -10%"},
+  {good = "res_rom_timber", staple = "timber", does = "the camps' buildings cost 10% less"},   -- 1.0.27
   {good = "res_sotr_horses", staple = "horses", does = "armies' movement range +5%"},
   {good = "res_sotr_wool", staple = "wool", does = "horde growth +1"},
   {good = "res_rom_textiles"}, {good = "res_sotr_fine_clothing"}, {good = "res_rom_leather"}, {good = "res_sotr_gold"},
@@ -14159,11 +14252,12 @@ SOTR_TR_GOODS = {
 SOTR_TR_AS = {res_sotr_rice = "res_mk_grain"}   -- rice goes in with the grain
 SOTR_TR_FOLK = 250                              -- the people who travel with each unit: its men, their families and servants
 SOTR_TR_SHARE = {0.5, 0.15, 0.04}               -- of them, who use the peasants' (they live by their herds too), the burghers' and the nobles' goods
-SOTR_TR_WAR = {res_rom_iron = 0.05, res_sotr_horses = 0.05}   -- used by the armies: for each unit
+SOTR_TR_WAR = {res_rom_iron = 0.05, res_sotr_horses = 0.05, res_rom_timber = 0.05}   -- used by the armies: for each unit
 -- 1.0.26: what the camps make, as a share of what each uses: every camp's own
--- beasts, its winter hunts and the steppe's salt lakes, and more by its tents
--- (SOTR_TR_TENTS, from the launcher: horse breeders, herders, smiths, artisans)
-SOTR_TR_CAMP = {res_sotr_horses = 0.5, res_sotr_wool = 0.5, res_rom_leather = 0.2, res_att_salt = 0.25}
+-- beasts, and the rest by its tents (SOTR_TR_TENTS, from the launcher: horse
+-- breeders, herders, hunters, gatherers, artisans; 1.0.27: no furs or salt
+-- without a tent for them)
+SOTR_TR_CAMP = {res_sotr_horses = 0.5, res_sotr_wool = 0.5}
 SOTR_TR_TENTS = SOTR_TR_TENTS or {}
 SOTR_TR_BUY = {kinds = 3, turns = 3}            -- a merchant in a foreign town: kinds of goods a turn, and turns' use of each
 SOTR_TR_ROOM = {8, 3}        -- turns of each good the wagons hold: 8, and 3 for each tier of the camp
@@ -14686,9 +14780,9 @@ function sotr_tr_items(me, header, row)
     st.m and ("Last: " .. st.m) or men > 0 and "Nothing bought yet: send them to foreign towns" or "None yet: recruit them from an army with a market tent", nil, nil, false,
     "Merchants||A horde's merchants are recruited from an army with a market tent, and each tent lets it have one more. In a foreign town at peace with the horde a merchant buys the goods the wagons are shortest of, up to "
       .. SOTR_TR_BUY.turns .. " turns' use of each. He finds what the province makes and its people have; in a realm's capital, all that the realm makes. At a trade node on the edge of the map he fills the wagons with its goods.")
-  row("TH_herds", "The camps", "Horse breeders: horses. Herders: wool, a few furs. Smiths: iron. Artisans: fine clothing",
-    "Every camp has some horses and wool of its own, a few furs and a little salt", nil, nil, false,
-    "The camps||Without any tents for it, a camp's own beasts give half the horses and wool it uses, its winter hunts a fifth of its furs, and the salt lakes of the steppe a quarter of its salt. Each tent's card says how much it adds. What one camp does not use, the others share. Grain, silk, gold, silver, spices, wine and honey have to be taken or bought.")
+  row("TH_herds", "The camps", "Horse breeders: horses. Herders: wool. Hunters: furs. Artisans: fine clothing",
+    "Gatherers: salt, timber and iron. Any camp has half the horses and wool it uses", nil, nil, false,
+    "The camps||Without any tents for it, a camp's own beasts give half the horses and wool it uses. The rest comes from its tents, and each tent's card says how much it adds. What one camp does not use, the others share. Grain, silk, gold, silver, spices, wine and honey have to be taken or bought.")
 end
 
 -- saved: realm~g=good:units,...~r=raids~s=sack~d=1 (settled);...
@@ -19251,7 +19345,7 @@ EST_MOVED_CHAINS = tuple(f"mk_bch_{k}kingdoms_agriculture" for k in
     # settled people's farms: 0.8.6 took their herding tents away with the rest.
     "att_bch_all_agriculture")
 # 1.0.25: the hordes' buildings (their slots are the camps' own, never a town's)
-HORDE_CHAINS = tuple(f"mk_bch_{k}migs_" for k in ("nom", "cen", "moo"))
+HORDE_CHAINS = tuple(f"{p}_bch_{k}migs_" for p in ("mk", "sotr") for k in ("nom", "cen", "moo"))
 # 0.8.8: research. An estate tier needs the research its settlement building
 # needs (any one of MK1212's trees' technologies for it, as the game does).
 # Estates with no settlement building of their own follow a similar one.
@@ -21410,6 +21504,8 @@ TR_BUNDLES = {   # bundle: (title, description, effects, icon)
     "sotr_bundle_wagons_grain": ("Grain in the Wagons", "The horde has bread as well as milk and meat, and its wounded mend.", [(DEC_REPLENISH, 3)], "wealth_positive.png"),
     "sotr_bundle_wagons_salt": ("Salt in the Wagons", "The horde's meat keeps, and its beasts are well.", [(TR_MORALE, 1)], "wealth_positive.png"),
     "sotr_bundle_wagons_iron": ("Iron in the Wagons", "The horde's smiths have iron for arrowheads, mail and lances.", [(DEC_RECRUIT, -10)], "wealth_positive.png"),
+    "sotr_bundle_wagons_timber": ("Timber in the Wagons", "There are poles for the yurts and boards for the carts, and the camps are built cheaply.",
+                                  [(("att_effect_faction_trait_suebi_horde_buildings", "faction_to_force_own"), -10)], "wealth_positive.png"),   # 1.0.27
     "sotr_bundle_wagons_horses": ("Horses in the Herds", "Every rider leads his remounts, and the horde moves fast.", [(TR_MOVE, 5)], "wealth_positive.png"),
     "sotr_bundle_wagons_wool": ("Wool in the Wagons", "There is felt for tents and carpets, and the camps grow.", [(TR_GROWTH, 1)], "wealth_positive.png"),
 }
@@ -21419,8 +21515,8 @@ for _n in (1, 2, 3):
         "political_power_5.png")
 TR_TEXTS = {
     "new": ("The horde takes to its wagons",
-            "A horde has no towns and does not trade, but it can carry goods, and each gives it a bonus while it lasts: grain, salt, iron, horses "
-            "and wool. The camps make some of it: horse breeders give horses, herders wool and a few furs, smiths iron. The rest is taken, by raiding "
+            "A horde has no towns and does not trade, but it can carry goods, and each gives it a bonus while it lasts: grain, salt, iron, timber, "
+            "horses and wool. Its tents make some of it: horse breeders give horses, herders wool, hunters furs, and gatherers salt, timber and iron. The rest is taken, by raiding "
             "provinces and sacking towns, or bought by merchants from the camps' market tents. Silk, furs, gold and their like "
             "are gifts for the chiefs, and keep them loyal. Going without costs nothing. The Market button at the top of the screen shows the wagons."),
     "settled": ("The horde has settled",

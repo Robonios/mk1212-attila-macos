@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.27 — 25 December 2026
+
+- **Hunters.** A horde's herd has a third branch at tier II, for furs (50%, 100%, 150% of what the camp uses). Its food lies between the horse breeders' and the herders' (65, 85, 110). Its army's general sees further on the campaign map (+10%, +20%, +30%), is as much harder to ambush, and has the game's Reconnaissance in battle: friendly units near him spot the enemy 10%, 30% or 50% further away for 30 seconds. MK1212 keeps that ability and gives it to nobody.
+- **Gatherers.** A line of tents of their own, in four tiers, for salt, timber and iron, with a little industrial wealth.
+- **Timber in the wagons**, as a sixth staple: while it lasts, the camps' buildings cost 10% less.
+- **Each good from a tent.** The furs and salt that every camp made by itself in 1.0.26, the herders' furs and the smiths' iron are gone: furs come from the hunters, salt, timber and iron from the gatherers. Any camp still has half the horses and wool it uses from its own beasts.
+
 ## 1.0.26 — 25 December 2026
 
 - **The hordes' herds in two.** A horde's herd (tier I) grows into one of two branches at tier II, as the game's own Huns' does:

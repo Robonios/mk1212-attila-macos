@@ -61,7 +61,8 @@ v0.1, v0.2 and the first v0.3 releases have shipped. Every release is in the [Gi
 
 | Version | Date | State | What it holds |
 | --- | --- | --- | --- |
-| 1.0.26 | 25 Dec 2026 | In testing | The hordes' horse breeders and herders, their merchants, and what their camps make; includes 1.0.25 |
+| 1.0.27 | 25 Dec 2026 | In testing | The hordes' hunters and gatherers, and timber in the wagons; includes 1.0.26 |
+| 1.0.26 | 25 Dec 2026 | Superseded | The hordes' horse breeders and herders, their merchants, and what their camps make; includes 1.0.25 |
 | 1.0.25 | 24 Dec 2026 | Superseded | The hordes' herds open again; icons in the wagons, loaded from the first turn; includes 1.0.24 |
 | 1.0.24 | 24 Dec 2026 | Superseded | An election waits for the game's own windows, and holds no input; a horde's new campaign gets its estates; includes 1.0.23 |
 | 1.0.23 | 24 Dec 2026 | Superseded | A horde loses nothing for want of goods; includes 1.0.22 |
@@ -255,6 +256,13 @@ Indicative chains, to be planned in full:
 Some chains are too narrow: a large trading port produces no fish at all. Add small secondary outputs to chains where they make sense, so a port still yields some fish and a farm region some by-product.
 
 **Unique good per region, the long-term aim:** most regions eventually produce something distinctive, geographically grounded (no spices in Norway, but Norway produces something). Scoped after the startpos question is settled.
+
+**Hides and leather (asked for 25 December 2026):** two new goods.
+
+- *Hides*, a raw good that every animal building makes, in varying quantities: cattle the most, then sheep and goats, then pigs, and horses the least. The provinces' farm estates and the hordes' herding tents alike.
+- *Leather*, a manufactured good that needs hides, as cloth needs wool: tanneries and leatherworkers, for shoes, harness, saddles and armour.
+
+The game's own leather resource (`res_rom_leather`) is the one MK1212 names Furs, made by trappers. It stays Furs, so both goods are new.
 
 **Requirement scope:** faction-wide. A requirement is met by producing the good anywhere in the empire or importing it, which is what makes requirements push factions to trade.
 
@@ -717,7 +725,7 @@ One world price per good, from world supply against world demand. It sets what a
 
 ### Hordes (agreed 24 December 2026)
 
-A horde has no provinces and does not trade, so it lives by a store of goods in its wagons. **Built in 1.0.22:** staples used every turn, gifts for the chiefs, herds, raiding, sacking and razing, room by the camps' size, and the store passing to the realm a horde founds. **Decided (24 December 2026):** goods only give a horde bonuses; going without them costs it nothing (1.0.23). The changelog has the figures. **Next:** tribute, with subject realms sending goods each turn, as the princes of the Rus' did to the Golden Horde.
+A horde has no provinces and does not trade, so it lives by a store of goods in its wagons. **Built in 1.0.22:** staples used every turn, gifts for the chiefs, herds, raiding, sacking and razing, room by the camps' size, and the store passing to the realm a horde founds. **Decided (24 December 2026):** goods only give a horde bonuses; going without them costs it nothing (1.0.23). The changelog has the figures. **Built in 1.0.26 and 1.0.27:** horse breeders, herders and hunters; gatherers; merchants from the market tents, who buy for the wagons. **Next:** tribute, with subject realms sending goods each turn, as the princes of the Rus' did to the Golden Horde.
 
 ### What stays and what goes
 
@@ -743,7 +751,7 @@ A horde has no provinces and does not trade, so it lives by a store of goods in 
 - **The AI and agents.** The AI rarely recruits agents of any kind; in the Sicily test the player had the only merchants. Possibly MK1212's own AI settings. Belongs with v1.2, AI behaviour.
 - **The priest mission (1.0.4).** The Pope's request to recruit a priest was not recognised when one was recruited. MK1212's mission data asks for any priest (the agent type `dignitary`), as the base game does, and its scripts leave new priests alone, so the cause lies in the game itself. From 1.0.4 State of the Realm marks the request done when a priest the realm did not have appears, and logs every change in the player's papal favour with MK1212's reason.
 - **Trade across partners.** State of the Realm sells a surplus in equal shares to every partner without one, and its tooltips show each partner's share. The partner figures in the game's own Trade & Finance screen come from the game's trade, which spreads value by its own rules; a script cannot direct it.
-- **Leather as a good of its own.** The game's leather resource (`res_rom_leather`) is the one MK1212 names Furs, made by fur trappers. Leather from tanneries, from the hides of cattle and sheep farms, could be a good of its own: shoes, harness, saddles and armour.
+- **Leather as a good of its own.** Now planned with hides, under Broader chains in v0.2.
 - **Blank construction pictures.** Some manufacturing buildings (the Water Mill) and the Brickmaker show no picture as construction options, though the building browser shows one. MK1212 gives 783 of its 904 buildings the same 139 KB large picture; whether that picture is the blank one is to check in the game.
 
 ## v0.9 — Class taxation and revolts
