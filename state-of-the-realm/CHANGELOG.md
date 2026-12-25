@@ -6,6 +6,7 @@
 - **Gatherers.** A line of tents of their own, in four tiers, for salt, timber and iron, with a little industrial wealth.
 - **Timber in the wagons**, as a sixth staple: while it lasts, the camps' buildings cost 10% less.
 - **Each good from a tent.** The furs and salt that every camp made by itself in 1.0.26, the herders' furs and the smiths' iron are gone: furs come from the hunters, salt, timber and iron from the gatherers. Any camp still has half the horses and wool it uses from its own beasts.
+- **Gifts bought and given in one turn count.** When merchants brought just enough silk, gold or furs for the turn, the horde used them up and its nobles' loyalty did not move, because only what was left for the next turn counted. A good used in full now counts for that turn, staples too.
 
 ## 1.0.26 — 25 December 2026
 

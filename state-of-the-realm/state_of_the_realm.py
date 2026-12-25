@@ -14571,7 +14571,8 @@ function sotr_tr_judge(fname, fig)
   for _, e in ipairs(SOTR_TR_GOODS) do
     local use, have = fig.use[e.good] or 0, (st and st.g[e.good] or 0) + (fig.herd[e.good] or 0)
     if use > 0 then
-      local ok = have >= use * 0.95
+      -- 1.0.27: what was used in full this turn counts for it, though none is left
+      local ok = have >= use * 0.95 or (st and st.h and st.h[e.good]) == true
       held[e.good] = ok
       if e.staple then
         if not ok then table.insert(short, string.lower(SOTR_GOODS_NAMES[e.good])) end
@@ -14579,6 +14580,12 @@ function sotr_tr_judge(fname, fig)
     end
   end
   return short, kinds, held
+end
+function sotr_tr_had(st)   -- 1.0.27: for the save
+  local l = {}
+  for good, yes in pairs(st.h or {}) do if yes then table.insert(l, good) end end
+  table.sort(l)
+  return #l > 0 and "~u=" .. table.concat(l, ",") or ""
 end
 function sotr_tr_gifts(kinds) return kinds >= 6 and 3 or (kinds >= 3 and 2 or (kinds >= 1 and 1 or 0)) end
 
@@ -14667,12 +14674,14 @@ function sotr_tr_turn(faction, human)
   if #stalls > 0 then st.m = table.concat(stalls, ". ") end
   if human then pcall(sotr_caravan_news, fname) end
   local used = {}
+  st.h = {}   -- 1.0.27: the goods used in full this turn
   for _, e in ipairs(SOTR_TR_GOODS) do
     local use, herd = fig.use[e.good] or 0, fig.herd[e.good] or 0
     local have = st.g[e.good] or 0
     if use > 0 then
       local n = math.min(have + herd, use)
       used[e.good] = n
+      if n >= use * 0.95 then st.h[e.good] = true end   -- 1.0.27
       st.g[e.good] = math.max(0, math.min(fig.room[e.good] or 0, have + herd - n))
     end
   end
@@ -14749,6 +14758,7 @@ function sotr_tr_items(me, header, row)
     local net = use - herd
     local does
     if net <= 0.01 then does = string.format("In the wagons: %s. The camps make all that is used", sotr_tr_qty(have))
+    elseif held[e.good] and have + herd < use * 0.95 then does = string.format("In the wagons: %s. There was enough for this turn only", sotr_tr_qty(have))
     else
       local turns = math.floor(have / net + 1e-6)
       does = string.format("In the wagons: %s%s", sotr_tr_qty(have), turns >= 1 and string.format(", enough for %d turn%s", turns, turns == 1 and "" or "s") or "")
@@ -14794,7 +14804,7 @@ cm:register_saving_game_callback(function(context)
     for good, q in pairs(st.g or {}) do if q >= 0.05 then table.insert(l, string.format("%s:%.1f", good, q)) end end
     table.sort(l)
     table.insert(out, fname .. "~g=" .. table.concat(l, ",") .. (st.r and ("~r=" .. clean(st.r)) or "")
-      .. (st.s and ("~s=" .. clean(st.s)) or "") .. (st.m and ("~m=" .. clean(st.m)) or "") .. (st.town and "~d=1" or ""))
+      .. (st.s and ("~s=" .. clean(st.s)) or "") .. (st.m and ("~m=" .. clean(st.m)) or "") .. sotr_tr_had(st) .. (st.town and "~d=1" or ""))
   end
   table.sort(out)
   sotr_save("SOTR_TR", table.concat(out, ";"), context)
@@ -14811,6 +14821,7 @@ cm:register_loading_game_callback(function(context)
         elseif tag == "r" then st.r = v
         elseif tag == "s" then st.s = v
         elseif tag == "m" then st.m = v   -- 1.0.26
+        elseif tag == "u" then st.h = {}; for good in string.gmatch(v, "[%a_]+") do st.h[good] = true end   -- 1.0.27
         elseif tag == "d" then st.town = 1 end
       end
       SOTR_TR[fname] = st
