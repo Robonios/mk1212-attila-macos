@@ -1,8 +1,16 @@
 # Changelog
 
+## 1.0.30 — 26 December 2026
+
+- **The AI expands close to home.** An AI realm can declare war only on realms near it: those it borders, those with a town within 60 map units of its own (about 430 km), and by sea those with a port within 110. For the realms that live by the sea, such as Venice, Genoa, Norway and England, a port within 200 counts. Croatia no longer strikes into the Donbas. As a realm's borders move, the wars open to it move with them.
+  - These are left alone: the player, both as attacker and as target; hordes; the Papacy; the Emperor, his rival and Sicily among themselves; a crusade's target; rebels; and every war already begun or begun by MK1212's own scripts.
+  - Each turn the log says how many wars between AI realms are near and how many are far.
+- **Prestige in the Rankings.** A seventh measure adds up a realm's land, people, prosperity, trade, armies, great works, the Emperor's crown and its learning: 2 for each technology known. Once a realm has learned all its tree has to teach, its schools and scholars earn it more prestige every turn, so they keep their worth. In the Rankings, the tooltip on the Prestige row lists the parts.
+- **Pictures for the workshops that had none.** The Wool Weaver, Linen Weaver, Cotton Spinner, Tailor and Joiner, with their later tiers, showed as blank cards because they asked for pictures by the wrong names. They now have 57 pictures of their own, for the Latin West, the East, the Orthodox and the Rus', put together at launch from MK1212's own building art: its houses, with dyed cloth on racks, vats or timber set before them. The glassworks and the smithy now show a glassworks and a smithy in place of the raw resource's picture.
+
 ## 1.0.29 — 26 December 2026
 
-- **Each kind of government has decrees of its own.** 76 new ones, in six sets, each with 9 to 11 realm decrees and 3 or 4 of the ruler's:
+- **Each kind of government has decrees of its own.** 73 new ones, in six sets, each with 9 to 11 realm decrees and 3 or 4 of the ruler's:
   - *Military orders* (the Teutonic Order, the Hospitallers): Statutes of the Order, such as Responsions, Knightly Guests and the General Chapter; the Kulm Law and Forced Baptism for the Teutonic Order, the Great Infirmary and the Order's Galleys for the Hospitallers.
   - *Slave dynasties* (the Mamluks, the Ghurids): the Free Halqa, the Barracks Schools and Confiscations, beside those they share with the sultanates.
   - *Sultanates* (every other Muslim realm): Mazalim Courts, Iqta Grants, the Muhtasib, Khans on the Roads and more.

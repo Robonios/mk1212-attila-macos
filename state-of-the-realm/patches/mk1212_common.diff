@@ -1,6 +1,6 @@
 --- a/campaigns/main_attila/common/mk1212_common.lua
 +++ b/campaigns/main_attila/common/mk1212_common.lua
-@@ -40,7 +40,25182 @@
+@@ -40,7 +40,25514 @@
  	end
  end
  
@@ -8940,6 +8940,15 @@
 +}
 +SOTR_DEC_GIFTS = {kingdom = {"Royal Gifts", "Horses, plate and robes for every noble at the Christmas court, from the ruler's own hand."}, republic = {"Patronage", "Contracts, offices and dowries, shared out among the great houses."}, order = {"Relics and Rights", "A relic for one commandery's chapel, a mill for another's table."}, slave = {"Emirs' Purses", "Every emir receives his purse of gold, as at a sultan's accession."}, sultanate = {"Robes of Honour", "Every emir receives a robe, a sword and a horse with a gilded saddle."}, steppe = {"Gifts at the Feast", "Silver, silk and sable, handed out tent by tent."}, empire = {"The Roga", "The emperor pays his great men their yearly stipend himself, in sacks of gold and lengths of silk."}, rus = {"Gifts to the Boyars", "Silver, furs and horses for the men who ride with the prince."}}
 +SOTR_DEC_GIFT_TURNS, SOTR_DEC_GIFT_LOYALTY = 10, 2
++-- 1.0.30: prestige
++SOTR_PRES_TECHS = {
++  att_cult_barbarian = {"mk_barb_civil_baltic_timber_trade", "mk_barb_civil_carvel_planking", "mk_barb_civil_church_alliance", "mk_barb_civil_codified_law_reforms", "mk_barb_civil_divine_investiture", "mk_barb_civil_expansion_boyar_council", "mk_barb_civil_imperial_autocracy", "mk_barb_civil_kokoshniki_arches", "mk_barb_civil_land_integration", "mk_barb_civil_medical_anthologies", "mk_barb_civil_monastic_estates", "mk_barb_civil_monetary_service_fees", "mk_barb_civil_monumental_construction", "mk_barb_civil_municipal_bureaucracy", "mk_barb_civil_national_legal_code", "mk_barb_civil_northern_renaissance", "mk_barb_civil_oceanic_sail_rigging", "mk_barb_civil_onion_dome", "mk_barb_civil_organized_fur_supply_system", "mk_barb_civil_pomestie_manorialism", "mk_barb_civil_professional_judicial_officials", "mk_barb_civil_regional_centralization", "mk_barb_civil_regional_chronicling", "mk_barb_civil_sokha", "mk_barb_civil_suzdalian_architecture", "mk_barb_civil_three_field_rotation", "mk_barb_civil_town_assemblies", "mk_barb_civil_trade_treaties", "mk_barb_civil_treadmill_cranes", "mk_barb_civil_united_patrimonial_appanage", "mk_barb_civil_urban_monasteries", "mk_barb_civil_windmill", "mk_barb_military_adaptive_warfare", "mk_barb_military_advanced_tactical_formations", "mk_barb_military_cossack_frontiersmen", "mk_barb_military_deployment_books", "mk_barb_military_dry_compass", "mk_barb_military_fortified_estate_ring", "mk_barb_military_gulaigorod_tactics", "mk_barb_military_gun_foundry", "mk_barb_military_linear_fortification_systems", "mk_barb_military_massed_infantry_formations", "mk_barb_military_matchlock_design", "mk_barb_military_militarized_gunpowder", "mk_barb_military_militia_reform", "mk_barb_military_mongol_siege_engines", "mk_barb_military_naval_gunnery", "mk_barb_military_nomad_cavalry", "mk_barb_military_nomadic_kormlenie_grants", "mk_barb_military_piracy_expeditions", "mk_barb_military_plate_mail_armour", "mk_barb_military_professional_military_elite", "mk_barb_military_river_boat_logistics", "mk_barb_military_slave_raiding", "mk_barb_military_stone_castles", "mk_barb_military_tail_mounted_rudder", "mk_barb_military_western_arms_trade"},
++  att_cult_eastern = {"mk_east_civil_architectural_assimilation", "mk_east_civil_bloom_and_wheel", "mk_east_civil_centralized_local_rule", "mk_east_civil_cini_ceramics_industry", "mk_east_civil_codified_customary_law", "mk_east_civil_community_patronage", "mk_east_civil_compiled_pharmacopeia", "mk_east_civil_craftsmen_guilds", "mk_east_civil_crankshaft_chainpump", "mk_east_civil_discovery_of_coffee", "mk_east_civil_diwan_offices", "mk_east_civil_european_trade_rights", "mk_east_civil_fiscal_administration_reform", "mk_east_civil_girih_tiles", "mk_east_civil_ilkhanid_domes", "mk_east_civil_indian_roller_gin", "mk_east_civil_kulliye_complexes", "mk_east_civil_market_price_control", "mk_east_civil_mathematical_astronomical_schools", "mk_east_civil_mechanical_bellows", "mk_east_civil_new_qarib_designs", "mk_east_civil_patronage_astronomy", "mk_east_civil_royal_plantations", "mk_east_civil_state_sponsored_processions", "mk_east_civil_sufi_endowments", "mk_east_civil_taxation_in_cash", "mk_east_civil_three_masted_vessel", "mk_east_civil_timurid_cuerda_seca_tilework", "mk_east_civil_treadmill_cranes", "mk_east_civil_turko_islamic_imperial_admin", "mk_east_civil_windmill", "mk_east_military_advanced_castle_architecture", "mk_east_military_annual_hunting_expeditions", "mk_east_military_artillery_corps", "mk_east_military_central_muster_roll", "mk_east_military_centralized_army_structure", "mk_east_military_dry_compass", "mk_east_military_furusiyya_manuals", "mk_east_military_ghazi_warfare", "mk_east_military_ghulam_training", "mk_east_military_gun_foundry", "mk_east_military_joint_operations", "mk_east_military_logistical_corps", "mk_east_military_matchlock_design", "mk_east_military_militarized_gunpowder", "mk_east_military_military_horse_branding", "mk_east_military_modular_shipbuilding", "mk_east_military_naval_gunnery", "mk_east_military_nomad_land_grants", "mk_east_military_plated_mail_armour", "mk_east_military_professional_infantry_corps", "mk_east_military_regularized_iqta", "mk_east_military_standardized_money_wages", "mk_east_military_stipends_retirement_pensions", "mk_east_military_tail_mounted_rudder", "mk_east_military_terzaruolo_rowing_system"},
++  att_cult_nomadic = {"mk_noma_civil_architectural_assimilation", "mk_noma_civil_barter_economy", "mk_noma_civil_carvel_planking", "mk_noma_civil_central_bureaucracy", "mk_noma_civil_chingissid_legacy", "mk_noma_civil_clan_based_structure", "mk_noma_civil_clerical_advisors", "mk_noma_civil_conscription_engineers_craftsmen", "mk_noma_civil_dynastic_rule", "mk_noma_civil_fiscal_administration_reform", "mk_noma_civil_ilkhanid_domes", "mk_noma_civil_kinship_network", "mk_noma_civil_kourtchi_spy_network", "mk_noma_civil_livestock_exports", "mk_noma_civil_major_irrigation_projects", "mk_noma_civil_mathematical_astronomical_schools", "mk_noma_civil_meritocracy", "mk_noma_civil_monetary_reform", "mk_noma_civil_oceanic_sail_rigging", "mk_noma_civil_organized_tributary_system", "mk_noma_civil_pagan_syncretism", "mk_noma_civil_paper_money", "mk_noma_civil_public_hammams", "mk_noma_civil_state_religion", "mk_noma_civil_sufi_endowments", "mk_noma_civil_trade_route_infrastructure", "mk_noma_civil_trading_colony_treaties", "mk_noma_civil_traditional_shamanism", "mk_noma_civil_treadmill_cranes", "mk_noma_civil_turkic_literature", "mk_noma_civil_urban_settlement", "mk_noma_civil_viceregent_courts", "mk_noma_civil_windmill", "mk_noma_civil_yam_and_paiza", "mk_noma_civil_yassa", "mk_noma_military_beklyaribek_office", "mk_noma_military_city_ramparts", "mk_noma_military_counterweight_trebuchets", "mk_noma_military_decimal_system", "mk_noma_military_dry_compass", "mk_noma_military_foreign_naval_expertise", "mk_noma_military_foreign_regiments", "mk_noma_military_gun_foundry", "mk_noma_military_integrate_military_culture", "mk_noma_military_izgon_tactics", "mk_noma_military_kos_field_camps", "mk_noma_military_matchlock_design", "mk_noma_military_militarized_gunpowder", "mk_noma_military_military_inspection", "mk_noma_military_naval_gunnery", "mk_noma_military_night_operations", "mk_noma_military_nomadic_self_sufficiency", "mk_noma_military_nonlinear_combat_tactics", "mk_noma_military_plated_mail_armour", "mk_noma_military_qazaqliq_culture", "mk_noma_military_sinomongol_siege_tactics", "mk_noma_military_slave_raiding", "mk_noma_military_standardized_money_wages", "mk_noma_military_subject_armies", "mk_noma_military_terror_warfare", "mk_noma_military_timurid_military_structure", "mk_noma_military_tribal_hordes"},
++  att_sub_cult_roman_east = {"mk_orth_civil_administrative_reform", "mk_orth_civil_advanced_medical_codices", "mk_orth_civil_agricultural_land_reform", "mk_orth_civil_architectural_syncretism", "mk_orth_civil_bureaucratic_education", "mk_orth_civil_carvel_planking", "mk_orth_civil_centralized_local_rule", "mk_orth_civil_codified_constitutional_reform", "mk_orth_civil_craftsmen_guilds", "mk_orth_civil_cultural_integration", "mk_orth_civil_expanded_central_bureaucracy", "mk_orth_civil_foreign_market_trade_privileges", "mk_orth_civil_foreign_minister_and_embassies", "mk_orth_civil_hesychastic_practices", "mk_orth_civil_imperial_restoration", "mk_orth_civil_literary_revival", "mk_orth_civil_mechanical_bellows", "mk_orth_civil_municipal_officials", "mk_orth_civil_national_identity", "mk_orth_civil_oceanic_sail_rigging", "mk_orth_civil_quarantine", "mk_orth_civil_raw_material_mass_production", "mk_orth_civil_regional_church_designs", "mk_orth_civil_renewed_glass_industry", "mk_orth_civil_river_tolls", "mk_orth_civil_saxon_mining_regulations", "mk_orth_civil_spread_byzantine_architecture", "mk_orth_civil_trade_right_grants", "mk_orth_civil_treadmill_cranes", "mk_orth_civil_warrior_saint_cult_patronage", "mk_orth_civil_windmill", "mk_orth_military_advanced_castle_architecture", "mk_orth_military_case_hardened_plates", "mk_orth_military_dry_compass", "mk_orth_military_gun_foundry", "mk_orth_military_imperial_traditions", "mk_orth_military_imported_arms", "mk_orth_military_irregular_warfare_strategies", "mk_orth_military_mass_levy", "mk_orth_military_matchlock_design", "mk_orth_military_mercenary_company_contracts", "mk_orth_military_militarized_gunpowder", "mk_orth_military_military_aristocracy", "mk_orth_military_military_renaissance", "mk_orth_military_military_tournaments", "mk_orth_military_modern_fortification_designs", "mk_orth_military_modular_shipbuilding", "mk_orth_military_naval_gunnery", "mk_orth_military_ottoman_tactics", "mk_orth_military_provincial_military_administration", "mk_orth_military_recruitment_of_nomads", "mk_orth_military_religious_land_conversion", "mk_orth_military_standardized_mercenary_pay", "mk_orth_military_tail_mounted_rudder", "mk_orth_military_terzaruolo_rowing_system", "mk_orth_military_western_military_doctrine"},
++  att_sub_cult_roman_west = {"mk_west_civil_banking_houses", "mk_west_civil_blast_furnace", "mk_west_civil_carvel_planking", "mk_west_civil_city_charters", "mk_west_civil_civic_libraries", "mk_west_civil_commercial_plantations", "mk_west_civil_commonwealth_of_the_nation", "mk_west_civil_craftsmen_guilds", "mk_west_civil_devotio_moderna", "mk_west_civil_divinely_ordained_rule", "mk_west_civil_gothic_architecture", "mk_west_civil_hindu_arabic_numerals", "mk_west_civil_le_calabrais_loom", "mk_west_civil_legal_profession", "mk_west_civil_marine_insurance", "mk_west_civil_mechanical_bellows", "mk_west_civil_mendicant_orders", "mk_west_civil_new_world_expeditions", "mk_west_civil_oceanic_sail_rigging", "mk_west_civil_printing_press", "mk_west_civil_quarantine", "mk_west_civil_rayonnant_gothic", "mk_west_civil_renaissance_architecture", "mk_west_civil_reversible_plough", "mk_west_civil_revived_roman_law", "mk_west_civil_scholasticism", "mk_west_civil_tenant_farming", "mk_west_civil_treadmill_cranes", "mk_west_civil_urban_planning", "mk_west_civil_vernacular_literature", "mk_west_civil_wheelbarrow", "mk_west_civil_windmill", "mk_west_military_advanced_castle_architecture", "mk_west_military_artillery_corps", "mk_west_military_case_hardened_plates", "mk_west_military_chevauchee", "mk_west_military_combined_arms_tactics", "mk_west_military_composite_laths", "mk_west_military_crusading_spirit", "mk_west_military_dry_compass", "mk_west_military_free_companies", "mk_west_military_gun_foundry", "mk_west_military_lance_rest", "mk_west_military_lance_units", "mk_west_military_matchlock_design", "mk_west_military_militarized_gunpowder", "mk_west_military_modular_shipbuilding", "mk_west_military_muster_rolls", "mk_west_military_naval_gunnery", "mk_west_military_ottoman_tactics", "mk_west_military_payment_as_service", "mk_west_military_plate_armour", "mk_west_military_professional_armies", "mk_west_military_stone_castles", "mk_west_military_tail_mounted_rudder", "mk_west_military_terzaruolo_rowing_system", "mk_west_military_trace_italienne"},
++}
++SOTR_PRES_SCHOOLS = {["att_bld_barbarian_civic_storyteller_3"] = 10, ["att_bld_barbarian_civic_storyteller_4"] = 15, ["att_bld_barbarian_civic_storyteller_5"] = 20, ["att_bld_barbmigs_leadership_elders_2"] = 5, ["att_bld_barbmigs_leadership_elders_3"] = 10, ["att_bld_barbmigs_leadership_elders_4"] = 15, ["att_bld_eastern_sassanid_civic_court_school_3"] = 10, ["att_bld_eastern_sassanid_civic_court_school_4"] = 20, ["att_bld_eastmig_leadership_elders_2"] = 5, ["att_bld_eastmig_leadership_elders_3"] = 10, ["att_bld_eastmig_leadership_elders_4"] = 15, ["att_bld_eos_religion_judaism_major_1"] = 5, ["att_bld_eos_religion_judaism_major_2"] = 10, ["att_bld_eos_religion_judaism_major_3"] = 15, ["att_bld_eos_religion_judaism_major_4"] = 20, ["att_bld_eos_religion_judaism_major_faction_1"] = 5, ["att_bld_eos_religion_judaism_major_faction_2"] = 10, ["att_bld_eos_religion_judaism_major_faction_3"] = 15, ["att_bld_eos_religion_judaism_major_faction_4"] = 20, ["att_bld_nomad_nobility_shaman_2"] = 5, ["att_bld_nomad_nobility_shaman_3"] = 10, ["att_bld_nomad_nobility_shaman_4"] = 15, ["att_bld_roman_civic_library_2"] = 5, ["att_bld_roman_civic_library_3"] = 10, ["att_bld_roman_civic_library_4"] = 20, ["bel_bld_camp_officers_tents_2"] = 5, ["bel_bld_camp_officers_tents_3"] = 10, ["bel_bld_camp_officers_tents_4"] = 15, ["bel_bld_religion_orthodox_major_monestary_2"] = 4, ["bel_bld_religion_orthodox_major_monestary_3"] = 15, ["bel_bld_religion_orthodox_major_monestary_4"] = 25, ["bel_bld_roman_civic_library_2"] = 5, ["bel_bld_roman_civic_library_3"] = 10, ["bel_bld_roman_civic_library_4"] = 20, ["cha_bld_church_school_1"] = 10, ["cha_bld_church_school_2"] = 20, ["cha_bld_hall_elders_1"] = 10, ["cha_bld_hall_elders_2"] = 20, ["cha_bld_madrasa_1"] = 10, ["cha_bld_madrasa_2"] = 20, ["mk_bld_afrkingdoms_civic_major_school_1"] = 4, ["mk_bld_afrkingdoms_civic_major_school_2"] = 8, ["mk_bld_afrkingdoms_civic_major_school_3"] = 12, ["mk_bld_afrkingdoms_civic_minor_school_1"] = 10, ["mk_bld_afrkingdoms_civic_minor_school_2"] = 20, ["mk_bld_afrkingdoms_civic_minor_school_3"] = 30, ["mk_bld_afrkingdoms_water_major_4"] = 3, ["mk_bld_afrkingdoms_water_minor_4"] = 5, ["mk_bld_arakingdoms_civic_major_madrasa_1"] = 4, ["mk_bld_arakingdoms_civic_major_madrasa_2"] = 8, ["mk_bld_arakingdoms_civic_major_madrasa_3"] = 12, ["mk_bld_arakingdoms_civic_minor_madrasa_1"] = 10, ["mk_bld_arakingdoms_civic_minor_madrasa_2"] = 20, ["mk_bld_arakingdoms_civic_minor_madrasa_3"] = 30, ["mk_bld_arakingdoms_water_major_4"] = 3, ["mk_bld_arakingdoms_water_minor_4"] = 5, ["mk_bld_cenkingdoms_civic_major_school_1"] = 4, ["mk_bld_cenkingdoms_civic_major_school_2"] = 8, ["mk_bld_cenkingdoms_civic_major_school_3"] = 12, ["mk_bld_cenkingdoms_civic_minor_school_1"] = 10, ["mk_bld_cenkingdoms_civic_minor_school_2"] = 20, ["mk_bld_cenkingdoms_civic_minor_school_3"] = 30, ["mk_bld_cenkingdoms_major_churchland_1"] = 2, ["mk_bld_cenkingdoms_major_churchland_2"] = 4, ["mk_bld_cenkingdoms_major_churchland_3"] = 6, ["mk_bld_cenkingdoms_major_churchland_4"] = 8, ["mk_bld_cenkingdoms_minor_churchland_1"] = 5, ["mk_bld_cenkingdoms_minor_churchland_2"] = 10, ["mk_bld_cenkingdoms_minor_churchland_3"] = 20, ["mk_bld_cenkingdoms_minor_churchland_4"] = 30, ["mk_bld_cenkingdoms_water_major_2"] = 1, ["mk_bld_cenkingdoms_water_major_3"] = 2, ["mk_bld_cenkingdoms_water_major_4"] = 3, ["mk_bld_cenkingdoms_water_minor_2"] = 3, ["mk_bld_cenkingdoms_water_minor_3"] = 6, ["mk_bld_cenkingdoms_water_minor_4"] = 10, ["mk_bld_cenmigs_priest_2"] = 4, ["mk_bld_cenmigs_priest_3"] = 8, ["mk_bld_cenmigs_priest_4"] = 12, ["mk_bld_crukingdoms_civic_major_school_1"] = 4, ["mk_bld_crukingdoms_civic_major_school_2"] = 8, ["mk_bld_crukingdoms_civic_major_school_3"] = 12, ["mk_bld_crukingdoms_civic_minor_school_1"] = 10, ["mk_bld_crukingdoms_civic_minor_school_2"] = 20, ["mk_bld_crukingdoms_civic_minor_school_3"] = 30, ["mk_bld_easkingdoms_civic_major_madrasa_1"] = 4, ["mk_bld_easkingdoms_civic_major_madrasa_2"] = 8, ["mk_bld_easkingdoms_civic_major_madrasa_3"] = 12, ["mk_bld_easkingdoms_civic_minor_madrasa_1"] = 10, ["mk_bld_easkingdoms_civic_minor_madrasa_2"] = 20, ["mk_bld_easkingdoms_civic_minor_madrasa_3"] = 30, ["mk_bld_easkingdoms_water_major_4"] = 3, ["mk_bld_easkingdoms_water_minor_4"] = 5, ["mk_bld_ibekingdoms_civic_major_school_1"] = 4, ["mk_bld_ibekingdoms_civic_major_school_2"] = 8, ["mk_bld_ibekingdoms_civic_major_school_3"] = 12, ["mk_bld_ibekingdoms_civic_minor_school_1"] = 10, ["mk_bld_ibekingdoms_civic_minor_school_2"] = 20, ["mk_bld_ibekingdoms_civic_minor_school_3"] = 30, ["mk_bld_ibekingdoms_major_churchland_1"] = 2, ["mk_bld_ibekingdoms_major_churchland_2"] = 4, ["mk_bld_ibekingdoms_major_churchland_3"] = 6, ["mk_bld_ibekingdoms_major_churchland_4"] = 8, ["mk_bld_ibekingdoms_minor_churchland_1"] = 5, ["mk_bld_ibekingdoms_minor_churchland_2"] = 10, ["mk_bld_ibekingdoms_minor_churchland_3"] = 20, ["mk_bld_ibekingdoms_minor_churchland_4"] = 30, ["mk_bld_ibekingdoms_water_major_2"] = 1, ["mk_bld_ibekingdoms_water_major_3"] = 2, ["mk_bld_ibekingdoms_water_major_4"] = 3, ["mk_bld_ibekingdoms_water_minor_2"] = 3, ["mk_bld_ibekingdoms_water_minor_3"] = 6, ["mk_bld_ibekingdoms_water_minor_4"] = 10, ["mk_bld_itakingdoms_civic_major_school_2"] = 4, ["mk_bld_itakingdoms_civic_major_school_3"] = 8, ["mk_bld_itakingdoms_civic_major_school_4"] = 12, ["mk_bld_itakingdoms_civic_minor_school_2"] = 10, ["mk_bld_itakingdoms_civic_minor_school_3"] = 20, ["mk_bld_itakingdoms_civic_minor_school_4"] = 30, ["mk_bld_itakingdoms_major_churchland_1"] = 2, ["mk_bld_itakingdoms_major_churchland_2"] = 4, ["mk_bld_itakingdoms_major_churchland_3"] = 6, ["mk_bld_itakingdoms_major_churchland_4"] = 8, ["mk_bld_itakingdoms_minor_churchland_1"] = 5, ["mk_bld_itakingdoms_minor_churchland_2"] = 10, ["mk_bld_itakingdoms_minor_churchland_3"] = 20, ["mk_bld_itakingdoms_minor_churchland_4"] = 30, ["mk_bld_itakingdoms_water_major_2"] = 1, ["mk_bld_itakingdoms_water_major_3"] = 2, ["mk_bld_itakingdoms_water_major_4"] = 3, ["mk_bld_itakingdoms_water_minor_2"] = 3, ["mk_bld_itakingdoms_water_minor_3"] = 6, ["mk_bld_itakingdoms_water_minor_4"] = 10, ["mk_bld_mookingdoms_civic_major_madrasa_1"] = 4, ["mk_bld_mookingdoms_civic_major_madrasa_2"] = 8, ["mk_bld_mookingdoms_civic_major_madrasa_3"] = 12, ["mk_bld_mookingdoms_civic_minor_madrasa_1"] = 10, ["mk_bld_mookingdoms_civic_minor_madrasa_2"] = 20, ["mk_bld_mookingdoms_civic_minor_madrasa_3"] = 30, ["mk_bld_mookingdoms_water_major_4"] = 3, ["mk_bld_mookingdoms_water_minor_4"] = 5, ["mk_bld_moomigs_priest_2"] = 4, ["mk_bld_moomigs_priest_3"] = 8, ["mk_bld_moomigs_priest_4"] = 12, ["mk_bld_nomkingdoms_civic_major_school_1"] = 4, ["mk_bld_nomkingdoms_civic_major_school_2"] = 8, ["mk_bld_nomkingdoms_civic_major_school_3"] = 12, ["mk_bld_nomkingdoms_civic_minor_school_1"] = 10, ["mk_bld_nomkingdoms_civic_minor_school_2"] = 20, ["mk_bld_nomkingdoms_civic_minor_school_3"] = 30, ["mk_bld_nommigs_civic_shaman_1"] = 4, ["mk_bld_nommigs_civic_shaman_2"] = 8, ["mk_bld_nommigs_civic_shaman_3"] = 12, ["mk_bld_ortkingdoms_civic_major_school_1"] = 4, ["mk_bld_ortkingdoms_civic_major_school_1_arm"] = 4, ["mk_bld_ortkingdoms_civic_major_school_2"] = 8, ["mk_bld_ortkingdoms_civic_major_school_2_arm"] = 8, ["mk_bld_ortkingdoms_civic_major_school_3"] = 12, ["mk_bld_ortkingdoms_civic_major_school_3_arm"] = 12, ["mk_bld_ortkingdoms_civic_minor_school_1"] = 10, ["mk_bld_ortkingdoms_civic_minor_school_2"] = 20, ["mk_bld_ortkingdoms_civic_minor_school_3"] = 30, ["mk_bld_slakingdoms_civic_major_school_1"] = 4, ["mk_bld_slakingdoms_civic_major_school_2"] = 8, ["mk_bld_slakingdoms_civic_major_school_3"] = 12, ["mk_bld_slakingdoms_civic_minor_school_1"] = 10, ["mk_bld_slakingdoms_civic_minor_school_2"] = 20, ["mk_bld_slakingdoms_civic_minor_school_3"] = 30, ["mk_bld_weskingdoms_civic_major_school_1"] = 4, ["mk_bld_weskingdoms_civic_major_school_2"] = 8, ["mk_bld_weskingdoms_civic_major_school_3"] = 12, ["mk_bld_weskingdoms_civic_minor_school_1"] = 10, ["mk_bld_weskingdoms_civic_minor_school_2"] = 20, ["mk_bld_weskingdoms_civic_minor_school_3"] = 30, ["mk_bld_weskingdoms_major_churchland_1"] = 2, ["mk_bld_weskingdoms_major_churchland_2"] = 4, ["mk_bld_weskingdoms_major_churchland_3"] = 6, ["mk_bld_weskingdoms_major_churchland_4"] = 8, ["mk_bld_weskingdoms_minor_churchland_1"] = 5, ["mk_bld_weskingdoms_minor_churchland_2"] = 10, ["mk_bld_weskingdoms_minor_churchland_3"] = 20, ["mk_bld_weskingdoms_minor_churchland_4"] = 30, ["mk_bld_weskingdoms_water_major_2"] = 1, ["mk_bld_weskingdoms_water_major_3"] = 2, ["mk_bld_weskingdoms_water_major_4"] = 3, ["mk_bld_weskingdoms_water_minor_2"] = 3, ["mk_bld_weskingdoms_water_minor_3"] = 6, ["mk_bld_weskingdoms_water_minor_4"] = 10, ["sotr_bld_religion_daremehr_2"] = 1, ["sotr_bld_religion_daremehr_3"] = 2, ["sotr_bld_religion_daremehr_4"] = 3, ["sotr_bld_religion_saint_antioch_3_2"] = 1, ["sotr_bld_religion_saint_antioch_3_3"] = 2, ["sotr_bld_religion_saint_antioch_3_4"] = 3, ["sotr_bld_religion_saint_armenia_2_2"] = 1, ["sotr_bld_religion_saint_armenia_2_3"] = 2, ["sotr_bld_religion_saint_armenia_2_4"] = 3, ["sotr_bld_religion_saint_bohemia_3_2"] = 1, ["sotr_bld_religion_saint_bohemia_3_3"] = 2, ["sotr_bld_religion_saint_bohemia_3_4"] = 3, ["sotr_bld_religion_saint_burgundy_2_2"] = 1, ["sotr_bld_religion_saint_burgundy_2_3"] = 2, ["sotr_bld_religion_saint_burgundy_2_4"] = 3, ["sotr_bld_religion_saint_croatia_3_2"] = 1, ["sotr_bld_religion_saint_croatia_3_3"] = 2, ["sotr_bld_religion_saint_croatia_3_4"] = 3, ["sotr_bld_religion_saint_england_3_2"] = 1, ["sotr_bld_religion_saint_england_3_3"] = 2, ["sotr_bld_religion_saint_england_3_4"] = 3, ["sotr_bld_religion_saint_sicily_2_2"] = 1, ["sotr_bld_religion_saint_sicily_2_3"] = 2, ["sotr_bld_religion_saint_sicily_2_4"] = 3, ["sotr_bld_religion_saint_wallachia_3_2"] = 1, ["sotr_bld_religion_saint_wallachia_3_3"] = 2, ["sotr_bld_religion_saint_wallachia_3_4"] = 3, ["sotr_bld_religion_saint_zagwe_2_2"] = 1, ["sotr_bld_religion_saint_zagwe_2_3"] = 2, ["sotr_bld_religion_saint_zagwe_2_4"] = 3, ["sotr_bld_religion_shafii_2"] = 1, ["sotr_bld_religion_shafii_3"] = 2, ["sotr_bld_religion_shafii_4"] = 3, ["sotr_bld_religion_twelver_2"] = 1, ["sotr_bld_religion_twelver_3"] = 2, ["sotr_bld_religion_twelver_4"] = 3, ["sotr_bld_religion_yeshiva_2"] = 1, ["sotr_bld_religion_yeshiva_3"] = 2, ["sotr_bld_religion_yeshiva_4"] = 3, ["sotr_gw_hospital_afrkingdoms_water_major_4"] = 3, ["sotr_gw_hospital_afrkingdoms_water_minor_4"] = 5, ["sotr_gw_hospital_arakingdoms_water_major_4"] = 3, ["sotr_gw_hospital_arakingdoms_water_minor_4"] = 5, ["sotr_gw_hospital_cenkingdoms_water_major_4"] = 3, ["sotr_gw_hospital_cenkingdoms_water_minor_4"] = 10, ["sotr_gw_hospital_easkingdoms_water_major_4"] = 3, ["sotr_gw_hospital_easkingdoms_water_minor_4"] = 5, ["sotr_gw_hospital_ibekingdoms_water_major_4"] = 3, ["sotr_gw_hospital_ibekingdoms_water_minor_4"] = 10, ["sotr_gw_hospital_itakingdoms_water_major_4"] = 3, ["sotr_gw_hospital_itakingdoms_water_minor_4"] = 10, ["sotr_gw_hospital_mookingdoms_water_major_4"] = 3, ["sotr_gw_hospital_mookingdoms_water_minor_4"] = 5, ["sotr_gw_hospital_weskingdoms_water_major_4"] = 3, ["sotr_gw_hospital_weskingdoms_water_minor_4"] = 10, ["sotr_gw_shrine_sunni_abbasids"] = 3, ["sotr_gw_shrine_sunni_ayyubids"] = 3, ["sotr_gw_shrine_sunni_ghurids"] = 3, ["sotr_gw_shrine_twelver"] = 3, ["sotr_gw_shrine_yeshiva"] = 3, ["sotr_gw_university_afrkingdoms_civic_major_school_3"] = 20, ["sotr_gw_university_afrkingdoms_civic_minor_school_3"] = 38, ["sotr_gw_university_arakingdoms_civic_major_madrasa_3"] = 20, ["sotr_gw_university_arakingdoms_civic_minor_madrasa_3"] = 38, ["sotr_gw_university_cenkingdoms_civic_major_school_3"] = 20, ["sotr_gw_university_cenkingdoms_civic_minor_school_3"] = 38, ["sotr_gw_university_crukingdoms_civic_major_school_3"] = 20, ["sotr_gw_university_crukingdoms_civic_minor_school_3"] = 38, ["sotr_gw_university_easkingdoms_civic_major_madrasa_3"] = 20, ["sotr_gw_university_easkingdoms_civic_minor_madrasa_3"] = 38, ["sotr_gw_university_ibekingdoms_civic_major_school_3"] = 20, ["sotr_gw_university_ibekingdoms_civic_minor_school_3"] = 38, ["sotr_gw_university_itakingdoms_civic_major_school_4"] = 20, ["sotr_gw_university_itakingdoms_civic_minor_school_4"] = 38, ["sotr_gw_university_mookingdoms_civic_major_madrasa_3"] = 20, ["sotr_gw_university_mookingdoms_civic_minor_madrasa_3"] = 38, ["sotr_gw_university_nomkingdoms_civic_major_school_3"] = 20, ["sotr_gw_university_nomkingdoms_civic_minor_school_3"] = 38, ["sotr_gw_university_ortkingdoms_civic_major_school_3"] = 20, ["sotr_gw_university_ortkingdoms_civic_major_school_3_arm"] = 20, ["sotr_gw_university_ortkingdoms_civic_minor_school_3"] = 38, ["sotr_gw_university_slakingdoms_civic_major_school_3"] = 20, ["sotr_gw_university_slakingdoms_civic_minor_school_3"] = 38, ["sotr_gw_university_weskingdoms_civic_major_school_3"] = 20, ["sotr_gw_university_weskingdoms_civic_minor_school_3"] = 38}
 +SOTR_EXPL_AGENTS = {"sotr_bundle_explorers_agents_1","sotr_bundle_explorers_agents_2","sotr_bundle_explorers_agents_3","sotr_bundle_explorers_agents_4"}
 +
 +-- 0.8.13: each realm's leader portrait
@@ -21550,6 +21559,198 @@
 +end
 +
 +-- ---------------------------------------------------------------------------
++-- 1.0.30: the AI expands close to home (agreed 26 December 2026). At the start
++-- of its turn an AI realm can declare war on the realms near it, and on no
++-- others: those it borders, those whose towns lie close to its own, and by sea
++-- those whose ports are within reach of its own (further for the realms that
++-- live by the sea). Its wars already begun go on, and so do the wars MK1212's
++-- own scripts begin (crusades, the Empire's, invasions). The player is not held
++-- back, and nor is anybody from him; hordes ride where they like. A war is only
++-- opened again if this script had closed it, so MK1212's own bars stay.
++-- ---------------------------------------------------------------------------
++SOTR_NEAR_ON = true
++SOTR_NEAR_LAND, SOTR_NEAR_SEA, SOTR_NEAR_FAR_SEA = 60, 110, 200   -- map units between two towns (the map is 926 wide)
++SOTR_NEAR_SAILORS = {mk_fact_venice = 1, mk_fact_genoa = 1, mk_fact_pisa = 1, mk_fact_sicily = 1, mk_fact_naples = 1, mk_fact_aragon = 1, mk_fact_norway = 1, mk_fact_denmark = 1,
++  mk_fact_england = 1, mk_fact_hospitaller = 1, mk_fact_portugal = 1, mk_fact_almohads = 1, mk_fact_hafsids = 1, mk_fact_hansa = 1}
++SOTR_NEAR = SOTR_NEAR or {}     -- realm -> {other = 1}: the wars this script has closed to it (saved)
++SOTR_NEAR_SET = {}              -- realm -> true once its bars are set this session
++SOTR_NEAR_ADJ = {}              -- region -> the names of those beside it (they never change)
++SOTR_NEAR_ROUND, SOTR_NEAR_MAP = nil, nil
++
++function sotr_near_log(text) pcall(sotr_goods_log, "near: " .. text) end
++
++-- The world's towns, once a round: region -> {o = owner, x, y, c = on a coast}; and each realm's.
++function sotr_near_world()
++  local round = sotr_dec_turn()
++  if SOTR_NEAR_MAP and SOTR_NEAR_ROUND == round then return SOTR_NEAR_MAP end
++  local map = {town = {}, of = {}, horde = {}, human = {}}
++  local list = cm:model():world():faction_list()
++  for i = 0, list:num_items() - 1 do
++    pcall(function()
++      local f = list:item_at(i)
++      local n = f:name()
++      local mine = {}
++      local rl = f:region_list()
++      for k = 0, rl:num_items() - 1 do
++        local r = rl:item_at(k)
++        local rn = r:name()
++        local st = r:settlement()
++        local info = (SOTR_EST_REGIONS or {})[rn]
++        map.town[rn] = {o = n, x = st:logical_position_x(), y = st:logical_position_y(), c = info ~= nil and (info.c or 0) > 0}
++        table.insert(mine, rn)
++        if not SOTR_NEAR_ADJ[rn] then
++          local adj = {}
++          pcall(function()
++            local al = r:adjacent_region_list()
++            for j = 0, al:num_items() - 1 do table.insert(adj, al:item_at(j):name()) end
++          end)
++          SOTR_NEAR_ADJ[rn] = adj
++        end
++      end
++      map.of[n] = mine
++      if f:is_horde() then map.horde[n] = true end
++      if f:is_human() then map.human[n] = true end
++    end)
++  end
++  SOTR_NEAR_ROUND, SOTR_NEAR_MAP = round, map
++  return map
++end
++
++-- The realms near one.
++function sotr_near_of(fname, map)
++  local near = {}
++  local sea = SOTR_NEAR_SAILORS[(string.gsub(fname, "_lvl%d+$", ""))] and SOTR_NEAR_FAR_SEA or SOTR_NEAR_SEA
++  for _, rn in ipairs(map.of[fname] or {}) do
++    for _, an in ipairs(SOTR_NEAR_ADJ[rn] or {}) do
++      local t = map.town[an]
++      if t then near[t.o] = true end
++    end
++    local a = map.town[rn]
++    for _, t in pairs(map.town) do
++      if not near[t.o] then
++        local d2 = (a.x - t.x) ^ 2 + (a.y - t.y) ^ 2
++        if d2 <= SOTR_NEAR_LAND ^ 2 or (a.c and t.c and d2 <= sea ^ 2) then near[t.o] = true end
++      end
++    end
++  end
++  near[fname] = nil
++  return near
++end
++
++-- Pairs left alone: the Papacy, whose wars MK1212 bars itself, and the Empire's own quarrel.
++function sotr_near_exempt(a, b)
++  local papacy = (type(PAPAL_STATES_KEY) == "string" and PAPAL_STATES_KEY) or "mk_fact_papacy"
++  if a == papacy or b == papacy or a == "rebels" or b == "rebels" then return true end
++  if string.find(a, "separatist") or string.find(b, "separatist") or string.find(a, "rebel") or string.find(b, "rebel") then return true end
++  if type(CURRENT_CRUSADE_TARGET_OWNER) == "string" and b == CURRENT_CRUSADE_TARGET_OWNER then return true end
++  local h = type(mkHRE) == "table" and mkHRE or {}
++  local crown = {mk_fact_sicily = true}
++  if type(h.emperor_key) == "string" then crown[h.emperor_key] = true end
++  if type(h.emperor_pretender_key) == "string" then crown[h.emperor_pretender_key] = true end
++  return crown[a] == true and crown[b] == true
++end
++
++-- At the start of an AI realm's turn.
++function sotr_near_turn(faction, fname, human)
++  if SOTR_NEAR_ON ~= true or fname == "rebels" then return end
++  local map = sotr_near_world()
++  local shut = SOTR_NEAR[fname] or {}
++  local free = human or map.horde[fname] or #(map.of[fname] or {}) == 0 or string.find(fname, "separatist") ~= nil
++  local near = free and {} or sotr_near_of(fname, map)
++  local first = SOTR_NEAR_SET[fname] ~= true
++  local want, closed, opened, wars, far = {}, 0, 0, 0, 0
++  if not free then
++    for other, towns in pairs(map.of) do
++      if other ~= fname and #towns > 0 and not near[other] and not map.human[other] and not map.horde[other] and not sotr_near_exempt(fname, other) then want[other] = 1 end
++    end
++  end
++  for other, _ in pairs(shut) do
++    if not want[other] then
++      if map.of[other] then pcall(function() cm:force_diplomacy(fname, other, "war", true, true) end); opened = opened + 1 end
++    end
++  end
++  for other, _ in pairs(want) do
++    if first or not shut[other] then
++      pcall(function() cm:force_diplomacy(fname, other, "war", false, true) end)
++      closed = closed + 1
++    end
++  end
++  SOTR_NEAR[fname] = next(want) and want or nil
++  SOTR_NEAR_SET[fname] = true
++  return closed, opened, near
++end
++
++-- The player's turn: how the world's wars lie, for the log.
++function sotr_near_report()
++  local map = sotr_near_world()
++  local n, bars, near_wars, far_wars, far = 0, 0, 0, 0, {}
++  for f, want in pairs(SOTR_NEAR) do n = n + 1; for _ in pairs(want) do bars = bars + 1 end end
++  local world = cm:model():world()
++  for f, towns in pairs(map.of) do
++    if #towns > 0 and not map.human[f] and not map.horde[f] and not string.find(f, "separatist") and f ~= "rebels" then
++      local near = sotr_near_of(f, map)
++      local me = world:faction_by_key(f)
++      for g, theirs in pairs(map.of) do
++        if g > f and #theirs > 0 and not map.human[g] and not map.horde[g] and not string.find(g, "separatist") and g ~= "rebels" then
++          local ok, war = pcall(function() return me:at_war_with(world:faction_by_key(g)) end)
++          if ok and war then
++            if near[g] then near_wars = near_wars + 1 else far_wars = far_wars + 1; table.insert(far, (string.gsub(f, "mk_fact_", "")) .. "-" .. (string.gsub(g, "mk_fact_", ""))) end
++          end
++        end
++      end
++    end
++  end
++  table.sort(far)
++  while #far > 12 do table.remove(far) end
++  sotr_near_log(string.format("turn %d: %d AI realms kept to their neighbours (%d wars closed); wars between AI realms: %d near, %d far%s", sotr_dec_turn(), n, bars, near_wars, far_wars,
++    #far > 0 and (" (" .. table.concat(far, ", ") .. ")") or ""))
++end
++
++-- saved: the realms' names, then each realm's closed wars as a line of bits, six to a letter
++SOTR_NEAR_ABC = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"
++cm:register_saving_game_callback(function(context)
++  local seen, names, at = {}, {}, {}
++  for f, want in pairs(SOTR_NEAR) do
++    if not seen[f] then seen[f] = true; table.insert(names, f) end
++    for g, _ in pairs(want) do if not seen[g] then seen[g] = true; table.insert(names, g) end end
++  end
++  table.sort(names)
++  local out = {}
++  for i, f in ipairs(names) do
++    local want = SOTR_NEAR[f]
++    if want then
++      local bits = {}
++      for k = 1, #names, 6 do
++        local v = 0
++        for j = 0, 5 do if names[k + j] and want[names[k + j]] then v = v + 2 ^ j end end
++        table.insert(bits, string.sub(SOTR_NEAR_ABC, v + 1, v + 1))
++      end
++      table.insert(out, i .. "=" .. table.concat(bits))
++    end
++  end
++  sotr_save("SOTR_NEAR", table.concat(names, ",") .. "|" .. table.concat(out, ";"), context)
++end)
++cm:register_loading_game_callback(function(context)
++  SOTR_NEAR, SOTR_NEAR_SET, SOTR_NEAR_MAP = {}, {}, nil
++  local head, body = string.match(sotr_load("SOTR_NEAR", "", context) or "", "^([^|]*)|(.*)$")
++  if not head then return end
++  local names, value = {}, {}
++  for n in string.gmatch(head, "[^,]+") do table.insert(names, n) end
++  for i = 1, 64 do value[string.sub(SOTR_NEAR_ABC, i, i)] = i - 1 end
++  for i, bits in string.gmatch(body, "(%d+)=([%w%-_]+)") do
++    local want = {}
++    for k = 1, string.len(bits) do
++      local v = value[string.sub(bits, k, k)] or 0
++      for j = 0, 5 do
++        if v % 2 == 1 and names[(k - 1) * 6 + j + 1] then want[names[(k - 1) * 6 + j + 1]] = 1 end
++        v = math.floor(v / 2)
++      end
++    end
++    if names[tonumber(i)] and next(want) then SOTR_NEAR[names[tonumber(i)]] = want end
++  end
++end)
++
++-- ---------------------------------------------------------------------------
 +-- 1.0.29: the AI's realms issue decrees as well, up to two of the realm's at a
 +-- time, each looking at its own affairs once in twelve turns.
 +-- ---------------------------------------------------------------------------
@@ -23155,6 +23356,111 @@
 +
 +
 +-- ---------------------------------------------------------------------------
++-- 1.0.30: prestige, a ranking of its own: a realm's land, people, prosperity,
++-- trade, armies and great works, the Emperor's crown, and its learning. Every
++-- technology counts; and once a realm knows all its tree has to teach, its
++-- schools go on earning prestige every turn, so they keep their worth.
++-- ---------------------------------------------------------------------------
++SOTR_PRES_TECHS = SOTR_PRES_TECHS or {}       -- culture or subculture -> its technologies (from the launcher)
++SOTR_PRES_SCHOOLS = SOTR_PRES_SCHOOLS or {}   -- building level -> its research (from the launcher)
++SOTR_PRES_LEARN = SOTR_PRES_LEARN or {}       -- realm -> prestige earned by its schools since it knew everything (saved)
++SOTR_PRES_KNOWN = {}                          -- realm -> {n = known, left = {those not yet known}}, this session
++SOTR_PRES_SPARE = 3                           -- technologies a realm may lack and still have learned all (some are only for a few)
++SOTR_PRES_PARTS = {
++  {"land", "land"}, {"people", "people"}, {"prosperity", "prosperity"}, {"trade", "trade"}, {"army", "armies"}, {"works", "great works"}, {"crown", "the Emperor's crown"}, {"learning", "learning"},
++}
++
++-- How many technologies a realm knows, and whether that is all of them.
++function sotr_pres_known(f, name)
++  local k = SOTR_PRES_KNOWN[name]
++  if not k then
++    local list = nil
++    pcall(function() list = SOTR_PRES_TECHS[f:subculture()] end)
++    if not list then pcall(function() list = SOTR_PRES_TECHS[f:culture()] end) end
++    if not list then return 0, false end
++    k = {n = 0, left = {}}
++    for _, t in ipairs(list) do table.insert(k.left, t) end
++    k.all = #k.left
++    SOTR_PRES_KNOWN[name] = k
++  end
++  local left = {}
++  for _, t in ipairs(k.left) do
++    local ok, has = pcall(function() return f:has_technology(t) end)
++    if ok and has then k.n = k.n + 1 else table.insert(left, t) end
++  end
++  k.left = left
++  return k.n, k.all > 0 and #left <= SOTR_PRES_SPARE
++end
++
++-- What a realm's schools teach in a turn: a point, and one more for every 5% of research they give.
++function sotr_pres_schools(f)
++  local sum = 0
++  pcall(function()
++    local rl = f:region_list()
++    for i = 0, rl:num_items() - 1 do
++      local r = rl:item_at(i)
++      local ok, b = pcall(function() return r:garrison_residence():buildings() end)
++      if ok and b then for j = 0, b:num_items() - 1 do sum = sum + (SOTR_PRES_SCHOOLS[b:item_at(j):name()] or 0) end end
++      for _, e in pairs((SOTR_EST or {})[r:name()] or {}) do
++        if type(e) == "table" and e.c == "guild_scholars" then sum = sum + 3 * (e.t or 0) end
++      end
++    end
++  end)
++  return 1 + math.floor(sum / 5)
++end
++
++-- A realm's prestige, by its parts. grow: the turn's learning is added (once a turn, by the ranking's sample).
++function sotr_prestige(f, name, m, grow)
++  local p = {}
++  local regions = m.regions or 0
++  if regions == 0 and not (m.army and m.army > 0) then return 0, p end
++  p.land = 4 * regions
++  p.people = math.floor((m.pop or 0) / 10000 + 0.5)
++  p.prosperity = math.floor((m.town or 0) / 100 + 0.5)
++  p.trade = math.floor((m.trade or 0) / 200 + 0.5)
++  p.army = math.floor((m.army or 0) / 4 + 0.5)
++  local works = 0
++  for _, owner in pairs(SOTR_GW_SEEN or {}) do if owner == name then works = works + 1 end end
++  p.works = 40 * math.min(works, 2)
++  p.crown = type(mkHRE) == "table" and mkHRE.emperor_key == name and 50 or 0
++  local known, all = sotr_pres_known(f, name)
++  if all and grow then SOTR_PRES_LEARN[name] = (SOTR_PRES_LEARN[name] or 0) + sotr_pres_schools(f) end
++  p.learning = 2 * known + (SOTR_PRES_LEARN[name] or 0)
++  local sum = 0
++  for _, v in pairs(p) do sum = sum + v end
++  return sum, p, known, all
++end
++
++-- The words for a realm's prestige, on the rankings' left page.
++function sotr_prestige_tip(name)
++  local ok, text = pcall(function()
++    local f = cm:model():world():faction_by_key(name)
++    if not f or f:is_null_interface() then return nil end
++    local m = {}
++    for _, k in ipairs({"regions", "pop", "army", "trade", "town"}) do m[k] = sotr_rank_value(k, name) end
++    local sum, p, known, all = sotr_prestige(f, name, m, false)
++    local parts = {}
++    for _, e in ipairs(SOTR_PRES_PARTS) do if (p[e[1]] or 0) > 0 then table.insert(parts, string.format("%s %d", e[2], p[e[1]])) end end
++    if #parts == 0 then return nil end
++    parts[1] = string.upper(string.sub(parts[1], 1, 1)) .. string.sub(parts[1], 2, 200)
++    return string.format("Prestige||%s: %s. %s", sotr_faction_title(name), table.concat(parts, ", "),
++      all and "It has learned all it can, and its schools earn it more every turn." or string.format("Technologies known: %d.", known or 0))
++  end)
++  return ok and text or nil
++end
++
++cm:register_saving_game_callback(function(context)
++  local out = {}
++  for f, n in pairs(SOTR_PRES_LEARN) do table.insert(out, f .. ":" .. tostring(n)) end
++  table.sort(out)
++  sotr_save("SOTR_PRES_LEARN", table.concat(out, ","), context)
++end)
++cm:register_loading_game_callback(function(context)
++  SOTR_PRES_LEARN, SOTR_PRES_KNOWN = {}, {}
++  for f, n in string.gmatch(sotr_load("SOTR_PRES_LEARN", "", context) or "", "([%w_]+):(%d+)") do SOTR_PRES_LEARN[f] = tonumber(n) end
++end)
++
++-- ---------------------------------------------------------------------------
 +-- Rankings of the realms (0.8.12): a screen laid out as MK1212's campaign
 +-- selection screen. The realms' flags across the top; the chosen realm's
 +-- leader on the left with its place in each ranking; the rankings on the
@@ -23170,6 +23476,7 @@
 +  {key = "treasury", name = "Treasury", unit = "", tip = "The money in each realm's treasury."},
 +  {key = "trade", name = "Trade", unit = "a turn", tip = "Each realm's trade income as the game counts it."},
 +  {key = "town", name = "Prosperity", unit = "prosperity", tip = "The prosperity of each realm's provinces, added up."},
++  {key = "prestige", name = "Prestige", unit = "prestige", tip = "Each realm's standing in the world: its land, people, prosperity, trade, armies, great works and learning. A realm that has learned all it can goes on earning prestige from its schools."},   -- 1.0.30
 +}
 +SOTR_RANK = SOTR_RANK or {}          -- stat -> faction -> {values} (saved)
 +SOTR_RANK_TURNS = SOTR_RANK_TURNS or {}   -- the turn of each sample (saved)
@@ -23190,7 +23497,7 @@
 +end
 +
 +-- One measure of every realm.
-+function sotr_rank_measure()
++function sotr_rank_measure(grow)
 +  local out = {}
 +  for _, st in ipairs(SOTR_RANK_STATS) do out[st.key] = {} end
 +  local factions = cm:model():world():faction_list()
@@ -23227,6 +23534,8 @@
 +      end
 +      out.pop[name] = math.floor(pop)
 +      out.town[name] = math.floor(town)
++      local okp, prestige = pcall(sotr_prestige, f, name, {regions = n, pop = pop, army = units, trade = trade, town = town}, grow)   -- 1.0.30
++      out.prestige[name] = okp and prestige or 0
 +    end
 +  end
 +  return out
@@ -23236,16 +23545,17 @@
 +  local okr, turn = pcall(function() return cm:model():turn_number() end)
 +  if not okr then return end
 +  if SOTR_RANK_TURNS[#SOTR_RANK_TURNS] == turn then return end
-+  local m = sotr_rank_measure()
++  local m = sotr_rank_measure(true)
 +  local before = #SOTR_RANK_TURNS
 +  table.insert(SOTR_RANK_TURNS, turn)
 +  for _, st in ipairs(SOTR_RANK_STATS) do
 +    SOTR_RANK[st.key] = SOTR_RANK[st.key] or {}
 +    local series = SOTR_RANK[st.key]
++    local fresh = next(series) == nil   -- 1.0.30: a measure the save has not had: level before now
 +    for name, v in pairs(m[st.key]) do
 +      series[name] = series[name] or {}
 +      local list = series[name]
-+      while #list < before do table.insert(list, 1, 0) end   -- a realm first seen now was nothing before
++      while #list < before do table.insert(list, 1, fresh and v or 0) end   -- a realm first seen now was nothing before
 +      table.insert(list, v)
 +    end
 +    for name, list in pairs(series) do
@@ -23264,6 +23574,23 @@
 +    SOTR_RANK_TURNS = thin(SOTR_RANK_TURNS)
 +    for _, st in ipairs(SOTR_RANK_STATS) do
 +      for name, list in pairs(SOTR_RANK[st.key]) do SOTR_RANK[st.key][name] = thin(list) end
++    end
++  end
++end
++
++-- 1.0.30: a measure the save has not had, before the next turn's sample.
++function sotr_rank_fill()
++  if #SOTR_RANK_TURNS == 0 then return end
++  local m = nil
++  for _, st in ipairs(SOTR_RANK_STATS) do
++    if next(SOTR_RANK[st.key] or {}) == nil then
++      m = m or sotr_rank_measure(false)
++      SOTR_RANK[st.key] = {}
++      for name, v in pairs(m[st.key]) do
++        local list = {}
++        for _ = 1, #SOTR_RANK_TURNS do table.insert(list, v) end
++        SOTR_RANK[st.key][name] = list
++      end
 +    end
 +  end
 +end
@@ -23312,6 +23639,7 @@
 +  pcall(sotr_est_close)
 +  pcall(sotr_market_close)
 +  pcall(sotr_rank_sample)
++  pcall(sotr_rank_fill)   -- 1.0.30
 +  local me = cm:get_local_faction()
 +  if not SOTR_RANK_FOCUS then SOTR_RANK_FOCUS = me end
 +  if not SOTR_RANK_SEL then
@@ -23459,25 +23787,26 @@
 +    end)
 +  end
 +  if not sotr_rank_alive(focus) then sotr_ui_piece(body, id("pveil"), "veil", lx + 53, py + 10, 186, 297) end
-+  py = py + 330
++  py = py + 324
 +  sotr_ui_text(body, id("fallen"), "head", sotr_rank_alive(focus) and "Places among the realms" or "Fallen", lx + 14, py, lw - 40, "center")
 +  py = py + 26
 +  for k, st in ipairs(SOTR_RANK_STATS) do
 +    local place = sotr_rank_place(st.key, focus)
++    local tip = st.key == "prestige" and sotr_prestige_tip(focus) or st.tip   -- 1.0.30
 +    if k % 2 == 1 then sotr_ui_piece(body, id("lb" .. k), "band", lx + 18, py - 2, 252, 21) end
-+    sotr_ui_text(body, id("ls" .. k), nil, st.name, lx + 24, py, 110, nil, st.tip)
-+    sotr_ui_text(body, id("lp" .. k), nil, place and ("#" .. place) or "", lx + 134, py, 50, "right", st.tip)
-+    sotr_ui_text(body, id("lv" .. k), nil, sotr_rank_fmt(sotr_rank_value(st.key, focus)), lx + 190, py, 74, "right", st.tip)
-+    py = py + 22
++    sotr_ui_text(body, id("ls" .. k), nil, st.name, lx + 24, py, 110, nil, tip)
++    sotr_ui_text(body, id("lp" .. k), nil, place and ("#" .. place) or "", lx + 134, py, 50, "right", tip)
++    sotr_ui_text(body, id("lv" .. k), nil, sotr_rank_fmt(sotr_rank_value(st.key, focus)), lx + 190, py, 74, "right", tip)
++    py = py + 20
 +  end
 +  -- the right: the measure's tabs, the graph and its key, the leading realms
 +  local rx, rw = X + 350, 852
 +  sotr_ui_piece(body, id("rbg"), "ptile", rx, top, rw, 560)
 +  for k, st in ipairs(SOTR_RANK_STATS) do
-+    local tx = rx + 8 + (k - 1) * 140
++    local tx = rx + 8 + (k - 1) * 121
 +    local chosen = st.key == stat
-+    sotr_ui_piece(body, "SotR_Rank_TT_" .. st.key .. "#" .. gen, chosen and "tab" or "tab2", tx, top + 10, 136, 34, st.tip)
-+    sotr_ui_text(body, "SotR_Rank_TX_" .. st.key .. "#" .. gen, nil, st.name, tx + 12, top + 19, 112, "center", st.tip)
++    sotr_ui_piece(body, "SotR_Rank_TT_" .. st.key .. "#" .. gen, chosen and "tab" or "tab2", tx, top + 10, 110, 34, st.tip)
++    sotr_ui_text(body, "SotR_Rank_TX_" .. st.key .. "#" .. gen, nil, st.name, tx + 5, top + 19, 100, "center", st.tip)
 +  end
 +  local gx, gy, gw, gh = rx + 76, top + 64, SOTR_RANK_GW, SOTR_RANK_GH
 +  local series = SOTR_RANK[stat] or {}
@@ -24791,6 +25120,9 @@
 +  local okh, human = pcall(function() return faction:is_human() end)
 +  human = okh and human
 +  SOTR_EL_ACTIVE = fname   -- 1.0.6: the realm whose turn it is
++  local oknr, nrerr = pcall(sotr_near_turn, faction, fname, human)   -- 1.0.30: wars close to home
++  if not oknr then sotr_goods_log("near failed for " .. fname .. ": " .. tostring(nrerr)) end
++  if human then pcall(sotr_near_report) end
 +  pcall(sotr_favour_hook)   -- 1.0.4
 +  local okw, cwerr = pcall(sotr_cw_turn, fname, human)   -- 1.0.4: the nobles' oaths, every realm
 +  if not okw then sotr_goods_log("oaths failed for " .. fname .. ": " .. tostring(cwerr)) end
@@ -25183,7 +25515,7 @@
  	cm:add_listener(
  		"FactionTurnStart_Global",
  		"FactionTurnStart",
-@@ -142,7 +25317,7 @@
+@@ -142,7 +25649,7 @@
  end
  
  function FactionTurnStart_Global(context)

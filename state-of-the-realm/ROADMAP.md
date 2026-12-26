@@ -53,9 +53,9 @@ The order runs from most certain to least. Data-only releases come first because
 **Where it stands (26 December 2026).** v1.0 to v1.3 are built, but for these. Agreed on 26 December:
 
 1. v1.1: traditions that grow and fade (to be agreed); funded missions are paused; heretics have a priest on conversion (1.0.29)
-2. v1.2: the AI expands close to home. More active personalities for Sweden, Ireland and Scotland, and unification events, are left to the MK1212 team
+2. v1.2: the AI expands close to home (built in 1.0.30). More active personalities for Sweden, Ireland and Scotland, and unification events, are left to the MK1212 team
 3. New goods and province commandments, by culture and faith: tables under review
-4. Prestige in the rankings, and pictures for the buildings that have none
+4. Prestige in the rankings, and pictures for the workshops that had none (built in 1.0.30)
 5. On hold: council parties, merchant families, class taxes and revolts, the export slider, settlement tiers 5 and 6, more historical events, coalitions, overextension
 
 ## Release status
@@ -64,7 +64,8 @@ v0.1, v0.2 and the first v0.3 releases have shipped. Every release is in the [Gi
 
 | Version | Date | State | What it holds |
 | --- | --- | --- | --- |
-| 1.0.29 | 26 Dec 2026 | In testing | Decrees for each kind of government, gifts to the nobles, the parties of Genoa and Pisa, and tribute for hordes; includes 1.0.28 |
+| 1.0.30 | 26 Dec 2026 | In testing | The AI expands close to home, prestige in the rankings, and pictures for the workshops that had none; includes 1.0.29 |
+| 1.0.29 | 26 Dec 2026 | Superseded | Decrees for each kind of government, gifts to the nobles, the parties of Genoa and Pisa, and tribute for hordes; includes 1.0.28 |
 | 1.0.28 | 25 Dec 2026 | Superseded | The hordes' wagons in whole numbers, a use for every good, captives, and towns given to subjects; includes 1.0.27 |
 | 1.0.27 | 25 Dec 2026 | Superseded | The hordes' hunters and gatherers, and timber in the wagons; includes 1.0.26 |
 | 1.0.26 | 25 Dec 2026 | Superseded | The hordes' horse breeders and herders, their merchants, and what their camps make; includes 1.0.25 |
@@ -757,7 +758,7 @@ A horde has no provinces and does not trade, so it lives by a store of goods in 
 - **The priest mission (1.0.4).** The Pope's request to recruit a priest was not recognised when one was recruited. MK1212's mission data asks for any priest (the agent type `dignitary`), as the base game does, and its scripts leave new priests alone, so the cause lies in the game itself. From 1.0.4 State of the Realm marks the request done when a priest the realm did not have appears, and logs every change in the player's papal favour with MK1212's reason.
 - **Trade across partners.** State of the Realm sells a surplus in equal shares to every partner without one, and its tooltips show each partner's share. The partner figures in the game's own Trade & Finance screen come from the game's trade, which spreads value by its own rules; a script cannot direct it.
 - **Leather as a good of its own.** Now planned with hides, under Broader chains in v0.2.
-- **Blank construction pictures.** Some manufacturing buildings (the Water Mill) and the Brickmaker show no picture as construction options, though the building browser shows one. MK1212 gives 783 of its 904 buildings the same 139 KB large picture; whether that picture is the blank one is to check in the game.
+- **Blank construction pictures.** Built in 1.0.30. The blank cards were State of the Realm's own workshops, among the Water Mill's choices, which asked for pictures by the wrong names. MK1212's own pictures are all present and all different. The Brickmaker's picture is present too, and that building has been closed to construction since 1.0.1.
 
 ## v0.9 — Class taxation and revolts
 
@@ -876,7 +877,7 @@ From Medieval 2: in religiously divided provinces, rogue preachers can appear an
 
 ### Contiguous expansion
 
-The AI expands opportunistically into regions nowhere near its home: Croatia striking into the Donbas, scattered patchworks across Iberia and North Africa. The AI keeps its current attitude to the player; this only changes where it chooses to expand.
+The AI expands opportunistically into regions nowhere near its home: Croatia striking into the Donbas, scattered patchworks across Iberia and North Africa. The AI keeps its current attitude to the player; this only changes where it chooses to expand. **Built in 1.0.30.**
 
 - **War declaration control:** each turn, script stops an AI faction declaring war on factions it does not border by land or nearby sea. Naval powers can still expand overseas. MK1212 already calls `force_diplomacy` 52 times, and its own challenge mode already uses it to lock factions in or out of war. Region adjacency is readable from script; connection to the capital has no binding, so a short search outward from the capital across owned regions works it out, cached once per turn.
 - **Disconnected regions cost more:** an upkeep or public order penalty for regions not connected to the capital, applied to everyone, discourages patchwork empires.

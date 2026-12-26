@@ -18,7 +18,7 @@ import struct
 from dataclasses import dataclass
 
 SOTR_NAME = "State of the Realm"
-SOTR_VERSION = "1.0.29"
+SOTR_VERSION = "1.0.30"
 
 
 class PatchError(RuntimeError):
@@ -1233,6 +1233,357 @@ for _good in WAVE2:
 # made or imported); raw goods stay where the map's resources and farms are.
 # The branches are copied from the culture's own workshop levels (II to IV),
 # keeping their wealth and art, with their output changed.
+# ---------------------------------------------------------------------------
+# 1.0.30: pictures for the workshops that had none. The weavers, the tailor
+# and the joiner asked for pictures by the wrong names, and showed as blank
+# cards. Each now has a scene of its own, put together at launch from
+# MK1212's own building pictures: one of its buildings, with cloth racks, dye
+# vats or timber from its other pictures set before it. Nothing of MK1212's
+# art is carried here, only the outlines and the places.
+# ---------------------------------------------------------------------------
+PIC_THINGS = {   # name: (MK1212's picture it is cut from, x, y, width, height, its outline, its shadow)
+    "racks2": ("resources_silk_04", 42, 120, 37, 30,
+        "eNqNk1sSgyAQBEGBLOyWc//bSrBMjEKG/qS6dngMznWR1TG8YiOWN7zJXKmMhi36UQ5Ps78ZQfHE+jE3LqMyRsj3yGO0KasBTFKAS8s2IbFRU9Jx8VObYpLN"
+        "SKh5soHmCTg8DChpYlAsVLE0rtG56fS3bI10lmkYaZou1Y1SSLkH9TXf+U3h9Xz67r+MRp3mhZprEn9Xd5mcKkg=",
+        "eNrl1MsWhSAIBdCUsP//464KBgJa48t4c3Th4zj+vVKtT/hlQ3O51r5jWADYNjAGKl5iF3y2grGEi8kS5o7qfSwoInKH8RqjqO41r5gsmurxRru2eVDxTYe4"
+        "x2sOMW7xhuNnXvyi3cy8lNiLeNp6ecfTLpy9HONKz3wT/vPPbmT4pctLzxx+eTW04D19pcVkFvF8SNPYAz+OVNyBRBfSNgjsXfepoc7vBLAvO6mG8kR7eGpA"
+        "OewcfUppvFf15JY/mP6S8ov/kRrczyhcAEJ+AyBGENE="),
+    "bench2": ("resources_silk_04", 17, 117, 19, 13,
+        "eNpdjkkSgDAIBMHCIrLI/39rQtQsfexihgFI6ICFUyIcZ1OiwbOyVCHjjuPFlYnwj00Q6GYK0m5q8FqM9nq1XVVQPiVjG+YXX/YCltv62AdBhQc1",
+        "eNrN0EEOwCAIBEBB2v8/WViMui3puXt0Agit/TKCfFDN/qhIwWEdSZaXmQdM5dMuDxy8UTVt89IoNMfbA3ctEW6M2bbG/OzUMBU+QXLO1HNTOdgeRkyL8Hl7"
+        "aWuyMg6PLAL/"),
+    "rolls": ("resources_silk_04", 22, 84, 22, 17,
+        "eNpt0FESwBAMBNAgVSTTvf9tW50qwn5lXsIEoprgaU3EldJpVVCTR3LMCsvuo5kLsGHBhr1iZmYmyipiGs+Buj4bRaSNuvfuw2h7Rx6xtPVSN420qITx00Su"
+        "ea6H/+oGe+8Ktg==",
+        "eNrVkkESwCAIA7VV///kQlBBJ3pvjt01I8WUfpGM3OnRkO8PwgXgV0MNo0XChOzYjE1QrrhqSAWOd2zGes/Jm4RULNyNwCEMboY2hF8HobkQeZ9gKSihv98h"
+        "FGAGwus4veMpVL/9tgUb8rSDsaPjCsMTuL0Bhj8ZAwRO"),
+    "vat2": ("resources_silk_04", 35, 116, 11, 18,
+        "eNqFzkEKwCAMRNFvFQ2O1Pvftloas+ysXiAJQ+q6wFShzC85WDBnwzXFcHbkTDQnnI1F/bDGWbw9tGhju6l0Lw7e5DUaD0ZhCEw=",
+        "eNq10VEKwCAMA1Crtvc/8tIoWstAGCx/PqpoLOWnCPNCJ2NRma1Ca4hrmGsjWznXPdCADagKPdAN6vs/oRJ7RjOO3tGQK9aAkhFnni/Sec9USH476/SW1t1n"
+        "yaPl/R9LQ/MPzV8DWw=="),
+    "racks": ("eastkingdoms_industry_1", 90, 71, 60, 51,
+        "eNqllsESgyAMREHUBknd///b6jitUwYkLO/g7U1AY7LONZmCYwk7VlLdcLBw7qlip+SIi+g7RS+Km7XLfOOPZLbXzDxRky0JRTSlrX51r2igtU6QiCaVS8JC"
+        "saia1MLX8kbz+Fi5mWDmPRd7zwhXM3MjwLkChgH1cv2mtEuW/rrzQGHKjQMuRlw/4KYBF3RP/g7tXkof+rQJ+Tc9dKBw9x+MPdCuTo4+8z3vAn/b/v7Q0D+a"
+        "c7O3rP4Fn0Cbth12bN7zUQhbYhkUIuWNnXZjF1Xy2wONgBWeSk/N6ChV3ZQ8RW2bvpJ5ly3v3a4UvNxrSogUumixi+y5e356vx/TsGyG",
+        "eNrt19EWwxAMBmBK7f3feCXRBkFCz9nNcr195w+qqTH/+nFZ+4YR6xVkz7n+faTacQBxzm04NiEuFTJ2zYiI9+go88B6ZiOWOpClBiIZkgbKAslROBhIshiw"
+        "pJ4pcIYKaYQlMjRino3147qYnnIb5OdnU8hcYYa99P5eQHyY0jgnlcI0StHLKSimJbURmbqlBQPCUAURDdFVdEZqqVHcknK0WU6twoVRK3VLJimRCeJiw4AS"
+        "go6pw8Tl1SkBw9QtKZXAbDYsr5JpNnuhpU4YvxLG7q8Mo0RmU8Ewu4p5V/lICpHq2D0dKRAuikJ5kPqdFBUJUjxFzcvkUuZRiifRMXMDdjRF8j3n2OFDsC54"
+        "N/mukXZ6xqQFnQxB+ED2TwxeBZN5jFwPnSiwK5OZ7n67sQ6ed8lUeOT3WwOxT814Wm8g/rzPJ3YCPRe+1U7tJFH/qIqmZhxHYBY8Fj5H6ACPJ9Wa9Y+a+wNr"
+        "50NPjHwBcLwqBw=="),
+    "vat": ("eastkingdoms_industry_1", 77, 64, 19, 32,
+        "eNqd0ssWwyAIBFAsJGKw8P9/G6PtSYCuOsurHscHwAwV8MFmKkz0+kLp9okyLjrsji4Te1omG7CLOsI4Z6RlUuBIG2yREMrbC6cOYx1A83SdHzVWDSt7JvmX"
+        "jkk9NoWayof2k3z5mol+U0sUL7U+n/resfheOv8L0kiVNX13/2cM8HXNJ/w1GLg=",
+        "eNrN0+sOgCAIBeDs5vu/cXggRNBabW3xsy9gokzTPyNJXFDP6cssEZRtKcHcopCyt5WjsMktRdXANRUNjZFSYZe4cbSpQDXWIW5foplBi+YoijsCaOaHIQyx"
+        "pIqRPkOtGtG09NhWHWGmcJjQUiwiJ+Z8asT8Aml4tWoHb3qaczrU+wy3kmQZ8GRx1+Yh6I5hU2Qd/HbO8oNbpHN364oqHIDOCZ4="),
+    "bench": ("eastkingdoms_industry_1", 48, 67, 31, 23,
+        "eNqFkusShCAIRiFgo7zw/m+7btNUGrLnn3MGRD8AHiwIc0gtzdzCyRqrK1GqHbjlmO2kvG5H1cs2P7ZP1rNL10FtpFKofyOmpDjXJxLrNdYMVCONkf1b3YIq"
+        "oQZklt3X1/+I84D66bZhmKLQmN3tsrdXlN3UHh22ZrdgI5n5PnwBTccWTg==",
+        "eNrd09EWhCAIBNBUqv//4xUQGc2lTo/N694zq4Tb9tWkmmfqgWSSOTE1VkSGjpUk6BRWCXGaTGvIjixG09JVsGtU5sUIKiydiSQ5ap7OwK6AU0rtYjCDXnho"
+        "3Npx/cpceGDgEDHsmrjyDorlylcQLjPKEdq85bezZW60L+itCOHWsDtEILVvhLrbQP1/y2U7J2p1yy0Gujf2b9sTbGaJn48te/giYAK3j9Hl9Sn8AEjyCOw="),
+    "stall": ("eastkingdoms_industry_1", 111, 47, 48, 27,
+        "eNq1lNsSgyAMBQlEuZWc///b1nZGKWKEB/d5V4bgxJgfxEzmgEJwRsEVtIgWCM4kxU8dH/HaD5gL+j4S9WTLvvR9FD7Z5KHhGzvjhv9LMDAVDPiI9nYwzVPb"
+        "OR/L7q8yFMg+VzcWYH088DQZvB4Pip0MuPqpN5Ysg745FkXKuZ9FpsuF0RTy+UYidcXUh6jL5ZyEIf2bbFOo7DdaVCyb",
+        "eNrt1dkSwyAIBdAqYv7/jzuKuLAkZPra+9o5hWAkn88/0SQjYZePBKlkjEMQVAK0dQpQRIim9zBA+2w6xC1sfUozbSVRZpb1ToOcht26Hc9HRDt+xwOiH4/S"
+        "bPA29sO24XRY7XBZTVlWP4sm1e29JKselib0IJtVHfdTKT/RWp+tSc2i18iiYFI01a6pqrzW/Dq49BoNiwHP+7lrXVXJcUN7Di6hlnxLc6Y/GPwcEuoRneuW"
+        "eeFTXs6EYlnntSbWi/C8DKeGeXVpN+TQ7k68n6DMcrHPxbQZXrqN8lfm/PULWXwRfw=="),
+    "logs": ("slakingdoms_industry_3", 76, 95, 46, 28,
+        "eNqVlFsShCAMBEEiIgnk/rdV3K2V5Rn60+rSMGRU6sUieq2EGL4hqX4mm6OZmxrgI9+cU5k4Y6Z7/oNgJFsusc/zQ/fCKEBIJ2klhNyloTte0Ud2HdDQLl9v"
+        "Ii/owDPCm792POcAk+2SgHRhOvKKvjta0WWDP6u/fSsmsn9J2uk4hGjyCo/O6/dqcfs+NVuP7YHQdWrkQh2FkRU6IKKDTdZ/6Z8IgJqfvwB2lygA",
+        "eNrl1UkWxCAIBNBgMN7/xmlRxAEcsu3a/1c2Ufq6/ioA3xTlg3LOncqkXJKHZXfMCWSFiCeSjkgKSW7+ylSGJVy5mu7PJeZjuJJnBAvmJanzXkw3uoaVUh6v"
+        "4WKd79MOabOuObEByXkzViXkYz5aWCqDzXWPFaOSvvnMNbK5mHEqzzQsBbJbQJI1hI1zssShsG4MY8Q56J5egSEYsHfyjJI0XPf76teepcbk46t7QpWlTLum"
+        "0MhhIjjZOSxLpXlZpjLf6ukTVD6KrIu9TSyLNBu3+Z8BeZmWpt3tzXDa9QJ5iRAZ"),
+    "planks": ("slakingdoms_industry_3", 111, 116, 37, 21,
+        "eNqtkkEOBCEIBHVAZcSR//92ZQ9jYljxsBWOldCBDkHJzG2MEEH4QWaZNC7RUEhWblw8EJuWEN/dVTYUvL4SyZaedDOKRzqR6J9SciWJ0H0JgQ8k704KHGTK"
+        "enLurqM/3uXiWQUso3IGT11Lw/wsTjX6F2LlQV/i2Fyk7uz7B+tuIIg=",
+        "eNrVlNEShCAIRdPU/v+PS8LgAstOs097XzvHYZTbtv1/iuQV/F2Z36tKrhC8S7RSAvqGG8cpwdENI0pFYeJE9yfW0TzhGvbOFGByTysL+HuWnuQSEKdZhk/A"
+        "Ex7C4rzBR4CPLD/jwB+SCNf8YeJnXxcfCuZwXJpomD6fFbeMNrjBa32keYlZoXfEO6+uJIX7t1qi96WGNVyGaVZNS8sdJ4VXveT/j4c3zaCcfEEM4w=="),
+    "trunks": ("slakingdoms_industry_4", 161, 83, 55, 33,
+        "eNqdldsSwyAIRLVqogHh//+2aTvT6SRcpPt+hgVhTSmmLYVVkJl7lGp0UkwRJNc6+KO6DjXkr9pqnZ1/RWWB6pOvWuiOWJBvU6LcN+goYvSwZnHIkO0yq5Du"
+        "8lGrQTFleV+JTR3iIMCG5GLDgbDf12TvaEOzKwdlNtUEf7sD9Xzf8+ZMD4VCzXOHwrVUb3hQwhOHQ14Jm9ICTqcQtEpnXyo0rEus/0AKNocXFgIGLacoNmEp"
+        "PrdLTzmQ8O9HIACcOfSZnHkNr0Mqq8AT1HorDA==",
+        "eNrt1dsWxBAMBVBR0v//4xGCUKnLrDVPk+fuE5fCmH/9uCDWl/w4gaSlOkqAzK/rIEFoKko41S7UZoLs7VKFhPWAyAVOCctDiO2F9qF2hsC+WK40hB3uu6KE"
+        "6RCAZ//kKwFQ+cCHhPc5zPhsEcTSe68GaFOAyvlrLCW8FgDdymNTmau+44gDX84CKGcmc8SRZz7w0G77LjfNyqHG+SpQuda8cDvmRnAcc/fOyRNP399ckl/a"
+        "1Et/5reolbHngOA7HX2z6/rhs8k/OC40FwGD9gvNlYDM582HU2j5wsVZ9uCMh11o/oLMN55g+RunfdvizSXg6nk5ePfzw3vy+tcEuzl8qg/wcREd"),
+    "crates": ("slakingdoms_industry_4", 38, 125, 25, 17,
+        "eNp1kFsOgCAMBJenyCK9/20FEiJqmc+ZpEkX6FiS2eCHP6VTeK7WFHkofKKXDzNmUbisyVUL1XpRoX6oB+ohbULFJjggab70N7QQxn8RcOS1+PhazDfGajX9"
+        "V8bRvINGSNPfBrwP9g==",
+        "eNrN0kEWgCAIBFAT7f5HTmBIRK2Wzdb/QJGUfpiD83Zu2YGMrJkCknQ2CaLCGdjQBABR1o2JajGWHWFRQ5ppdUD4oipOjjdWhkXB+Z2ZRNGMEGtEa+Ku+4Vk"
+        "vHjbR19kY+m3dUWSTh/jVRXE/csEJ0OR+c+7khXK9IMYNkqrLYR32ISn9Qy7wrkA5TkGTQ=="),
+}
+PIC_CLOTH = {"wool": (188, 142, 84), "linen": (212, 203, 178), "cotton": (70, 142, 120), "tailor": (168, 34, 40)}   # the cloth's colour, by craft
+PIC_SCENES = {   # craft: {look: the pictures of tiers II to IV: (MK1212's building, [(thing, x, y of the middle of its foot)])}
+    "wool": {
+        "wes": (
+            ("cenkingdoms_civic_print_1", [("racks2", 88, 150), ("bench2", 128, 132)]),
+            ("cenkingdoms_civic_print_2", [("racks2", 62, 128), ("rolls", 92, 146), ("vat2", 40, 118)]),
+            ("cenkingdoms_civic_print_3", [("racks", 62, 152), ("rolls", 103, 146), ("vat2", 28, 122)]),
+        ),
+        "eas": (
+            ("eastkingdoms_civic_pleasure_1", [("racks", 60, 150), ("vat", 28, 128)]),
+            ("eastkingdoms_civic_pleasure_2", [("racks", 48, 146), ("rolls", 106, 150), ("vat2", 16, 118)]),
+            ("eastkingdoms_civic_pleasure_3", [("racks", 44, 150), ("bench", 178, 150), ("vat2", 14, 116)]),
+        ),
+        "ort": (
+            ("ortkingdoms_civic_tavern_1", [("racks", 166, 146), ("vat2", 190, 108)]),
+            ("ortkingdoms_civic_tavern_2", [("racks2", 190, 122), ("rolls", 176, 146), ("vat2", 30, 128)]),
+            ("ortkingdoms_civic_tavern_3", [("racks2", 196, 150), ("racks2", 30, 150), ("rolls", 66, 150)]),
+        ),
+        "sla": (
+            ("slakingdoms_civic_school_1", [("racks", 178, 140), ("rolls", 146, 152)]),
+            ("slakingdoms_civic_school_2", [("racks", 52, 146), ("vat2", 186, 128)]),
+            ("slakingdoms_civic_school_3", [("racks", 186, 152), ("rolls", 40, 148), ("vat2", 20, 136)]),
+        ),
+    },
+    "linen": {
+        "wes": (
+            ("weskingdoms_civic_tavern_1", [("racks", 150, 150), ("bench2", 110, 140)]),
+            ("weskingdoms_civic_tavern_2", [("racks", 172, 152), ("bench2", 106, 146)]),
+            ("weskingdoms_civic_tavern_3", [("racks", 184, 152), ("bench", 104, 150)]),
+        ),
+        "eas": (
+            ("eastkingdoms_civic_futuwwa_1", [("racks", 52, 150), ("vat2", 22, 118)]),
+            ("eastkingdoms_civic_futuwwa_2", [("racks", 46, 150), ("bench2", 196, 142)]),
+            ("eastkingdoms_civic_futuwwa_3", [("racks", 46, 152), ("rolls", 196, 150)]),
+        ),
+        "ort": (
+            ("resources_wax_02", [("racks", 176, 150), ("bench2", 60, 136)]),
+            ("resources_wax_03", [("racks2", 132, 136), ("racks2", 196, 146)]),
+            ("resources_wax_04", [("racks2", 178, 150), ("racks2", 110, 142)]),
+        ),
+        "sla": (
+            ("slakingdoms_civic_tavern_2", [("racks", 172, 148), ("vat2", 196, 112)]),
+            ("slakingdoms_civic_tavern_3", [("racks", 178, 152), ("bench2", 120, 146)]),
+            ("slakingdoms_civic_tavern_4", [("racks", 190, 152), ("racks2", 28, 150)]),
+        ),
+    },
+    "cotton": {
+        "wes": (
+            ("weskingdoms_civic_school_1", [("racks", 132, 140), ("vat2", 92, 126)]),
+            ("weskingdoms_civic_school_2", [("racks", 60, 150), ("rolls", 96, 140)]),
+            ("cenkingdoms_civic_school_2", [("racks", 50, 146), ("rolls", 84, 142), ("vat2", 22, 122)]),
+        ),
+        "eas": (
+            ("mookingdoms_civic_pleasure_3", [("racks", 66, 148), ("vat", 32, 112)]),
+            ("mookingdoms_civic_pleasure_4", [("racks", 76, 150), ("racks2", 128, 136), ("vat2", 40, 124)]),
+            ("arakingdoms_civic_madrasa_3", [("racks", 190, 152), ("stall", 26, 82), ("vat2", 18, 116)]),
+        ),
+        "ort": (
+            ("ortkingdoms_civic_school_1", [("racks", 84, 152), ("vat2", 38, 128)]),
+            ("ortkingdoms_civic_school_2", [("racks", 110, 150), ("rolls", 64, 150)]),
+            ("ortkingdoms_civic_school_3", [("racks", 44, 152), ("rolls", 88, 152)]),
+        ),
+        "sla": (
+            ("slakingdoms_water_2", [("racks", 160, 136), ("vat2", 66, 122)]),
+            ("slakingdoms_water_3", [("racks", 138, 146), ("rolls", 176, 140), ("vat2", 60, 118)]),
+            ("slakingdoms_water_4", [("racks", 166, 144), ("racks2", 44, 140), ("vat2", 80, 136)]),
+        ),
+    },
+    "tailor": {
+        "wes": (
+            ("itakingdoms_civic_tavern_2", [("racks", 130, 146), ("rolls", 84, 140)]),
+            ("itakingdoms_civic_school_2", [("racks", 146, 152), ("vat2", 52, 138)]),
+            ("itakingdoms_civic_school_3", [("racks", 166, 152), ("bench", 34, 112)]),
+        ),
+        "eas": (
+            ("eastkingdoms_civic_estate_1", [("racks2", 152, 112), ("bench2", 112, 108)]),
+            ("eastkingdoms_civic_estate_2", [("racks2", 150, 118), ("rolls", 174, 106)]),
+            ("eastkingdoms_civic_estate_3", [("racks2", 128, 136), ("rolls", 158, 122)]),
+        ),
+        "ort": (
+            ("ortkingdoms_civic_palace_1", [("racks", 112, 148), ("rolls", 76, 128)]),
+            ("ortkingdoms_civic_palace_2", [("racks2", 158, 152), ("rolls", 124, 152)]),
+            ("ortkingdoms_civic_palace_3", [("racks", 148, 152), ("bench2", 112, 152)]),
+        ),
+        "sla": (
+            ("slakingdoms_civic_palace_1", [("racks", 160, 138), ("rolls", 50, 146)]),
+            ("slakingdoms_civic_palace_2", [("racks", 168, 146), ("vat2", 30, 126)]),
+            ("slakingdoms_civic_palace_3", [("racks", 182, 152), ("racks2", 40, 150)]),
+        ),
+    },
+    "carpenter": {
+        "wes": (
+            ("weskingdoms_civic_architect_1", [("logs", 62, 146), ("planks", 176, 150)]),
+            ("weskingdoms_civic_architect_2", [("trunks", 48, 140), ("planks", 178, 150)]),
+            ("weskingdoms_civic_architect_3", [("trunks", 48, 140), ("logs", 176, 152), ("crates", 82, 152)]),
+        ),
+        "eas": (
+            ("eastkingdoms_civic_architect_1", [("logs", 44, 150), ("planks", 184, 150)]),
+            ("eastkingdoms_civic_architect_2", [("trunks", 40, 150), ("planks", 176, 150)]),
+            ("eastkingdoms_civic_architect_3", [("trunks", 40, 150), ("logs", 176, 150), ("crates", 98, 150)]),
+        ),
+        "ort": (
+            ("ortkingdoms_civic_architect_1", [("logs", 62, 146), ("planks", 176, 150)]),
+            ("ortkingdoms_civic_architect_2", [("trunks", 48, 140), ("planks", 178, 150)]),
+            ("ortkingdoms_civic_architect_3", [("trunks", 48, 140), ("logs", 176, 152), ("crates", 82, 152)]),
+        ),
+    },
+}
+PIC_LOOKS = {"cen": "wes", "ibe": "wes", "ita": "wes", "wes": "wes", "ort": "ort", "sla": "sla"}   # everyone else: the East
+PIC_CRAFTS = {"woolweaver": "wool", "linenweaver": "linen", "cottonmill": "cotton", "tailor": "tailor", "carpenter": "carpenter"}
+PIC_SMITHY = {"ara": "eas", "eas": "eas"}   # MK1212's armouries by culture; the others go by their own name
+PIC_KINGDOMS = {"eas": "eastkingdoms"}
+_PIC_DONE = {}
+
+
+def _pic_path(paths, name):
+    want = f"ui/buildings/icons/{name}.png".casefold()
+    return next((rel for rel in paths if rel.replace(chr(92), "/").casefold() == want), None)
+
+
+def _workshop_picture(paths, branch, culture, tier, other):
+    """The picture of one workshop: its own scene, or the nearest of MK1212's."""
+    craft = PIC_CRAFTS.get(branch)
+    if craft:
+        look = PIC_LOOKS.get(culture, "eas")
+        scene = PIC_SCENES[craft].get(look)
+        if scene:
+            base, things = scene[tier - 2]
+            needed = {f"mk_bld_{base}_large"} | {f"mk_bld_{PIC_THINGS[thing][0]}_large" for thing, _, _ in things}
+            if all(_pic_path(paths, name) for name in needed):
+                return f"sotr_pic_{craft}_{look}_{tier}"
+    elif branch == "glassworks":
+        return f"mk_bld_resources_glass_0{tier}"
+    elif branch == "smithy":
+        k = PIC_SMITHY.get(culture, culture)
+        name = f"mk_bld_{PIC_KINGDOMS.get(k, k + 'kingdoms')}_military_armory_{tier}"
+        if _pic_path(paths, name):
+            return name
+    return other
+
+
+def _pic_read(data):
+    """(width, height, rows of RGB) of one of MK1212's pictures: PNG, 8 bits, with or without alpha."""
+    import zlib
+    if data[:8] != b"\x89PNG\r\n\x1a\n":
+        raise PatchError(f"{SOTR_NAME} {SOTR_VERSION}: a building picture is no PNG")
+    at, body, head = 8, [], None
+    while at < len(data):
+        size, kind = struct.unpack(">I4s", data[at:at + 8])
+        if kind == b"IHDR":
+            head = struct.unpack(">IIBBBBB", data[at + 8:at + 8 + size])
+        elif kind == b"IDAT":
+            body.append(data[at + 8:at + 8 + size])
+        at += 12 + size
+    w, h, depth, colour, _, _, lace = head
+    if depth != 8 or colour not in (2, 6) or lace:
+        raise PatchError(f"{SOTR_NAME} {SOTR_VERSION}: a building picture is of another kind ({head})")
+    raw, n = zlib.decompress(b"".join(body)), 4 if colour == 6 else 3
+    stride, rows, up = w * n, [], bytearray(w * n)
+    for y in range(h):
+        start = y * (stride + 1)
+        how, row = raw[start], bytearray(raw[start + 1:start + 1 + stride])
+        if how == 1:
+            for i in range(n, stride):
+                row[i] = (row[i] + row[i - n]) & 255
+        elif how == 2:
+            row = bytearray([(a + b) & 255 for a, b in zip(row, up)])
+        elif how == 3:
+            for i in range(stride):
+                row[i] = (row[i] + (((row[i - n] if i >= n else 0) + up[i]) >> 1)) & 255
+        elif how == 4:
+            for i in range(stride):
+                a, b, c = (row[i - n], up[i], up[i - n]) if i >= n else (0, up[i], 0)
+                p = a + b - c
+                pa, pb, pc = abs(p - a), abs(p - b), abs(p - c)
+                row[i] = (row[i] + (a if pa <= pb and pa <= pc else b if pb <= pc else c)) & 255
+        up = row
+        if n == 4:
+            rgb = bytearray(w * 3)
+            rgb[0::3], rgb[1::3], rgb[2::3] = row[0::4], row[1::4], row[2::4]
+            rows.append(rgb)
+        else:
+            rows.append(bytearray(row))
+    return w, h, rows
+
+
+def _pic_write(w, h, rows):
+    import zlib
+    def chunk(kind, body):
+        return struct.pack(">I", len(body)) + kind + body + struct.pack(">I", zlib.crc32(kind + body) & 0xFFFFFFFF)
+    raw = bytearray()
+    for row in rows:
+        line = bytearray(b"\xff") * (w * 4)
+        line[0::4], line[1::4], line[2::4] = row[0::3], row[1::3], row[2::3]
+        raw.append(0)
+        raw += line
+    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 6, 0, 0, 0))
+            + chunk(b"IDAT", zlib.compress(bytes(raw), 6)) + chunk(b"IEND", b""))
+
+
+def _pic_mask(text):
+    import base64
+    import zlib
+    return zlib.decompress(base64.b64decode(text))
+
+
+def _pic_put(rows, w, h, thing, art, x, y, cloth):
+    """Set one thing on the picture, with its shadow, its foot's middle at x, y."""
+    _, sx, sy, tw, th, outline, shade = PIC_THINGS[thing]
+    outline, shade = _pic_mask(outline), _pic_mask(shade)
+    left, top = x - tw // 2, y - th
+    for j in range(th + 8):
+        yy = top - 4 + j
+        if 0 <= yy < h:
+            row = rows[yy]
+            for i in range(tw + 10):
+                a, xx = shade[j * (tw + 10) + i], left - 5 + i
+                if a and 0 <= xx < w:
+                    for c in range(xx * 3, xx * 3 + 3):
+                        row[c] = row[c] * (15 - a) // 15
+    for j in range(th):
+        yy = top + j
+        if 0 <= yy < h:
+            row, src = rows[yy], art[sy + j]
+            for i in range(tw):
+                a, xx = outline[j * tw + i], left + i
+                if a and 0 <= xx < w:
+                    r, g, b = src[(sx + i) * 3:(sx + i) * 3 + 3]
+                    if cloth:   # the racks' blue cloth, dyed in the craft's colour
+                        m = min(1.0, max(0.0, (b - max(r, g * 0.85) - 4) / 28))
+                        if m:
+                            light = 0.25 + 0.75 * (0.114 * b + 0.587 * g + 0.299 * r) / 82
+                            r, g, b = [int(v * (1 - m) + min(255.0, t * light) * m) for v, t in zip((r, g, b), cloth)]
+                    for c, v in zip(range(xx * 3, xx * 3 + 3), (r, g, b)):
+                        row[c] = (row[c] * (15 - a) + v * a) // 15
+
+
+def _pic_small(w, h, rows, sw=108, sh=76):
+    """The card's size of the same picture: each point the mean of the four about it."""
+    cols = [min(w - 2, x * w // sw) * 3 + c for x in range(sw) for c in range(3)]
+    out = []
+    for y in range(sh):
+        at = min(h - 2, y * h // sh)
+        a, b = rows[at], rows[at + 1]
+        out.append(bytearray([(a[i] + a[i + 3] + b[i] + b[i + 3] + 2) >> 2 for i in cols]))
+    return sw, sh, out
+
+
+def _workshop_pictures(t, relative_paths, read):
+    """1.0.30: the scenes the workshops ask for, in both of the game's sizes."""
+    used = {r[6] for r in t.get("building_culture_variants") if (r[6] or "").startswith("sotr_pic_")}
+    files, seen = [], {}
+    def art(name):
+        if name not in seen:
+            seen[name] = _pic_read(read(_pic_path(relative_paths, f"mk_bld_{name}_large")))
+        return seen[name]
+    for craft, looks in PIC_SCENES.items():
+        for look, scenes in looks.items():
+            for tier, (base, things) in enumerate(scenes, 2):
+                key = f"sotr_pic_{craft}_{look}_{tier}"
+                if key not in used:
+                    continue
+                if key not in _PIC_DONE:
+                    w, h, rows = art(base)
+                    rows = [bytearray(row) for row in rows]
+                    for thing, x, y in sorted(things, key=lambda p: p[2]):
+                        _pic_put(rows, w, h, thing, art(PIC_THINGS[thing][0])[2], x, y, PIC_CLOTH.get(craft))
+                    _PIC_DONE[key] = _pic_write(w, h, rows), _pic_write(*_pic_small(w, h, rows))
+                large, small = _PIC_DONE[key]
+                label = f"{SOTR_NAME} {SOTR_VERSION}: workshop picture {craft} {tier}"
+                files += [(f"ui/buildings/icons/{key}_large.png", large, label), (f"ui/buildings/icons/{key}.png", small, label)]
+    return files
+
+
 INDUSTRY_CULTURES = ("afr", "ara", "cen", "cru", "eas", "ibe", "ita", "moo", "ort", "sla", "wes")
 FINE_CLOTHING = "res_sotr_fine_clothing"
 FINE_CLOTHING_EFFECT = "sotr_effect_region_resource_fine_clothing_production"
@@ -1302,7 +1653,7 @@ def _industry_for_all(t: _Tables):
                 for row in variants:   # culture variants: icon and art names
                     n = int(row[0][-1])
                     if icons[n - 2] in levels:
-                        row[6] = icons[n - 2]
+                        row[6] = _workshop_picture(t.paths, branch, k, n, row[6])   # 1.0.30: this was a level's name, not a picture's
                     row[10] = row[11] = row[0]
                 new_keys = set(mapping.values())
                 for row in t.get("building_levels"):
@@ -3821,6 +4172,9 @@ function SotR_Goods_Turn(faction)
   local okh, human = pcall(function() return faction:is_human() end)
   human = okh and human
   SOTR_EL_ACTIVE = fname   -- 1.0.6: the realm whose turn it is
+  local oknr, nrerr = pcall(sotr_near_turn, faction, fname, human)   -- 1.0.30: wars close to home
+  if not oknr then sotr_goods_log("near failed for " .. fname .. ": " .. tostring(nrerr)) end
+  if human then pcall(sotr_near_report) end
   pcall(sotr_favour_hook)   -- 1.0.4
   local okw, cwerr = pcall(sotr_cw_turn, fname, human)   -- 1.0.4: the nobles' oaths, every realm
   if not okw then sotr_goods_log("oaths failed for " .. fname .. ": " .. tostring(cwerr)) end
@@ -14405,6 +14759,198 @@ function sotr_dec_gift(fname)
 end
 
 -- ---------------------------------------------------------------------------
+-- 1.0.30: the AI expands close to home (agreed 26 December 2026). At the start
+-- of its turn an AI realm can declare war on the realms near it, and on no
+-- others: those it borders, those whose towns lie close to its own, and by sea
+-- those whose ports are within reach of its own (further for the realms that
+-- live by the sea). Its wars already begun go on, and so do the wars MK1212's
+-- own scripts begin (crusades, the Empire's, invasions). The player is not held
+-- back, and nor is anybody from him; hordes ride where they like. A war is only
+-- opened again if this script had closed it, so MK1212's own bars stay.
+-- ---------------------------------------------------------------------------
+SOTR_NEAR_ON = true
+SOTR_NEAR_LAND, SOTR_NEAR_SEA, SOTR_NEAR_FAR_SEA = 60, 110, 200   -- map units between two towns (the map is 926 wide)
+SOTR_NEAR_SAILORS = {mk_fact_venice = 1, mk_fact_genoa = 1, mk_fact_pisa = 1, mk_fact_sicily = 1, mk_fact_naples = 1, mk_fact_aragon = 1, mk_fact_norway = 1, mk_fact_denmark = 1,
+  mk_fact_england = 1, mk_fact_hospitaller = 1, mk_fact_portugal = 1, mk_fact_almohads = 1, mk_fact_hafsids = 1, mk_fact_hansa = 1}
+SOTR_NEAR = SOTR_NEAR or {}     -- realm -> {other = 1}: the wars this script has closed to it (saved)
+SOTR_NEAR_SET = {}              -- realm -> true once its bars are set this session
+SOTR_NEAR_ADJ = {}              -- region -> the names of those beside it (they never change)
+SOTR_NEAR_ROUND, SOTR_NEAR_MAP = nil, nil
+
+function sotr_near_log(text) pcall(sotr_goods_log, "near: " .. text) end
+
+-- The world's towns, once a round: region -> {o = owner, x, y, c = on a coast}; and each realm's.
+function sotr_near_world()
+  local round = sotr_dec_turn()
+  if SOTR_NEAR_MAP and SOTR_NEAR_ROUND == round then return SOTR_NEAR_MAP end
+  local map = {town = {}, of = {}, horde = {}, human = {}}
+  local list = cm:model():world():faction_list()
+  for i = 0, list:num_items() - 1 do
+    pcall(function()
+      local f = list:item_at(i)
+      local n = f:name()
+      local mine = {}
+      local rl = f:region_list()
+      for k = 0, rl:num_items() - 1 do
+        local r = rl:item_at(k)
+        local rn = r:name()
+        local st = r:settlement()
+        local info = (SOTR_EST_REGIONS or {})[rn]
+        map.town[rn] = {o = n, x = st:logical_position_x(), y = st:logical_position_y(), c = info ~= nil and (info.c or 0) > 0}
+        table.insert(mine, rn)
+        if not SOTR_NEAR_ADJ[rn] then
+          local adj = {}
+          pcall(function()
+            local al = r:adjacent_region_list()
+            for j = 0, al:num_items() - 1 do table.insert(adj, al:item_at(j):name()) end
+          end)
+          SOTR_NEAR_ADJ[rn] = adj
+        end
+      end
+      map.of[n] = mine
+      if f:is_horde() then map.horde[n] = true end
+      if f:is_human() then map.human[n] = true end
+    end)
+  end
+  SOTR_NEAR_ROUND, SOTR_NEAR_MAP = round, map
+  return map
+end
+
+-- The realms near one.
+function sotr_near_of(fname, map)
+  local near = {}
+  local sea = SOTR_NEAR_SAILORS[(string.gsub(fname, "_lvl%d+$", ""))] and SOTR_NEAR_FAR_SEA or SOTR_NEAR_SEA
+  for _, rn in ipairs(map.of[fname] or {}) do
+    for _, an in ipairs(SOTR_NEAR_ADJ[rn] or {}) do
+      local t = map.town[an]
+      if t then near[t.o] = true end
+    end
+    local a = map.town[rn]
+    for _, t in pairs(map.town) do
+      if not near[t.o] then
+        local d2 = (a.x - t.x) ^ 2 + (a.y - t.y) ^ 2
+        if d2 <= SOTR_NEAR_LAND ^ 2 or (a.c and t.c and d2 <= sea ^ 2) then near[t.o] = true end
+      end
+    end
+  end
+  near[fname] = nil
+  return near
+end
+
+-- Pairs left alone: the Papacy, whose wars MK1212 bars itself, and the Empire's own quarrel.
+function sotr_near_exempt(a, b)
+  local papacy = (type(PAPAL_STATES_KEY) == "string" and PAPAL_STATES_KEY) or "mk_fact_papacy"
+  if a == papacy or b == papacy or a == "rebels" or b == "rebels" then return true end
+  if string.find(a, "separatist") or string.find(b, "separatist") or string.find(a, "rebel") or string.find(b, "rebel") then return true end
+  if type(CURRENT_CRUSADE_TARGET_OWNER) == "string" and b == CURRENT_CRUSADE_TARGET_OWNER then return true end
+  local h = type(mkHRE) == "table" and mkHRE or {}
+  local crown = {mk_fact_sicily = true}
+  if type(h.emperor_key) == "string" then crown[h.emperor_key] = true end
+  if type(h.emperor_pretender_key) == "string" then crown[h.emperor_pretender_key] = true end
+  return crown[a] == true and crown[b] == true
+end
+
+-- At the start of an AI realm's turn.
+function sotr_near_turn(faction, fname, human)
+  if SOTR_NEAR_ON ~= true or fname == "rebels" then return end
+  local map = sotr_near_world()
+  local shut = SOTR_NEAR[fname] or {}
+  local free = human or map.horde[fname] or #(map.of[fname] or {}) == 0 or string.find(fname, "separatist") ~= nil
+  local near = free and {} or sotr_near_of(fname, map)
+  local first = SOTR_NEAR_SET[fname] ~= true
+  local want, closed, opened, wars, far = {}, 0, 0, 0, 0
+  if not free then
+    for other, towns in pairs(map.of) do
+      if other ~= fname and #towns > 0 and not near[other] and not map.human[other] and not map.horde[other] and not sotr_near_exempt(fname, other) then want[other] = 1 end
+    end
+  end
+  for other, _ in pairs(shut) do
+    if not want[other] then
+      if map.of[other] then pcall(function() cm:force_diplomacy(fname, other, "war", true, true) end); opened = opened + 1 end
+    end
+  end
+  for other, _ in pairs(want) do
+    if first or not shut[other] then
+      pcall(function() cm:force_diplomacy(fname, other, "war", false, true) end)
+      closed = closed + 1
+    end
+  end
+  SOTR_NEAR[fname] = next(want) and want or nil
+  SOTR_NEAR_SET[fname] = true
+  return closed, opened, near
+end
+
+-- The player's turn: how the world's wars lie, for the log.
+function sotr_near_report()
+  local map = sotr_near_world()
+  local n, bars, near_wars, far_wars, far = 0, 0, 0, 0, {}
+  for f, want in pairs(SOTR_NEAR) do n = n + 1; for _ in pairs(want) do bars = bars + 1 end end
+  local world = cm:model():world()
+  for f, towns in pairs(map.of) do
+    if #towns > 0 and not map.human[f] and not map.horde[f] and not string.find(f, "separatist") and f ~= "rebels" then
+      local near = sotr_near_of(f, map)
+      local me = world:faction_by_key(f)
+      for g, theirs in pairs(map.of) do
+        if g > f and #theirs > 0 and not map.human[g] and not map.horde[g] and not string.find(g, "separatist") and g ~= "rebels" then
+          local ok, war = pcall(function() return me:at_war_with(world:faction_by_key(g)) end)
+          if ok and war then
+            if near[g] then near_wars = near_wars + 1 else far_wars = far_wars + 1; table.insert(far, (string.gsub(f, "mk_fact_", "")) .. "-" .. (string.gsub(g, "mk_fact_", ""))) end
+          end
+        end
+      end
+    end
+  end
+  table.sort(far)
+  while #far > 12 do table.remove(far) end
+  sotr_near_log(string.format("turn %d: %d AI realms kept to their neighbours (%d wars closed); wars between AI realms: %d near, %d far%s", sotr_dec_turn(), n, bars, near_wars, far_wars,
+    #far > 0 and (" (" .. table.concat(far, ", ") .. ")") or ""))
+end
+
+-- saved: the realms' names, then each realm's closed wars as a line of bits, six to a letter
+SOTR_NEAR_ABC = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"
+cm:register_saving_game_callback(function(context)
+  local seen, names, at = {}, {}, {}
+  for f, want in pairs(SOTR_NEAR) do
+    if not seen[f] then seen[f] = true; table.insert(names, f) end
+    for g, _ in pairs(want) do if not seen[g] then seen[g] = true; table.insert(names, g) end end
+  end
+  table.sort(names)
+  local out = {}
+  for i, f in ipairs(names) do
+    local want = SOTR_NEAR[f]
+    if want then
+      local bits = {}
+      for k = 1, #names, 6 do
+        local v = 0
+        for j = 0, 5 do if names[k + j] and want[names[k + j]] then v = v + 2 ^ j end end
+        table.insert(bits, string.sub(SOTR_NEAR_ABC, v + 1, v + 1))
+      end
+      table.insert(out, i .. "=" .. table.concat(bits))
+    end
+  end
+  sotr_save("SOTR_NEAR", table.concat(names, ",") .. "|" .. table.concat(out, ";"), context)
+end)
+cm:register_loading_game_callback(function(context)
+  SOTR_NEAR, SOTR_NEAR_SET, SOTR_NEAR_MAP = {}, {}, nil
+  local head, body = string.match(sotr_load("SOTR_NEAR", "", context) or "", "^([^|]*)|(.*)$")
+  if not head then return end
+  local names, value = {}, {}
+  for n in string.gmatch(head, "[^,]+") do table.insert(names, n) end
+  for i = 1, 64 do value[string.sub(SOTR_NEAR_ABC, i, i)] = i - 1 end
+  for i, bits in string.gmatch(body, "(%d+)=([%w%-_]+)") do
+    local want = {}
+    for k = 1, string.len(bits) do
+      local v = value[string.sub(bits, k, k)] or 0
+      for j = 0, 5 do
+        if v % 2 == 1 and names[(k - 1) * 6 + j + 1] then want[names[(k - 1) * 6 + j + 1]] = 1 end
+        v = math.floor(v / 2)
+      end
+    end
+    if names[tonumber(i)] and next(want) then SOTR_NEAR[names[tonumber(i)]] = want end
+  end
+end)
+
+-- ---------------------------------------------------------------------------
 -- 1.0.29: the AI's realms issue decrees as well, up to two of the realm's at a
 -- time, each looking at its own affairs once in twelve turns.
 -- ---------------------------------------------------------------------------
@@ -16010,6 +16556,111 @@ end
 
 
 -- ---------------------------------------------------------------------------
+-- 1.0.30: prestige, a ranking of its own: a realm's land, people, prosperity,
+-- trade, armies and great works, the Emperor's crown, and its learning. Every
+-- technology counts; and once a realm knows all its tree has to teach, its
+-- schools go on earning prestige every turn, so they keep their worth.
+-- ---------------------------------------------------------------------------
+SOTR_PRES_TECHS = SOTR_PRES_TECHS or {}       -- culture or subculture -> its technologies (from the launcher)
+SOTR_PRES_SCHOOLS = SOTR_PRES_SCHOOLS or {}   -- building level -> its research (from the launcher)
+SOTR_PRES_LEARN = SOTR_PRES_LEARN or {}       -- realm -> prestige earned by its schools since it knew everything (saved)
+SOTR_PRES_KNOWN = {}                          -- realm -> {n = known, left = {those not yet known}}, this session
+SOTR_PRES_SPARE = 3                           -- technologies a realm may lack and still have learned all (some are only for a few)
+SOTR_PRES_PARTS = {
+  {"land", "land"}, {"people", "people"}, {"prosperity", "prosperity"}, {"trade", "trade"}, {"army", "armies"}, {"works", "great works"}, {"crown", "the Emperor's crown"}, {"learning", "learning"},
+}
+
+-- How many technologies a realm knows, and whether that is all of them.
+function sotr_pres_known(f, name)
+  local k = SOTR_PRES_KNOWN[name]
+  if not k then
+    local list = nil
+    pcall(function() list = SOTR_PRES_TECHS[f:subculture()] end)
+    if not list then pcall(function() list = SOTR_PRES_TECHS[f:culture()] end) end
+    if not list then return 0, false end
+    k = {n = 0, left = {}}
+    for _, t in ipairs(list) do table.insert(k.left, t) end
+    k.all = #k.left
+    SOTR_PRES_KNOWN[name] = k
+  end
+  local left = {}
+  for _, t in ipairs(k.left) do
+    local ok, has = pcall(function() return f:has_technology(t) end)
+    if ok and has then k.n = k.n + 1 else table.insert(left, t) end
+  end
+  k.left = left
+  return k.n, k.all > 0 and #left <= SOTR_PRES_SPARE
+end
+
+-- What a realm's schools teach in a turn: a point, and one more for every 5% of research they give.
+function sotr_pres_schools(f)
+  local sum = 0
+  pcall(function()
+    local rl = f:region_list()
+    for i = 0, rl:num_items() - 1 do
+      local r = rl:item_at(i)
+      local ok, b = pcall(function() return r:garrison_residence():buildings() end)
+      if ok and b then for j = 0, b:num_items() - 1 do sum = sum + (SOTR_PRES_SCHOOLS[b:item_at(j):name()] or 0) end end
+      for _, e in pairs((SOTR_EST or {})[r:name()] or {}) do
+        if type(e) == "table" and e.c == "guild_scholars" then sum = sum + 3 * (e.t or 0) end
+      end
+    end
+  end)
+  return 1 + math.floor(sum / 5)
+end
+
+-- A realm's prestige, by its parts. grow: the turn's learning is added (once a turn, by the ranking's sample).
+function sotr_prestige(f, name, m, grow)
+  local p = {}
+  local regions = m.regions or 0
+  if regions == 0 and not (m.army and m.army > 0) then return 0, p end
+  p.land = 4 * regions
+  p.people = math.floor((m.pop or 0) / 10000 + 0.5)
+  p.prosperity = math.floor((m.town or 0) / 100 + 0.5)
+  p.trade = math.floor((m.trade or 0) / 200 + 0.5)
+  p.army = math.floor((m.army or 0) / 4 + 0.5)
+  local works = 0
+  for _, owner in pairs(SOTR_GW_SEEN or {}) do if owner == name then works = works + 1 end end
+  p.works = 40 * math.min(works, 2)
+  p.crown = type(mkHRE) == "table" and mkHRE.emperor_key == name and 50 or 0
+  local known, all = sotr_pres_known(f, name)
+  if all and grow then SOTR_PRES_LEARN[name] = (SOTR_PRES_LEARN[name] or 0) + sotr_pres_schools(f) end
+  p.learning = 2 * known + (SOTR_PRES_LEARN[name] or 0)
+  local sum = 0
+  for _, v in pairs(p) do sum = sum + v end
+  return sum, p, known, all
+end
+
+-- The words for a realm's prestige, on the rankings' left page.
+function sotr_prestige_tip(name)
+  local ok, text = pcall(function()
+    local f = cm:model():world():faction_by_key(name)
+    if not f or f:is_null_interface() then return nil end
+    local m = {}
+    for _, k in ipairs({"regions", "pop", "army", "trade", "town"}) do m[k] = sotr_rank_value(k, name) end
+    local sum, p, known, all = sotr_prestige(f, name, m, false)
+    local parts = {}
+    for _, e in ipairs(SOTR_PRES_PARTS) do if (p[e[1]] or 0) > 0 then table.insert(parts, string.format("%s %d", e[2], p[e[1]])) end end
+    if #parts == 0 then return nil end
+    parts[1] = string.upper(string.sub(parts[1], 1, 1)) .. string.sub(parts[1], 2, 200)
+    return string.format("Prestige||%s: %s. %s", sotr_faction_title(name), table.concat(parts, ", "),
+      all and "It has learned all it can, and its schools earn it more every turn." or string.format("Technologies known: %d.", known or 0))
+  end)
+  return ok and text or nil
+end
+
+cm:register_saving_game_callback(function(context)
+  local out = {}
+  for f, n in pairs(SOTR_PRES_LEARN) do table.insert(out, f .. ":" .. tostring(n)) end
+  table.sort(out)
+  sotr_save("SOTR_PRES_LEARN", table.concat(out, ","), context)
+end)
+cm:register_loading_game_callback(function(context)
+  SOTR_PRES_LEARN, SOTR_PRES_KNOWN = {}, {}
+  for f, n in string.gmatch(sotr_load("SOTR_PRES_LEARN", "", context) or "", "([%w_]+):(%d+)") do SOTR_PRES_LEARN[f] = tonumber(n) end
+end)
+
+-- ---------------------------------------------------------------------------
 -- Rankings of the realms (0.8.12): a screen laid out as MK1212's campaign
 -- selection screen. The realms' flags across the top; the chosen realm's
 -- leader on the left with its place in each ranking; the rankings on the
@@ -16025,6 +16676,7 @@ SOTR_RANK_STATS = {
   {key = "treasury", name = "Treasury", unit = "", tip = "The money in each realm's treasury."},
   {key = "trade", name = "Trade", unit = "a turn", tip = "Each realm's trade income as the game counts it."},
   {key = "town", name = "Prosperity", unit = "prosperity", tip = "The prosperity of each realm's provinces, added up."},
+  {key = "prestige", name = "Prestige", unit = "prestige", tip = "Each realm's standing in the world: its land, people, prosperity, trade, armies, great works and learning. A realm that has learned all it can goes on earning prestige from its schools."},   -- 1.0.30
 }
 SOTR_RANK = SOTR_RANK or {}          -- stat -> faction -> {values} (saved)
 SOTR_RANK_TURNS = SOTR_RANK_TURNS or {}   -- the turn of each sample (saved)
@@ -16045,7 +16697,7 @@ local function sotr_rank_listed(name)
 end
 
 -- One measure of every realm.
-function sotr_rank_measure()
+function sotr_rank_measure(grow)
   local out = {}
   for _, st in ipairs(SOTR_RANK_STATS) do out[st.key] = {} end
   local factions = cm:model():world():faction_list()
@@ -16082,6 +16734,8 @@ function sotr_rank_measure()
       end
       out.pop[name] = math.floor(pop)
       out.town[name] = math.floor(town)
+      local okp, prestige = pcall(sotr_prestige, f, name, {regions = n, pop = pop, army = units, trade = trade, town = town}, grow)   -- 1.0.30
+      out.prestige[name] = okp and prestige or 0
     end
   end
   return out
@@ -16091,16 +16745,17 @@ function sotr_rank_sample()
   local okr, turn = pcall(function() return cm:model():turn_number() end)
   if not okr then return end
   if SOTR_RANK_TURNS[#SOTR_RANK_TURNS] == turn then return end
-  local m = sotr_rank_measure()
+  local m = sotr_rank_measure(true)
   local before = #SOTR_RANK_TURNS
   table.insert(SOTR_RANK_TURNS, turn)
   for _, st in ipairs(SOTR_RANK_STATS) do
     SOTR_RANK[st.key] = SOTR_RANK[st.key] or {}
     local series = SOTR_RANK[st.key]
+    local fresh = next(series) == nil   -- 1.0.30: a measure the save has not had: level before now
     for name, v in pairs(m[st.key]) do
       series[name] = series[name] or {}
       local list = series[name]
-      while #list < before do table.insert(list, 1, 0) end   -- a realm first seen now was nothing before
+      while #list < before do table.insert(list, 1, fresh and v or 0) end   -- a realm first seen now was nothing before
       table.insert(list, v)
     end
     for name, list in pairs(series) do
@@ -16119,6 +16774,23 @@ function sotr_rank_sample()
     SOTR_RANK_TURNS = thin(SOTR_RANK_TURNS)
     for _, st in ipairs(SOTR_RANK_STATS) do
       for name, list in pairs(SOTR_RANK[st.key]) do SOTR_RANK[st.key][name] = thin(list) end
+    end
+  end
+end
+
+-- 1.0.30: a measure the save has not had, before the next turn's sample.
+function sotr_rank_fill()
+  if #SOTR_RANK_TURNS == 0 then return end
+  local m = nil
+  for _, st in ipairs(SOTR_RANK_STATS) do
+    if next(SOTR_RANK[st.key] or {}) == nil then
+      m = m or sotr_rank_measure(false)
+      SOTR_RANK[st.key] = {}
+      for name, v in pairs(m[st.key]) do
+        local list = {}
+        for _ = 1, #SOTR_RANK_TURNS do table.insert(list, v) end
+        SOTR_RANK[st.key][name] = list
+      end
     end
   end
 end
@@ -16167,6 +16839,7 @@ function sotr_rank_open()
   pcall(sotr_est_close)
   pcall(sotr_market_close)
   pcall(sotr_rank_sample)
+  pcall(sotr_rank_fill)   -- 1.0.30
   local me = cm:get_local_faction()
   if not SOTR_RANK_FOCUS then SOTR_RANK_FOCUS = me end
   if not SOTR_RANK_SEL then
@@ -16314,25 +16987,26 @@ function sotr_rank_draw()
     end)
   end
   if not sotr_rank_alive(focus) then sotr_ui_piece(body, id("pveil"), "veil", lx + 53, py + 10, 186, 297) end
-  py = py + 330
+  py = py + 324
   sotr_ui_text(body, id("fallen"), "head", sotr_rank_alive(focus) and "Places among the realms" or "Fallen", lx + 14, py, lw - 40, "center")
   py = py + 26
   for k, st in ipairs(SOTR_RANK_STATS) do
     local place = sotr_rank_place(st.key, focus)
+    local tip = st.key == "prestige" and sotr_prestige_tip(focus) or st.tip   -- 1.0.30
     if k % 2 == 1 then sotr_ui_piece(body, id("lb" .. k), "band", lx + 18, py - 2, 252, 21) end
-    sotr_ui_text(body, id("ls" .. k), nil, st.name, lx + 24, py, 110, nil, st.tip)
-    sotr_ui_text(body, id("lp" .. k), nil, place and ("#" .. place) or "", lx + 134, py, 50, "right", st.tip)
-    sotr_ui_text(body, id("lv" .. k), nil, sotr_rank_fmt(sotr_rank_value(st.key, focus)), lx + 190, py, 74, "right", st.tip)
-    py = py + 22
+    sotr_ui_text(body, id("ls" .. k), nil, st.name, lx + 24, py, 110, nil, tip)
+    sotr_ui_text(body, id("lp" .. k), nil, place and ("#" .. place) or "", lx + 134, py, 50, "right", tip)
+    sotr_ui_text(body, id("lv" .. k), nil, sotr_rank_fmt(sotr_rank_value(st.key, focus)), lx + 190, py, 74, "right", tip)
+    py = py + 20
   end
   -- the right: the measure's tabs, the graph and its key, the leading realms
   local rx, rw = X + 350, 852
   sotr_ui_piece(body, id("rbg"), "ptile", rx, top, rw, 560)
   for k, st in ipairs(SOTR_RANK_STATS) do
-    local tx = rx + 8 + (k - 1) * 140
+    local tx = rx + 8 + (k - 1) * 121
     local chosen = st.key == stat
-    sotr_ui_piece(body, "SotR_Rank_TT_" .. st.key .. "#" .. gen, chosen and "tab" or "tab2", tx, top + 10, 136, 34, st.tip)
-    sotr_ui_text(body, "SotR_Rank_TX_" .. st.key .. "#" .. gen, nil, st.name, tx + 12, top + 19, 112, "center", st.tip)
+    sotr_ui_piece(body, "SotR_Rank_TT_" .. st.key .. "#" .. gen, chosen and "tab" or "tab2", tx, top + 10, 110, 34, st.tip)
+    sotr_ui_text(body, "SotR_Rank_TX_" .. st.key .. "#" .. gen, nil, st.name, tx + 5, top + 19, 100, "center", st.tip)
   end
   local gx, gy, gw, gh = rx + 76, top + 64, SOTR_RANK_GW, SOTR_RANK_GH
   local series = SOTR_RANK[stat] or {}
@@ -22079,6 +22753,42 @@ def _lua_text(x):
     return '"' + str(x).replace('"', "'") + '"'
 
 
+def _prestige(t: _Tables):
+    """1.0.30: what the rankings' prestige counts: each culture's technologies
+    (MK1212's own trees) and the research each building gives."""
+    global GOODS_LUA_DATA
+    sets = {"mk_barbarian_civil": "att_cult_barbarian", "mk_barbarian_military": "att_cult_barbarian", "mk_eastern_civil": "att_cult_eastern",
+            "mk_eastern_military": "att_cult_eastern", "mk_nomad_civil": "att_cult_nomadic", "mk_nomad_military": "att_cult_nomadic",
+            "mk_roman_civil_eas": "att_sub_cult_roman_east", "mk_roman_military_eas": "att_sub_cult_roman_east",
+            "mk_roman_civil_wes": "att_sub_cult_roman_west", "mk_roman_military_wes": "att_sub_cult_roman_west"}
+    data = t.read("db/technology_nodes_tables/technology_nodes")
+    techs = {}
+    for key, culture in sets.items():
+        mark = struct.pack("<H", len(key)) + key.encode()
+        at, n = data.find(mark), 0
+        while at >= 0:
+            for size in range(4, 121):   # the technology's own key stands before its tree's
+                if data[at - size - 2:at - size] == struct.pack("<H", size) and re.fullmatch(rb"[A-Za-z0-9_]+", data[at - size:at]):
+                    name = data[at - size:at].decode()
+                    if name not in techs.setdefault(culture, []):
+                        techs[culture].append(name)
+                    n += 1
+                    break
+            at = data.find(mark, at + 1)
+        if n < 15:
+            raise PatchError(f"{SOTR_NAME} {SOTR_VERSION}: MK1212's technology tree {key} could not be read ({n} technologies found)")
+    schools = {}
+    for r in t.get("building_effects_junction"):
+        if str(r[1]) in ("att_effect_technology_research_points_mod", "att_effect_technology_research_points") and float(r[3]) > 0:
+            schools[r[0]] = schools.get(r[0], 0) + int(round(float(r[3])))
+    nl = chr(10)
+    L = ["-- 1.0.30: prestige", "SOTR_PRES_TECHS = {"]
+    L += [f"  {c} = {{{', '.join(_lua_text(x) for x in sorted(v))}}}," for c, v in sorted(techs.items())]
+    L += ["}", "SOTR_PRES_SCHOOLS = {" + ", ".join(f'["{k}"] = {v}' for k, v in sorted(schools.items())) + "}"]
+    GOODS_LUA_DATA = GOODS_LUA_DATA + (nl.join(L) + nl).encode()
+    t.note("technology_nodes", f"[prestige] {sum(len(v) for v in techs.values())} technologies in {len(techs)} trees; {len(schools)} building levels that teach")
+
+
 def _governments(t: _Tables):
     """1.0.29: the decrees of each kind of government, for the script."""
     global GOODS_LUA_DATA
@@ -23767,6 +24477,7 @@ def pack_changes(relative_paths: set[str], read, extra_file=None, stock_read=Non
     _keep_bundles(t)   # 0.8.31
     _decrees(t)        # 1.0.0
     _governments(t)    # 1.0.29
+    _prestige(t)       # 1.0.30
     _explorers_agents(t)   # 1.0.1
     _rank_data(t)
     _elect_data(t)     # 1.0.5
@@ -23795,6 +24506,7 @@ def pack_changes(relative_paths: set[str], read, extra_file=None, stock_read=Non
     additions += _icon_copies(relative_paths, read, extra_file, stock_read)
     additions += _doge_painting(relative_paths, read)   # 1.0.16
     additions += _company_cards(relative_paths, read)   # 1.0.16
+    additions += _workshop_pictures(t, relative_paths, read)   # 1.0.30
     additions += _units_allowed(t, relative_paths, read)   # 1.0.17
     additions += [("text/db/sotr_state_of_the_realm.loc", write_loc(LOCALISATION),
                   f"{SOTR_NAME} {SOTR_VERSION}: localisation")]
