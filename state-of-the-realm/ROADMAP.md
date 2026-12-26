@@ -64,7 +64,8 @@ v0.1, v0.2 and the first v0.3 releases have shipped. Every release is in the [Gi
 
 | Version | Date | State | What it holds |
 | --- | --- | --- | --- |
-| 1.0.31 | 26 Dec 2026 | In testing | Traditions that follow the people, holy cities and the Townships of Abraham, thirteen goods and the Craftsmen's Quarter, inland trade nodes, starting agents, eight commandments; includes 1.0.30 |
+| 1.0.32 | 26 Dec 2026 | In testing | Traditions move at 75%; includes 1.0.31 |
+| 1.0.31 | 26 Dec 2026 | Superseded | Traditions that follow the people, holy cities and the Townships of Abraham, thirteen goods and the Craftsmen's Quarter, inland trade nodes, starting agents, eight commandments; includes 1.0.30 |
 | 1.0.30 | 26 Dec 2026 | Superseded | The AI expands close to home, prestige in the rankings, and pictures for the workshops that had none; includes 1.0.29 |
 | 1.0.29 | 26 Dec 2026 | Superseded | Decrees for each kind of government, gifts to the nobles, the parties of Genoa and Pisa, and tribute for hordes; includes 1.0.28 |
 | 1.0.28 | 25 Dec 2026 | Superseded | The hordes' wagons in whole numbers, a use for every good, captives, and towns given to subjects; includes 1.0.27 |
@@ -860,7 +861,7 @@ The problem is that local traditions are permanent. Castile completes the Reconq
 
 ### Earned traditions
 
-**Built in 1.0.31**, with 80% of the people as the measure, a step every ten turns.
+**Built in 1.0.31**, a step every ten turns, with 75% of the people as the measure (80% until 1.0.32).
 
 - **Traditions grow.** A religion that holds the majority of a province for a sustained period earns a local tradition there, growing in graded steps.
 - **Traditions fade.** A tradition whose religion has lost its majority slowly declines.

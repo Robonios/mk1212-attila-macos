@@ -18,7 +18,7 @@ import struct
 from dataclasses import dataclass
 
 SOTR_NAME = "State of the Realm"
-SOTR_VERSION = "1.0.31"
+SOTR_VERSION = "1.0.32"
 
 
 class PatchError(RuntimeError):
@@ -16925,7 +16925,7 @@ end
 -- 1.0.31: a province's religious traditions follow its people. MK1212 gives
 -- each province ten points of its own influence a turn, shared among the faiths
 -- of 1212, and they never changed: a province converted long ago went on being
--- pulled back. Now, every ten turns, where one faith has at least 80% of the
+-- pulled back. Now, every ten turns, where one faith has at least 75% of the
 -- people, its traditions grow by a point (to 8; those above it stay), and the
 -- other faiths' fade by one, to 1 where they were at home in 1212, else to
 -- nothing. A holy city's own trait is no tradition and never fades.
@@ -21912,9 +21912,9 @@ ABRAHAMIC = ("att_rel_chr_catholic", "att_rel_chr_orthodox", "att_rel_church_eas
              "mk_rel_ibadi_islam", "att_rel_judaism", "mk_rel_chr_cathar", "mk_rel_chr_bogomilist", "att_rel_other", "att_rel_chr_arian")
 # A province's traditions: MK1212 gives each province 10 points of influence a
 # turn, shared among its faiths. Every ten turns, where one faith has held at
-# least 80% of the people, its share grows by a point (to 8) and the others' fade
+# least 75% of the people, its share grows by a point (to 8) and the others' fade
 # by one (to 1 where they were at home in 1212, else to nothing).
-TRAD_EVERY, TRAD_MAJORITY, TRAD_CAP, TRAD_FLOOR, TRAD_MAX = 10, 80, 8, 1, 10
+TRAD_EVERY, TRAD_MAJORITY, TRAD_CAP, TRAD_FLOOR, TRAD_MAX = 10, 75, 8, 1, 10   # 1.0.32: 80 before
 
 
 def _trad_short(religion):
@@ -22145,7 +22145,7 @@ COURT31 = {
     "champion": ("A Merchant for the Realm", "A merchant of good name offers the realm his service. Send him to a trading partner's capital, or to one of the "
                  "trade nodes marked on the map while he is selected."),
     "spy": ("A Spy for the Realm", "A quiet man, who has been in many towns under many names, now has yours to serve."),
-    "dignitary": ("A Priest for the Realm", "A priest offers to carry the realm's faith wherever it is needed. Where a faith holds four people in five, the "
+    "dignitary": ("A Priest for the Realm", "A priest offers to carry the realm's faith wherever it is needed. Where a faith holds three people in four, the "
                   "province's own traditions in time come to follow it."),
 }
 COURT_IDS = 910000   # far above any row MK1212 has

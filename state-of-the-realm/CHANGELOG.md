@@ -1,10 +1,15 @@
 # Changelog
 
+## 1.0.32 — 26 December 2026
+
+- **Traditions move at 75% of a province's people**, not 80%. The share is looked at every tenth turn.
+- `scripts/marker-export.py` now finds the game's map markers, which are effect files named `ui_vfx_*`.
+
 ## 1.0.31 — 26 December 2026
 
 Best tested in a new campaign: the starting agents and the opening trade only come with one. A save under way loads as it is.
 
-- **Religious traditions follow the people.** Every ten turns, where one faith has held at least 80% of a province's people, its traditions there grow by a point, up to 8, and the other faiths' fade by one: down to 1 where they were at home in 1212, else to nothing. Below 80% nothing changes. Traditions of 9 and 10 from 1212 stay while their faith keeps the province. Changes show among the Province Effects and in the log.
+- **Religious traditions follow the people.** Every ten turns, where one faith holds at least 80% of a province's people, its traditions there grow by a point, up to 8, and the other faiths' fade by one: down to 1 where they were at home in 1212, else to nothing. Below 80% nothing changes. Traditions of 9 and 10 from 1212 stay while their faith keeps the province. Changes show among the Province Effects and in the log.
 - **Holy cities.** Their traits are not traditions and never fade. Jerusalem (+2 each for Catholic, Orthodox, Eastern, Sunni and Jewish influence), Kiev (+5 Orthodox) and Yazd (+3 Zoroastrian) now have one, and Constantinople's gives +10 Orthodox influence. Rome, Mecca, Alexandria, Santiago and Najaf keep the ones MK1212 gave them.
 - **The Townships of Abraham**, an estate in a slot of its own in the province of Jerusalem: +1 Catholic, +1 Eastern Christian, +1 Orthodox, +2 Sunni and +3 Jewish influence at every tier; religious unrest -10%, -20%, -30% and -40%; and 100, 200, 300 and 400 wealth from culture. Only a realm outside the faiths of Abraham can pull it down.
 - **Thirteen more goods.**
