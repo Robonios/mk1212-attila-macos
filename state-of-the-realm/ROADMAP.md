@@ -56,7 +56,9 @@ The order runs from most certain to least. Data-only releases come first because
 2. v1.2: the AI expands close to home (built in 1.0.30). More active personalities for Sweden, Ireland and Scotland, and unification events, are left to the MK1212 team
 3. New goods, inland trade nodes and province commandments by culture and faith (built in 1.0.31).
 4. Prestige in the rankings, and pictures for the workshops that had none (built in 1.0.30)
-5. On hold: council parties, merchant families, class taxes and revolts, the export slider, settlement tiers 5 and 6, more historical events, coalitions, overextension
+5. Left for now: a lock on upgrades after a sack, supply from overseas provinces, a penalty for cut-off provinces, rogue preachers
+6. To come back to with a campaign inside the Holy Roman Empire: members' decrees that weaken the Emperor
+7. On hold: council parties, merchant families, class taxes and revolts, the export slider, settlement tiers 5 and 6, more historical events, coalitions, overextension
 
 ## Release status
 
@@ -64,7 +66,8 @@ v0.1, v0.2 and the first v0.3 releases have shipped. Every release is in the [Gi
 
 | Version | Date | State | What it holds |
 | --- | --- | --- | --- |
-| 1.0.35 | 26 Dec 2026 | In testing | The first turn put right, the building tree of the estates, one workshop to a good, hordes without a limit, regions given to subjects; includes 1.0.33 |
+| 1.0.36 | 26 Dec 2026 | In testing | A limit to guilds of one kind, and ivory from Ethiopia and West Africa; includes 1.0.35 |
+| 1.0.35 | 26 Dec 2026 | Superseded | The first turn put right, the building tree of the estates, one workshop to a good, hordes without a limit, regions given to subjects; includes 1.0.33 |
 | 1.0.34 | 26 Dec 2026 | Superseded | Each trade node's good on the campaign map (taken out in 1.0.35); includes 1.0.33 |
 | 1.0.33 | 26 Dec 2026 | Superseded | No faith is native to a province; includes 1.0.32 |
 | 1.0.32 | 26 Dec 2026 | Superseded | Traditions move at 75%; includes 1.0.31 |
@@ -612,6 +615,7 @@ An enemy army in raiding stance in your province applies a stacking "estates rav
 A Medieval 2 favourite. One guild per province, part of its character rather than a building slot. Vital early, when a faction holds one or two provinces; still meaningful late through balance.
 
 - **Effects:** each guild gives a local bonus and a small faction-wide one, largely through agent recruitment slots, starting experience and cost reductions, which are all existing effects.
+- **Built in 1.0.36:** at most 3 guilds of a kind for every 10 provinces or part of 10.
 - **Balance:** too many of one guild type causes trouble. Over-powerful merchant guilds win lower tariffs, so trade income stops being optimal; others raise corruption or block certain actions. The optimum is a mix.
 
 | Guild | Effect (indicative) |
@@ -754,13 +758,13 @@ A horde has no provinces and does not trade, so it lives by a store of goods in 
 
 ## Requests to schedule (19 December 2026)
 
-- **The West African node's goods.** It brings salt; when the goods menu grows (ivory, pearls, coral and the like), it should bring one of those instead.
+- **The West African node's goods.** Built in 1.0.36, as ivory. It brought salt; when the goods menu grows (ivory, pearls, coral and the like), it should bring one of those instead.
 - **Caravan Master as a character trait.** Built in 1.0.29.
 - **Prosperity on the map (looked into).** The map's overviews (wealth, fertility, food, religion) are drawn by the game from its own data, and a script cannot add one. Prosperity stays on the Province strip and in the rankings.
 
 ## Noted from testing (20 December 2026)
 
-- **Ivory.** The Ethiopian region names ivory as its trade good, but ivory cannot yet be traded there: it comes only from the trade nodes. A region that names it should make it.
+- **Ivory.** Built in 1.0.36. The Ethiopian region names ivory as its trade good, but ivory cannot yet be traded there: it comes only from the trade nodes. A region that names it should make it.
 - **The AI and agents.** The AI rarely recruits agents of any kind; in the Sicily test the player had the only merchants. Possibly MK1212's own AI settings. Belongs with v1.2, AI behaviour.
 - **The priest mission (1.0.4).** The Pope's request to recruit a priest was not recognised when one was recruited. MK1212's mission data asks for any priest (the agent type `dignitary`), as the base game does, and its scripts leave new priests alone, so the cause lies in the game itself. From 1.0.4 State of the Realm marks the request done when a priest the realm did not have appears, and logs every change in the player's papal favour with MK1212's reason.
 - **Trade across partners.** State of the Realm sells a surplus in equal shares to every partner without one, and its tooltips show each partner's share. The partner figures in the game's own Trade & Finance screen come from the game's trade, which spreads value by its own rules; a script cannot direct it.

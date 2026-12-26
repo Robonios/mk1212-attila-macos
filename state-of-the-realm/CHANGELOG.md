@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.0.36 — 26 December 2026
+
+- **A limit to guilds of one kind.** A realm can have at most 3 guilds of each kind for every 10 provinces or part of 10: 3 with up to 10 provinces, 6 with 11 to 20, 9 with 21 to 30. It holds for the player and the AI.
+  - Guilds already standing stay and can still grow, even when a realm conquers more than its limit or loses land.
+  - The build menu shades a guild at its limit and shows the count. The tooltips say how many the realm has and can have.
+  - The Banking House and the Explorers' Guild keep their own rule: one to a realm.
+- **Ivory from Ethiopia.** The provinces of Massawa and Lalibela can build Ivory Hunters, a special resource only they have: 5, 10, 15 and 20 ivory. Massawa's stand at tier I from the start. A save under way gets them once.
+- **The West African trade node brings ivory** in place of salt: 30 a turn, and is now the Ivory of Mali.
+
 ## 1.0.35 — 26 December 2026
 
 From the 1.0.34 test. Several things of 1.0.29 to 1.0.31 had not taken effect in the game. This release corrects the causes.

@@ -18,7 +18,7 @@ import struct
 from dataclasses import dataclass
 
 SOTR_NAME = "State of the Realm"
-SOTR_VERSION = "1.0.35"
+SOTR_VERSION = "1.0.36"
 
 
 class PatchError(RuntimeError):
@@ -2035,7 +2035,7 @@ EXTRA_FILES["ui/campaign ui/pips/resource_ivory.png"] = "resource_ivory.png"
 IVORY = "res_sotr_ivory"
 # 0.7.11: the message when a merchant reaches a trade node (kept in step with SOTR_NODES).
 NODE_MESSAGES = {   # 0.8.30: 30 at every node
-    "sudan_gold": ("Sub-Saharan gold", "30 gold"), "taghaza_salt": ("Saharan salt", "30 salt"),
+    "sudan_gold": ("Sub-Saharan gold", "30 gold"), "taghaza_salt": ("Ivory of Mali", "30 ivory"),
     "mali_gold": ("Gold of Mali", "30 gold"), "fezzan_slaves": ("Fezzan slave road", "30 slaves"),
     "indies_silk": ("Silk of the Indies", "30 silk"), "guinea_pepper": ("Guinea coast pepper", "30 spices"),
     "caribbean_sugar": ("Caribbean sugar", "30 sugar"), "new_world_silver": ("New World silver", "30 silver"),
@@ -2088,7 +2088,7 @@ for _lvl, (_cname, _turns, _pct) in enumerate((("Caravan Master I", 6, 10), ("Ca
 
 
 def _ivory(t: _Tables):
-    """0.7.2: ivory, a good no region makes; it comes only from the frontier."""
+    """0.7.2: ivory, from the frontier; 1.0.36: and from Ethiopia's own hunters."""
     t.append("resources", [[IVORY, "tusks", "settlement_castle", 80, PIPS + "resource_ivory.png", 600, True]], label="ivory")
     t.append("resources_to_campaign_junctions", [["main_attila", IVORY]], (0, 1), "ivory")
     t.append("commodities", [[IVORY, 20.0, 1.0]], label="ivory")
@@ -2099,7 +2099,7 @@ def _ivory(t: _Tables):
     LOCALISATION[f"resources_onscreen_text_{IVORY}"] = "Ivory"
     LOCALISATION[f"resources_description_{IVORY}"] = "Tusks from beyond the Sahara and the Nile."
     LOCALISATION[f"resources_long_description_{IVORY}"] = (
-        "No province makes ivory. Merchants buy it from the caravans of the Sahara, on the Blue Nile, and by Aden, "
+        "Only the provinces of Massawa and Lalibela, in Ethiopia, have ivory of their own. Merchants buy it from the caravans of the Sahara, on the Blue Nile, and by Aden, "
         "where the ships of the Horn of Africa put in.")
 
 
@@ -7204,6 +7204,41 @@ function sotr_chain_elsewhere(faction, region_name, chain)
   end)
   return found
 end
+-- 1.0.36: guilds of one kind, for the player and the AI alike: at most 3 for
+-- every 10 provinces or part of 10 (3 with 1 to 10, 6 with 11 to 20). Those
+-- already standing stay and can grow, whatever the realm loses or conquers.
+-- Returns: is it full, how many the realm has in its other provinces and here,
+-- the most it can have, its provinces. nil for an estate without such a limit.
+SOTR_GUILD_MAX, SOTR_GUILD_BLOCK = 3, 10
+function sotr_guild_count(faction, region_name, key)
+  local c = SOTR_EST_CHAINS[key]
+  if not faction or not c or c.slot ~= "guild" or SOTR_ONE_PER_REALM[key] then return nil end
+  local n, have, here = 0, 0, false
+  local ok = pcall(function()
+    local regions = faction:region_list()
+    for i = 0, regions:num_items() - 1 do
+      local r = regions:item_at(i):name()
+      if SOTR_EST_REGIONS[r] then
+        n = n + 1
+        for _, s in pairs(SOTR_EST[r] or {}) do
+          if s.c == key or s.nc == key then
+            have = have + 1
+            if r == region_name then here = true end
+          end
+        end
+      end
+    end
+  end)
+  if not ok then return nil end
+  local most = SOTR_GUILD_MAX * math.max(1, math.ceil(n / SOTR_GUILD_BLOCK))
+  return have >= most and not here, have, most, n
+end
+function sotr_guild_text(faction, region_name, key)
+  local full, have, most, n = sotr_guild_count(faction, region_name, key)
+  if full == nil then return nil end
+  return string.format("Of this guild the realm has %d, and can have %d: 3 for every 10 provinces or part of 10 (it holds %d).", have, most, n), full, have, most
+end
+
 function sotr_bank_elsewhere(faction, region_name)
   return SOTR_BANK ~= nil and sotr_chain_elsewhere(faction, region_name, SOTR_BANK.chain)
 end
@@ -7213,6 +7248,7 @@ function sotr_est_allowed(key, region_name, faction, slot_type)
   if not c or c.slot ~= slot_type then return false end
   if SOTR_ONE_PER_REALM[key] and sotr_chain_elsewhere(faction, region_name, key) then return false end   -- 0.8.19, 0.8.20
   local info = SOTR_EST_REGIONS[region_name] or {z = "W", c = 0}
+  if c.only and not c.only[region_name] then return false end   -- 1.0.36
   if c.coastal and (info.c or 0) == 0 then return false end
   if c.muslim ~= nil and faction and c.muslim ~= sotr_est_muslim(faction) then return false end
   if (c.faiths or c.nf) and faction then   -- 1.0.15: the estates of one faith, and its orders
@@ -7414,6 +7450,8 @@ function sotr_est_start(region_name, idx, key, tier, faction_name)
   local c = SOTR_EST_CHAINS[key]
   if not c or not c.cost[tier] then return false end
   if not sotr_est_town_ok(region_name, key, tier) then return false end   -- 0.8.16
+  local okg, full = pcall(function() return (sotr_guild_count(cm:model():world():faction_by_key(faction_name), region_name, key)) end)
+  if okg and full then return false end   -- 1.0.36
   if sotr_est_slot_shut and sotr_est_slot_shut(region_name, idx) then return false end   -- 0.8.14
   local cost = c.cost[tier]
   if sotr_est_treasury(faction_name) < cost then return false end
@@ -7631,7 +7669,7 @@ function sotr_est_ai_plan(region_name, faction)
       if kind == want and not slots[idx] and not (sotr_est_slot_shut and sotr_est_slot_shut(region_name, idx)) then
         local options = {}
         for _, k in ipairs(sotr_est_options(region_name, faction, kind)) do
-          if sotr_est_tech_ok(faction, k, 1) then table.insert(options, k) end
+          if sotr_est_tech_ok(faction, k, 1) and not sotr_guild_count(faction, region_name, k) then table.insert(options, k) end   -- 1.0.36
         end
         if #options > 0 then
           local key = options[sotr_est_random(#options)]
@@ -7813,6 +7851,20 @@ function sotr_est_holy_start()
           given = given + 1
           sotr_est_log("the Townships of Abraham stand in " .. rname)
         end
+      end
+    end
+  end
+  local m = "att_reg_aethiopia_adulis"   -- 1.0.36: Massawa's ivory
+  if SOTR_EST_CHAINS.ivory and SOTR_EST_REGIONS[m] and not SOTR_EST_HOLY_GIVEN[m] then
+    SOTR_EST_HOLY_GIVEN[m] = 1
+    local slots = SOTR_EST[m] or {}
+    for idx, kind in ipairs(sotr_est_layout(m)) do
+      if kind == "special" and not slots[idx] then
+        SOTR_EST[m] = slots
+        slots[idx] = {c = "ivory", t = 1, b = 0, n = 0, p = 0, d = 0}
+        pcall(sotr_est_apply, m)
+        given = given + 1
+        sotr_est_log("Ivory Hunters stand in " .. m)
       end
     end
   end
@@ -9153,6 +9205,14 @@ function sotr_est_draw()
     elseif money < cost then
       tip = tip .. "\nNot enough money in the treasury."
     end
+    local gtext, gfull, ghave, gmost = sotr_guild_text(owner, rname, key)   -- 1.0.36
+    if gtext then
+      tip = tip .. "\n" .. gtext
+      if gfull then
+        sub = string.format("Limit: %d of %d", ghave, gmost)
+        locked = true
+      end
+    end
     if not locked and not town_short then   -- 1.0.1: the research it needs, done
       local okd, done = pcall(sotr_est_tech_done, owner, key, tier)
       if okd and done then tip = tip .. string.char(10) .. done end
@@ -9358,6 +9418,8 @@ function sotr_est_tree_tip(owner, key, tier, stands)
     .. string.format("\n\nCost %d, %d turn%s.", c.cost[tier] or 0, turns, turns == 1 and "" or "s")
   if stands then tip = tip .. "\nStanding in this province." end
   if not sotr_est_tech_ok(owner, key, tier) then tip = tip .. "\n" .. sotr_est_tech_text(key, tier) end
+  local gtext = sotr_guild_text(owner, SOTR_EST_REGION, key)   -- 1.0.36
+  if gtext then tip = tip .. "\n" .. gtext end
   return tip
 end
 
@@ -18895,8 +18957,9 @@ SOTR_NODES = {
   -- 0.8.30: every node yields 30 of its good a turn (20 to 30 before)
   {key = "sudan_gold", name = "Sub-Saharan gold", where = "the Sahara south of Ghadames and Germa",
    x = 305, y = 160, anchors = {"att_reg_phazania_garama", "att_reg_phazania_cydamus"}, goods = {res_sotr_gold = 30}},
-  {key = "taghaza_salt", name = "Saharan salt", where = "the desert south of Marrakesh",
-   x = 45, y = 200, anchors = {"att_reg_mauretania_tamousiga"}, goods = {res_att_salt = 30}},
+  -- 1.0.36: ivory (it brought salt; the key stays, for saves and messages)
+  {key = "taghaza_salt", name = "Ivory of Mali", where = "the desert south of Marrakesh",
+   x = 45, y = 200, anchors = {"att_reg_mauretania_tamousiga"}, goods = {res_sotr_ivory = 30}},
   -- 0.8.20: inland, on the Sahara road to Mali (was at sea off the coast south of
   -- Marrakesh). 0.8.24: 25 south of Dimmidi (45 was out of every merchant's reach)
   {key = "mali_gold", name = "Gold of Mali", where = "the Sahara, on the gold road to Mali",
@@ -22515,6 +22578,14 @@ def _edicts31(t):
 # its own, only there, and only a realm outside the faiths of Abraham can pull
 # it down.
 HOLY_CITY = "att_reg_palaestinea_aelia_capitolina"
+# 1.0.36: Ethiopia's ivory, a special resource only its two provinces have
+IVORY_REGIONS = ("att_reg_aethiopia_adulis", "att_reg_aethiopia_aksum")
+EST_CHAINS["ivory"] = dict(
+    name="Ivory Hunters", slot="special", tiers=("Hunters' Camps", "Ivory Hunters", "Ivory Traders' Posts", "Great Ivory Market"),
+    src=_est_res("furs"), goods={IVORY: (5, 10, 15, 20)}, only=IVORY_REGIONS,
+    text="Tusks from the lowlands, carried up to the court and down to the ships of the Red Sea.")
+EST_ICONS["ivory"] = tuple(f"mk_bld_resources_furs_0{n}" for n in (1, 2, 3, 4))
+EST_SHORT["ivory"] = "Ivory"
 EST_CHAINS["townships"] = dict(
     name="Townships of Abraham", slot="holy", tiers=("Pilgrims' Hostels", "Quarters of the Faiths", "Walled Townships", "City of Three Faiths"),
     cost=(2000, 4000, 7000, 10000), turns=(2, 3, 4, 5), wealth=(100, 200, 300, 400), wealth_from="culture", town=(2, 4, 6, 8),
@@ -22769,6 +22840,11 @@ def _estates(t: _Tables):
             entry["zones"] = {z: 1 for z in spec["zones"]}
         if "resources" in spec:
             entry["res"] = {r: 1 for r in spec["resources"]}
+        if "only" in spec:   # 1.0.36: an estate of these provinces alone
+            missing = [r for r in spec["only"] if r[8:] not in EST_REGIONS]
+            if missing:
+                raise PatchError(f"{SOTR_NAME} {SOTR_VERSION}: estate '{key}' is for unknown provinces: {missing}")
+            entry["only"] = {r: 1 for r in spec["only"]}
         if "muslim" in spec:
             entry["muslim"] = spec["muslim"]
         if spec.get("faiths"):   # 1.0.15: an estate of one faith
