@@ -20,7 +20,7 @@ import struct
 from dataclasses import dataclass
 
 SOTR_NAME = "State of the Realm"
-SOTR_VERSION = "1.0.38"
+SOTR_VERSION = "1.0.39"
 
 
 class PatchError(RuntimeError):
@@ -2047,23 +2047,23 @@ NODE_MESSAGES = {   # 0.8.30: 30 at every node
     "gujarat_cotton": ("Gujarat cotton", "30 cotton"), "silk_road": ("Silk Road", "30 silk"),
     "steppe_horses": ("Steppe horses", "30 horses"), "fur_road": ("Fur road", "30 furs"),
     "volga_wax": ("Volga wax and honey", "30 beeswax"),
-    # 1.0.31: inland, 20 of each
-    "kiev_grain": ("Wheat of the Dnieper", "20 grain"),
-    "crimea_slaves": ("Slave markets of the Crimea", "20 slaves"),
-    "baltic_amber": ("Amber of Samland", "20 amber"),
-    "tabarka_coral": ("Coral of Tabarka", "20 coral"),
-    "gulf_pearls": ("Pearls of Bahrain", "20 pearls"),
-    "cornish_tin": ("Tin of Cornwall", "20 tin"),
-    "etna_sulphur": ("Sulphur of Etna", "20 sulphur"),
-    "biscay_whales": ("Whales of Biscay", "20 whale oil"),
-    "baltic_timber": ("Forests of Lithuania", "20 timber"),
-    "bourgneuf_salt": ("Bay salt of Bourgneuf", "20 salt"),
-    "elba_iron": ("Iron of Elba", "20 iron"),
-    "falun_copper": ("Copper of Falun", "20 copper"),
-    "kutna_silver": ("Silver of Kutna Hora", "20 silver"),
-    "kremnica_gold": ("Gold of Kremnica", "20 gold"),
-    "phocaea_alum": ("Alum of Phocaea", "20 alum"),
-    "sahara_ivory": ("Ivory of the Sahara road", "20 ivory"),
+    # 1.0.31: inland
+    "kiev_grain": ("Wheat of the Dnieper", "30 grain"),
+    "crimea_slaves": ("Slave markets of the Crimea", "30 slaves"),
+    "baltic_amber": ("Amber of Samland", "30 amber"),
+    "tabarka_coral": ("Coral of Tabarka", "30 coral"),
+    "gulf_pearls": ("Pearls of Bahrain", "30 pearls"),
+    "cornish_tin": ("Tin of Cornwall", "30 tin"),
+    "etna_sulphur": ("Sulphur of Etna", "30 sulphur"),
+    "biscay_whales": ("Whales of Biscay", "30 whale oil"),
+    "baltic_timber": ("Forests of Lithuania", "30 timber"),
+    "bourgneuf_salt": ("Bay salt of Bourgneuf", "30 salt"),
+    "elba_iron": ("Iron of Elba", "30 iron"),
+    "falun_copper": ("Copper of Falun", "30 copper"),
+    "kutna_silver": ("Silver of Kutna Hora", "30 silver"),
+    "kremnica_gold": ("Gold of Kremnica", "30 gold"),
+    "phocaea_alum": ("Alum of Phocaea", "30 alum"),
+    "sahara_ivory": ("Ivory of the Sahara road", "30 ivory"),
 }
 LOCALISATION["message_event_text_text_sotr_node_title"] = "Trade node reached"
 for _k, (_name, _goods) in NODE_MESSAGES.items():
@@ -6769,7 +6769,7 @@ function sotr_mtag_info(cqi)
     end
     table.sort(parts)
     return {icon = icon, text = nd.name .. ": " .. table.concat(parts, ", "),
-      tip = nd.name .. "||While he stays here, the realm takes in the node's goods every turn (" .. (nd.inland and 20 or 30) .. " a turn, shared with any other merchant here). They land at your capital as your own; what the realm does not use is sold to your trading partners. Of the slaves your buildings do not need, half join the realm's slaves and half are sold."
+      tip = nd.name .. "||While he stays here, the realm takes in the node's goods every turn (30 a turn, shared with any other merchant here). They land at your capital as your own; what the realm does not use is sold to your trading partners. Of the slaves your buildings do not need, half join the realm's slaves and half are sold."
         .. string.char(10) .. string.char(10) .. sotr_caravan_words(lvl, turns)}
   end
   for _, m in ipairs(d and d.merchants or {}) do
@@ -19005,40 +19005,40 @@ SOTR_NODES = {
    x = 838, y = 610, reach = 32, anchors = {"att_reg_scythia_bolghar"}, goods = {res_rom_leather = 30}},
   {key = "volga_wax", name = "Volga wax and honey", where = "the foot of the Urals south-east of Bilyar",
    x = 862, y = 575, reach = 18, anchors = {"att_reg_scythia_bolghar"}, goods = {res_att_gems = 30}},   -- 1.0.28: was 855,590, inside the Fur road's reach
-  -- 1.0.31: in the lands known for a good, and in reach of a merchant on foot;
-  -- 20 a turn, where the nodes at the edge of the map give 30
+  -- 1.0.31: in the lands known for a good, and in reach of a merchant on foot
+  -- (1.0.39: 30 a turn, as at every node; they gave 20)
   {key = "kiev_grain", name = "Wheat of the Dnieper", where = "the black earth south of Kiev", inland = true,
-   x = 579, y = 520, anchors = {"att_reg_transcarpathia_arheimar"}, goods = {res_mk_grain = 20}},
+   x = 579, y = 520, anchors = {"att_reg_transcarpathia_arheimar"}, goods = {res_mk_grain = 30}},
   {key = "crimea_slaves", name = "Slave markets of the Crimea", where = "the Crimea, by Caffa", inland = true,
-   x = 609, y = 438, anchors = {"att_reg_sarmatia_europaea_chersonessus"}, goods = {res_att_slaves = 20}},
+   x = 609, y = 438, anchors = {"att_reg_sarmatia_europaea_chersonessus"}, goods = {res_att_slaves = 30}},
   {key = "baltic_amber", name = "Amber of Samland", where = "the Baltic shore east of Gdansk", inland = true,
-   x = 424, y = 624, anchors = {"att_reg_gothiscandza_gothiscandza"}, goods = {res_sotr_amber = 20}},
+   x = 424, y = 624, anchors = {"att_reg_gothiscandza_gothiscandza"}, goods = {res_sotr_amber = 30}},
   {key = "tabarka_coral", name = "Coral of Tabarka", where = "the coast west of Tunis", inland = true,
-   x = 254, y = 284, anchors = {"att_reg_africa_carthago"}, goods = {res_sotr_coral = 20}},
+   x = 254, y = 284, anchors = {"att_reg_africa_carthago"}, goods = {res_sotr_coral = 30}},
   {key = "gulf_pearls", name = "Pearls of Bahrain", where = "the Arabian shore of the Gulf, across from Bushehr", inland = true,
-   x = 789, y = 160, anchors = {"att_reg_persis_siraf"}, goods = {res_sotr_pearls = 20}},
+   x = 789, y = 160, anchors = {"att_reg_persis_siraf"}, goods = {res_sotr_pearls = 30}},
   {key = "cornish_tin", name = "Tin of Cornwall", where = "the far south-west of England", inland = true,
-   x = 98, y = 535, anchors = {"att_reg_britannia_superior_corinium"}, goods = {res_sotr_tin = 20}},
+   x = 98, y = 535, anchors = {"att_reg_britannia_superior_corinium"}, goods = {res_sotr_tin = 30}},
   {key = "etna_sulphur", name = "Sulphur of Etna", where = "the slopes of Etna, north-west of Syracuse", inland = true,
-   x = 316, y = 296, anchors = {"att_reg_magna_graecia_syracusae"}, goods = {res_sotr_sulphur = 20}},
+   x = 316, y = 296, anchors = {"att_reg_magna_graecia_syracusae"}, goods = {res_sotr_sulphur = 30}},
   {key = "biscay_whales", name = "Whales of Biscay", where = "the Basque coast by Pamplona", inland = true,
-   x = 121, y = 401, anchors = {"att_reg_tarraconensis_pompaelo"}, goods = {res_sotr_whale_oil = 20}},
+   x = 121, y = 401, anchors = {"att_reg_tarraconensis_pompaelo"}, goods = {res_sotr_whale_oil = 30}},
   {key = "baltic_timber", name = "Forests of Lithuania", where = "the great woods south of Vilnius", inland = true,
-   x = 505, y = 598, anchors = {"att_reg_germano_sarmatia_palteskja"}, goods = {res_rom_timber = 20}},
+   x = 505, y = 598, anchors = {"att_reg_germano_sarmatia_palteskja"}, goods = {res_rom_timber = 30}},
   {key = "bourgneuf_salt", name = "Bay salt of Bourgneuf", where = "the coast of Poitou, between Bordeaux and Brittany", inland = true,
-   x = 136, y = 464, anchors = {"att_reg_aquitania_burdigala"}, goods = {res_att_salt = 20}},
+   x = 136, y = 464, anchors = {"att_reg_aquitania_burdigala"}, goods = {res_att_salt = 30}},
   {key = "elba_iron", name = "Iron of Elba", where = "the Tuscan coast south of Pisa", inland = true,
-   x = 291, y = 388, anchors = {"att_reg_italia_fiorentia"}, goods = {res_rom_iron = 20}},
+   x = 291, y = 388, anchors = {"att_reg_italia_fiorentia"}, goods = {res_rom_iron = 30}},
   {key = "falun_copper", name = "Copper of Falun", where = "the hills of Sweden, north of Lodose", inland = true,
-   x = 324, y = 702, anchors = {"att_reg_scandza_hrefnesholt"}, goods = {res_att_dye = 20}},
+   x = 324, y = 702, anchors = {"att_reg_scandza_hrefnesholt"}, goods = {res_att_dye = 30}},
   {key = "kutna_silver", name = "Silver of Kutna Hora", where = "Bohemia, east of Prague", inland = true,
-   x = 373, y = 520, anchors = {"att_reg_hercynia_casurgis"}, goods = {res_mk_silver = 20}},
+   x = 373, y = 520, anchors = {"att_reg_hercynia_casurgis"}, goods = {res_mk_silver = 30}},
   {key = "kremnica_gold", name = "Gold of Kremnica", where = "the mountains north-east of Esztergom", inland = true,
-   x = 411, y = 523, anchors = {"att_reg_hercynia_nitrahwa"}, goods = {res_sotr_gold = 20}},
+   x = 411, y = 523, anchors = {"att_reg_hercynia_nitrahwa"}, goods = {res_sotr_gold = 30}},
   {key = "phocaea_alum", name = "Alum of Phocaea", where = "the coast north of Smyrna", inland = true,
-   x = 500, y = 334, anchors = {"att_reg_asia_ephesus"}, goods = {res_sotr_alum = 20}},
+   x = 500, y = 334, anchors = {"att_reg_asia_ephesus"}, goods = {res_sotr_alum = 30}},
   {key = "sahara_ivory", name = "Ivory of the Sahara road", where = "the desert south of Ghadames", inland = true,
-   x = 255, y = 178, anchors = {"att_reg_phazania_cydamus"}, goods = {res_sotr_ivory = 20}},
+   x = 255, y = 178, anchors = {"att_reg_phazania_cydamus"}, goods = {res_sotr_ivory = 30}},
 }
 SOTR_NODE_REACH, SOTR_NODE_DISCOUNT = 20, 0.5
 SOTR_NODE_BY_KEY = {}

@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.39 — 26 December 2026
+
+- **Every trade node gives 30 of its good a turn.** The sixteen inland nodes of 1.0.31 gave 20, against the rule set in 0.8.30. The merchant's plaque, the merchant list, the tooltips and the arrival messages say 30. It applies to a save under way from its next turn.
+
 ## 1.0.38 — 26 December 2026
 
 - **Every playable realm on the map starts a new campaign with a merchant**, whoever plays it: 56 realms. He stands a short walk from the capital, or beside its armies for the Golden Horde and the Ilkhanate, with his realm's portrait, a name of its people and the Trader and Caravaneer skills. He is written into the campaign's starting file, so no event has to send him. A campaign already begun keeps the agents it has.
