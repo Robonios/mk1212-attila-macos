@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.34 — 26 December 2026
+
+- **Each trade node's good stands on the campaign map.** A round token with the good's icon, the one the Market shows, is at the foot of the arrow at every node open to all realms (31 nodes, 23 goods). The tokens are always there, not only while a merchant is selected. The four explorers' nodes have none, as they open only to a realm with an Explorers' Guild.
+- The game can draw only its own arrow for a script, whatever kind of marker is asked for, so the tokens come from the campaign map's own list of effects, the one that puts mist on its lakes. The list, the effect and the picture are made at launch from the game's and MK1212's files. If one of them is not as expected, the map stays as it was and the goods log says why.
+- Not yet seen in the game: the tokens' size, brightness and height above the ground.
+
 ## 1.0.33 — 26 December 2026
 
 - **No faith is native to a province.** In 1.0.31 and 1.0.32 the traditions of a faith that was in a province in 1212 never fell below 1, and those of a new faith never rose above 8. Now every faith's traditions can fade to nothing and grow to 10, whatever the province was in 1212. Only the holy cities' traits are fixed.

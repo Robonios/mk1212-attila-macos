@@ -64,7 +64,8 @@ v0.1, v0.2 and the first v0.3 releases have shipped. Every release is in the [Gi
 
 | Version | Date | State | What it holds |
 | --- | --- | --- | --- |
-| 1.0.33 | 26 Dec 2026 | In testing | No faith is native to a province; includes 1.0.32 |
+| 1.0.34 | 26 Dec 2026 | In testing | Each trade node's good on the campaign map; includes 1.0.33 |
+| 1.0.33 | 26 Dec 2026 | Superseded | No faith is native to a province; includes 1.0.32 |
 | 1.0.32 | 26 Dec 2026 | Superseded | Traditions move at 75%; includes 1.0.31 |
 | 1.0.31 | 26 Dec 2026 | Superseded | Traditions that follow the people, holy cities and the Townships of Abraham, thirteen goods and the Craftsmen's Quarter, inland trade nodes, starting agents, eight commandments; includes 1.0.30 |
 | 1.0.30 | 26 Dec 2026 | Superseded | The AI expands close to home, prestige in the rankings, and pictures for the workshops that had none; includes 1.0.29 |

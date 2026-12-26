@@ -18,7 +18,7 @@ import struct
 from dataclasses import dataclass
 
 SOTR_NAME = "State of the Realm"
-SOTR_VERSION = "1.0.33"
+SOTR_VERSION = "1.0.34"
 
 
 class PatchError(RuntimeError):
@@ -18768,6 +18768,7 @@ function sotr_node_markers()
   if not SOTR_NODE_KINDS_LOGGED then
     SOTR_NODE_KINDS_LOGGED = true
     sotr_goods_log("trade node markers: " .. table.concat(used, ", "))
+    sotr_goods_log("tokens of the nodes' goods on the map: " .. tostring(SOTR_MAP_ICONS))   -- 1.0.34
   end
   sotr_goods_log(string.format("trade nodes: %d marked on the map (%s)", made, how))
 end
@@ -25550,6 +25551,387 @@ def _hide_resource_mark(data):
         at += len(name)
 
 
+# ===========================================================================
+# 1.0.34: each trade node's good on the campaign map (26 December 2026)
+# ===========================================================================
+# The game draws one kind of marker for scripts and nothing else (its arrow), so
+# the goods come from the campaign map's own list of effects, the one that puts
+# the mist on its lakes and the flies on its marshes: a steady picture is added
+# at every node, a round token with the good's icon, a little south of the spot
+# the arrow points at. The effect is the game's own floating icon with another
+# picture; the picture is made here from the icons the Market shows.
+# Everything is read from the game's files at launch. A file that is not as
+# expected leaves the map as it was, and the goods log says why.
+MAP_LIST = "terrain/campaigns/main_attila_map/particle_emitter_marker.markers"
+MAP_PROPS = "terrain/campaigns/main_attila_map/prop_marker.markers"
+MAP_HEIGHTS = "terrain/campaigns/main_attila_map/lf_height_map_lq.dds"
+MAP_ICON_SOURCE, MAP_ICON_ID = "vfx/library_vfx_ui_icons_loop.xml", "icon_eye"
+MAP_ICON_TEXTURE = "sotr_goods_diffuse.dds"
+MAP_HEX = 0.66845        # the world's units to one of the script's map positions, both ways
+MAP_ICON_SIZE = 1.8      # a little wider than the arrow (1.5)
+MAP_ICON_SOUTH, MAP_ICON_UP = 1.1, 1.1
+MAP_CELL, MAP_COLS, MAP_ROWS = 128, 8, 4
+_MAP_DONE = {}
+
+
+def _map_nodes():
+    """The nodes open to every realm (not the explorers'): (key, x, y, good)."""
+    text = _great_works_lua().decode("utf-8").split("SOTR_NODES = {", 1)[1].split(chr(10) + "}", 1)[0]
+    out = []
+    for row in text.split("{key = ")[1:]:
+        m = re.search(r'^"(\w+)".*?\bx = (\d+), y = (\d+).*?goods = \{(\w+) = \d+\}(.*)', row, re.S)
+        if "explorers =" not in m.group(5):
+            out.append((m.group(1), int(m.group(2)), int(m.group(3)), m.group(4)))
+    return out
+
+
+def _map_records(data, name, size):
+    """One of the map's lists: where its count stands, its records, and which
+    records each name has. None unless every byte is accounted for."""
+    try:
+        head = len(name) * 2
+        if data[84:86] != struct.pack("<H", len(name)) or data[86:86 + head] != name.encode("utf-16-le"):
+            return None
+        at = 86 + head + 16
+        if struct.unpack_from("<I", data, at)[0] != 9:
+            return None
+        count = struct.unpack_from("<I", data, at + 4)[0]
+        first = at + 8
+        end = first + count * size
+        names, p, seen = [], end + 2, 0
+        for _ in range(struct.unpack_from("<H", data, end)[0]):
+            one, n = struct.unpack_from("<HH", data, p)
+            text = data[p + 4:p + 4 + 2 * n].decode("utf-16-le")
+            p += 4 + 2 * n
+            k = struct.unpack_from("<I", data, p)[0]
+            rows = struct.unpack_from(f"<{k}I", data, p + 4)
+            p += 4 + 4 * k
+            if one != 1 or (rows and max(rows) >= count):
+                return None
+            seen += k
+            names.append((text, rows))
+        return (at + 4, first, count, end, names) if p == len(data) and seen == count else None
+    except (struct.error, UnicodeDecodeError):
+        return None
+
+
+def _map_ground(props):
+    """Known heights of the ground: where the map's own trees, rocks and beasts stand."""
+    got = _map_records(props, "PROP_MARKER", 79) if props else None
+    if got is None:
+        return []
+    _, first, _, _, names = got
+    skip = ("bird", "whale", "boat", "cloud", "leaves", "ship", "smoke")
+    return [struct.unpack_from("<3f", props, first + 79 * i + 48) for name, rows in names
+            if not any(w in name.casefold() for w in skip) for i in rows]
+
+
+def _map_near(ground, x, z):
+    """The ground's height at a spot from the nearest known ones, and how far the nearest is."""
+    best = sorted(((px - x) ** 2 + (pz - z) ** 2, py) for px, py, pz in ground)[:4]
+    if not best:
+        return 0.0, 99.0
+    weights = [1 / (d + 0.05) for d, _ in best]
+    return sum(w * py for w, (_, py) in zip(weights, best)) / sum(weights), best[0][0] ** 0.5
+
+
+def _map_height_picture(data, ground):
+    """The game's own height map, if it can be read: a function of a spot, and how
+    far it is from the heights known (its middle error). It is trusted only when
+    it agrees with where the map's own things stand."""
+    if not data or data[:4] != b"DDS " or len(ground) < 500:
+        return None
+    h, w = struct.unpack_from("<2I", data, 12)
+    if struct.unpack_from("<I", data, 84)[0] != 114 or len(data) < 128 + 4 * w * h or not 500 < w < 9000 or not 400 < h < 9000:
+        return None
+    def at(u, v):
+        x, y = min(w - 1, max(0, int(u))), min(h - 1, max(0, int(v)))
+        return struct.unpack_from("<f", data, 128 + 4 * (y * w + x))[0]
+    some = ground[::max(1, len(ground) // 700)]
+    def fit(flip, su, ou, sv, ov):
+        pairs = []
+        for x, y, z in some:
+            v = z * sv + ov
+            pairs.append((at(x * su + ou, h - 1 - v if flip else v), y))
+        n = len(pairs)
+        ma, mb = sum(a for a, _ in pairs) / n, sum(b for _, b in pairs) / n
+        va = sum((a - ma) ** 2 for a, _ in pairs)
+        if not 0 < va < 1e12:
+            return 99.0, 0, 0
+        k = sum((a - ma) * (b - mb) for a, b in pairs) / va
+        c = mb - k * ma
+        return sorted(abs(k * a + c - b) for a, b in pairs)[n // 2], k, c
+    su, sv = w / (1016 * MAP_HEX), h / (720 * MAP_HEX)
+    tries = [(flip, su, 0.0, sv, 0.0) for flip in (False, True)]
+    tries += [(flip, su, 0.0, su, h - 720 * MAP_HEX * su) for flip in (False, True)] + [(flip, su, 0.0, su, 0.0) for flip in (False, True)]
+    best = min((fit(*t), t) for t in tries)
+    step = [0, su * 0.006, su * 3, sv * 0.006, sv * 3]
+    for _ in range(7):
+        for i in range(1, 5):
+            for sign in (-1, 1):
+                t = list(best[1])
+                t[i] += sign * step[i]
+                got = fit(*t), tuple(t)
+                if got[0][0] < best[0][0]:
+                    best = got
+        step = [v * 0.6 for v in step]
+    (error, k, c), (flip, su, ou, sv, ov) = best
+    if error > 0.2 or k <= 0:
+        return None
+    def height(x, z):
+        v = z * sv + ov
+        return k * at(x * su + ou, h - 1 - v if flip else v) + c
+    return height, error
+
+
+def _map_token(rows, cell):
+    """A good's icon on a round token, as rows of (r, g, b, a) with the colour
+    already weighed by a, all 0 to 1: a dark face, a gold rim, the icon drawn large."""
+    n, inner = len(rows), int(cell * 0.74)
+    src = [[(r[4 * i] * r[4 * i + 3] / 65025, r[4 * i + 1] * r[4 * i + 3] / 65025, r[4 * i + 2] * r[4 * i + 3] / 65025, r[4 * i + 3] / 255)
+            for i in range(n)] for r in rows]
+    def taps(size):
+        out = []
+        for i in range(size):
+            p = (i + 0.5) * n / size - 0.5
+            b = int(p // 1)
+            f = p - b
+            w = (-0.5 * f + f * f - 0.5 * f ** 3, 1 - 2.5 * f * f + 1.5 * f ** 3, 0.5 * f + 2 * f * f - 1.5 * f ** 3, -0.5 * f * f + 0.5 * f ** 3)
+            out.append([(min(n - 1, max(0, b - 1 + j)), w[j]) for j in range(4)])
+        return out
+    t = taps(inner)
+    wide = [[tuple(sum(w * row[j][c] for j, w in tap) for c in range(4)) for tap in t] for row in src]
+    icon = [[tuple(min(1.0, max(0.0, sum(w * wide[j][x][c] for j, w in tap))) for c in range(4)) for x in range(inner)] for tap in t]
+    mid, left, out = (cell - 1) / 2, (cell - inner) // 2, []
+    edge, rim = cell * 0.47, cell * 0.055
+    for y in range(cell):
+        line = []
+        for x in range(cell):
+            d = ((x - mid) ** 2 + (y - mid) ** 2) ** 0.5
+            a = min(1.0, max(0.0, edge - d + 0.5))
+            light = 0.5 - 0.5 * ((x - mid) + (y - mid)) / (1.42 * edge)   # from the upper left
+            face = 1.12 - 0.42 * (d / edge) ** 2
+            r, g, b = 0.235 * face, 0.175 * face, 0.125 * face
+            gold = min(1.0, max(0.0, d - (edge - 1.6 - rim) + 0.5)) * min(1.0, max(0.0, edge - 1.6 - d + 0.5))
+            tone = 0.62 + 0.5 * light
+            r, g, b = r + gold * (0.93 * tone - r), g + gold * (0.72 * tone - g), b + gold * (0.33 * tone - b)
+            if d > edge - 1.6:
+                k = min(1.0, d - (edge - 1.6))
+                r, g, b = r * (1 - 0.75 * k), g * (1 - 0.75 * k), b * (1 - 0.75 * k)
+            i, j = x - left, y - left
+            if 0 <= i < inner and 0 <= j < inner:
+                ir, ig, ib, ia = icon[j][i]
+                r, g, b = ir + r * (1 - ia), ig + g * (1 - ia), ib + b * (1 - ia)
+            line.append((min(1.0, r) * a, min(1.0, g) * a, min(1.0, b) * a, a))
+        out.append(line)
+    return out
+
+
+def _dxt5_block(px):
+    """Sixteen (r, g, b, a) points, 0 to 255, as one block of the game's texture kind."""
+    al = [p[3] for p in px]
+    hi, lo = max(al), min(al)
+    if hi == 0:
+        return bytes(8) + b"\x86\x18\x86\x18" + bytes(4)   # clear: the rim's dark brown under it
+    bits = 0
+    if hi > lo:
+        for i, a in enumerate(al):
+            k = int((hi - a) * 7 / (hi - lo) + 0.5)
+            bits |= (0 if k == 0 else 1 if k == 7 else k + 1) << (3 * i)
+    alpha = bytes((hi, lo)) + bits.to_bytes(6, "little")
+    seen = [p for p in px if p[3] > 8] or px
+    low, high = [min(p[c] for p in seen) for c in range(3)], [max(p[c] for p in seen) for c in range(3)]
+    wide = max(range(3), key=lambda c: high[c] - low[c])
+    m = [sum(p[c] for p in seen) / len(seen) for c in range(3)]
+    ends = []
+    for c in range(3):
+        up = sum((p[c] - m[c]) * (p[wide] - m[wide]) for p in seen) >= 0
+        inset = (high[c] - low[c]) / 16
+        ends.append((high[c] - inset, low[c] + inset) if up else (low[c] + inset, high[c] - inset))
+    def pack(i):
+        r, g, b = (ends[c][i] for c in range(3))
+        return (int(r * 31 / 255 + 0.5) << 11) | (int(g * 63 / 255 + 0.5) << 5) | int(b * 31 / 255 + 0.5)
+    one, two = pack(0), pack(1)
+    if one == two:
+        return alpha + struct.pack("<HHI", one, two, 0)
+    if one < two:
+        one, two = two, one
+    def plain(v):
+        return (v >> 11) * 255 / 31, (v >> 5 & 63) * 255 / 63, (v & 31) * 255 / 31
+    a, b = plain(one), plain(two)
+    d = [b[c] - a[c] for c in range(3)]
+    size = sum(v * v for v in d)
+    bits = 0
+    for i, p in enumerate(px):
+        k = int(min(1.0, max(0.0, sum((p[c] - a[c]) * d[c] for c in range(3)) / size)) * 3 + 0.5)
+        bits |= (0, 2, 3, 1)[k] << (2 * i)
+    return alpha + struct.pack("<HHI", one, two, bits)
+
+
+def _map_texture(tokens):
+    """The tokens in one texture, eight to a row, with every smaller size of it."""
+    w, h = MAP_CELL * MAP_COLS, MAP_CELL * MAP_ROWS
+    clear = (0.0, 0.0, 0.0, 0.0)
+    level = []
+    for r in range(MAP_ROWS):
+        row = tokens[r * MAP_COLS:(r + 1) * MAP_COLS]
+        for y in range(MAP_CELL):
+            line = []
+            for token in row:
+                line += token[y]
+            level.append(line + [clear] * (w - len(line)))
+    body, sizes, dark = [], 0, (48, 48, 48)
+    while True:
+        lw, lh = len(level[0]), len(level)
+        plain = []
+        for line in level:
+            plain.append([(int(min(1.0, p[0] / p[3]) * 255 + 0.5), int(min(1.0, p[1] / p[3]) * 255 + 0.5),
+                           int(min(1.0, p[2] / p[3]) * 255 + 0.5), int(p[3] * 255 + 0.5)) if p[3] > 0.002 else dark + (0,) for p in line])
+        for y in range(0, lh, 4):
+            four = [plain[min(lh - 1, y + j)] for j in range(4)]
+            for x in range(0, lw, 4):
+                body.append(_dxt5_block([four[j][min(lw - 1, x + i)] for j in range(4) for i in range(4)]))
+        sizes += 1
+        if lw == 1 and lh == 1:
+            break
+        nw, nh = max(1, lw // 2), max(1, lh // 2)
+        dx, dy = 1 if lw > 1 else 0, 1 if lh > 1 else 0
+        small = []
+        for y in range(nh):
+            a, b = level[y * 2 if dy else 0], level[y * 2 + 1 if dy else 0]
+            small.append([tuple((p + q + r + s) / 4 for p, q, r, s in zip(a[i], a[i + dx], b[i], b[i + dx]))
+                          for i in (range(0, nw * 2, 2) if dx else (0,))])
+        level = small
+    head = struct.pack("<4s7I44x2I4s5I5I", b"DDS ", 124, 0xA1007, h, w, w * h, 0, sizes, 32, 4, b"DXT5", 0, 0, 0, 0, 0, 0x401008, 0, 0, 0, 0)
+    return head + b"".join(body)
+
+
+def _map_effect(source, cell):
+    """The game's floating icon, drawn steadily from one cell of our texture."""
+    text = source.decode("utf-16")
+    def one(tag, key):
+        m = re.search(rf'\t*<{tag} [^>]*id="{key}">.*?</{tag}>\r?\n', text, re.S)
+        if m is None:
+            raise ValueError(f"no {tag} {key}")
+        return m.group(0)
+    def put(block, name, new):
+        block, n = re.subn(rf'(<(?:ranged_)?property name="{name}"[^>]*?) ?(?:value|min|x)="[^>]*?(/?>)',
+                           lambda m: m.group(1).rstrip() + " " + new + m.group(2), block)
+        if n != 1:
+            raise ValueError(f"{name} stands {n} times")
+        return block
+    def curve(block, name, new):
+        block, n = re.subn(rf'(<property name="{name}"[^>]*>)[^<]*(</property>)', lambda m: m.group(1) + new + m.group(2), block)
+        if n != 1:
+            raise ValueError(f"{name} stands {n} times")
+        return block
+    emitter = one("emitter", MAP_ICON_ID)
+    size = f'x="{MAP_ICON_SIZE:.2f}" y="{MAP_ICON_SIZE:.2f}"'
+    for name, new in (("ParticleScaleUseSingleScale", 'value="true"'), ("ParticleScaleStart", size), ("ParticleScaleMid", size),
+                      ("ParticleScaleEnd", size), ("CullDistances", 'x="0.00" y="0.00" z="500.00" w="550.00"'),
+                      ("ParticleCullDistances", 'x="1.50" y="3.00" z="500.00" w="550.00"'),
+                      ("StartTime", 'min="-10.00" max="-10.00"'), ("LifeTime", 'min="2.00" max="2.00"'),
+                      ("ParticleLifeTime", 'min="2.00" max="2.00"'), ("InfiniteLife", 'value="true"'), ("EmissionLoopAnim", 'value="true"')):
+        emitter = put(emitter, name, new)
+    emitter = curve(emitter, "EmissionRateCurve", "emission_min,16711680;0.0,1.0|emission_max,65280;0.0,1.0")
+    chain = one("behaviour_chain", "rs_" + MAP_ICON_ID)
+    for name, new in (("number_of_cells_x", f'value="{MAP_COLS}"'), ("number_of_cells_y", f'value="{MAP_ROWS}"'),
+                      ("cell", f'value="{cell}"'), ("emissive", 'value="0.5"')):
+        chain = put(chain, name, new)
+    steady = "0.0,1.0;0.35,1.0;0.75,1.0;1.0,1.0"
+    chain = curve(chain, "curve_alpha", f"alpha_min,16711680;{steady}|alpha_max,65280;{steady}")
+    if chain.count('path="ui_icons_diffuse.dds"') != 1:
+        raise ValueError("the icon's picture is not where it was")
+    chain = chain.replace('path="ui_icons_diffuse.dds"', f'path="{MAP_ICON_TEXTURE}"')
+    stack = one("effect_render_stack", "rs_" + MAP_ICON_ID)
+    out = text
+    for tag, keep in (("emitters", emitter), ("behaviour_chains", chain), ("effect_render_stacks", stack)):
+        m = re.search(rf'(<{tag}>\r?\n).*?(\t*</{tag}>)', out, re.S)
+        if m is None:
+            raise ValueError(f"no {tag}")
+        out = out[:m.end(1)] + keep + out[m.start(2):]
+    return ("\ufeff" + out.replace(MAP_ICON_ID, "sotr_good")).encode("utf-16-le")
+
+
+def _map_icons(relative_paths, read, extra_file, stock_read):
+    """1.0.34: the goods of the trade nodes on the campaign map: the new files, and
+    a line for the script's log."""
+    by_name = {rel.replace(chr(92), "/").casefold(): rel for rel in relative_paths}
+    extra = {path.casefold(): name for path, name in EXTRA_FILES.items()}
+    def find(path):
+        path = path.replace(chr(92), "/")
+        if path.casefold() in by_name:
+            return read(by_name[path.casefold()])
+        if path.casefold() in extra and extra_file is not None:
+            try:
+                return extra_file(extra[path.casefold()])
+            except OSError:
+                pass
+        return stock_read(path) if stock_read is not None else None
+    label = f"{SOTR_NAME} {SOTR_VERSION}: the goods of the trade nodes on the campaign map"
+    def left(why):
+        return [], "none: " + why
+    old, source = find(MAP_LIST), find(MAP_ICON_SOURCE)
+    if not old or not source:
+        return left("the game's list or its floating icon was not found")
+    got = _map_records(old, "PARTICLE_EMITTER_MARKER", 84)
+    if got is None:
+        return left("the map's list of effects is not as expected")
+    nodes = _map_nodes()
+    goods = sorted({n[3] for n in nodes})
+    key = (hash(old), hash(source))
+    if key not in _MAP_DONE:
+        tokens = []
+        for good in goods:
+            icon = _png_rows(find(GOODS_ICON_PATHS[good]) or b"")
+            if icon is None or icon[0] != len(icon[1]):
+                return left(f"no icon for {good}")
+            tokens.append(_map_token(icon[1], MAP_CELL))
+        try:
+            effects = {good: _map_effect(source, i) for i, good in enumerate(goods)}
+        except (ValueError, UnicodeDecodeError) as error:
+            return left(f"the game's floating icon is not as expected: {error}")
+        ground = _map_ground(find(MAP_PROPS))
+        if not ground:
+            return left("the ground's height is not known")
+        picture = _map_height_picture(stock_read(MAP_HEIGHTS), ground) if stock_read is not None else None
+        spots = []
+        for name, x, y, good in nodes:
+            wx, wz = x * MAP_HEX, (y + x % 2 / 2) * MAP_HEX - MAP_ICON_SOUTH
+            near, away = _map_near(ground, wx, wz)
+            up = picture[0](wx, wz) if picture else 99.0
+            if abs(up - near) > 4:   # no height map, or one that says something wild here: a little
+                up = near + min(0.7, away / 20)   # higher where the ground is less well known, not to sink in it
+            spots.append((name, good, wx, max(0.0, up) + MAP_ICON_UP, wz, near))
+        _MAP_DONE[key] = _map_texture(tokens), effects, spots, picture[1] if picture else None
+    texture, effects, spots, error = _MAP_DONE[key]
+    at, _, count, end, names = got
+    new = b"".join(struct.pack("<16f12BfI", 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, up, z, 1, 0, 0, 0, 0, 0, 0, 1, 0, 1, 1, 1, 1, 1.0, 15)
+                   for _, _, x, up, z, _ in spots)
+    tail = struct.pack("<H", len(names) + len(goods)) + old[end + 2:]
+    for good in goods:
+        name, rows = "sotr_node_" + good, [count + i for i, spot in enumerate(spots) if spot[1] == good]
+        tail += struct.pack("<HH", 1, len(name)) + name.encode("utf-16-le") + struct.pack(f"<I{len(rows)}I", len(rows), *rows)
+    listed = old[:at] + struct.pack("<I", count + len(spots)) + old[at + 4:end] + new + tail
+    if _map_records(listed, "PARTICLE_EMITTER_MARKER", 84) is None:
+        raise PatchError(f"{SOTR_NAME} {SOTR_VERSION}: the map's list of effects did not come out whole")
+    how = f"the game's height map, {error:.2f} from the map's own things" if error is not None else "the things standing nearest"
+    note = f"{len(spots)} nodes, {len(goods)} goods; heights from {how}: " + ", ".join(
+        f"{name} {x:.1f} {up:.2f} {z:.1f} ({near:.2f})" for name, _, x, up, z, near in spots)
+    out = [(MAP_LIST, listed, label), ("vfx/textures/" + MAP_ICON_TEXTURE, texture, label + ": their picture")]
+    return out + [(f"vfx/sotr_node_{good}.xml", effects[good], label + ": " + good) for good in goods], note
+
+
+def _map_icons_in(relative_paths, read, extra_file, stock_read):
+    """The new files, with the line for the goods log left for the script."""
+    global GOODS_LUA_DATA
+    files, note = _map_icons(relative_paths, read, extra_file, stock_read)
+    note = re.sub(r"[^ -!#-\[\]-~]", " ", note)
+    GOODS_LUA_DATA = GOODS_LUA_DATA + ("-- 1.0.34: the goods' tokens on the campaign map" + chr(10)
+                                       + 'SOTR_MAP_ICONS = "' + note + '"' + chr(10)).encode()
+    return files
+
+
 def pack_changes(relative_paths: set[str], read, extra_file=None, stock_read=None):
     """Database changes for one source pack.
 
@@ -25667,6 +26049,7 @@ def pack_changes(relative_paths: set[str], read, extra_file=None, stock_read=Non
     plain = _hide_resource_mark(label) if label else None
     if plain is not None:
         additions.append((RESOURCE_MARK_MAP, plain, f"{SOTR_NAME} {SOTR_VERSION}: no mark of a town's one good on the map"))
+    additions += _map_icons_in(relative_paths, read, extra_file, stock_read)   # 1.0.34
     additions += _company_cards(relative_paths, read)   # 1.0.16
     additions += _workshop_pictures(t, relative_paths, read)   # 1.0.30
     additions += _units_allowed(t, relative_paths, read)   # 1.0.17
