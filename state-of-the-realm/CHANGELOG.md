@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.40 — 26 December 2026
+
+- **Fixed: the game crashed at the end of the first turn** in a campaign begun with 1.0.38 or 1.0.39. The merchants of the Golden Horde and the Ilkhanate were entered in the starting file as owning the horde's camp buildings, a line copied with the army beside them. The game crashed when the Golden Horde planned its building. The other 54 merchants were right. A campaign begun with 1.0.38 or 1.0.39 keeps the fault in its saves, so start a new one.
+- The launcher now compares each merchant's entry with those of the game's own agents, and leaves the merchants out if one differs.
+
 ## 1.0.39 — 26 December 2026
 
 - **Every trade node gives 30 of its good a turn.** The sixteen inland nodes of 1.0.31 gave 20, against the rule set in 0.8.30. The merchant's plaque, the merchant list, the tooltips and the arrival messages say 30. It applies to a save under way from its next turn.

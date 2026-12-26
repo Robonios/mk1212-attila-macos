@@ -20,7 +20,7 @@ import struct
 from dataclasses import dataclass
 
 SOTR_NAME = "State of the Realm"
-SOTR_VERSION = "1.0.39"
+SOTR_VERSION = "1.0.40"
 
 
 class PatchError(RuntimeError):
@@ -26197,6 +26197,32 @@ class _Hexes:
         return None
 
 
+# What the game's own agents have in the last part of this entry, but for the four
+# places that are each one's own (his number, and that of his only follower: himself).
+AGENT_SHAPE = ("14", "14", "4800", "12", "14", "14", "14", "1aff", "14", "14", "4800", "14", "4800", "14", "070000", "070000", "0f", "4800")
+
+
+def _agent_bits(c, entry):
+    """The last part of a new entry, value by value, his own numbers left out."""
+    at, last = 0, None
+    while at < len(entry):   # its five records, one after another
+        size, q = _esf_size(entry, at + (4 if entry[at] & 0x20 else 2))
+        at, last = q + size, (q, q + size)
+    if at != len(entry):
+        raise ValueError("an entry's size does not fit")
+    out, (a, b) = [], last
+    while a < b:
+        k = entry[a]
+        if k in _ESF_WIDTH:
+            e = a + 1 + _ESF_WIDTH[k]
+        else:
+            size, q = _esf_size(entry, a + 1)
+            e = q + size
+        out.append("0f" if k == 0x0F and entry[a:e] == c.text("") else entry[a:e].hex())
+        a = e
+    return tuple(out[1:3] + out[4:])
+
+
 def _merchant_faces(t):
     """For each realm, people and culture, the set of portraits its merchant has."""
     path = next((p for p in t.paths if p.replace(chr(92), "/").casefold().startswith("db/campaign_character_art_sets_tables/")), None)
@@ -26393,7 +26419,11 @@ def _start_merchants(campaign, hexes, t, realms):
             (4, 1): num(band_id), (4, 7): b"\x48\x00",
             (5, 1): num(man_id), (5, 2): b"\x14", (5, 3): b"\x14", (5, 4): b"\x57\x02" + struct.pack("<H", man_id), (5, 5): b"\x48\x00",
             (5, 6): b"\x12", (5, 12): b"\x14", (5, 13): b"\x48\x00", (5, 15): b"\x48\x00",
-            (5, 17): b"\x07\x00\x00", (5, 18): b"\x07\x00\x00"}))
+            (5, 17): b"\x07\x00\x00", (5, 18): b"\x07\x00\x00",
+            (5, 20): b"\x48\x00"}))   # 1.0.40: a camp's buildings, on a horde's army: never his (the crash of 26 December)
+        shape = _agent_bits(c, new_where[-1])
+        if shape != AGENT_SHAPE:
+            raise ValueError(f"{realm}'s merchant is not entered as the game's own agents are: {shape}")
         new_sway.append(num(band_id) + empty + b"\x13\x07\xff\xff\x07\xff\xff\x14\x14\x14" + empty + b"\x1a\x9c\x13"
                         + b"\x07" + struct.pack("<H", x) + b"\x07" + struct.pack("<H", y) + b"\x14\x14\x14")
         c.extend(people_at, [band_id])
