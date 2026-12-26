@@ -18,7 +18,7 @@ import struct
 from dataclasses import dataclass
 
 SOTR_NAME = "State of the Realm"
-SOTR_VERSION = "1.0.28"
+SOTR_VERSION = "1.0.29"
 
 
 class PatchError(RuntimeError):
@@ -3379,6 +3379,8 @@ function sotr_goods_world(hold_prices)
   for _, n in ipairs(names) do
     for good, q in pairs(factions[n].prod) do sotr_addv(supply, good, q) end
   end
+  local oktt, tterr = pcall(sotr_tr_tribute, factions, names)   -- 1.0.29: what hordes' subjects owe them
+  if not oktt then sotr_goods_log("tribute failed: " .. tostring(tterr)) end
   -- which goods reach a realm at all: its own, a partner's, a node's
   for _, n in ipairs(names) do
     local d = factions[n]
@@ -3701,7 +3703,7 @@ function sotr_prosperity_turn(faction, d)
     trade = trade * SOTR_PROSP_PER_FLORIN
     -- 1.0.0: Market Charters, half as much again (1.0.1 doubled it); its part kept to show
     local charter = 0
-    if sotr_dec_has and (sotr_dec_has(fname, "charters") or sotr_dec_has(fname, "r_fairs")) then charter = trade * 0.5; trade = trade + charter end
+    if sotr_dec_has_as and sotr_dec_has_as(fname, "charters") then charter = trade * 0.5; trade = trade + charter end
     -- the land tax takes its share, never below Poor (only sacking and raids go lower)
     local loss = before * rate
     if before - loss < SOTR_PROSP_FLOOR then loss = math.max(0, before - SOTR_PROSP_FLOOR) end
@@ -3832,7 +3834,14 @@ function SotR_Goods_Turn(faction)
   local okp, prosp = pcall(sotr_prosperity_turn, faction, d)
   if not okp then sotr_goods_log("prosperity failed for " .. fname .. ": " .. tostring(prosp)) end
   local oktr, trerr = pcall(sotr_tr_turn, faction, human)   -- 1.0.22: the hordes' wagons
-  if human then pcall(sotr_lo_show_button) end   -- 1.0.28: a horde has none, and a realm that has settled does
+  if human then
+    pcall(sotr_lo_show_button)   -- 1.0.28: a horde has none, and a realm that has settled does
+    pcall(sotr_dec_turn_start, fname)   -- 1.0.0 (1.0.29: here, since a horde has no goods data and stops below)
+    pcall(sotr_caravan_trait, fname)   -- 1.0.29
+  else
+    local okai, aierr = pcall(sotr_dec_ai, faction, fname)   -- 1.0.29
+    if not okai then sotr_goods_log("decrees failed for " .. fname .. ": " .. tostring(aierr)) end
+  end
   if not oktr then sotr_goods_log("wagons failed for " .. fname .. ": " .. tostring(trerr)) end
   if not d then
     if human and not sotr_tr_horde(fname) then sotr_goods_log("no goods data for " .. fname .. " this round") end
@@ -3850,7 +3859,6 @@ function SotR_Goods_Turn(faction)
   if not oks then sotr_goods_log("slaves failed for " .. fname .. ": " .. tostring(slaves_info)) end
   if not human then return end
   pcall(sotr_caravan_news, fname)   -- 0.8.30
-  pcall(sotr_dec_turn_start, fname)  -- 1.0.0
   pcall(sotr_favour_turn, fname)     -- 1.0.4
   pcall(sotr_block, fname, "goods", {}, true)   -- 0.8.14 and before could hide buildings for deficits
   sotr_goods_log(string.format("round %s %s: %s", tostring(round), fname, tostring(bonus_text)))
@@ -4622,6 +4630,9 @@ function sotr_market_tooltip(good, d)
     local who = cls and SOTR_PEOPLE_CLASS_NAMES[cls] or "Wanted by buildings only"
     table.insert(lines, string.format("%s. Your people need %s, your buildings %s: %d in whole units", who, sotr_qty(d.people[good]),
       sotr_qty(d.use[good]), math.floor((d.need[good] or 0) + 0.5)))   -- 0.8.30
+    if d.tribute and d.tribute[good] then   -- 1.0.29
+      table.insert(lines, string.format("Of that, %d goes to %s as tribute", d.tribute[good], sotr_faction_title(d.tribute.to)))
+    end
     local wag = d.wagons and d.wagons[good] or 0   -- 1.0.22
     if wag > 0 then table.insert(lines, string.format("%s from the wagons of your days as a horde: %s left", sotr_qty(wag), sotr_qty(((SOTR_TR[cm:get_local_faction()] or {}).g or {})[good] or 0))) end
     if (d.imp[good] or 0) - wag > 0.01 then table.insert(lines, string.format("Imported %.0f from your trading partners", d.imp[good] - wag))
@@ -6126,6 +6137,7 @@ function SotR_Merch_Tag_Add_Listeners()
     {"FactionTurnEnd", function(context) pcall(sotr_mtag_hide) end},
     {"TimeTrigger", function(context)
       if context.string == "SotRMPoll" then pcall(sotr_mpoll) return end
+      if context.string == "sotr_heresy" then pcall(sotr_heresy_check) return end   -- 1.0.29
       if context.string == "sotr_grant" then   -- 1.0.28
         local ok, err = pcall(sotr_grant_done)
         if not ok then sotr_tr_log("the gift of a town failed: " .. tostring(err)) end
@@ -9410,20 +9422,66 @@ SOTR_DEC_REP_FROM = {justice = "r_statutes", scutage = "r_loans", levy = "r_mili
   council = {"r_greatcouncil", "r_podesta", "r_veche", "r_landsgemeinde"}, demesne = {"r_contado", "r_tribute", "r_pastures"},
   ironhand = "r_watch", largesse = {"r_ascension", "r_feasts"}}
 
+-- 1.0.29: each kind of government its own decrees: military orders, slave
+-- dynasties, sultanates (every Muslim realm with an hereditary ruler), the
+-- steppe, the empires of the Romans and the princes of the Rus'. The lists come
+-- from the launcher (SOTR_DEC_GOV_DEFS, SOTR_DEC_GOVS, SOTR_DEC_GOV_REALMS);
+-- the republics keep theirs, above, and all others a kingdom's (the Papacy too:
+-- nobody plays it). like: the kingdom's decree one stands in the place of.
+SOTR_DEC_GOV_DEFS = SOTR_DEC_GOV_DEFS or {}
+SOTR_DEC_GOVS = SOTR_DEC_GOVS or {}
+SOTR_DEC_GOV_REALMS = SOTR_DEC_GOV_REALMS or {}
+SOTR_DEC_GIFTS = SOTR_DEC_GIFTS or {}
+SOTR_DEC_GIFT_TURNS, SOTR_DEC_GIFT_LOYALTY = SOTR_DEC_GIFT_TURNS or 10, SOTR_DEC_GIFT_LOYALTY or 2
+SOTR_DEC_GIFT_EACH, SOTR_DEC_GIFT_MIN = 500, 3000   -- florins: for each noble, and at least
+SOTR_DEC_REP_LIKE = {r_statutes = "justice", r_loans = "scutage", r_militia = "levy", r_fairs = "charters", r_greatcouncil = "council", r_podesta = "council",
+  r_veche = "council", r_landsgemeinde = "council", r_contado = "demesne", r_tribute = "demesne", r_pastures = "demesne", r_watch = "ironhand",
+  r_ascension = "largesse", r_feasts = "largesse", r_oath = "progress"}
+SOTR_DEC_GOV_MADE = {}   -- realm -> its government, with its groups
+
+-- A realm's own government, or nil for a kingdom's: {republic = true, ...} or
+-- {gov = kind, title, panel, laws, ...}; and the kind's name.
+function sotr_dec_gov(fname)
+  if type(fname) ~= "string" or string.match(fname, "separatist") or string.match(fname, "rebel") then return nil, "kingdom" end
+  local base = string.gsub(fname, "_lvl%d+$", "")
+  local rep = SOTR_DEC_REPUBLICS[base]
+  if rep then return rep, "republic" end
+  local own = SOTR_DEC_GOV_REALMS[base]
+  local kind = own and own.gov or nil
+  if not kind and SOTR_DEC_OTHER[base] == nil and sotr_tr_muslim(fname) then kind = "sultanate" end
+  local g = kind and SOTR_DEC_GOVS[kind]
+  if not g then return nil, "kingdom" end
+  local made = SOTR_DEC_GOV_MADE[base]
+  if not made or made.gov ~= kind then
+    made = {gov = kind}
+    for k, v in pairs(g) do made[k] = v end
+    made[kind] = true
+    if kind == "sultanate" then made.muslim = true end
+    for _, x in ipairs(own and own.groups or {}) do made[x] = true end
+    if own and own.title then
+      made.title = own.title
+      made.panel = "Decrees of the " .. own.title
+    end
+    SOTR_DEC_GOV_MADE[base] = made
+  end
+  return made, kind
+end
+
 -- The republic a realm is (its groups and its ruler's title), or nil.
 function sotr_dec_republic(fname)
-  if type(fname) ~= "string" or string.match(fname, "separatist") or string.match(fname, "rebel") then return nil end
-  return SOTR_DEC_REPUBLICS[(string.gsub(fname, "_lvl%d+$", ""))]
+  local g, kind = sotr_dec_gov(fname)
+  return kind == "republic" and g or nil
 end
 
 -- The decrees a realm can issue.
 function sotr_dec_list(fname)
-  local rep = sotr_dec_republic(fname)
-  if not rep then return SOTR_DEC_DEFS end
+  local g, kind = sotr_dec_gov(fname)
+  if not g then return SOTR_DEC_DEFS end
   local out = {}
-  for _, d in ipairs(SOTR_DEC_REP_DEFS) do
-    if rep[d.on] then table.insert(out, d) end
+  for _, d in ipairs(kind == "republic" and SOTR_DEC_REP_DEFS or SOTR_DEC_GOV_DEFS) do
+    if g[d.on] then table.insert(out, d) end
   end
+  if kind ~= "republic" and not g.sumptuary then return out end
   -- Sumptuary Laws, after the last of the realm's laws
   local at = 1
   for i, d in ipairs(out) do if d.kind == "realm" then at = i + 1 end end
@@ -9431,7 +9489,40 @@ function sotr_dec_list(fname)
   return out
 end
 
+-- The kingdom's decree a decree stands in the place of (itself, a kingdom's).
+function sotr_dec_like(key)
+  if SOTR_DEC_REP_LIKE[key] then return SOTR_DEC_REP_LIKE[key] end
+  for _, d in ipairs(SOTR_DEC_DEFS) do if d.key == key then return key end end
+  for _, d in ipairs(SOTR_DEC_GOV_DEFS) do if d.key == key then return d.like end end
+  return nil
+end
+
+-- Whether a realm has Market Charters, or its own government's like (SOTR_DEC_DEFS' as).
+function sotr_dec_has_as(fname, what)
+  local st = SOTR_DEC[fname]
+  if not st then return false end
+  for _, map in ipairs({st.realm or {}, st.ruler or {}}) do
+    for key, _ in pairs(map) do
+      if key == what then return true end
+      local d = sotr_dec_def(key)
+      if d and d.as == what then return true end
+    end
+  end
+  return false
+end
+
 function sotr_dec_charter_words(fname)
+  local g, kind = sotr_dec_gov(fname)
+  if g and kind ~= "republic" then   -- 1.0.29
+    local who = g.title == "ruler" and "the ruler" or ("the " .. g.title)
+    return {bundle = "sotr_pact_" .. kind, revoked = "sotr_pact_" .. kind .. "_broken", head = g.pact_head, name = g.pact,
+      what = string.format("%s||When a quarter of the nobles are close to defecting, %s. Every noble gains loyalty, for good; %s's control pays for it once. A later ruler can break it, at great cost.",
+        g.pact, g.pact_did, who),
+      tip = g.pact_head .. "||Every noble +3 loyalty, for good. Swearing it costs control -20, over 10 turns. A successor can break it: over 10 turns, control -30, with nobles -4 loyalty and tax -20%.",
+      does = "Nobles +3 loyalty, for good; control -20, over 10 turns", grant = "Swear", granted = "Sworn ", gtip = "It is sworn at once.",
+      revoke = "Break", rdoes = "Breaking it, over 10 turns: control -30, nobles -4 loyalty, tax -20%", rtip = "It is broken: over 10 turns, control -30, with nobles -4 loyalty and tax -20%.",
+      own = "The ruler who swore it cannot break it; a successor can."}
+  end
   if sotr_dec_republic(fname) then
     return {bundle = "sotr_concord", revoked = "sotr_concord_broken", head = "Concord of the houses", name = "The Concord",
       what = "Concord||When a quarter of the nobles are close to defecting, the republic can bring its houses to swear a concord, as the communes of Italy did to end their feuds. Every noble gains loyalty, for good; the ruler's control pays for it once. A later ruler can break it, at great cost.",
@@ -9448,45 +9539,50 @@ function sotr_dec_charter_words(fname)
     own = "The ruler who granted it cannot revoke it; a successor can."}
 end
 
--- A republic's save from before 1.0.18: a kingdom's decrees in force pass into
--- the republic's nearest laws (or end), and a charter becomes a concord. Once.
+-- A save whose realm's decrees were another government's (a kingdom's, before
+-- 1.0.18 for the republics and 1.0.29 for the others; or a realm that has
+-- changed its faith): those in force pass into the nearest of its own, or end,
+-- and its charter becomes its own government's.
 function sotr_dec_republic_sync(fname)
-  local rep, st = sotr_dec_republic(fname), SOTR_DEC[fname]
-  if not rep or not st or st.rep then return end
-  st.rep = 1
-  local have = {}
+  local st = SOTR_DEC[fname]
+  if not st then return end
+  local _, kind = sotr_dec_gov(fname)
+  local was = st.gov or (st.rep and "republic") or "kingdom"
+  if was == kind then st.gov = kind; return end
+  local have, notes = {}, {}
   for _, d in ipairs(sotr_dec_list(fname)) do have[d.key] = d end
-  local notes = {}
-  for _, kind in ipairs({"realm", "ruler"}) do
+  for _, k in ipairs({"realm", "ruler"}) do
     local old = {}
-    for key, since in pairs(st[kind] or {}) do if not have[key] then table.insert(old, {key, since}) end end
+    for key, since in pairs(st[k] or {}) do if not have[key] then table.insert(old, {key, since}) end end
     table.sort(old, function(a, b) return a[1] < b[1] end)
     for _, o in ipairs(old) do
-      local to = SOTR_DEC_REP_FROM[o[1]]
-      if type(to) == "string" then to = {to} end
-      local new = nil
-      for _, key in ipairs(to or {}) do if have[key] and have[key].kind == kind then new = key; break end end
+      local like, new = sotr_dec_like(o[1]), nil
+      for _, d in ipairs(sotr_dec_list(fname)) do
+        if not new and like and d.kind == k and sotr_dec_like(d.key) == like and not st[k][d.key] then new = d.key end
+      end
       pcall(function() cm:remove_effect_bundle("sotr_decree_" .. o[1], fname) end)
-      st[kind][o[1]] = nil
+      st[k][o[1]] = nil
       if new then
         pcall(function() cm:apply_effect_bundle("sotr_decree_" .. new, fname, 0) end)
-        st[kind][new] = o[2]
+        st[k][new] = o[2]
       end
       table.insert(notes, o[1] .. (new and (" is now " .. new) or " ends"))
     end
   end
   if st.charter then
-    pcall(function() cm:remove_effect_bundle("sotr_charter", fname) end)
-    pcall(function() cm:apply_effect_bundle("sotr_concord", fname, 0) end)
-    table.insert(notes, "the charter is now a concord")
+    local before = was == "kingdom" and "sotr_charter" or was == "republic" and "sotr_concord" or ("sotr_pact_" .. was)
+    pcall(function() cm:remove_effect_bundle(before, fname) end)
+    pcall(function() cm:apply_effect_bundle(sotr_dec_charter_words(fname).bundle, fname, 0) end)
+    table.insert(notes, "the charter is now " .. sotr_dec_charter_words(fname).bundle)
   end
+  st.gov, st.rep = kind, nil
   if #notes > 0 then
-    sotr_dec_log(fname .. ": the republic's own laws: " .. table.concat(notes, "; "))
-    pcall(function()
-      cm:show_message_event(fname, "message_event_text_text_sotr_decree_title", "message_event_text_text_sotr_decree_republic",
-        "message_event_text_text_sotr_decree_republic_secondary", true, 936)
-    end)
-    pcall(sotr_recount_soon, "the republic's laws")
+    sotr_dec_log(fname .. ": from " .. was .. " to " .. kind .. ": " .. table.concat(notes, "; "))
+    if fname == cm:get_local_faction() then
+      local text = kind == "republic" and "message_event_text_text_sotr_decree_republic" or "message_event_text_text_sotr_decree_gov"
+      pcall(function() cm:show_message_event(fname, "message_event_text_text_sotr_decree_title", text, text .. "_secondary", true, 936) end)
+    end
+    pcall(sotr_recount_soon, "the realm's own decrees")
   end
 end
 
@@ -9517,7 +9613,10 @@ function sotr_dec_influence(fname)
       elseif string.sub(b, 1, 23) == "sotr_decree_cost_ruler_" then n = n + SOTR_DEC_POWER.ruler.influence end
     end
   end
-  for key, _ in pairs(st.realm or {}) do if SOTR_DEC_COUNCILS[key] then n = n + 1 end end
+  for key, _ in pairs(st.realm or {}) do
+    local d = sotr_dec_def(key)
+    if SOTR_DEC_COUNCILS[key] or (d and d.council) then n = n + 1 end   -- 1.0.29: each government's council
+  end
   return math.min(15, n)
 end
 function sotr_dec_influence_sync(fname)
@@ -9548,23 +9647,17 @@ function sotr_dec_hereditary(fname)
   return SOTR_DEC_OTHER[base] == nil
 end
 
--- 1.0.14: the realms that issue decrees: the hereditary ones, the elective
--- ones (republics, military orders, slave dynasties) and the confederation;
--- not the Papacy, the khanates or the steppe confederations
+-- The realms that issue decrees: every one but rebels and separatists (1.0.29;
+-- before, not the khanates, the steppe confederations or the Papacy).
 function sotr_dec_allowed(fname)
-  if sotr_dec_hereditary(fname) then return true end
-  if type(fname) ~= "string" or string.match(fname, "separatist") or string.match(fname, "rebel") then return false end
-  local spec = sotr_el_realm(fname)
-  if spec then return not spec.steppe end   -- 1.0.18: the khanates choose a khan, but issue no decrees
-  local base = string.gsub(fname, "_lvl%d+$", "")
-  local kind = SOTR_DEC_OTHER[base]
-  return kind == "a republic" or kind == "a confederation"
+  return type(fname) == "string" and fname ~= "" and not string.match(fname, "separatist") and not string.match(fname, "rebel")
 end
 
 function sotr_dec_state(fname)
   local st = SOTR_DEC[fname]
   if not st then
-    st = {realm = {}, ruler = {}, costs = {}, rep = sotr_dec_republic(fname) and 1 or nil}   -- 1.0.18
+    local _, kind = sotr_dec_gov(fname)
+    st = {realm = {}, ruler = {}, costs = {}, gov = kind}   -- 1.0.29 (1.0.18: rep = 1 for a republic)
     SOTR_DEC[fname] = st
   end
   st.realm, st.ruler, st.costs = st.realm or {}, st.ruler or {}, st.costs or {}
@@ -9574,6 +9667,7 @@ end
 function sotr_dec_def(key)
   for _, d in ipairs(SOTR_DEC_DEFS) do if d.key == key then return d end end
   for _, d in ipairs(SOTR_DEC_REP_DEFS) do if d.key == key then return d end end   -- 1.0.18
+  for _, d in ipairs(SOTR_DEC_GOV_DEFS) do if d.key == key then return d end end   -- 1.0.29
   return nil
 end
 
@@ -9861,6 +9955,36 @@ cm:register_loading_game_callback(function(context)
 end)
 
 -- ---------------------------------------------------------------------------
+-- 1.0.29: a realm that turns to a faith its neighbours call heresy gains a
+-- priest of it: the game's own event A Priest Joins, which hands one over. A
+-- realm's priests preach its state's faith. Once for each conversion.
+-- ---------------------------------------------------------------------------
+SOTR_HERESIES = {mk_rel_chr_cathar = "Cathar", mk_rel_chr_bogomilist = "Bogomil", att_rel_other = "Catholic heresy", att_rel_chr_arian = "Arian",
+  att_rel_east_manichaeism = "Manichaean"}
+SOTR_HERESY_EVENT = "att_incident_domestic_a_priest_joins_1"
+SOTR_HERESY_WAIT = nil   -- {realm = its priests before}, a moment later looked at for the log
+function sotr_heresy(context)
+  local f = context:faction()
+  local fname, rel = f:name(), f:state_religion()
+  if not SOTR_HERESIES[rel] or fname == "rebels" then return end
+  local n = 0
+  for _ in pairs(sotr_agent_cqis(fname, "dignitary")) do n = n + 1 end
+  local ok, err = pcall(function() cm:trigger_incident(fname, SOTR_HERESY_EVENT, true) end)
+  sotr_goods_log(string.format("heresy: %s turns %s; a priest of its faith %s (it had %d)", fname, SOTR_HERESIES[rel], ok and "called" or ("refused: " .. tostring(err)), n))
+  SOTR_HERESY_WAIT = SOTR_HERESY_WAIT or {}
+  SOTR_HERESY_WAIT[fname] = n
+  pcall(function() cm:add_time_trigger("sotr_heresy", 3) end)
+end
+function sotr_heresy_check()
+  for fname, before in pairs(SOTR_HERESY_WAIT or {}) do
+    local n = 0
+    for _ in pairs(sotr_agent_cqis(fname, "dignitary")) do n = n + 1 end
+    sotr_goods_log(string.format("heresy: %s has %d priests now (%d before)", fname, n, before))
+  end
+  SOTR_HERESY_WAIT = nil
+end
+
+-- ---------------------------------------------------------------------------
 -- 1.0.4: every change in the player's papal favour, with MK1212's reason, and
 -- the favour at the start of each of his turns, in the log: MK1212 keeps no
 -- record of it outside its test builds.
@@ -10035,14 +10159,14 @@ function sotr_el_candidates(fname, include_leader)
     -- 1.0.11: each house with a noble puts up at least one man (its best of
     -- age, else its eldest son), the rest by support
     local taken = {}
-    for h = 1, #SOTR_HOUSES do
+    for _, h in ipairs(sotr_house_ids(fname)) do
       local pick = nil
       for _, e in ipairs(all) do
-        if not e.young and sotr_house_of(e.cqi) == h then pick = e; break end
+        if not e.young and sotr_house_of(e.cqi, fname) == h then pick = e; break end
       end
       if not pick then
         for _, e in ipairs(all) do
-          if e.young and sotr_house_of(e.cqi) == h and (not pick or e.age > pick.age) then pick = e end
+          if e.young and sotr_house_of(e.cqi, fname) == h and (not pick or e.age > pick.age) then pick = e end
         end
       end
       if pick then table.insert(out, pick); taken[pick] = true end
@@ -10382,14 +10506,14 @@ function sotr_el_turn(fname, human)
   local rows = {}
   local houses = sotr_house_on(fname)   -- 1.0.9: Venice's cards and lines show the house
   for _, e in ipairs(cands) do
-    table.insert(rows, {name = e.name, post = (houses and sotr_house_label(e.cqi)) or e.post or "", votes = e.votes or 0, won = (e == win)})
+    table.insert(rows, {name = e.name, post = (houses and sotr_house_label(e.cqi, fname)) or e.post or "", votes = e.votes or 0, won = (e == win)})
   end
   table.sort(rows, function(a, b)
     if a.votes ~= b.votes then return a.votes > b.votes end
     return a.won and not b.won
   end)
   st.result = {rows = rows, name = win.name, votes = win.votes, of = spec.electors, seated = seated, confirmed = (win.cqi == aq),
-    acting = acting_name, house = houses and sotr_house_label(win.cqi) or nil}
+    acting = acting_name, house = houses and sotr_house_label(win.cqi, fname) or nil}
   if human then pcall(function() cm:add_time_trigger("sotr_el_result", 1.5) end) end
   st.sway = {}
   sotr_el_log(fname, string.format("%s votes: %s; %s %s", spec.council, table.concat(tally, ", "), win.name,
@@ -10674,7 +10798,7 @@ function sotr_el_build(me, spec, mode)
         e.name, e.post, e.rank, math.max(0, e.loy), spec.council,
         e.sway > 0 and string.format(", and by half for each time he is canvassed (%d of %d)", e.sway, SOTR_EL_SWAY_MAX) or "",
         e.army and " If elected he leaves his army for the seat." or "")
-      local hs = sotr_house_on(me) and sotr_house_of(e.cqi) or nil   -- 1.0.9: his house
+      local hs = sotr_house_on(me) and sotr_house_of(e.cqi, me) or nil   -- 1.0.9: his house
       if hs then
         local H = SOTR_HOUSES[hs]
         if e.lead then top = e.post .. ". " .. top end
@@ -10832,7 +10956,7 @@ function sotr_el_items(me, spec, header, row)
   for _, e in ipairs(cands) do
     local status = e.lead and ("Acting " .. spec.title) or nil
     local does = string.format("Age %d, rank %d, influence %d, loyalty %d", e.age, e.rank, e.infl, math.max(0, e.loy))
-    if sotr_house_on(me) then does = sotr_house_label(e.cqi) .. "; a" .. string.sub(does, 2) end   -- 1.0.9
+    if sotr_house_on(me) then does = sotr_house_label(e.cqi, me) .. "; a" .. string.sub(does, 2) end   -- 1.0.9
     local cost = string.format("Expected votes: %d of %d (%d%%)", e.expect, spec.electors, math.floor(e.share * 100 + 0.5))
     if e.sway > 0 then cost = cost .. string.format(";  canvassed %d of %d times", e.sway, SOTR_EL_SWAY_MAX) end
     local can = e.sway < SOTR_EL_SWAY_MAX
@@ -10878,14 +11002,29 @@ end
 -- the vote brings in the next Doge's.
 -- ---------------------------------------------------------------------------
 SOTR_HOUSES = {
-  {key = "vecchie", name = "Case Vecchie", of = "the Case Vecchie", party = "the Longhi", share = 40, bundle = "sotr_house_vecchie",
+  {key = "vecchie", name = "Case Vecchie", of = "the Case Vecchie", party = "the Longhi", share = 40, bundle = "sotr_house_vecchie", snub = true,
    graft = -1, terms = "wealth +10% from all sources; the nobles of the other two houses out of favour (loyalty -1)"},
-  {key = "nuove", name = "Case Nuove", of = "the Case Nuove", party = "the Curti", share = 35, bundle = "sotr_house_nuove",
+  {key = "nuove", name = "Case Nuove", of = "the Case Nuove", party = "the Curti", share = 35, bundle = "sotr_house_nuove", seas = "adriatic",
    graft = -1, terms = "sea trade wealth +10%; land armies' upkeep -10%; the realms on the Adriatic, Ionian and Aegean grow unfriendly"},
   {key = "soldo", name = "Case fatte per soldo", of = "the Case fatte per soldo", share = 25, bundle = "sotr_house_soldo", gift = 2000, gift_min = 10000,
    graft = 4, terms = nil},
+  -- 1.0.29: Genoa's parties and Pisa's. Each noble party keeps the others out
+  -- of office while it governs, and the Popolo keeps all nobles down.
+  {key = "doria", name = "Doria and Spinola", of = "the Doria and the Spinola", party = "the Ghibellines", share = 35, bundle = "sotr_house_doria", snub = true,
+   terms = "ships' recruitment cost -20% and upkeep -10%; the nobles of the other two parties out of favour (loyalty -1)"},
+  {key = "fieschi", name = "Fieschi and Grimaldi", of = "the Fieschi and the Grimaldi", party = "the Guelphs", share = 35, bundle = "sotr_house_fieschi", snub = true, favour = 1,
+   terms = "income from trade agreements +10%; the nobles of the other two parties out of favour (loyalty -1)"},
+  {key = "gpopolo", name = "The Popolo", of = "the Popolo", party = "the merchants and guilds", share = 30, bundle = "sotr_house_gpopolo",
+   terms = "wealth from industry +10%; public order +1; every noble's loyalty -1"},
+  {key = "gherardesca", name = "Gherardesca", of = "the Gherardesca", party = "the counts of Donoratico", share = 35, bundle = "sotr_house_gherardesca", snub = true,
+   terms = "wealth from farms +10%; recruitment costs -10%; the nobles of the other two parties out of favour (loyalty -1)"},
+  {key = "visconti", name = "Visconti", of = "the Visconti", party = "the judges of Gallura", share = 35, bundle = "sotr_house_visconti", seas = "tyrrhenian",
+   terms = "sea trade wealth +10%; land armies' upkeep -5%; the realms on the Tyrrhenian Sea grow unfriendly"},
+  {key = "anziani", name = "The Anziani", of = "the Anziani", party = "the elders of the people", share = 30, bundle = "sotr_house_anziani",
+   terms = "wealth from industry +10%; corruption -5%; every noble's loyalty -1"},
 }
-SOTR_HOUSE_REALMS = {mk_fact_venice = true}
+SOTR_HOUSE_REALMS = {mk_fact_venice = {1, 2, 3}, mk_fact_genoa = {4, 5, 6}, mk_fact_pisa = {7, 8, 9}}   -- the realm's houses, by their place above
+function sotr_house_ids(fname) return SOTR_HOUSE_REALMS[sotr_el_base(fname)] or {} end
 SOTR_HOUSE = SOTR_HOUSE or {}              -- a noble's character number (text) -> his house, 1 to 3 (saved)
 SOTR_HOUSE_REIGN = SOTR_HOUSE_REIGN or {}  -- faction -> {h = house, q = the Doge's number, snub = {number = true}, sea = {faction = true}} (saved)
 SOTR_HOUSE_TRAIT = "sotr_trait_house_out_of_favour"
@@ -10948,6 +11087,7 @@ end
 function sotr_house_offer(fname, h)
   local e = sotr_house_elect_terms(fname, h)
   local H = SOTR_HOUSES[h]
+  if H and H.favour then e = string.format("papal favour %+d", H.favour) end   -- 1.0.29
   if not H or not H.terms then return e end
   return (e ~= "" and (e .. "; ") or "") .. H.terms
 end
@@ -10973,6 +11113,11 @@ SOTR_HOUSE_SEA_REGIONS = {
   "att_reg_asia_ephesus", "att_reg_mediterraneus_orientalis_gortyna", "att_reg_mediterraneus_orientalis_rhodes",
 }
 
+-- 1.0.29: and on the Tyrrhenian and Ligurian, for Pisa's Visconti
+SOTR_HOUSE_TYRRHENIAN = {
+  "att_reg_liguria_genua", "att_reg_italia_roma", "att_reg_italia_neapolis", "att_reg_italia_fiorentia", "att_reg_magna_graecia_syracusae",
+  "att_reg_magna_graecia_rhegium", "att_reg_mediterraneus_occidentalis_ajax", "att_reg_mediterraneus_occidentalis_caralis", "att_reg_narbonensis_aquae_sextiae",
+}
 function sotr_house_log(fname, text) pcall(sotr_goods_log, "houses: " .. tostring(fname) .. ": " .. text) end
 
 -- 1.0.11: the player's realm and provinces as the game reports them to
@@ -11006,11 +11151,12 @@ function sotr_figures_log(why)
 end
 cm:register_saving_game_callback(function(context) pcall(sotr_figures_log, "saving") end)
 
-function sotr_house_on(fname) return SOTR_HOUSE_REALMS[sotr_el_base(fname)] == true end
+function sotr_house_on(fname) return SOTR_HOUSE_REALMS[sotr_el_base(fname)] ~= nil end
 
 -- A noble's house: drawn once from his number (so in the same proportions,
 -- 40, 35 and 25 in a hundred, and the same on every machine), then kept.
-function sotr_house_of(q)
+-- fname: his realm, whose houses he can be of (1.0.29).
+function sotr_house_of(q, fname)
   q = tonumber(q)
   if not q then return nil end
   local k = tostring(q)
@@ -11018,9 +11164,11 @@ function sotr_house_of(q)
   if not h then
     local r = (q * 7919 + 13) % 100
     local acc = 0
-    h = #SOTR_HOUSES
-    for i, H in ipairs(SOTR_HOUSES) do
-      acc = acc + H.share
+    local ids = sotr_house_ids(fname)
+    if #ids == 0 then return nil end
+    h = ids[#ids]
+    for _, i in ipairs(ids) do
+      acc = acc + SOTR_HOUSES[i].share
       if r < acc then h = i; break end
     end
     SOTR_HOUSE[k] = h
@@ -11028,8 +11176,8 @@ function sotr_house_of(q)
   return h
 end
 
-function sotr_house_label(q)
-  local h = sotr_house_of(q)
+function sotr_house_label(q, fname)
+  local h = sotr_house_of(q, fname)
   return h and SOTR_HOUSES[h].name or nil
 end
 
@@ -11080,10 +11228,10 @@ end
 -- The realms that hold a coast on the three seas (not the realm itself, its
 -- allies, its enemies at war, the Papacy whose stance MK1212's College keeps,
 -- rebels or players).
-function sotr_house_sea_realms(fname)
+function sotr_house_sea_realms(fname, sea)
   local want, me = {}, sotr_dec_faction(fname)
   local papacy = (type(PAPAL_STATES_KEY) == "string" and PAPAL_STATES_KEY) or "mk_fact_papacy"
-  for _, key in ipairs(SOTR_HOUSE_SEA_REGIONS) do
+  for _, key in ipairs(sea == "tyrrhenian" and SOTR_HOUSE_TYRRHENIAN or SOTR_HOUSE_SEA_REGIONS) do
     pcall(function()
       local region = cm:model():world():region_manager():region_by_key(key)
       if not region then return end
@@ -11113,7 +11261,7 @@ function sotr_house_sea_realms(fname)
 end
 
 function sotr_house_seas(fname, r, on)
-  local want = on and sotr_house_sea_realms(fname) or {}
+  local want = on and sotr_house_sea_realms(fname, (SOTR_HOUSES[r.h] or {}).seas) or {}
   local added, cleared = {}, {}
   for f, _ in pairs(r.sea) do
     if not want[f] then
@@ -11141,10 +11289,10 @@ function sotr_house_upkeep(fname, r)
   local alive = {}
   local nobles = sotr_house_nobles(fname)
   for _, n in ipairs(nobles) do alive[n.k] = true end
-  if H.key == "vecchie" then
+  if H.snub then
     local given = 0
     for _, n in ipairs(nobles) do
-      if n.q ~= r.q and sotr_house_of(n.q) ~= r.h and not r.snub[n.k] then
+      if n.q ~= r.q and sotr_house_of(n.q, fname) ~= r.h and not r.snub[n.k] then
         if (SOTR_HOUSE_FAVOUR[n.k] or 0) % 2 == 1 then r.snub[n.k] = true   -- out of favour already
         elseif sotr_house_trait(n.q, true) then r.snub[n.k] = true; given = given + 1 end
       end
@@ -11162,7 +11310,7 @@ function sotr_house_upkeep(fname, r)
     if SOTR_HOUSE_TRAIT_OK ~= true then table.insert(notes, "the out of favour trait is not in the database: no loyalty penalty") end
   end
   for k, _ in pairs(r.snub) do if not alive[k] then r.snub[k] = nil end end
-  if H.key == "nuove" then
+  if H.seas then
     local added, cleared = sotr_house_seas(fname, r, true)
     if #added > 0 then table.insert(notes, "unfriendly now: " .. table.concat(added, ", ")) end
     if #cleared > 0 then table.insert(notes, "no longer pushed: " .. table.concat(cleared, ", ")) end
@@ -11208,6 +11356,9 @@ function sotr_house_start(fname, lead, q, h, elected)
     table.insert(notes, okg and string.format("%s florins to the treasury (%d regions)", sotr_house_florins(gift), sotr_house_regions(fname)) or "the florins refused")
   end
   if elected and H.graft then table.insert(notes, sotr_house_graft(fname, H.graft)) end   -- 1.0.12
+  if elected and H.favour and type(Add_Pope_Favour) == "function" and FACTION_POPE_FAVOUR and FACTION_POPE_FAVOUR[fname] ~= nil then   -- 1.0.29: the Guelphs' friends at the Curia
+    table.insert(notes, pcall(Add_Pope_Favour, fname, H.favour, "relations_increase") and "papal favour +" .. H.favour or "the papal favour refused")
+  end
   local more = sotr_house_upkeep(fname, r)
   if more ~= "" then table.insert(notes, more) end
   sotr_house_log(fname, string.format("%s %s of %s %s: %s (%s)", sotr_el_realm(fname).title, sotr_el_name(lead), H.of,
@@ -11226,7 +11377,7 @@ function sotr_house_sync(fname, elected)
     return
   end
   local q = sotr_el_num(function() return lead:command_queue_index() end)
-  local h = sotr_house_of(q)
+  local h = sotr_house_of(q, fname)
   if r and r.q == q and r.h == h then return end
   if r then sotr_house_end(fname, "a new " .. sotr_el_realm(fname).title) end
   sotr_house_start(fname, lead, q, h, elected)
@@ -11244,7 +11395,7 @@ function sotr_house_turn(fname, human)
   end
   local alive = {}
   for f, _ in pairs(SOTR_HOUSE_REALMS) do
-    for _, n in ipairs(sotr_house_nobles(f)) do alive[n.k] = true; sotr_house_of(n.q) end
+    for _, n in ipairs(sotr_house_nobles(f)) do alive[n.k] = true; sotr_house_of(n.q, f) end
   end
   for k, _ in pairs(SOTR_HOUSE) do if not alive[k] then SOTR_HOUSE[k] = nil end end
   for k, _ in pairs(SOTR_HOUSE_FAVOUR) do if not alive[k] then SOTR_HOUSE_FAVOUR[k] = nil end end
@@ -12910,7 +13061,7 @@ function sotr_el_figure_place(fig, panel, me, spec, mode, st)
   local plaque, label, tip = "The seat is vacant", "", nil
   if lead then
     local q = sotr_el_num(function() return lead:command_queue_index() end)
-    local h = sotr_house_on(me) and sotr_house_of(q) or nil
+    local h = sotr_house_on(me) and sotr_house_of(q, me) or nil
     local H = h and SOTR_HOUSES[h] or nil
     label = H and H.name or ""
     if vacant then
@@ -14169,6 +14320,7 @@ function sotr_dec_enact(fname, key)
   st[d.kind][key] = sotr_dec_turn()
   if d.kind == "ruler" then st.rcqi = sotr_dec_leader(fname) end
   pcall(sotr_dec_influence_sync, fname)   -- 1.0.21
+  if fname ~= cm:get_local_faction() then return true end   -- 1.0.29: an AI realm's is logged by sotr_dec_ai
   sotr_dec_log(string.format("%s enacted on turn %d (%s)%s", d.name, st[d.kind][key], sotr_turn_date(st[d.kind][key]),
     d.gold and ", with the crown's outlay" or ""))
   sotr_recount_soon("a decree")   -- 1.0.16
@@ -14221,6 +14373,70 @@ function sotr_dec_charter(fname)
     sotr_dec_log("a charter granted on turn " .. st.charter.turn)
   end
   return true
+end
+
+-- ---------------------------------------------------------------------------
+-- 1.0.29: loyalty bought outright: gifts to every noble, for florins. Loyalty
+-- +2 for 10 turns; 500 florins a noble, at least 3,000; not again until it ends.
+-- ---------------------------------------------------------------------------
+function sotr_dec_gift_cost(fname)
+  return math.max(SOTR_DEC_GIFT_MIN, SOTR_DEC_GIFT_EACH * (sotr_dec_nobles(fname)))
+end
+function sotr_dec_gift_can(fname)
+  local st = sotr_dec_state(fname)
+  local now = sotr_dec_turn()
+  if st.gift and st.gift > now then return false, string.format("The last gifts are remembered until %s.", sotr_turn_date(st.gift)) end
+  if not sotr_dec_leader(fname) then return false, "The realm has no ruler." end
+  if (sotr_dec_nobles(fname)) == 0 then return false, "There are no nobles to receive them." end
+  local cost, have = sotr_dec_gift_cost(fname), sotr_co_treasury(fname)
+  if have < cost then return false, string.format("The treasury holds %s florins; the gifts cost %s.", sotr_house_florins(math.max(0, have)), sotr_house_florins(cost)) end
+  return true, nil
+end
+function sotr_dec_gift(fname)
+  local ok, why = sotr_dec_gift_can(fname)
+  if not ok then sotr_dec_log("gifts: " .. tostring(why)) return false end
+  local _, kind = sotr_dec_gov(fname)
+  local cost, st = sotr_dec_gift_cost(fname), sotr_dec_state(fname)
+  sotr_treasury_add(fname, -cost)
+  cm:apply_effect_bundle("sotr_gift_" .. kind, fname, SOTR_DEC_GIFT_TURNS)
+  st.gift = sotr_dec_turn() + SOTR_DEC_GIFT_TURNS
+  sotr_dec_log(string.format("%s: %s for %d florins", fname, (SOTR_DEC_GIFTS[kind] or {"gifts"})[1], cost))
+  return true
+end
+
+-- ---------------------------------------------------------------------------
+-- 1.0.29: the AI's realms issue decrees as well, up to two of the realm's at a
+-- time, each looking at its own affairs once in twelve turns.
+-- ---------------------------------------------------------------------------
+SOTR_DEC_AI_EVERY, SOTR_DEC_AI_MAX, SOTR_DEC_AI_FROM = 12, 2, 6
+function sotr_dec_ai(faction, fname)
+  if fname == "rebels" or not sotr_dec_allowed(fname) then return end
+  if SOTR_DEC[fname] then
+    sotr_dec_republic_sync(fname)
+    pcall(sotr_dec_influence_sync, fname)
+  end
+  local turn, h = sotr_dec_turn(), 0
+  for i = 1, string.len(fname) do h = (h * 31 + string.byte(fname, i)) % 9973 end
+  if turn < SOTR_DEC_AI_FROM or (turn + h) % SOTR_DEC_AI_EVERY ~= 0 then return end
+  local st = sotr_dec_state(fname)
+  if sotr_dec_count(st.realm) >= SOTR_DEC_AI_MAX then return end
+  local n, low = sotr_dec_nobles(fname)
+  local want = {}
+  local war = sotr_co_at_war(faction)
+  if n > 0 and low / n >= 0.2 then want = {"council", "fiefs"}
+  elseif war and sotr_co_treasury(fname) > 2000 then want = {"levy", "justice", "council"}
+  elseif sotr_co_treasury(fname) < 2000 and low == 0 then want = {"scutage", "demesne", "charters"}
+  else want = {"justice", "charters", "demesne", "council"} end
+  for _, like in ipairs(want) do
+    for _, d in ipairs(sotr_dec_list(fname)) do
+      if d.kind == "realm" and sotr_dec_like(d.key) == like and sotr_dec_can(fname, d.key) then
+        if sotr_dec_enact(fname, d.key) then
+          sotr_dec_log(string.format("%s (AI): %s; %d nobles, %d close to defecting, %s", fname, d.key, n, low, war and "at war" or "at peace"))
+        end
+        return
+      end
+    end
+  end
 end
 
 -- At the start of the player's turn: the ruler's decrees end with him.
@@ -14816,6 +15032,8 @@ function sotr_tr_turn(faction, human)
   if #where > 0 or rtext then
     st.r = string.format("%s: %s", #where > 0 and table.concat(where, ", ") or "Damaged estates", rtext or "nothing there was use or room for")
   end
+  local okt, paid = pcall(sotr_tr_tribute_take, fname, fig)   -- 1.0.29
+  if not okt then sotr_tr_log("tribute failed: " .. tostring(paid)); paid = {} end
   local okm, bought, stalls, men = pcall(sotr_tr_merchants, faction, fig, human)   -- 1.0.26
   if not okm then sotr_tr_log("the merchants failed: " .. tostring(bought)); stalls, men = {}, 0 end
   if #stalls > 0 then st.m = table.concat(stalls, ". ") end
@@ -14838,10 +15056,84 @@ function sotr_tr_turn(faction, human)
   end
   sotr_tr_bundles(fname)
   local short = sotr_tr_judge(fname, fig)
-  sotr_tr_log(string.format("%s: %d armies, %d units; used %s; the camps make %s; raided %s; %d merchants bought %s; left %s; without: %s; %d captives", fname, fig.armies, fig.units,
-    sotr_tr_words(used, 14) or "nothing", sotr_tr_words(fig.herd, 14) or "nothing", (#where > 0 or rtext) and st.r or "nothing",
+  sotr_tr_log(string.format("%s: %d armies, %d units; used %s; the camps make %s; raided %s; tribute %s; %d merchants bought %s; left %s; without: %s; %d captives", fname, fig.armies, fig.units,
+    sotr_tr_words(used, 14) or "nothing", sotr_tr_words(fig.herd, 14) or "nothing", (#where > 0 or rtext) and st.r or "nothing", sotr_tr_words(paid, 14) or "nothing",
     men, #stalls > 0 and table.concat(stalls, ". ") or "nothing", sotr_tr_words(st.g, 14) or "nothing",
     #short > 0 and table.concat(short, ", ") or "none", st.c or 0))
+end
+
+-- ---------------------------------------------------------------------------
+-- 1.0.29: tribute. A horde's subject realms send it a tenth of every good they
+-- make, at least 1, as far as its wagons have use and room for it. What they
+-- send they need to make: it counts with their own needs in the world's trade.
+-- ---------------------------------------------------------------------------
+SOTR_TR_TITHE = 0.1
+SOTR_TR_DUE = {}     -- horde -> {goods = {good = units}, from = {realm = {good = units}}}, by the last world pass
+
+-- The realms subject to a realm: MK1212's own list of vassals, those that live and hold land.
+function sotr_tr_subjects(fname)
+  local out = {}
+  for _, n in ipairs((FACTIONS_TO_FACTIONS_VASSALIZED or {})[fname] or {}) do
+    pcall(function()
+      local f = sotr_dec_faction(n)
+      if f and not f:is_null_interface() and f:region_list():num_items() > 0 and not f:is_horde() then table.insert(out, n) end
+    end)
+  end
+  table.sort(out)
+  return out
+end
+
+-- In the world pass, before trade: what each subject owes joins its needs.
+function sotr_tr_tribute(factions, names)
+  SOTR_TR_DUE = {}
+  if SOTR_TR_OK ~= true then return end
+  local hordes = {}
+  for fname, st in pairs(SOTR_TR) do if not st.town and sotr_tr_horde(fname) then table.insert(hordes, fname) end end
+  table.sort(hordes)
+  for _, fname in ipairs(hordes) do
+    local subjects = sotr_tr_subjects(fname)
+    if #subjects > 0 then
+      local fig, st = sotr_tr_figures(fname), SOTR_TR[fname]
+      local due = {goods = {}, from = {}}
+      for _, n in ipairs(subjects) do
+        local d = factions[n]
+        for good, q in pairs(d and d.prod or {}) do
+          local g = SOTR_TR_AS[good] or good
+          if q >= 1 and (fig.use[g] or 0) > 0 then
+            local room = math.floor((fig.room[g] or 0) - (st.g[g] or 0) - (due.goods[g] or 0))
+            local t = math.min(room, math.max(1, math.floor(q * SOTR_TR_TITHE)))
+            if t > 0 then
+              due.goods[g] = (due.goods[g] or 0) + t
+              due.from[n] = due.from[n] or {}
+              due.from[n][g] = (due.from[n][g] or 0) + t
+              d.need[good] = (d.need[good] or 0) + t
+              d.tribute = d.tribute or {to = fname}
+              d.tribute[good] = (d.tribute[good] or 0) + t
+            end
+          end
+        end
+      end
+      if next(due.goods) then SOTR_TR_DUE[fname] = due end
+    end
+  end
+end
+
+-- At the horde's turn: into the wagons, once.
+function sotr_tr_tribute_take(fname, fig)
+  local due = SOTR_TR_DUE[fname]
+  if not due then return {} end
+  SOTR_TR_DUE[fname] = nil
+  local got = sotr_tr_take(fname, due.goods, fig)
+  local text = sotr_tr_words(got)
+  if text then
+    local who = {}
+    for n, _ in pairs(due.from) do table.insert(who, sotr_faction_title(n)) end
+    table.sort(who)
+    local more = #who - 2
+    while #who > 2 do table.remove(who) end
+    SOTR_TR[fname].t = text .. " (" .. table.concat(who, ", ") .. (more > 0 and string.format(" and %d more", more) or "") .. ")"
+  end
+  return got
 end
 
 -- What a settled horde still has in its wagons meets what trade does not.
@@ -15058,7 +15350,7 @@ function sotr_tr_items(me, header, row)
   for _, e in ipairs(SOTR_TR_GOODS) do if e.staple then good_row(e) end end
   header("What has to be taken or bought", "What has to be taken or bought||Each army uses 1 of each a turn. Each good gives the horde a bonus while it lasts, and going without costs nothing.")
   for _, e in ipairs(SOTR_TR_GOODS) do if not e.staple then good_row(e) end end
-  header("How the wagons are filled", "How the wagons are filled||By what the camps make, by merchants, by raiding and by taking towns. The horde takes only what it can use and has room for.")
+  header("How the wagons are filled", "How the wagons are filled||By what the camps make, by merchants, by raiding, by taking towns and by tribute. The horde takes only what it can use and has room for.")
   row("TH_herds", "The camps", "Horse breeders: horses. Herders: wool. Hunters: furs. Artisans: fine clothing",
     "Gatherers: salt, timber and iron. Every camp's main tent: 1 horse a turn", nil, nil, false,
     "The camps||Each tent's card says what it makes a turn. What one camp does not use, the others share. All else has to be taken or bought.")
@@ -15076,6 +15368,15 @@ function sotr_tr_items(me, header, row)
   row("TH_merch", "Merchants", string.format("Each turn: %d kinds of goods in a foreign town at peace, or %d at a trade node", SOTR_TR_BUY.kinds, SOTR_TR_BUY.node),
     st.m and ("Last: " .. st.m) or men > 0 and "Nothing bought yet: send them to foreign towns" or "None yet: recruit them from an army with a market tent", nil, nil, false,
     "Merchants||A horde's merchants are recruited from an army with a market tent, and each tent lets it have one more. " .. sotr_tr_merchant_text())
+  local subjects = sotr_tr_subjects(me)
+  local stitles = {}
+  for _, n in ipairs(subjects) do table.insert(stitles, sotr_faction_title(n)) end
+  local smore = #stitles - 3
+  while #stitles > 3 do table.remove(stitles) end
+  row("TH_trib", "Tribute", "Each turn: 1 in 10 of every good your subject realms make, at least 1 of each",
+    #subjects > 0 and ("Subjects: " .. table.concat(stitles, ", ") .. (smore > 0 and string.format(" and %d more", smore) or "")) or "No subjects yet", nil, nil, false,
+    "Tribute||Realms you have made your vassals send goods every turn, those the wagons have use and room for. They go short of what they send. A town sacked can be given to one, so it has more to send.",
+    nil, st.t and ("Last: " .. st.t) or nil)
   local band, share, wealth = sotr_tr_labour(st, fig)
   row("TH_capt", "Captives", (st.c or 0) >= 1 and string.format("%s at work in the camps, %d%% of their people: %s", sotr_tr_count(st.c), math.floor(share * 100 + 0.5),
       band > 0 and string.format("herding and industry wealth +%d%%", wealth) or "too few to add to its wealth") or "None in the camps",
@@ -15094,7 +15395,7 @@ cm:register_saving_game_callback(function(context)
     table.sort(l)
     table.insert(out, fname .. "~g=" .. table.concat(l, ",") .. (st.r and ("~r=" .. clean(st.r)) or "")
       .. (st.s and ("~s=" .. clean(st.s)) or "") .. (st.m and ("~m=" .. clean(st.m)) or "") .. sotr_tr_had(st)
-      .. (st.c and ("~c=" .. math.floor(st.c)) or "") .. (st.k and ("~k=" .. clean(st.k)) or "") .. (st.v and ("~v=" .. st.v) or "") .. (st.town and "~d=1" or ""))   -- 1.0.28
+      .. (st.c and ("~c=" .. math.floor(st.c)) or "") .. (st.k and ("~k=" .. clean(st.k)) or "") .. (st.t and ("~t=" .. clean(st.t)) or "") .. (st.v and ("~v=" .. st.v) or "") .. (st.town and "~d=1" or ""))   -- 1.0.28
   end
   table.sort(out)
   sotr_save("SOTR_TR", table.concat(out, ";"), context)
@@ -15113,6 +15414,7 @@ cm:register_loading_game_callback(function(context)
         elseif tag == "m" then st.m = v   -- 1.0.26
         elseif tag == "c" then st.c = tonumber(v)   -- 1.0.28
         elseif tag == "k" then st.k = v
+        elseif tag == "t" then st.t = v   -- 1.0.29
         elseif tag == "v" then st.v = tonumber(v)
         elseif tag == "u" then st.h = {}; for good in string.gmatch(v, "[%a_]+") do st.h[good] = true end   -- 1.0.27
         elseif tag == "d" then st.town = 1 end
@@ -15184,7 +15486,7 @@ function sotr_dec_place()
   local at = bx .. "," .. by .. (elective and "e" or "") .. (decrees and "d" or "")
   if b:ChildCount() == 0 or SOTR_DEC_BTN_AT ~= at then
     b:DestroyChildren()
-    local tip = "Decrees||Issue and revoke the realm's decrees. Enacting one spends power: control and the ruler's influence."
+    local tip = "Decrees||Issue and revoke the realm's decrees, and give gifts to its nobles. Enacting a decree spends power: control and the ruler's influence."
     local ex = bx   -- 1.0.14: Election beside Decrees
     if decrees then
       sotr_ui_piece(b, "SotR_Dec_Open", "tab", bx, by, 136, 34, tip)
@@ -15223,8 +15525,10 @@ end
 function sotr_dec_draw()
   local me = cm:get_local_faction()
   pcall(sotr_dec_republic_sync, me)   -- 1.0.18
-  local rep = sotr_dec_republic(me)
+  local rep, govkind = sotr_dec_gov(me)   -- 1.0.29: a realm's own government, or a kingdom's
   local RT = rep and rep.title or "ruler"
+  local LAWS = rep and (rep.laws or "Laws") or "Realm decrees"
+  local LAW = rep and (rep.law or "law") or "realm decree"
   SOTR_DEC_GEN = SOTR_DEC_GEN + 1
   local gen = SOTR_DEC_GEN
   local function id(n) return "SotR_Dec_" .. n .. "#" .. gen end
@@ -15248,7 +15552,7 @@ function sotr_dec_draw()
   local tv = SOTR_DEC_VIEW == "store"   -- 1.0.22: the horde's wagons
   pcall(sotr_lo_button_state, lo and "selected" or "active")
   if SOTR_DEC_VIEW ~= "election" then el = nil end   -- 1.0.14: an elective realm's decrees (the Election panel has its election)
-  sotr_ui_text(p, id("title"), "sect", tv and "Wagons of the Horde" or lo and "Loans of the Crown" or co and "Free Companies" or (el and ("Election of the " .. el.title) or (rep and (rep.confederation and "Laws of the Confederacy" or "Laws of the Republic") or "Decrees of the Realm")), X + math.floor(W / 2) - 190, Y - 2, 380, "center")
+  sotr_ui_text(p, id("title"), "sect", tv and "Wagons of the Horde" or lo and "Loans of the Crown" or co and "Free Companies" or (el and ("Election of the " .. el.title) or (rep and (rep.panel or rep.confederation and "Laws of the Confederacy" or "Laws of the Republic") or "Decrees of the Realm")), X + math.floor(W / 2) - 190, Y - 2, 380, "center")
   local st = sotr_dec_state(me)
   local open, nobles, low = sotr_dec_charter_open(me)
   local power_tip = string.format("Power||Enacting a realm decree spends power: control -%d in all and the ruler's influence -%d, over %d turns. A ruler's decree: control -%d and influence -%d, over %d turns. Revoking one: control -5, over %d turns. Some cost the treasury's outlay too: tax -%d%% for %d turns. The costs of several decrees add up.",
@@ -15265,7 +15569,7 @@ function sotr_dec_draw()
     sotr_ui_text(p, id("s1"), "light", sotr_el_line(me, el), X + 44, Y + SOTR_DEC_LINE1, W - 88, nil,
       string.format("Election||%s elects the %s for life. When he dies the seat falls vacant: the heir acts for a turn, and at the start of the next %s votes.", el.council, el.title, el.council))
   else
-  sotr_ui_text(p, id("s1"), "light", string.format((rep and "Laws in force: %d of %d.   The " .. RT .. "'s decree: %d of %d." or "Realm decrees in force: %d of %d.   Ruler's decree: %d of %d."),
+  sotr_ui_text(p, id("s1"), "light", string.format((rep and LAWS .. " in force: %d of %d.   The " .. RT .. "'s decree: %d of %d." or "Realm decrees in force: %d of %d.   Ruler's decree: %d of %d."),
     sotr_dec_count(st.realm), SOTR_DEC_REALM_MAX, sotr_dec_count(st.ruler), SOTR_DEC_RULER_MAX), X + 44, Y + SOTR_DEC_LINE1, W - 88, nil, power_tip)
   end
   -- 1.0.4: the nobles, their oaths and the civil war threshold
@@ -15330,8 +15634,8 @@ function sotr_dec_draw()
   else
   for _, kind in ipairs({"realm", "ruler"}) do
     if kind == "realm" then
-      header(string.format(rep and "Laws: in force until revoked (up to %d)" or "Realm decrees: in force until revoked (up to %d)", SOTR_DEC_REALM_MAX),
-        (rep and "Laws||A law" or "Realm decrees||A realm decree") .. " stays in force under every ruler, until it is revoked. Revoking one costs control -5, over 5 turns.")
+      header(string.format("%s: in force until revoked (up to %d)", LAWS, SOTR_DEC_REALM_MAX),
+        LAWS .. "||A " .. LAW .. " stays in force under every ruler, until it is revoked. Revoking one costs control -5, over 5 turns.")
     elseif rep then   -- 1.0.18
       header(string.format("The %s's decree: ends with him (one at a time)", RT),
         string.format("The %s's decrees||Issued in his own name, it ends when he dies, at no cost. Revoking it while he lives costs control -5, over 5 turns.", RT))
@@ -15346,7 +15650,7 @@ function sotr_dec_draw()
         if since then
           local note = nil
           if d.key == "charters" or d.as == "charters" then
-            note = charter_gain and string.format("Last turn: %+d prosperity from trade across the realm, from the %s", math.floor(charter_gain + 0.5), rep and "fairs" or "charters")
+            note = charter_gain and string.format("Last turn: %+d prosperity from trade across the realm, from the %s", math.floor(charter_gain + 0.5), govkind == "republic" and "fairs" or govkind == "kingdom" and "charters" or "decree")
               or "Its prosperity shows from the end of your turn, in each province's prosperity"
           end
           row("R_" .. d.key, d.name, d.does, cost_text(d), "In force since " .. sotr_turn_date(since),
@@ -15359,6 +15663,17 @@ function sotr_dec_draw()
         end
       end
     end
+  end
+  local gift = SOTR_DEC_GIFTS[govkind]   -- 1.0.29
+  if gift then
+    header("Gifts to the nobles: loyalty for florins", "Gifts||Every noble receives his share, and is the more loyal for it for 10 turns. They cannot be given again until then.")
+    local gcan, gwhy = sotr_dec_gift_can(me)
+    local gcost = sotr_dec_gift_cost(me)
+    local on = st.gift and st.gift > sotr_dec_turn()
+    row("G_gift", gift[1], string.format("Nobles %+d loyalty, for %d turns", SOTR_DEC_GIFT_LOYALTY, SOTR_DEC_GIFT_TURNS),
+      string.format("Costs %s florins: %d for each of %d nobles, at least %s", sotr_house_florins(gcost), SOTR_DEC_GIFT_EACH, nobles, sotr_house_florins(SOTR_DEC_GIFT_MIN)),
+      on and ("Until " .. sotr_turn_date(st.gift)) or nil, "Give", gcan, gift[1] .. "||" .. gift[2],
+      "Give||" .. (gcan and string.format("%s florins leave the treasury at once, and every noble gains loyalty.", sotr_house_florins(gcost)) or gwhy))
   end
   local cw2 = sotr_dec_charter_words(me)   -- 1.0.18: a republic's concord
   header(cw2.head, cw2.what)
@@ -15518,6 +15833,7 @@ function SotR_Dec_Clicked(context)
     if e then acted = sotr_dec_enact(me, e) or true
     elseif r then acted = sotr_dec_revoke(me, r) or true
     elseif s == "SotR_Dec_C_charter" then acted = sotr_dec_charter(me) or true
+    elseif s == "SotR_Dec_G_gift" then acted = sotr_dec_gift(me) or true   -- 1.0.29
     elseif string.match(s, "^SotR_Dec_V_%d+$") then acted = sotr_el_canvass(me, tonumber(string.match(s, "(%d+)$"))) or true
     elseif string.match(s, "^SotR_Dec_L[BTRX]_") then   -- 1.0.15: the loans' buttons
       acted = sotr_lo_click(me, s) or true
@@ -15592,6 +15908,10 @@ function SotR_Decrees_Add_Listeners()
       local ok, human = pcall(function() return context:faction():is_human() end)
       if ok and human then SOTR_DEC_CLAN = false; SOTR_EL_WAITS = nil; pcall(sotr_dec_hide); pcall(sotr_el_close) end
     end},
+    {"FactionReligionConverted", function(context)   -- 1.0.29
+      local ok, err = pcall(sotr_heresy, context)
+      if not ok then sotr_goods_log("heresy failed: " .. tostring(err)) end
+    end},
     {"CharacterBecomesFactionLeader", function(context)
       local ok, err = pcall(sotr_el_vacancy, context)   -- 1.0.5
       if not ok then sotr_dec_log("election vacancy failed: " .. tostring(err)) end
@@ -15616,7 +15936,8 @@ cm:register_saving_game_callback(
       end
       local e = fname .. "~r=" .. list(st.realm) .. "~u=" .. list(st.ruler) .. "~k=" .. list(st.costs)
       if st.rcqi then e = e .. "~q=" .. tostring(st.rcqi) end
-      if st.rep then e = e .. "~v=1" end   -- 1.0.18
+      if st.gov then e = e .. "~g=" .. st.gov elseif st.rep then e = e .. "~v=1" end   -- 1.0.29 (1.0.18)
+      if st.gift then e = e .. "~p=" .. tostring(st.gift) end
       if st.charter then e = e .. "~c=" .. tostring(st.charter.turn or 0) .. ":" .. tostring(st.charter.cqi or 0) end
       table.insert(out, e)
     end
@@ -15630,7 +15951,7 @@ cm:register_loading_game_callback(
       local fname = string.match(entry, "^([^~]+)")
       if fname then
         local st = sotr_dec_state(fname)
-        st.rep = nil   -- 1.0.18: only as saved
+        st.rep, st.gov = nil, nil   -- 1.0.18, 1.0.29: only as saved
         for part in string.gmatch(entry, "~([^~]+)") do
           local tag, body = string.match(part, "^(%a)=(.*)$")
           if tag == "r" or tag == "u" or tag == "k" then
@@ -15641,6 +15962,8 @@ cm:register_loading_game_callback(
             end
           elseif tag == "q" then st.rcqi = tonumber(body)
           elseif tag == "v" then st.rep = 1   -- 1.0.18
+          elseif tag == "g" then st.gov = body   -- 1.0.29
+          elseif tag == "p" then st.gift = tonumber(body)
           elseif tag == "c" then
             local t, q = string.match(body, "^(%-?%d+):(%-?%d+)$")
             if t then st.charter = {turn = tonumber(t), cqi = tonumber(q)} end
@@ -16873,6 +17196,34 @@ function sotr_caravan_count(info, fname, human)
   end
   if rec then rec.s = turn end
   info.caravan, info.caravan_turns = sotr_caravan_level(cqi)
+end
+
+-- 1.0.29: the title on the merchant's own character sheet, as a trait: a point
+-- for each title. Looked at when a title is won, and at the player's turn for
+-- those won before.
+SOTR_CARAVAN_TRAIT, SOTR_CARAVAN_TRAIT_OK = "sotr_trait_caravan_master", SOTR_CARAVAN_TRAIT_OK or false
+function sotr_caravan_trait(fname)
+  if SOTR_CARAVAN_TRAIT_OK ~= true then return 0 end
+  local given = 0
+  pcall(function()
+    local list = sotr_dec_faction(fname):character_list()
+    for i = 0, list:num_items() - 1 do
+      local c = list:item_at(i)
+      if c:character_type("champion") then
+        local q = c:command_queue_index()
+        local lvl = sotr_caravan_level(q)
+        if lvl > 0 then
+          local ok, has = pcall(function() return c:trait_level(SOTR_CARAVAN_TRAIT) end)
+          has = ok and type(has) == "number" and math.max(0, has) or nil
+          for _ = 1, has and (lvl - has) or 0 do
+            if pcall(function() cm:force_add_trait("character_cqi:" .. tostring(q), SOTR_CARAVAN_TRAIT, false) end) then given = given + 1 end
+          end
+        end
+      end
+    end
+  end)
+  if given > 0 then sotr_goods_log(string.format("merchants: %d Caravan Master titles put on their character sheets (%s)", given, fname)) end
+  return given
 end
 
 -- The title's words for a merchant's tooltip.
@@ -21477,6 +21828,287 @@ LOCALISATION["message_event_text_text_sotr_decree_republic_secondary"] = (
     "A republic is not governed by a king's decrees. The decrees you had in force have passed into the nearest of the republic's own "
     "laws, at no cost, and any with no equivalent have ended. The Decrees button beside the Power bar, in the Faction panel's Family "
     "tab, shows them all.")
+# ---------------------------------------------------------------------------
+# 1.0.29: each kind of government its own decrees. One list for the database
+# and the script: (key, who, realm or ruler, the kingdom's decree it stands in
+# the place of, the crown's outlay, name, effects, reason).
+# ---------------------------------------------------------------------------
+GOV_INTEGRITY = ("att_effect_force_all_campaign_military_morale_factor_faction", "faction_to_force_own")
+GOV_LOOT = ("att_effect_faction_trait_norse_raiders_income_from_sack_loot_raid", "faction_to_faction_own_unseen")
+GOV_MOVE = ("att_effect_force_all_campaign_movement_range", "faction_to_force_own")
+GOV_UPKEEP = ("att_effect_force_all_campaign_upkeep", "faction_to_force_own")
+GOV_RECRUITS = ("att_effect_force_all_campaign_experience_base_all", "faction_to_force_own_unseen")
+GOV_STANDING = ("att_faction_political_diplomacy_mod", "faction_to_faction_own_unseen")
+GOV_FEAR = ("att_effect_force_army_battle_enemy_unit_morale", "faction_to_force_enemy")
+GOV_HOLDOUT = ("att_effect_force_army_campaign_siege_defend_holdout_time", "faction_to_general_own")
+GOV_GROWTH = ("att_effects_province_growth_faction", "faction_to_province_own")
+GOV_CAMPS = ("att_effect_hordebuilding_growth_events_faction", "faction_to_force_own")
+GOV_HERDS = ("att_effect_economy_gdp_mod_agriculture_and_livestock_horde", "faction_to_force_own")
+GOV_CRAFTS = ("att_effect_economy_gdp_mod_industry_horde", "faction_to_force_own")
+GOV_RESEARCH = ("att_effect_technology_research_points_mod", "faction_to_faction_own")
+GOV_FAITH = ("att_effect_religion_conversion_state", "faction_to_region_own")
+GOV_COMMERCE = ("att_effect_economy_gdp_mod_commerce_all", "faction_to_region_own")
+GOV_CULTURE = ("att_effect_economy_gdp_mod_culture", "faction_to_region_own")
+GOV_UNREST = ("att_effect_public_order_penalty_other_religions", "faction_to_province_own")
+GOV_WORDS = {   # an effect in the window's words
+    DEC_ORDER: "{0:+d} public order", DEC_TAX: "{0:+d}% tax", DEC_CORRUPTION: "corruption {0:+d}%", DEC_RECRUIT: "recruitment costs {0:+d}%",
+    DEC_FARMS: "{0:+d}% wealth from farms", DEC_CONTROL: "{0:+d} control a turn", DEC_INFLUENCE: "the ruler's influence {0:+d} a turn",
+    DEC_LOYALTY: "nobles {0:+d} loyalty", DEC_REPLENISH: "replenishment {0:+d}%", DEC_TRADE_PROSP: "prosperity from trade {0:+d}% in every province",
+    DEC_SHIPS: "ships' recruitment cost {0:+d}%", DEC_SHIPS_UPKEEP: "ships' upkeep {0:+d}%", DEC_INDUSTRY: "{0:+d}% wealth from industry",
+    GOV_INTEGRITY: "integrity {0:+d} in every army", GOV_LOOT: "income from raiding, sacking and looting {0:+d}%", GOV_MOVE: "armies' movement range {0:+d}%",
+    GOV_UPKEEP: "army upkeep {0:+d}%", GOV_RECRUITS: "recruits {0:+d} experience", GOV_STANDING: "diplomatic standing {0:+d} with every realm",
+    GOV_FEAR: "enemies' battle morale {0:+d}", GOV_HOLDOUT: "sieges withstood {0:+d} turns", GOV_GROWTH: "{0:+d} growth",
+    GOV_CAMPS: "{0:+d} horde growth", GOV_HERDS: "{0:+d}% wealth from the camps' herds", GOV_CRAFTS: "{0:+d}% wealth from the camps' crafts",
+    GOV_RESEARCH: "research rate {0:+d}%", GOV_FAITH: "conversion to the state's faith {0:+d}", GOV_COMMERCE: "{0:+d}% wealth from commerce",
+    GOV_CULTURE: "{0:+d}% wealth from culture", GOV_UNREST: "unrest over other faiths {0:+d}%",
+}
+GOV_DECREES = [
+    # the military orders
+    ("o_advocates", "order", "realm", "justice", True, "Order's Advocates", [(DEC_ORDER, 2), (DEC_CORRUPTION, -10)],
+     "Advocates judge the order's towns and villages by written law, and no brother may sit in his own cause."),
+    ("o_responsions", "order", "realm", "scutage", False, "Responsions", [(DEC_TAX, 8), (DEC_LOYALTY, -2), (DEC_REPLENISH, -2)],
+     "Every commandery sends a third of its revenue to the Grand Master. The treasury fills; the commanders keep fewer brothers under arms, and complain of it."),
+    ("o_guests", "order", "realm", "levy", False, "Knightly Guests", [(DEC_RECRUIT, -20), (DEC_TAX, -5)],
+     "Knights of every nation come to fight for a season under the order's banner, at their own cost. The host is cheap to raise; its guests must be feasted."),
+    ("o_granges", "order", "realm", "demesne", False, "Order's Granges", [(DEC_FARMS, 10), (DEC_LOYALTY, -1)],
+     "Lay brothers farm the order's land from granges of its own. The barns fill; the commanders lose their tenants' rents."),
+    ("o_commands", "order", "realm", "fiefs", False, "Commands for Life", [(DEC_LOYALTY, 2), (DEC_TAX, -6)],
+     "A commander keeps his command until he dies, and its revenue with it. The brothers are content; the treasury sees less of the rents."),
+    ("o_chapter", "order", "realm", "council", False, "General Chapter", [(DEC_LOYALTY, 2), (DEC_INFLUENCE, -1)],
+     "The commanders meet in chapter and are heard on the order's affairs. They are content; the Grand Master shares his influence with them."),
+    ("o_rule", "order", "realm", "", False, "The Rule Enforced", [(GOV_INTEGRITY, 2), (DEC_LOYALTY, -1)],
+     "Silence at table, no private purse, and the scourge for those who fail. The brothers fight as one body; not all of them love it."),
+    ("o_castles", "order", "realm", "", False, "Castles in Stone", [(GOV_HOLDOUT, 2), (DEC_TAX, -4)],
+     "Every commandery is a fortress, with a full granary and a well inside the walls. They are paid from the dues."),
+    ("o_kulm", "teutonic", "realm", "", False, "The Kulm Law", [(GOV_GROWTH, 2), (DEC_TAX, -5)],
+     "Settlers from Germany receive land and town law on easy terms, as the charter of Kulm set down. The country fills with people; they pay little for years."),
+    ("o_baptism", "teutonic", "realm", "", False, "Forced Baptism", [(GOV_FAITH, 2), (DEC_ORDER, -1)],
+     "The conquered are baptised by the village, and the priests follow the knights. The faith spreads; the people do not forget how."),
+    ("o_infirmary", "hospitaller", "realm", "", False, "Great Infirmary", [(DEC_REPLENISH, 4), (DEC_TAX, -4)],
+     "The sick are the order's lords, and eat from silver. Its wounded are back in the ranks sooner than any other host's; the infirmary is paid from the dues."),
+    ("o_galleys", "hospitaller", "realm", "", False, "The Order's Galleys", [(DEC_SHIPS, -25), (DEC_SHIPS_UPKEEP, -10), (DEC_TAX, -4)],
+     "Every young brother serves his turn in the galleys before he can hold a command. A fleet is cheap to raise and to keep; its yards are paid from the dues."),
+    ("o_visitors", "order", "ruler", "ironhand", False, "Visitors", [(DEC_CONTROL, 1), (DEC_ORDER, -1), (DEC_TAX, -4)],
+     "The Grand Master's visitors ride from house to house, open the chests and read the accounts. Control grows; nobody is glad to see them."),
+    ("o_indulgences", "order", "ruler", "largesse", False, "Indulgences", [(DEC_ORDER, 2), (DEC_LOYALTY, 1), (DEC_TAX, -6)],
+     "Those who give the order their arms or their alms have their sins remitted, and its houses keep open table on feast days."),
+    ("o_progress", "order", "ruler", "progress", True, "The Master's Round", [(DEC_LOYALTY, 2)],
+     "The Grand Master visits every commandery in turn, and hears each brother's grievance himself. While he lives, they remember it."),
+    # the Muslim realms: sultanates, emirates and the slave dynasties
+    ("m_mazalim", "muslim", "realm", "justice", True, "Mazalim Courts", [(DEC_ORDER, 2), (DEC_CORRUPTION, -10)],
+     "The ruler, or a judge in his name, sits to hear the people's complaints against his own officers."),
+    ("m_cadastre", "muslim", "realm", "scutage", False, "A New Cadastre", [(DEC_TAX, 8), (DEC_LOYALTY, -2), (DEC_REPLENISH, -2)],
+     "Surveyors measure every village again, and the land tax is set by what they find. The treasury fills; the emirs lose what they had hidden, and keep fewer men."),
+    ("m_iqta", "muslim", "realm", "fiefs", False, "Iqta Grants", [(DEC_LOYALTY, 2), (DEC_TAX, -6)],
+     "An emir takes the revenue of a district in place of pay, and brings his horsemen when he is called. He is content; the treasury never sees the money."),
+    ("m_council", "muslim", "realm", "council", False, "Emirs' Council", [(DEC_LOYALTY, 2), (DEC_INFLUENCE, -1)],
+     "The great emirs sit with the ruler and are heard on the affairs of the realm. They are content; he shares his influence with them."),
+    ("m_canals", "muslim", "realm", "demesne", False, "Canals and Dykes", [(DEC_FARMS, 10), (DEC_LOYALTY, -1)],
+     "The state clears the canals and mends the dykes, and calls up the emirs' peasants to do it. The land bears more; the emirs want their labourers back."),
+    ("m_khans", "muslim", "realm", "charters", True, "Khans on the Roads", [(DEC_TRADE_PROSP, 50), (DEC_TAX, -5)],
+     "Caravanserais stand a day's ride apart on every road, and any merchant may sleep three nights in them at the ruler's cost. Trade enriches the provinces."),
+    ("m_waqf", "muslim", "realm", "", False, "Pious Endowments", [(GOV_RESEARCH, 5), (GOV_FAITH, 1), (DEC_TAX, -5)],
+     "Shops, baths and orchards are given for ever to the upkeep of mosques and colleges, and pay no more tax."),
+    ("m_muhtasib", "muslim", "realm", "", False, "The Muhtasib", [(GOV_COMMERCE, 10), (DEC_ORDER, -1)],
+     "An inspector walks the markets with his scales and his whip. The merchants trust the weights; the stallholders fear the man."),
+    ("t_frontier", "sultanate", "realm", "levy", False, "To the Frontier", [(DEC_RECRUIT, -20), (DEC_ORDER, -1), (DEC_TAX, -5)],
+     "Volunteers are called to the frontier for the faith and for the spoil. Armies are cheap to raise; the villages they pass through are not grateful."),
+    ("b_halqa", "slave", "realm", "levy", False, "The Free Halqa", [(DEC_RECRUIT, -20), (DEC_LOYALTY, -1)],
+     "Free-born horsemen are enrolled beside the slave regiments. Armies are cheap to raise; the emirs, bought as boys and schooled for years, look down on them."),
+    ("b_barracks", "slave", "realm", "", False, "Barracks Schools", [(GOV_RECRUITS, 1), (DEC_RECRUIT, 10)],
+     "Boys bought on the steppe train for years under the lance-masters before they ride out. They are the best horsemen in the world, and the dearest."),
+    ("b_seizures", "slave", "realm", "", False, "Confiscations", [(DEC_TAX, 10), (DEC_CORRUPTION, -5), (DEC_LOYALTY, -3)],
+     "An emir who has grown too rich is arrested, and his fortune goes to the treasury. The others count their own."),
+    ("m_eyes", "muslim", "ruler", "ironhand", False, "Eyes and Ears", [(DEC_CONTROL, 1), (DEC_ORDER, -1), (DEC_TAX, -4)],
+     "The postmasters send the ruler word of everything they see, and of what his emirs say at table."),
+    ("m_pilgrims", "muslim", "ruler", "largesse", False, "The Pilgrim Road", [(DEC_ORDER, 2), (DEC_LOYALTY, 1), (DEC_TAX, -6)],
+     "Wells, guards and bread for the pilgrims on the road to Mecca, all at the ruler's cost, and his name is blessed along the way."),
+    ("t_sermon", "sultanate", "ruler", "progress", True, "The Friday Sermon", [(DEC_LOYALTY, 2)],
+     "His name is read out in the Friday sermon in every mosque of the realm, and struck on every coin. No emir can say he does not know his lord."),
+    ("b_comrades", "slave", "ruler", "progress", False, "Old Comrades", [(DEC_LOYALTY, 3), (DEC_CORRUPTION, 5)],
+     "Men who were slaves of one master keep faith with each other for life. The sultan raises his old comrades first, whatever their merits."),
+    # the steppe
+    ("k_yasa", "mongol", "realm", "", False, "The Great Yasa", [(GOV_INTEGRITY, 2), (GOV_LOOT, -25)],
+     "The law of Chinggis Khan binds every man in the horde, the khan as well. Nobody leaves the ranks to plunder before the battle is won."),
+    ("k_custom", "freesteppe", "realm", "", False, "Fathers' Custom", [(GOV_INTEGRITY, 1), (DEC_LOYALTY, 1), (GOV_RESEARCH, -5)],
+     "Every quarrel is judged as the grandfathers judged it, and nobody hurries to learn new ways."),
+    ("k_yam", "mongol", "realm", "", False, "The Yam", [(GOV_MOVE, 8), (GOV_UPKEEP, 4)],
+     "Post stations with fresh horses stand a day's ride apart from one end of the ulus to the other. The horde moves fast; the horses must be fed."),
+    ("k_pastures", "freesteppe", "realm", "", False, "Clan Pastures", [(GOV_CAMPS, 1), (GOV_HERDS, 10), (DEC_FARMS, 10), (GOV_MOVE, -5)],
+     "Each clan has its grazing for each season, and keeps to it. The herds grow; so does the time it takes to move them."),
+    ("k_tens", "steppe", "realm", "levy", False, "Tens and Hundreds", [(DEC_RECRUIT, -20), (DEC_LOYALTY, -1)],
+     "The clans are broken up and every man is numbered in a ten, a hundred and a thousand. Armies are quick to raise; the chiefs no longer lead their own."),
+    ("k_council", "steppe", "realm", "council", False, "The Great Council", [(DEC_LOYALTY, 2), (DEC_INFLUENCE, -1)],
+     "The chiefs sit in the ruler's tent and are heard before the horde rides. They are content; he shares his influence with them."),
+    ("k_shares", "steppe", "realm", "fiefs", False, "Shares of the Spoil", [(DEC_LOYALTY, 2), (GOV_LOOT, -30)],
+     "A fifth goes to the ruler and the rest, by rank, to those who won it. The chiefs are content; the treasury sees less."),
+    ("k_census", "steppe", "realm", "scutage", False, "The Census", [(DEC_TAX, 8), (DEC_LOYALTY, -2), (DEC_REPLENISH, -2)],
+     "Every tent and hearth is counted, and pays by the head. The treasury fills; the chiefs find that their people are counted too."),
+    ("k_plunder", "steppe", "realm", "", False, "Leave to Plunder", [(GOV_LOOT, 50), (GOV_STANDING, -10)],
+     "The riders may take what they find, wherever they find it. The wagons fill, and no realm is glad of such a neighbour."),
+    ("k_guard", "mongol", "realm", "", False, "The Keshig", [(GOV_RECRUITS, 1), (DEC_RECRUIT, 10)],
+     "The chiefs' sons serve in the khan's own guard, where they learn war and answer for their fathers. Every new rider is trained by them."),
+    ("k_partners", "steppe", "realm", "", False, "Merchant Partners", [(GOV_COMMERCE, 10), (GOV_CRAFTS, 10), (DEC_LOYALTY, -1)],
+     "The ruler lends his silver to merchants and shares their profit. Trade follows the horde; the chiefs do not care to be outranked by a man with a ledger."),
+    ("k_faiths", "steppe", "realm", "", False, "Freedom of Faiths", [(GOV_UNREST, -20), (GOV_STANDING, 5), (DEC_TAX, -4)],
+     "Priests, imams, monks and shamans all pray for the ruler, and none of them pays tax."),
+    ("k_terror", "steppe", "ruler", "", False, "A Name of Terror", [(GOV_FEAR, -5), (GOV_STANDING, -10)],
+     "A town that opens its gates is spared, and one that does not is made an example. The story rides ahead of the horde."),
+    ("k_justice", "steppe", "ruler", "ironhand", False, "Steppe Justice", [(DEC_CONTROL, 1), (DEC_LOYALTY, -1)],
+     "A chief who disobeys is sewn into a carpet and trampled by horses, for no noble blood may touch the earth."),
+    ("k_feasts", "steppe", "ruler", "largesse", False, "Feasts of the Ruler", [(DEC_LOYALTY, 1), (GOV_INTEGRITY, 1), (GOV_UPKEEP, 3)],
+     "Mare's milk for every man, and mutton for days: the ruler's tent is open to all who ride with him."),
+    ("k_hunt", "steppe", "ruler", "progress", False, "The Great Hunt", [(DEC_LOYALTY, 2), (GOV_MOVE, -5)],
+     "For a month every winter the whole horde rides in one ring and drives the game before it. The chiefs hunt beside their ruler, and remember it."),
+    # the empires of the Romans
+    ("e_basilika", "empire", "realm", "justice", True, "The Basilika", [(DEC_ORDER, 2), (DEC_CORRUPTION, -10)],
+     "The judges of the empire give judgement by the books of the Basilika, in every theme and for every man."),
+    ("e_praktika", "empire", "realm", "scutage", False, "The Praktika", [(DEC_TAX, 8), (DEC_LOYALTY, -2), (DEC_REPLENISH, -2)],
+     "Assessors list every field, ox and household, and the great estates pay what they owe. The treasury fills; the magnates keep fewer men."),
+    ("e_akritai", "empire", "realm", "levy", False, "The Akritai", [(DEC_RECRUIT, -20), (DEC_ORDER, -1), (DEC_TAX, -5)],
+     "Highlanders hold the passes free of tax, and come down armed when they are called. Armies are cheap to raise; the lowlands count their sheep."),
+    ("e_pronoia", "empire", "realm", "fiefs", False, "Pronoia Grants", [(DEC_LOYALTY, 2), (DEC_TAX, -6)],
+     "A soldier takes the dues of a village in place of pay, for as long as he serves. He is content; the treasury never sees the money."),
+    ("e_synkletos", "empire", "realm", "council", False, "The Synkletos", [(DEC_LOYALTY, 2), (DEC_INFLUENCE, -1)],
+     "The great families sit in the senate and are asked for their counsel. They are content; the emperor shares his influence with them."),
+    ("e_estates", "empire", "realm", "demesne", False, "Imperial Estates", [(DEC_FARMS, 10), (DEC_LOYALTY, -1)],
+     "The palace farms its own land and sells what it does not eat: John Vatatzes bought his empress a crown with the price of his hens' eggs."),
+    ("e_fairs", "empire", "realm", "charters", True, "St Demetrios' Fair", [(DEC_TRADE_PROSP, 50), (DEC_TAX, -5)],
+     "Merchants from the Danube to the Nile pitch their tents for the saint's feast, free of tolls. Trade enriches the provinces; the treasury takes less from it."),
+    ("e_workshops", "empire", "realm", "", False, "Court Workshops", [(GOV_CULTURE, 10), (DEC_INDUSTRY, -5)],
+     "The best goldsmiths, mosaic workers and weavers of silk work for the palace alone."),
+    ("e_schools", "empire", "realm", "", False, "Palace Schools", [(GOV_RESEARCH, 5), (DEC_TAX, -4)],
+     "The emperor pays the teachers of grammar, law and medicine, and hears their pupils himself."),
+    ("e_triumph", "empire", "ruler", "largesse", False, "Triumphs", [(DEC_ORDER, 2), (DEC_LOYALTY, 1), (DEC_TAX, -6)],
+     "The emperor rides in through the Golden Gate, or the best gate he has, and the city eats at his expense."),
+    ("e_mystikos", "empire", "ruler", "ironhand", False, "The Mystikos", [(DEC_CONTROL, 1), (DEC_ORDER, -1), (DEC_TAX, -4)],
+     "The emperor's private secretary reads the letters of other men, and the emperor reads his."),
+    ("e_brides", "empire", "ruler", "", False, "Imperial Brides", [(GOV_STANDING, 10), (DEC_LOYALTY, -1)],
+     "Princesses of the house go out to the courts of kings and khans. The world is well disposed; the great families had hoped for them."),
+    ("e_titles", "empire", "ruler", "progress", True, "Court Titles", [(DEC_LOYALTY, 2)],
+     "Despots, caesars and grand dukes, each with his own colour of boot, from the emperor's own hand."),
+    # the princes of the Rus'
+    ("u_pravda", "rus", "realm", "justice", True, "Russkaya Pravda", [(DEC_ORDER, 2), (DEC_CORRUPTION, -10)],
+     "The law of Yaroslav sets a price on every injury, and the prince's judges collect it for rich and poor alike."),
+    ("u_circuit", "rus", "realm", "scutage", False, "The Winter Circuit", [(DEC_TAX, 8), (DEC_LOYALTY, -2), (DEC_REPLENISH, -2)],
+     "The prince rides through his lands with his men each winter and takes his dues at every hearth. The treasury fills; the boyars' share is what is left."),
+    ("u_militia", "rus", "realm", "levy", False, "Town Regiments", [(DEC_RECRUIT, -20), (DEC_ORDER, -1), (DEC_TAX, -5)],
+     "Each town musters its regiment under its own captain of a thousand. Armies are cheap to raise; the townsmen would rather trade."),
+    ("u_votchina", "rus", "realm", "fiefs", False, "Votchina Grants", [(DEC_LOYALTY, 2), (DEC_TAX, -6)],
+     "Boyars receive land to hold and to leave to their sons. They are bound to the prince more closely, and the land's dues go to them."),
+    ("u_duma", "rus", "realm", "council", False, "The Boyar Duma", [(DEC_LOYALTY, 2), (DEC_INFLUENCE, -1)],
+     "The prince takes counsel with his boyars each morning before he rides out. They are content; he shares his influence with them."),
+    ("u_villages", "rus", "realm", "demesne", False, "Prince's Villages", [(DEC_FARMS, 10), (DEC_LOYALTY, -1)],
+     "The prince settles villages of his own, with his stewards over them. The land bears more; the boyars wanted it for themselves."),
+    ("u_rivers", "rus", "realm", "charters", True, "Free Rivers", [(DEC_TRADE_PROSP, 50), (DEC_TAX, -5)],
+     "No toll is taken on the rivers between the Varangians and the Greeks. Trade enriches the provinces; the treasury takes less from it."),
+    ("u_furs", "rus", "realm", "", False, "Furs and Wax", [(GOV_COMMERCE, 10), (DEC_ORDER, -1)],
+     "The prince's agents buy up the winter's furs and wax for the merchants downriver. Commerce thrives; the trappers think little of the price."),
+    ("u_monks", "rus", "realm", "", False, "Forest Monks", [(GOV_FAITH, 1), (GOV_GROWTH, 1), (DEC_TAX, -5)],
+     "Monks go into the forest to be alone, and villages grow up around them. Their land pays no tax."),
+    ("u_druzhina", "rus", "realm", "", False, "The Druzhina", [(GOV_RECRUITS, 1), (DEC_RECRUIT, 10)],
+     "The prince's own horsemen train every man who takes his silver. They eat at his table, and they eat well."),
+    ("u_feasts", "rus", "ruler", "largesse", False, "The Prince's Feasts", [(DEC_ORDER, 2), (DEC_LOYALTY, 1), (DEC_TAX, -6)],
+     "Mead by the barrel, and tables in the courtyard for those who cannot get in, as in the days of Vladimir."),
+    ("u_deputies", "rus", "ruler", "ironhand", False, "Prince's Deputies", [(DEC_CONTROL, 1), (DEC_ORDER, -1), (DEC_TAX, -4)],
+     "The prince's own men sit in every town and answer to him alone. Control grows; the towns pay for their keep."),
+    ("u_ride", "rus", "ruler", "progress", True, "Riding the Lands", [(DEC_LOYALTY, 2)],
+     "The prince visits every seat in his lands and drinks with its boyars. While he lives, they remember the honour."),
+]
+# what a kind of government calls things: the window's title, its realm decrees,
+# the ruler; and its nobles' charter (bundle title, heading, what they did)
+GOVERNMENTS = {
+    "order": {"title": "Grand Master", "panel": "Statutes of the Order", "laws": "Statutes", "law": "statute",
+              "pact": ("The Capitulation", "Capitulation of the order", "the brothers can make the Grand Master swear to a capitulation, as electors bind their candidates")},
+    "slave": {"title": "Sultan", "panel": "Decrees of the Sultan", "laws": "Realm decrees", "law": "realm decree",
+              "pact": ("The Covenant", "Covenant with the emirs", "the emirs can make the sultan swear a covenant with them before the judges")},
+    "sultanate": {"title": "ruler", "panel": "Decrees of the Realm", "laws": "Realm decrees", "law": "realm decree",
+                  "pact": ("The Covenant", "Covenant with the emirs", "the emirs can make the ruler swear a covenant with them before the judges")},
+    "steppe": {"title": "Khan", "panel": "Decrees of the Khan", "laws": "Realm decrees", "law": "realm decree",
+               "pact": ("The Oath", "Oath of the great council", "the chiefs can make their ruler drink gold with them from one cup, and swear to their rights")},
+    "empire": {"title": "Emperor", "panel": "Decrees of the Emperor", "laws": "Realm decrees", "law": "realm decree",
+               "pact": ("The Chrysobull", "Chrysobull of privileges", "the great families can have their privileges written down and sealed with the emperor's gold")},
+    "rus": {"title": "Prince", "panel": "Decrees of the Prince", "laws": "Realm decrees", "law": "realm decree",
+            "pact": ("Oath on the Cross", "Oath on the Cross", "the boyars can make the prince kiss the cross to their terms, as the princes did to each other at Lyubech")},
+}
+GOV_REALMS = {   # realm: (kind, the groups whose decrees it has besides its kind's, its ruler's title if another)
+    "mk_fact_teutonicorder": ("order", ("teutonic",), None), "mk_fact_hospitaller": ("order", ("hospitaller",), None),
+    "mk_fact_mamluks": ("slave", ("muslim",), None), "mk_fact_ghurids": ("slave", ("muslim",), None),
+    **{f"mk_fact_{r}": ("steppe", ("mongol",), None) for r in ("goldenhorde", "goldenhordecb", "ilkhanate", "ilkhanatecb", "crimea", "nogai", "timurids", "chagatai")},
+    **{f"mk_fact_{r}": ("steppe", ("freesteppe",), None) for r in ("cumans", "kipchaks")},
+    **{f"mk_fact_{r}": ("steppe", ("freesteppe",), "Beg") for r in ("qara_qoyunlu", "aq_qoyunlu")},
+    **{f"mk_fact_{r}": ("empire", (), None) for r in ("nicaea", "epirus", "trebizond")},
+    **{f"mk_fact_{r}": ("rus", (), None) for r in ("kiev", "vladimir", "chernigov", "halych", "ryazan", "smolensk", "polotsk", "muscovy", "tver", "pereyaslavl", "turov", "yaroslavl")},
+}
+# 1.0.29: loyalty bought outright: the nobles' gifts, by government
+GOV_GIFTS = {
+    "kingdom": ("Royal Gifts", "Horses, plate and robes for every noble at the Christmas court, from the ruler's own hand."),
+    "republic": ("Patronage", "Contracts, offices and dowries, shared out among the great houses."),
+    "order": ("Relics and Rights", "A relic for one commandery's chapel, a mill for another's table."),
+    "slave": ("Emirs' Purses", "Every emir receives his purse of gold, as at a sultan's accession."),
+    "sultanate": ("Robes of Honour", "Every emir receives a robe, a sword and a horse with a gilded saddle."),
+    "steppe": ("Gifts at the Feast", "Silver, silk and sable, handed out tent by tent."),
+    "empire": ("The Roga", "The emperor pays his great men their yearly stipend himself, in sacks of gold and lengths of silk."),
+    "rus": ("Gifts to the Boyars", "Silver, furs and horses for the men who ride with the prince."),
+}
+GOV_GIFT_TURNS, GOV_GIFT_LOYALTY = 10, 2
+
+
+def _gov_does(effects):
+    text = "; ".join(GOV_WORDS[e].format(v) for e, v in effects)
+    return text[0].upper() + text[1:]
+
+
+for _key, _on, _kind, _like, _gold, _name, _effects, _why in GOV_DECREES:
+    DECREES[f"sotr_decree_{_key}"] = (f"Decree: {_name}", _why, _effects)
+for _gov, _g in GOVERNMENTS.items():
+    _name, _head, _did = _g["pact"]
+    DECREES[f"sotr_pact_{_gov}"] = (_head, f"When they were close to breaking with their ruler, {_did.replace(' can make ', ' made ').replace(' can have ', ' had ')}. "
+                                    "They are reconciled; whoever rules is bound by its terms for good.", [(DEC_LOYALTY, 3)])
+    DECREES[f"sotr_pact_{_gov}_broken"] = (f"{_name} broken", "The ruler has broken what his forebear swore. The nobles are outraged, the realm is in uproar, and it costs dearly to keep order.",
+                                           [(DEC_LOYALTY, -4), (DEC_CONTROL, -3), (DEC_TAX, -20)])
+for _gov, (_name, _why) in GOV_GIFTS.items():
+    DECREES[f"sotr_gift_{_gov}"] = (_name, _why, [(DEC_LOYALTY, GOV_GIFT_LOYALTY)])
+LOCALISATION["message_event_text_text_sotr_decree_gov"] = "Decrees of your own"
+LOCALISATION["message_event_text_text_sotr_decree_gov_secondary"] = (
+    "Your realm is not governed as a kingdom of the West is, and now has decrees of its own. Those you had in force have passed into the nearest of "
+    "them, at no cost, and any with no equivalent have ended. The Decrees button beside the Power bar, in the Faction panel's Family tab, shows them all.")
+
+
+def _lua_text(x):
+    return '"' + str(x).replace('"', "'") + '"'
+
+
+def _governments(t: _Tables):
+    """1.0.29: the decrees of each kind of government, for the script."""
+    global GOODS_LUA_DATA
+    nl = chr(10)
+    missing = [e for _, _, _, _, _, _, effects, _ in GOV_DECREES for e, _ in effects if e not in GOV_WORDS]
+    if missing:
+        raise PatchError(f"{SOTR_NAME} {SOTR_VERSION}: no words for {missing[0]}")
+    L = ["-- 1.0.29: each kind of government's own decrees", "SOTR_DEC_GOV_DEFS = {"]
+    for key, on, kind, like, gold, name, effects, why in GOV_DECREES:
+        extra = (f", like = {_lua_text(like)}" if like else "") + (', as = "charters"' if like == "charters" else "") + (", gold = true" if gold else "")
+        if any(e == DEC_INFLUENCE for e, _ in effects):
+            extra += ", council = true"
+        L.append(f"  {{key = {_lua_text(key)}, on = {_lua_text(on)}, kind = {_lua_text(kind)}, name = {_lua_text(name)}{extra}, does = {_lua_text(_gov_does(effects))}, why = {_lua_text(why)}}},")
+    L.append("}")
+    L.append("SOTR_DEC_GOVS = {")
+    for gov, g in GOVERNMENTS.items():
+        name, head, did = g["pact"]
+        L.append(f"  {gov} = {{title = {_lua_text(g['title'])}, panel = {_lua_text(g['panel'])}, laws = {_lua_text(g['laws'])}, law = {_lua_text(g['law'])}, "
+                 f"pact = {_lua_text(name)}, pact_head = {_lua_text(head)}, pact_did = {_lua_text(did)}{', sumptuary = true' if gov == 'empire' else ''}}},")
+    L.append("}")
+    L.append("SOTR_DEC_GOV_REALMS = {")
+    for realm, (gov, groups, title) in GOV_REALMS.items():
+        L.append(f"  {realm} = {{gov = {_lua_text(gov)}, groups = {{{', '.join(_lua_text(x) for x in groups)}}}{', title = ' + _lua_text(title) if title else ''}}},")
+    L.append("}")
+    L.append("SOTR_DEC_GIFTS = {" + ", ".join(f"{gov} = {{{_lua_text(name)}, {_lua_text(why)}}}" for gov, (name, why) in GOV_GIFTS.items()) + "}")
+    L.append(f"SOTR_DEC_GIFT_TURNS, SOTR_DEC_GIFT_LOYALTY = {GOV_GIFT_TURNS}, {GOV_GIFT_LOYALTY}")
+    GOODS_LUA_DATA = GOODS_LUA_DATA + (nl.join(L) + nl).encode()
+    t.note("effect_bundles", f"[governments] {len(GOV_DECREES)} decrees for {len(GOVERNMENTS)} kinds of government")
+
+
 DECREE_COSTS = {   # kind: (title, description, effects)
     "realm": ("Power spent on a decree", "Enacting a realm decree spends power: control and the ruler's influence fall each turn, for 10 turns.",
               [(DEC_CONTROL, -1), (DEC_INFLUENCE, -2)]),
@@ -21784,6 +22416,31 @@ HOUSE_BUNDLES = {   # bundle: (title, description, effects)
                          "for his election, and the offices they bought for their friends stay sold long after him.",
                          [(HOUSE_GIFT, 1), (HOUSE_GRAFT_UP, 1)]),
 }
+# 1.0.29: the parties of Genoa and Pisa
+HOUSE_TYRRHENIAN = ("sotr_effect_house_tyrrhenian", "faction_to_faction_own")
+HOUSE_FAVOUR = ("sotr_effect_house_papal_favour", "faction_to_faction_own")
+HOUSE_SHOWN_EFFECTS[HOUSE_TYRRHENIAN[0]] = ("dignitary_negative.png", "dignitary_negative.png", "The realms on the Tyrrhenian Sea grow unfriendly towards us")
+HOUSE_SHOWN_EFFECTS[HOUSE_FAVOUR[0]] = ("dignitary_positive.png", "dignitary_negative.png", "On his election: papal favour %+n")
+HOUSE_BUNDLES.update({
+    "sotr_house_doria": ("Consul of the Doria and Spinola", "The Consul is of the Doria and the Spinola, the Ghibelline families of Genoa. The galleys are theirs, and so are "
+                         "the captains; the Guelph families leave the city, or keep their voices down.",
+                         [(DEC_SHIPS, -20), (DEC_SHIPS_UPKEEP, -10), (HOUSE_RIVALS, -1)]),
+    "sotr_house_fieschi": ("Consul of the Fieschi and Grimaldi", "The Consul is of the Fieschi and the Grimaldi, the Guelph families of Genoa. They have cousins among the cardinals "
+                           "and agents at every fair; the Ghibelline families leave the city, or keep their voices down.",
+                           [(DEC_TARIFFS, 10), (HOUSE_FAVOUR, 1), (HOUSE_RIVALS, -1)]),
+    "sotr_house_gpopolo": ("Consul of the Popolo", "The Consul is of the Popolo, the merchants and guildsmen of Genoa, tired of the great families' feuds. The workshops and the streets are "
+                           "the better for it; the great families are not.",
+                           [(DEC_INDUSTRY, 10), (DEC_ORDER, 1), (DEC_LOYALTY, -1)]),
+    "sotr_house_gherardesca": ("Consul of the Gherardesca", "The Consul is of the Gherardesca, the counts of Donoratico and the first of Pisa's Ghibellines. Their castles in the Maremma "
+                               "send grain and men; the other parties leave the city, or keep their voices down.",
+                               [(DEC_FARMS, 10), (DEC_RECRUIT, -10), (HOUSE_RIVALS, -1)]),
+    "sotr_house_visconti": ("Consul of the Visconti", "The Consul is of the Visconti of Pisa, who are judges of Gallura in Sardinia. Their eyes are on the sea and its islands, and those who share it "
+                            "grow wary.",
+                            [(HOUSE_SEA_TRADE, 10), (HOUSE_UPKEEP, -5), (HOUSE_TYRRHENIAN, 1)]),
+    "sotr_house_anziani": ("Consul of the Anziani", "The Consul is of the Anziani, the elders the people of Pisa choose from its quarters. The accounts are in order and the workshops are busy; "
+                           "the noble families sit in council with their own dyers.",
+                           [(DEC_INDUSTRY, 10), (DEC_CORRUPTION, -5), (DEC_LOYALTY, -1)]),
+})
 # 1.0.12: Bought Offices, the corruption the Case fatte per soldo's elections
 # leave behind, one realm bundle for each level (the script keeps the level)
 for _n in range(1, HOUSE_GRAFT_MAX + 1):
@@ -21802,11 +22459,11 @@ for _n in range(1, HOUSE_GRAFT_MAX + 1):
 # (nothing); each step is one point, one level.
 HOUSE_TRAIT = "sotr_trait_house_out_of_favour"
 HOUSE_TRAIT_LEVELS = 10
+CARAVAN_TRAIT = "sotr_trait_caravan_master"   # 1.0.29
 HOUSE_TRAIT_LOYALTY = ("att_effect_character_loyalty_mod_characters", "general_to_character_own")
 HOUSE_TRAIT_TEXT = {
-    True: ("Out of Favour", "His house is out of favour: a Doge of the Case Vecchie reigns, and the old houses keep the Great "
-                            "Council's offices for their own."),
-    False: ("Back in Favour", "His house was out of favour while a Doge of the Case Vecchie reigned; that reign is over."),
+    True: ("Out of Favour", "His house is out of favour: a rival house governs, and keeps the offices of state for its own."),
+    False: ("Back in Favour", "His house was out of favour while a rival house governed; that reign is over."),
 }
 # the base game's tables' headers (GUID, version) and their layouts, as its own
 # files have them (data.pack, 22 December 2026)
@@ -21833,6 +22490,16 @@ def _house_trait(t: _Tables):
         "trait_to_included_agents": [[HOUSE_TRAIT, "general"]],
         "trait_info": [[HOUSE_TRAIT, "agent"]],
     }
+    # 1.0.29: Caravan Master, on the merchant's own sheet: a point for each title
+    names = ("Caravan Master I", "Caravan Master II", "Caravan Master III")
+    tables["character_traits"].append([CARAVAN_TRAIT, 1, False, 1, "status_good", True, False, False])
+    tables["character_trait_levels"] += [[f"{CARAVAN_TRAIT}_{i}", i, CARAVAN_TRAIT, i] for i in (1, 2, 3)]
+    tables["trait_to_included_agents"].append([CARAVAN_TRAIT, "champion"])
+    tables["trait_info"].append([CARAVAN_TRAIT, "agent"])
+    for i in (1, 2, 3):
+        LOCALISATION[f"character_trait_levels_onscreen_name_{CARAVAN_TRAIT}_{i}"] = names[i - 1]
+        LOCALISATION[f"character_trait_levels_colour_text_{CARAVAN_TRAIT}_{i}"] = (
+            f"He knows the caravan roads at the edges of the world, and brings back {i * 10}% more of a trade node's goods.")
     for table, rows in _steppe_traits().items():   # 1.0.18: one file for each table
         tables[table] = tables[table] + rows
     for table, rows in tables.items():
@@ -21843,6 +22510,7 @@ def _house_trait(t: _Tables):
         LOCALISATION[f"character_trait_levels_colour_text_{HOUSE_TRAIT}_{i}"] = text
     GOODS_LUA_DATA = GOODS_LUA_DATA + (chr(10) + "-- 1.0.9: the Out of Favour trait is in the database" + chr(10)
                                        + "SOTR_HOUSE_TRAIT_OK = true" + chr(10)
+                                       + "SOTR_CARAVAN_TRAIT_OK = true   -- 1.0.29" + chr(10)
                                        + "SOTR_KU_OK = true   -- 1.0.18: and the steppe's" + chr(10)).encode()
 
 
@@ -23098,6 +23766,7 @@ def pack_changes(relative_paths: set[str], read, extra_file=None, stock_read=Non
     _node_bundles(t)
     _keep_bundles(t)   # 0.8.31
     _decrees(t)        # 1.0.0
+    _governments(t)    # 1.0.29
     _explorers_agents(t)   # 1.0.1
     _rank_data(t)
     _elect_data(t)     # 1.0.5

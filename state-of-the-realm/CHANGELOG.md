@@ -1,5 +1,24 @@
 # Changelog
 
+## 1.0.29 — 26 December 2026
+
+- **Each kind of government has decrees of its own.** 76 new ones, in six sets, each with 9 to 11 realm decrees and 3 or 4 of the ruler's:
+  - *Military orders* (the Teutonic Order, the Hospitallers): Statutes of the Order, such as Responsions, Knightly Guests and the General Chapter; the Kulm Law and Forced Baptism for the Teutonic Order, the Great Infirmary and the Order's Galleys for the Hospitallers.
+  - *Slave dynasties* (the Mamluks, the Ghurids): the Free Halqa, the Barracks Schools and Confiscations, beside those they share with the sultanates.
+  - *Sultanates* (every other Muslim realm): Mazalim Courts, Iqta Grants, the Muhtasib, Khans on the Roads and more.
+  - *The steppe*, which had none: the Great Yasa, the Yam and the Keshig for the Mongol khanates; Clan Pastures and the Fathers' Custom for the Cumans, Kipchaks and Turkmen; Shares of the Spoil and Leave to Plunder for all. They work for a horde as for a settled khanate.
+  - *The empires of the Romans* (Nicaea, Epirus, Trebizond): Pronoia Grants, the Akritai, the Synkletos.
+  - *The princes of the Rus'*: Russkaya Pravda, the Winter Circuit, the Boyar Duma.
+  Each has its own pact with its nobles in place of the Charter of Liberties. In a save, decrees in force pass into the nearest of the new ones at no cost. Kingdoms and republics keep theirs. The Papacy, which nobody plays, uses a kingdom's.
+- **Gifts to the nobles.** Every government can buy loyalty outright: +2 for every noble for 10 turns, for 500 florins a noble (at least 3,000), and not again until it ends.
+- **The AI issues decrees.** Each AI realm looks at its affairs once in twelve turns, from turn 6, and holds up to two realm decrees: a council or land for its nobles if they are close to defecting, a levy at war, a tax when its treasury is low, justice, trade or farms otherwise.
+- **The parties of Genoa and Pisa.** As Venice has its houses, each noble belongs to a party, and the Consul's party sets the terms while he governs:
+  - *Genoa*: the Doria and Spinola (ships cheaper to raise and keep), the Fieschi and Grimaldi (trade income +10%, papal favour +1 on election), each keeping the others out of favour; the Popolo (industry +10%, public order +1, every noble's loyalty -1).
+  - *Pisa*: the Gherardesca (farms +10%, recruitment -10%, the others out of favour); the Visconti (sea trade +10%, upkeep -5%, the realms on the Tyrrhenian grow unfriendly); the Anziani (industry +10%, corruption -5%, every noble's loyalty -1).
+- **Tribute for hordes.** Realms a horde has made its vassals send it a tenth of every good they make, at least 1 of each, as far as the wagons have use and room for it. They go short of what they send. It works both ways: a realm subject to an AI horde pays too, and its Market says how much.
+- **A priest for heretics.** A realm that turns Cathar, Bogomil, Arian, Manichaean or to a Catholic heresy is joined by a priest of its new faith, by the game's own event.
+- **Caravan Master is a trait** on the merchant's own character sheet, given when he wins the title.
+
 ## 1.0.28 — 25 December 2026
 
 - **The hordes' wagons count in whole numbers.** Use was reckoned from the people in the camps, by class, at the towns' rates per head, which gave tenths. Now an army uses 1 of each good its camps can make for every 10 of its units, rounded up, and 1 of every other good a turn. Each tent's card says how many it makes a turn:

@@ -50,10 +50,13 @@ Five rules, each learned from what the investigation found the engine will and w
 
 The order runs from most certain to least. Data-only releases come first because they are low risk and the AI follows them without any script. The goods model precedes slavery and merchants, which depend on it. The panel framework is built once at v0.8 and reused by every version after it. Three later releases follow v1.0: religion and local traditions (v1.1), AI behaviour and regional events (v1.2), then religious flavour: patron saints, orders and schools (v1.3). This is a working draft: versions will be reordered and split as discussion continues.
 
-**Where it stands (24 December 2026).** v1.3, religious flavour, was built before v1.1 and v1.2 (in 1.0.15). All six steps of v1.0, governance, are built (the last, steppe succession, in 1.0.18). Left, in order:
+**Where it stands (26 December 2026).** v1.0 to v1.3 are built, but for these. Agreed on 26 December:
 
-1. v1.1: religion and local traditions (traditions that grow and fade, funded missions, heretics)
-2. v1.2: AI behaviour and regional events
+1. v1.1: traditions that grow and fade (to be agreed); funded missions are paused; heretics have a priest on conversion (1.0.29)
+2. v1.2: the AI expands close to home. More active personalities for Sweden, Ireland and Scotland, and unification events, are left to the MK1212 team
+3. New goods and province commandments, by culture and faith: tables under review
+4. Prestige in the rankings, and pictures for the buildings that have none
+5. On hold: council parties, merchant families, class taxes and revolts, the export slider, settlement tiers 5 and 6, more historical events, coalitions, overextension
 
 ## Release status
 
@@ -61,7 +64,8 @@ v0.1, v0.2 and the first v0.3 releases have shipped. Every release is in the [Gi
 
 | Version | Date | State | What it holds |
 | --- | --- | --- | --- |
-| 1.0.28 | 25 Dec 2026 | In testing | The hordes' wagons in whole numbers, a use for every good, captives, and towns given to subjects; includes 1.0.27 |
+| 1.0.29 | 26 Dec 2026 | In testing | Decrees for each kind of government, gifts to the nobles, the parties of Genoa and Pisa, and tribute for hordes; includes 1.0.28 |
+| 1.0.28 | 25 Dec 2026 | Superseded | The hordes' wagons in whole numbers, a use for every good, captives, and towns given to subjects; includes 1.0.27 |
 | 1.0.27 | 25 Dec 2026 | Superseded | The hordes' hunters and gatherers, and timber in the wagons; includes 1.0.26 |
 | 1.0.26 | 25 Dec 2026 | Superseded | The hordes' horse breeders and herders, their merchants, and what their camps make; includes 1.0.25 |
 | 1.0.25 | 24 Dec 2026 | Superseded | The hordes' herds open again; icons in the wagons, loaded from the first turn; includes 1.0.24 |
@@ -726,7 +730,7 @@ One world price per good, from world supply against world demand. It sets what a
 
 ### Hordes (agreed 24 December 2026)
 
-A horde has no provinces and does not trade, so it lives by a store of goods in its wagons. **Built in 1.0.22:** staples used every turn, gifts for the chiefs, herds, raiding, sacking and razing, room by the camps' size, and the store passing to the realm a horde founds. **Decided (24 December 2026):** goods only give a horde bonuses; going without them costs it nothing (1.0.23). The changelog has the figures. **Built in 1.0.26 and 1.0.27:** horse breeders, herders and hunters; gatherers; merchants from the market tents, who buy for the wagons. **Built in 1.0.28:** whole numbers, a use of its own for every good, no cavalry without horses, captives, and a sacked town given to a subject. **Decided (25 December 2026):** hordes do not trade with each other, and their merchants do not buy in other hordes' camps. **Next:** tribute, with subject realms sending goods each turn, as the princes of the Rus' did to the Golden Horde.
+A horde has no provinces and does not trade, so it lives by a store of goods in its wagons. **Built in 1.0.22:** staples used every turn, gifts for the chiefs, herds, raiding, sacking and razing, room by the camps' size, and the store passing to the realm a horde founds. **Decided (24 December 2026):** goods only give a horde bonuses; going without them costs it nothing (1.0.23). The changelog has the figures. **Built in 1.0.26 and 1.0.27:** horse breeders, herders and hunters; gatherers; merchants from the market tents, who buy for the wagons. **Built in 1.0.28:** whole numbers, a use of its own for every good, no cavalry without horses, captives, and a sacked town given to a subject. **Decided (25 December 2026):** hordes do not trade with each other, and their merchants do not buy in other hordes' camps. **Built in 1.0.29:** tribute, with subject realms sending a tenth of what they make each turn, as the princes of the Rus' did to the Golden Horde.
 
 ### What stays and what goes
 
@@ -743,7 +747,7 @@ A horde has no provinces and does not trade, so it lives by a store of goods in 
 ## Requests to schedule (19 December 2026)
 
 - **The West African node's goods.** It brings salt; when the goods menu grows (ivory, pearls, coral and the like), it should bring one of those instead.
-- **Caravan Master as a character trait.** 0.8.30's title is the script's own, shown in the Market panel and, from 1.0.1, on a plaque above the selected merchant's card. A trait on the merchant's own character sheet would need new trait tables and their levels; worth doing once the title has been played with.
+- **Caravan Master as a character trait.** Built in 1.0.29.
 - **Prosperity on the map (looked into).** The map's overviews (wealth, fertility, food, religion) are drawn by the game from its own data, and a script cannot add one. Prosperity stays on the Province strip and in the rankings.
 
 ## Noted from testing (20 December 2026)
@@ -889,7 +893,7 @@ The Reconquista pattern repeated elsewhere: a Kalmar Union for the Scandinavian 
 
 ## Decrees for republics
 
-Built in 1.0.18: a republic such as Venice has laws of its own in place of a kingdom's decrees (its council, the statutes, the Arsenal and the convoys or the guilds and the contado, forced loans, the militia, free fairs), decrees of its ruler, and a concord of its houses in place of a charter. The changelog has their terms. The military orders and the slave dynasties still use a kingdom's decrees, and the khanates and the Papacy have none.
+Built in 1.0.18: a republic such as Venice has laws of its own in place of a kingdom's decrees (its council, the statutes, the Arsenal and the convoys or the guilds and the contado, forced loans, the militia, free fairs), decrees of its ruler, and a concord of its houses in place of a charter. The changelog has their terms. **Built in 1.0.29:** decrees of their own for the military orders, the slave dynasties, the sultanates, the steppe, the empires of the Romans and the princes of the Rus', and gifts to the nobles in every government. The Papacy uses a kingdom's. The AI issues decrees too.
 
 ## v1.3 — Religious flavour
 
