@@ -54,7 +54,7 @@ The order runs from most certain to least. Data-only releases come first because
 
 1. v1.1: traditions that grow and fade, and the holy cities (built in 1.0.31); funded missions are paused; heretics have a priest on conversion (1.0.29)
 2. v1.2: the AI expands close to home (built in 1.0.30). More active personalities for Sweden, Ireland and Scotland, and unification events, are left to the MK1212 team
-3. New goods, inland trade nodes and province commandments by culture and faith (built in 1.0.31). Next: a marker of its own for each trade node, once the game's own markers have been copied out with `scripts/marker-export.py`
+3. New goods, inland trade nodes and province commandments by culture and faith (built in 1.0.31).
 4. Prestige in the rankings, and pictures for the workshops that had none (built in 1.0.30)
 5. On hold: council parties, merchant families, class taxes and revolts, the export slider, settlement tiers 5 and 6, more historical events, coalitions, overextension
 
@@ -64,7 +64,8 @@ v0.1, v0.2 and the first v0.3 releases have shipped. Every release is in the [Gi
 
 | Version | Date | State | What it holds |
 | --- | --- | --- | --- |
-| 1.0.34 | 26 Dec 2026 | In testing | Each trade node's good on the campaign map; includes 1.0.33 |
+| 1.0.35 | 26 Dec 2026 | In testing | The first turn put right, the building tree of the estates, one workshop to a good, hordes without a limit, regions given to subjects; includes 1.0.33 |
+| 1.0.34 | 26 Dec 2026 | Superseded | Each trade node's good on the campaign map (taken out in 1.0.35); includes 1.0.33 |
 | 1.0.33 | 26 Dec 2026 | Superseded | No faith is native to a province; includes 1.0.32 |
 | 1.0.32 | 26 Dec 2026 | Superseded | Traditions move at 75%; includes 1.0.31 |
 | 1.0.31 | 26 Dec 2026 | Superseded | Traditions that follow the people, holy cities and the Townships of Abraham, thirteen goods and the Craftsmen's Quarter, inland trade nodes, starting agents, eight commandments; includes 1.0.30 |

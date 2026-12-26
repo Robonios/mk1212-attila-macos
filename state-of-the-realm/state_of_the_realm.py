@@ -18,7 +18,7 @@ import struct
 from dataclasses import dataclass
 
 SOTR_NAME = "State of the Realm"
-SOTR_VERSION = "1.0.34"
+SOTR_VERSION = "1.0.35"
 
 
 class PatchError(RuntimeError):
@@ -1986,6 +1986,50 @@ def _variants_closed(t: _Tables):
     t.note("building_upgrades_junction", f"[variants] {closed} ways into the Local and Export branches closed")
 
 
+# 1.0.35: one workshop makes each good. Cloth had three (wool, linen, cotton)
+# and manufactured goods up to three (iron, timber and MK1212's own). Cloth is
+# woven from wool in the lands of the Latins, the Greeks and the Rus', and from
+# cotton in the East and the South, whose rug weavers have the wool. Where
+# MK1212's own workshop makes manufactured goods (forge mills, mosaics,
+# woodwork) it is the one; elsewhere the Smithy is. Those already standing work
+# on, and can be converted.
+COTTON_LANDS = ("afr", "ara", "cru", "eas", "moo")
+INDUSTRY_CLOSED = []
+
+
+def _industry_one(t: _Tables):
+    levels = {r[0] for r in t.get("building_levels")}
+    INDUSTRY_CLOSED.clear()
+    for k in INDUSTRY_CULTURES:
+        shut = {"linenweaver", "carpenter", "cottonmill" if k not in COTTON_LANDS else "woolweaver"}
+        if k not in COTTON_LANDS:
+            shut.add("smithy")
+        for branch in sorted(shut):
+            for size in ("major", "minor"):
+                INDUSTRY_CLOSED.extend(key for key in _industry_branch_levels(branch, k, size) if key in levels)
+    closed, rows = set(INDUSTRY_CLOSED), t.get("building_upgrades_junction")
+    keep = [r for r in rows if not (r[1] in closed and r[0] not in closed)]
+    ways = len(rows) - len(keep)
+    if ways < 2 * len(INDUSTRY_CULTURES):
+        raise PatchError(f"{SOTR_NAME} {SOTR_VERSION}: the workshops' branches are not where they were ({ways} ways closed)")
+    rows[:] = keep
+    # each good from one branch of a workshop's tree
+    makes = {r[0]: r[1] for r in t.get("effect_bonus_value_resource_junction") if r[1] == "production"}
+    goods = {}
+    for r in t.get("building_effects_junction"):
+        if r[1] in makes:
+            goods.setdefault(r[0], set()).add(r[1])
+    for k in INDUSTRY_CULTURES:
+        root, seen = f"mk_bld_{k}kingdoms_industry_major_1", {}
+        for r in rows:
+            if r[0] == root:
+                for g in goods.get(r[1], ()):
+                    if g in seen:
+                        raise PatchError(f"{SOTR_NAME} {SOTR_VERSION}: {r[1]} and {seen[g]} make the same good")
+                    seen[g] = r[1]
+    t.note("building_upgrades_junction", f"[industry] {ways} ways into workshops that made a good another makes closed")
+
+
 EXTRA_FILES["ui/campaign ui/pips/resource_fine_clothing.png"] = "resource_fine_clothing.png"
 EXTRA_FILES["ui/campaign ui/pips/resource_ivory.png"] = "resource_ivory.png"
 IVORY = "res_sotr_ivory"
@@ -2030,8 +2074,8 @@ for _k, (_name, _goods) in NODE_MESSAGES.items():
 LOCALISATION["effects_description_att_effect_force_army_campaign_stance_raiding_tooltip_hint_dummy"] = (   # 1.0.28
     "Raids local region and trade routes for wealth. A horde also takes goods for its wagons: select its general to see which.")
 LOCALISATION["message_event_text_text_sotr_node_horde_secondary"] = (   # 1.0.26
-    "Your merchant has reached a trade node. While he stays, ten of its goods go into the horde's wagons every turn, as far as the horde "
-    "has use and room for them. The Market button at the top of the screen shows the wagons.")
+    "Your merchant has reached a trade node. While he stays, ten of its goods go into the horde's wagons every turn, if the horde "
+    "has a use for them. The Market button at the top of the screen shows the wagons.")
 # 0.8.30: Caravan Master, after 3, 6 and 10 turns at trade nodes; 1.0.1: after 6, 15 and 30
 LOCALISATION["message_event_text_text_sotr_caravan_title"] = "Caravan Master"
 for _lvl, (_cname, _turns, _pct) in enumerate((("Caravan Master I", 6, 10), ("Caravan Master II", 15, 20),
@@ -3350,11 +3394,11 @@ TAX_TAB_WIDTHS = tuple(range(80, 181, 10))
 SLIDER_WIDTHS = tuple(range(280, 561, 20))   # 1.0.1: the customs slider, by the panel's width
 DEC_PAGES_MAX = 4                            # 1.0.1: the decrees' pages, at most
 SIZES = {
-    "frame": [(864, 296), (432, 746)] + MENU_SIZES,
-    "ptile": [(w - 16, h - 52) for w, h in MENU_SIZES] + [(288, h - 12) for h in BOX_HEIGHTS] + [(300, 560), (852, 560), (914, 630)],
-    "hbar": [(w - 16, 19) for w, h in MENU_SIZES] + [(1174, 19)],
+    "frame": [(864, 296), (432, 746), (1264, 590)] + MENU_SIZES,   # 1.0.35: the building tree
+    "ptile": [(w - 16, h - 52) for w, h in MENU_SIZES] + [(288, h - 12) for h in BOX_HEIGHTS] + [(300, 560), (852, 560), (914, 630), (1248, 538)],
+    "hbar": [(w - 16, 19) for w, h in MENU_SIZES] + [(1174, 19), (1248, 19)],
     "tab": [(340, 39), (136, 34), (160, 34)] + [(w, 34) for w in TAX_TAB_WIDTHS],
-    "tab2": [(136, 34), (110, 34), (140, 34)],
+    "tab2": [(136, 34), (110, 34), (140, 34), (170, 34)],
     "radar": [(300, h) for h in BOX_HEIGHTS],
     "rule": [(264, 19), (240, 19), (600, 19), (300, 19), (360, 19), (874, 19)],
     "sframe": [(200, 318), (94, 62)],
@@ -3377,7 +3421,7 @@ SIZES = {
     "sldtrack": [(w, 8) for w in SLIDER_WIDTHS],
     "sldknob": [(24, 24)],
     "clear": [(w // 4, 28) for w in SLIDER_WIDTHS] + [(22, 614 // n) for n in range(1, DEC_PAGES_MAX + 1)],
-    "axis": [(520, 2), (2, 260)],
+    "axis": [(520, 2), (2, 260), (58, 2), (2, 7)],
     "grid": [(520, 1)],
 }
 for _k in range(1, len(GRAPH_COLOURS) + 1):
@@ -4500,6 +4544,7 @@ function SotR_Goods_Turn(faction)
   local oknr, nrerr = pcall(sotr_near_turn, faction, fname, human)   -- 1.0.30: wars close to home
   if not oknr then sotr_goods_log("near failed for " .. fname .. ": " .. tostring(nrerr)) end
   if human then pcall(sotr_near_report) end
+  if human and okr and round >= 2 and round <= 4 then pcall(sotr_court_count) end   -- 1.0.35
   pcall(sotr_favour_hook)   -- 1.0.4
   if fname ~= "rebels" then   -- 1.0.31
     for _, step in ipairs({{"court", sotr_court_turn}, {"traditions", sotr_trad_turn}, {"merchants' learning", sotr_merch_learn}, {"AI merchants", sotr_merch_ai}}) do
@@ -6974,6 +7019,7 @@ function SotR_Market_Timer(context)
     if not ok2 then sotr_market_log("button failed: " .. tostring(err2)) end
     pcall(function() cm:add_time_trigger("sotr_hide_bundles", 3.0) end)
     pcall(function() cm:add_time_trigger("sotr_hide_loop", 5.0) end)
+    pcall(function() cm:add_time_trigger("sotr_first", 8.0) end)   -- 1.0.35
     local okh, errh = pcall(sotr_slaves_hook)
     if not okh then sotr_market_log("slaves hook failed: " .. tostring(errh)) end
     pcall(sotr_ui_probe)
@@ -6990,6 +7036,9 @@ function SotR_Market_Timer(context)
     -- unanswered); the icons are hidden again when panels open or close and
     -- at the start of each turn instead.
     pcall(sotr_hide_bundles, "loop")
+  elseif context.string == "sotr_first" or context.string == "sotr_first_look" then   -- 1.0.35
+    local okf, errf = pcall(context.string == "sotr_first" and sotr_first_turn or sotr_first_look)
+    if not okf then sotr_goods_log("the first turn failed: " .. tostring(errf)) end
   elseif context.string == "sotr_node_check" then
     local ok, err = pcall(sotr_node_arrivals)
     if not ok then sotr_goods_log("trade node check failed: " .. tostring(err)) end
@@ -7745,7 +7794,34 @@ function SotR_Estates_Turn(faction)
   end
 end
 
+-- 1.0.35: the holy city's own building stands from the start: Jerusalem has had
+-- its quarters of the faiths for centuries. Given once, in a new campaign or a
+-- save from before; one pulled down later stays down.
+SOTR_EST_HOLY_TIER = 2
+SOTR_EST_HOLY_GIVEN = SOTR_EST_HOLY_GIVEN or {}   -- region -> 1 (saved)
+function sotr_est_holy_start()
+  local given = 0
+  for rname, info in pairs(SOTR_EST_REGIONS) do
+    if info.h and not SOTR_EST_HOLY_GIVEN[rname] then
+      SOTR_EST_HOLY_GIVEN[rname] = 1
+      local slots = SOTR_EST[rname] or {}
+      for idx, kind in ipairs(sotr_est_layout(rname)) do
+        if kind == "holy" and not slots[idx] then
+          SOTR_EST[rname] = slots
+          slots[idx] = {c = "townships", t = SOTR_EST_HOLY_TIER, b = 0, n = 0, p = 0, d = 0}
+          pcall(sotr_est_apply, rname)
+          given = given + 1
+          sotr_est_log("the Townships of Abraham stand in " .. rname)
+        end
+      end
+    end
+  end
+  if given > 0 then pcall(sotr_est_wealth_all) end
+  return given
+end
+
 function SotR_Estates_Load()
+  pcall(sotr_est_holy_start)   -- 1.0.35
   local okl, local_name = pcall(function() return cm:get_local_faction() end)
   if not okl then return end
   local count = 0
@@ -8126,6 +8202,10 @@ cm:register_saving_game_callback(
     sotr_save("SOTR_ESTATES_ON", sotr_gw_pack(SOTR_EST_ON), context)
     sotr_save("SOTR_ESTATES_CONVERTED", SOTR_EST_CONVERTED and 1 or 0, context)
     sotr_save("SOTR_ESTATES_HANDED", SOTR_EST_HANDED or 0, context)   -- 1.0.24
+    local holy = {}   -- 1.0.35
+    for r, _ in pairs(SOTR_EST_HOLY_GIVEN) do table.insert(holy, r) end
+    table.sort(holy)
+    sotr_save("SOTR_ESTATES_HOLY", table.concat(holy, ","), context)
     sotr_save("SOTR_ESTATES_ROUND", SOTR_EST_ROUND_DONE or -1, context)
   end
 )
@@ -8157,6 +8237,7 @@ cm:register_loading_game_callback(
     if tonumber(sotr_load("SOTR_ESTATES_CONVERTED", 0, context)) == 1 then SOTR_EST_CONVERTED = 1 end
     local handed = tonumber(sotr_load("SOTR_ESTATES_HANDED", 0, context)) or 0   -- 1.0.24
     if handed > 0 then SOTR_EST_HANDED = handed end
+    for r in string.gmatch(sotr_load("SOTR_ESTATES_HOLY", "", context) or "", "[%w_]+") do SOTR_EST_HOLY_GIVEN[r] = 1 end   -- 1.0.35
     pcall(sotr_est_fit_layouts)   -- 1.0.1
     SOTR_EST_ROUND_DONE = tonumber(sotr_load("SOTR_ESTATES_ROUND", -1, context)) or -1
   end
@@ -8395,6 +8476,7 @@ function sotr_est_close()
     if p then UIComponent(p):SetVisible(false) end
   end
   SOTR_EST_OPEN = false
+  SOTR_EST_BROWSE, SOTR_EST_BROWSE_PICK = false, nil   -- 1.0.35
 end
 
 -- Where the strip goes: above the settlement panel's header and name plate.
@@ -8938,6 +9020,7 @@ function sotr_est_draw()
   pcall(sotr_est_scan_raids)
   local X, Y = a.x, a.y
   local PY = Y + SOTR_EST_HEAD
+  if SOTR_EST_BROWSE then return sotr_est_draw_tree(a, rname, region, owner, mine, view) end   -- 1.0.35
   local layout = sotr_est_layout(rname)
   local slots = SOTR_EST[rname] or {}
   local sel = SOTR_EST_SEL and layout[SOTR_EST_SEL] and SOTR_EST_SEL or nil
@@ -8966,7 +9049,11 @@ function sotr_est_draw()
   local info = SOTR_EST_REGIONS[rname] or {c = 0}
   local kind_text = (info.c or 0) >= 3 and "Island province" or ((info.c or 0) > 0 and "Coastal province" or "Inland province")
   if SOTR_EST_RAIDED[rname] then kind_text = kind_text .. ", raided" end
-  sotr_est_text(skin, sotr_est_id("SotR_Est_kind"), "light", kind_text, X + 28, Y + 30, 226,
+  -- 1.0.35: the building tree's button, with the game's own picture for it
+  local tree_tip = "Building tree||All that can be built in this province, slot by slot and tier by tier."
+  sotr_ui_art(skin, sotr_est_id("SotR_Est_Tree"), "sotr_k_treebase", X + 16, Y + 16, tree_tip)
+  sotr_ui_art(skin, sotr_est_id("SotR_Est_treei"), "sotr_k_tree", X + 20, Y + 20)
+  sotr_est_text(skin, sotr_est_id("SotR_Est_kind"), "light", kind_text, X + 66, Y + 30, 190,
     SOTR_EST_RAIDED[rname] and "Raided||The estates make half while raiders stay in the province, and two are damaged each turn (the Lighthouse & Coastal Watch and then the Watchtowers last)."
       or "The province's estates||Farms, mines, crops, guilds, roads, the coast and the province's monastery: ten estates of four tiers each, beside the settlement's own buildings.")
   if mine then
@@ -9201,6 +9288,184 @@ function sotr_est_draw_menu(view, root, X, Y, title, options)
     sotr_ui_text(view, sotr_est_id("SotR_Est_more"), "small", string.format("and %d more: pick an estate with fewer choices", n - shown),
       px + 16, py + ph - 20, pw - 32, "center")
   end
+end
+
+-- ---------------------------------------------------------------------------
+-- 1.0.35: the estates' building tree, as the game's own Building Browser shows
+-- the settlement's. A button at the strip's left opens it in the strip's place:
+-- a tab for each kind of slot the province has, and what can be built in it,
+-- tier by tier, from this province's land, resources and its owner's faith.
+-- A building clicked is shown in the box at the bottom left.
+-- ---------------------------------------------------------------------------
+SOTR_EST_BROWSE = false        -- open, in the strip's place
+SOTR_EST_BROWSE_KIND = nil     -- the tab
+SOTR_EST_BROWSE_PAGE = 1       -- its page: nine branches at most to one
+SOTR_EST_BROWSE_PICK = nil     -- {c = chain, t = tier, r = province} shown in the box
+SOTR_EST_BROWSE_CARDS = {}     -- card number -> {c, t}
+SOTR_EST_BROWSE_W, SOTR_EST_BROWSE_H = 1264, 590
+SOTR_EST_BROWSE_COLS, SOTR_EST_BROWSE_PX, SOTR_EST_BROWSE_PY = 9, 116, 122
+SOTR_EST_TABS = {religious = "Religious", guild = "Guilds", infra = "Infrastructure", special = "Resources", coastal = "Coastal", farm = "Farmland", holy = "Holy city"}
+
+-- A building and all that grows out of it: {c = chain, t = tier, kids, w = branches}.
+function sotr_est_tree_node(rname, owner, kind, key, tier)
+  local node = {c = key, t = tier, kids = {}, w = 0}
+  if tier < SOTR_EST_TIERS then
+    for _, k in ipairs(sotr_est_next(key, tier)) do
+      local c = SOTR_EST_CHAINS[k]
+      if c and c.cost[tier + 1] and (k == key or sotr_est_allowed(k, rname, owner, kind)) then
+        local kid = sotr_est_tree_node(rname, owner, kind, k, tier + 1)
+        table.insert(node.kids, kid)
+        node.w = node.w + kid.w
+      end
+    end
+  end
+  if node.w == 0 then node.w = 1 end
+  return node
+end
+
+-- What can be built in a kind of slot, in pages of nine branches at most.
+function sotr_est_tree(rname, owner, kind)
+  local pages, used = {{}}, 0
+  for _, key in ipairs(sotr_est_options(rname, owner, kind)) do
+    local node = sotr_est_tree_node(rname, owner, kind, key, 1)
+    if used > 0 and used + node.w > SOTR_EST_BROWSE_COLS then table.insert(pages, {}); used = 0 end
+    table.insert(pages[#pages], node)
+    used = used + node.w
+  end
+  return pages
+end
+
+-- A line between a building and those below it, drawn in the 14 between two rows.
+function sotr_est_tree_lines(view, id, from, kids, y)
+  sotr_ui_piece(view, id("v"), "axis", from - 1, y, 2, 7)
+  local low, high = from, from
+  for i, x in ipairs(kids) do
+    sotr_ui_piece(view, id("k" .. i), "axis", x - 1, y + 7, 2, 7)
+    low, high = math.min(low, x), math.max(high, x)
+  end
+  local n, half = 0, math.floor(SOTR_EST_BROWSE_PX / 2)
+  while low < high do
+    n = n + 1
+    sotr_ui_piece(view, id("h" .. n), "axis", low, y + 6, half, 2)
+    low = low + half
+  end
+end
+
+function sotr_est_tree_tip(owner, key, tier, stands)
+  local c = SOTR_EST_CHAINS[key]
+  local turns = c.turns[tier] or 1
+  local tip = sotr_est_cname(c, tier) .. " " .. SOTR_EST_ROMAN[tier] .. ": " .. (c.tiers[tier] or "") .. "||" .. c.text .. "\n\n" .. sotr_est_tier_text(c, tier)
+    .. string.format("\n\nCost %d, %d turn%s.", c.cost[tier] or 0, turns, turns == 1 and "" or "s")
+  if stands then tip = tip .. "\nStanding in this province." end
+  if not sotr_est_tech_ok(owner, key, tier) then tip = tip .. "\n" .. sotr_est_tech_text(key, tier) end
+  return tip
+end
+
+function sotr_est_draw_tree(a, rname, region, owner, mine, view)
+  local root = cm:ui_root()
+  local W, H = SOTR_EST_BROWSE_W, SOTR_EST_BROWSE_H
+  local sw = sotr_screen(root)
+  local px = math.max(8, math.min(a.x + math.floor((SOTR_EST_W - W) / 2), sw - W - 8))
+  local py = math.max(SOTR_EST_MENU_TOP, a.y + SOTR_EST_H - H)
+  local layout = sotr_est_layout(rname)
+  -- the tabs, in the order of the strip
+  local kinds, seen = {}, {}
+  for _, kind in ipairs(layout) do if not seen[kind] then seen[kind] = true; table.insert(kinds, kind) end end
+  local kind = SOTR_EST_BROWSE_KIND
+  if not kind or not seen[kind] then kind = kinds[1]; SOTR_EST_BROWSE_PAGE = 1 end
+  SOTR_EST_BROWSE_KIND = kind
+  local pages = sotr_est_tree(rname, owner, kind)
+  local page = math.max(1, math.min(SOTR_EST_BROWSE_PAGE, #pages))
+  SOTR_EST_BROWSE_PAGE = page
+  sotr_ui_piece(view, sotr_est_id("SotR_Est_w1"), "frame", px, py, W, H)
+  sotr_ui_piece(view, sotr_est_id("SotR_Est_w2"), "ptile", px + 8, py + 44, W - 16, H - 52)
+  sotr_ui_piece(view, sotr_est_id("SotR_Est_w3"), "hbar", px + 8, py + 34, W - 16, 19)
+  sotr_ui_text(view, sotr_est_id("SotR_Est_wt"), "sect", "What can be built in the province of " .. sotr_region_title(rname), px + 60, py + 10, W - 120, "center")
+  local tx = px + 16
+  for i, k in ipairs(kinds) do
+    local ty = py + 60 + (i - 1) * 40
+    local tip = SOTR_EST_SLOT_NAMES[k] .. "||What can be built in this province's " .. string.lower(SOTR_EST_SLOT_NAMES[k]) .. " slots."
+    sotr_ui_piece(view, sotr_est_id("SotR_Est_Wtab_" .. k), k == kind and "tab" or "tab2", tx, ty, 170, 34, tip)
+    sotr_ui_text(view, sotr_est_id("SotR_Est_wn" .. i), "light", SOTR_EST_TABS[k] or k, tx + 10, ty + 7, 150, "center")
+  end
+  if #pages > 1 then
+    local ty = py + 60 + #kinds * 40 + 12
+    sotr_ui_piece(view, sotr_est_id("SotR_Est_Wpage"), "tab2", tx, ty, 170, 34, "More||The rest of what can be built in these slots.")
+    sotr_ui_text(view, sotr_est_id("SotR_Est_wp"), "light", string.format("More (%d of %d)", page, #pages), tx + 10, ty + 7, 150, "center")
+  end
+  sotr_ui_piece(view, sotr_est_id("SotR_Est_Wback"), "tab", tx, py + H - 52, 170, 34, "Back||Back to the province's estates.")
+  sotr_ui_text(view, sotr_est_id("SotR_Est_wb"), "light", "Back to the estates", tx + 10, py + H - 45, 150, "center")
+  -- what stands here
+  local stands = {}
+  for idx, s in pairs(SOTR_EST[rname] or {}) do
+    if layout[idx] == kind and (s.t or 0) > 0 then for t = 1, s.t do stands[s.c .. ":" .. t] = t == s.t end end
+  end
+  SOTR_EST_BROWSE_CARDS = {}
+  local ntrees = pages[page]
+  local total = 0
+  for _, node in ipairs(ntrees) do total = total + node.w end
+  local gx, gw = px + 200, SOTR_EST_BROWSE_COLS * SOTR_EST_BROWSE_PX
+  local x0 = gx + math.floor((gw - total * SOTR_EST_BROWSE_PX) / 2)
+  local y0 = py + 62
+  local n, links = 0, 0
+  local function draw(node, left)   -- returns the middle of its card
+    local mid = left + math.floor(node.w * SOTR_EST_BROWSE_PX / 2)
+    local y = y0 + (node.t - 1) * SOTR_EST_BROWSE_PY
+    local kids, at = {}, left
+    for _, kid in ipairs(node.kids) do
+      table.insert(kids, draw(kid, at))
+      at = at + kid.w * SOTR_EST_BROWSE_PX
+    end
+    n = n + 1
+    SOTR_EST_BROWSE_CARDS[n] = {c = node.c, t = node.t}
+    local c = SOTR_EST_CHAINS[node.c]
+    local x = mid - math.floor(SOTR_EST_CARD_W / 2)
+    local here = stands[node.c .. ":" .. node.t]
+    sotr_est_draw_card(view, "W" .. n, x, y, {kind = kind, icon = sotr_est_icon_of(node.c, node.t), tier = node.t, selected = here,
+      locked = not sotr_est_tech_ok(owner, node.c, node.t), tip = sotr_est_tree_tip(owner, node.c, node.t, here)})
+    sotr_ui_para(view, sotr_est_id("SotR_Est_wl" .. n), nil, sotr_est_cname(c, node.t), mid - 57, y + 77, 114, 14, 2, "center")
+    if #kids > 0 then
+      links = links + 1
+      local ln = links
+      sotr_est_tree_lines(view, function(k) return sotr_est_id("SotR_Est_wz" .. ln .. k) end, mid, kids, y + 108)
+    end
+    return mid
+  end
+  local at = x0
+  for _, node in ipairs(ntrees) do draw(node, at); at = at + node.w * SOTR_EST_BROWSE_PX end
+  if #ntrees == 0 then
+    sotr_ui_text(view, sotr_est_id("SotR_Est_wnone"), "ital", kind == "special" and "This province has no special resource." or "Nothing can be built here by this realm.", gx, y0 + 40, gw, "center")
+  end
+  sotr_ui_text(view, sotr_est_id("SotR_Est_wk"), "small", "Framed in gold: standing here. Shaded: needs research. Click a building for all it gives.", gx, py + H - 38, gw, "center")
+  local pick = SOTR_EST_BROWSE_PICK
+  if pick and pick.r ~= rname then pick, SOTR_EST_BROWSE_PICK = nil, nil end   -- another province was selected
+  pcall(sotr_est_draw_box, rname, region, owner, false, pick and 1 or nil, {kind}, pick and {{c = pick.c, t = pick.t, b = 0}} or {})
+  if SOTR_EST_BROWSE_LOGGED ~= kind .. page then
+    SOTR_EST_BROWSE_LOGGED = kind .. page
+    sotr_est_log(string.format("building tree of %s: %s, page %d of %d, %d buildings at %d,%d", rname, kind, page, #pages, n, px, py))
+  end
+end
+
+-- A click in the building tree, or on its button. True if it was one.
+function sotr_est_tree_click(s)
+  if s == "SotR_Est_Tree" or s == "SotR_Est_Wback" then
+    SOTR_EST_BROWSE = s == "SotR_Est_Tree" and not SOTR_EST_BROWSE
+    SOTR_EST_BROWSE_PICK, SOTR_EST_SEL = nil, nil
+    return true
+  end
+  if not SOTR_EST_BROWSE then return false end
+  local kind = string.match(s, "^SotR_Est_Wtab_(%a+)$")
+  if kind then
+    SOTR_EST_BROWSE_KIND, SOTR_EST_BROWSE_PAGE, SOTR_EST_BROWSE_PICK = kind, 1, nil
+  elseif s == "SotR_Est_Wpage" then
+    local _, owner = pcall(function() return cm:model():world():region_manager():region_by_key(SOTR_EST_REGION):owning_faction() end)
+    local pages = #sotr_est_tree(SOTR_EST_REGION, owner, SOTR_EST_BROWSE_KIND)
+    SOTR_EST_BROWSE_PAGE = SOTR_EST_BROWSE_PAGE % pages + 1
+  else
+    local n = tonumber(string.match(s, "^SotR_Est_[A-Z]W(%d+)$") or "")
+    if n and SOTR_EST_BROWSE_CARDS[n] then SOTR_EST_BROWSE_PICK = {c = SOTR_EST_BROWSE_CARDS[n].c, t = SOTR_EST_BROWSE_CARDS[n].t, r = SOTR_EST_REGION} end
+  end
+  return true
 end
 
 -- Where the building box goes: just above the game's own province panel at
@@ -9458,6 +9723,7 @@ function sotr_est_draw_box(rname, region, owner, mine, sel, layout, slots)
   local y = by + 18
   local tier = tier0
   local title = c and (sotr_est_cname(c, tier) .. " " .. SOTR_EST_ROMAN[tier]) or (SOTR_EST_SLOT_NAMES[kind] .. " slot")
+  if c and string.len(title) > 23 then title = sotr_est_cname(c, tier) end   -- 1.0.35: the picture has the numeral
   sotr_ui_text(box, id("t"), "head", title, x0, y, w0, "center")
   y = y + 26
   sotr_ui_text(box, id("loc"), "ital", "Province of " .. sotr_region_title(rname), x0, y, w0, "center")
@@ -9608,6 +9874,11 @@ function SotR_Estates_Clicked(context)
   end
   if not SOTR_EST_OPEN then return end
   if string.sub(s, 1, 9) ~= "SotR_Est_" then return end
+  if sotr_est_tree_click(s) then   -- 1.0.35
+    SOTR_EST_PENDING = true
+    pcall(function() cm:add_time_trigger("sotr_est_redraw", 0.05) end)
+    return
+  end
   local rname = SOTR_EST_REGION
   local me = cm:get_local_faction()
   local acted = false
@@ -11504,10 +11775,19 @@ function sotr_el_build(me, spec, mode)
     else
       local age = lead and sotr_el_num(function() return lead:age() end) or 0
       sotr_el_ui_text(panel, "dy_pope_name", string.format("%s %s, %d", spec.title, lname, age))
-      sotr_el_ui_text(panel, "textpanel", string.format("He reigns for life. At his death %s %d electors choose among these %d, %s",
-        spec.of, spec.electors, #cands, rules))
+      sotr_el_ui_text(panel, "textpanel", string.format("He reigns for life. At his death %s %d electors choose among %s %d, %s",
+        spec.of, spec.electors, sotr_house_on(me) and "the other" or "these", #cands, rules))
     end
     sotr_el_ui_text(panel, "tx_preferati", "Candidates")
+    if sotr_house_on(me) and lead and not vacant then   -- 1.0.35: the ruler's own house, first
+      local hl = sotr_house_of(sotr_el_num(function() return lead:command_queue_index() end), me)
+      local HL = hl and SOTR_HOUSES[hl]
+      if HL then
+        sotr_el_card(list_box, "sotr_el_ruler", me, lname, HL.name, sotr_el_num(function() return lead:age() end), sotr_el_num(function() return lead:gravitas() end),
+          "In office: his house's terms hold", string.format("%s %s||Of %s%s. %s.", spec.title, lname, HL.of,
+            HL.party and (", " .. HL.party) or "", HL.terms and ("While he governs: " .. HL.terms) or sotr_el_cap(sotr_house_reign_terms(me, hl))), "House:")
+      end
+    end
     local rows, meta = {}, {}   -- the cards, and what each is for (a game component takes no fields of ours)
     for i, e in ipairs(cands) do
       local top = string.format("Expected %d of %d votes (%d%%)", e.expect, spec.electors, math.floor(e.share * 100 + 0.5))
@@ -11871,13 +12151,57 @@ cm:register_saving_game_callback(function(context) pcall(sotr_figures_log, "savi
 
 function sotr_house_on(fname) return SOTR_HOUSE_REALMS[sotr_el_base(fname)] ~= nil end
 
--- A noble's house: drawn once from his number (so in the same proportions,
--- 40, 35 and 25 in a hundred, and the same on every machine), then kept.
--- fname: his realm, whose houses he can be of (1.0.29).
+-- 1.0.35: every house has its men. A noble's house was drawn by lot from his
+-- number, and Genoa's two councillors both fell to the Popolo: one party, and
+-- no contest. Now each noble joins the house with the fewest men for its share,
+-- and a house left with none takes the newest man of the largest (never the
+-- ruler).
+function sotr_house_fill(fname)
+  local ids = sotr_house_ids(fname)
+  if #ids == 0 then return end
+  local men, count, loose = sotr_house_nobles(fname), {}, {}
+  table.sort(men, function(a, b) return a.q < b.q end)
+  for _, h in ipairs(ids) do count[h] = 0 end
+  for _, m in ipairs(men) do
+    local h = SOTR_HOUSE[m.k]
+    if h and count[h] then count[h] = count[h] + 1 else table.insert(loose, m) end
+  end
+  for _, m in ipairs(loose) do
+    local best = nil
+    for _, h in ipairs(ids) do
+      if not best or (count[h] + 0.5) / SOTR_HOUSES[h].share < (count[best] + 0.5) / SOTR_HOUSES[best].share - 0.000001 then best = h end
+    end
+    SOTR_HOUSE[m.k] = best
+    count[best] = count[best] + 1
+  end
+  if #men < #ids then return end
+  local lead = sotr_el_lead(fname)
+  local ruler = lead and sotr_el_num(function() return lead:command_queue_index() end) or 0
+  for _, h in ipairs(ids) do
+    if count[h] == 0 then
+      local from = nil
+      for _, o in ipairs(ids) do if count[o] > 1 and (not from or count[o] > count[from]) then from = o end end
+      for i = #men, 1, -1 do
+        local m = men[i]
+        if from and SOTR_HOUSE[m.k] == from and m.q ~= ruler then
+          SOTR_HOUSE[m.k] = h
+          count[h], count[from] = 1, count[from] - 1
+          sotr_house_log(fname, sotr_el_name(m.c) .. " joins " .. SOTR_HOUSES[h].of .. ", which had no man")
+          break
+        end
+      end
+    end
+  end
+end
+
+-- A noble's house, given once and kept. fname: his realm, whose houses he can
+-- be of (1.0.29). One who is no noble of the realm (yet) is drawn by lot from
+-- his number.
 function sotr_house_of(q, fname)
   q = tonumber(q)
   if not q then return nil end
   local k = tostring(q)
+  if not SOTR_HOUSE[k] and fname then pcall(sotr_house_fill, fname) end   -- 1.0.35
   local h = SOTR_HOUSE[k]
   if not h then
     local r = (q * 7919 + 13) % 100
@@ -12105,6 +12429,7 @@ end
 -- of nobles no longer living forgotten.
 function sotr_house_turn(fname, human)
   if not sotr_house_on(fname) then return end
+  pcall(sotr_house_fill, fname)   -- 1.0.35
   sotr_house_sync(fname, false)
   local r = SOTR_HOUSE_REIGN[fname]
   if r then
@@ -15383,7 +15708,7 @@ end
 -- damage, and by sacking and razing towns. Staples held give the horde a bonus,
 -- and going without costs it nothing (1.0.23); luxuries are gifts for the
 -- chiefs, and the more kinds it has, the more loyal they are. The
--- wagons hold so many turns of each good, by the camps' size. When the horde
+-- wagons take all that comes (1.0.35: no limit). When the horde
 -- settles, what is left meets its new realm's needs until it is gone.
 -- ===========================================================================
 SOTR_TR = SOTR_TR or {}      -- realm -> {g = {good = units}, r = the last raids, s = the last sack, town = 1 once settled} (saved)
@@ -15415,7 +15740,7 @@ SOTR_TR_FOLK = 250           -- the people who travel with each unit: its men, t
 SOTR_TR_PER = 10             -- units of an army to each good of the camps' own used a turn
 SOTR_TR_TENTS = SOTR_TR_TENTS or {}   -- what each tent makes a turn (from the launcher, as its card says)
 SOTR_TR_RIDERS = SOTR_TR_RIDERS or {} -- the hordes' cavalry units (from the launcher)
-SOTR_TR_ROOM = {8, 3}        -- turns of each good the wagons hold: 8, and 3 for each tier of the camp
+SOTR_TR_ROOM = 1000000       -- 1.0.35: no limit to a good in the wagons (8 to 20 turns' worth before)
 SOTR_TR_START = 8            -- turns of the camps' own goods a new horde sets out with
 SOTR_TR_BUY = {kinds = 3, made = 4, has = 2, node = 10}   -- a merchant in a town: kinds of goods a turn; of each, if it is made there, or only had; at a node
 SOTR_TR_RAID = 1             -- of each good a raided province's people have, a turn (and half of what its estates make)
@@ -15445,18 +15770,19 @@ function sotr_tr_camps(fname)
       local oka, army = pcall(function() return mf:is_army() end)
       local oku, n = pcall(function() return mf:unit_list():num_items() end)
       if oka and army and oku and n > 0 then
-        local camp = {n = n, main = 1, made = {}}
+        local camp = {n = n, made = {}}
         local okh, horde = pcall(function() return mf:is_horde() end)
         if okh and horde then
-          pcall(function()
-            local b = mf:buildings()
-            for k = 0, b:num_items() - 1 do
-              local key = b:item_at(k):name()
-              local m = tonumber(string.match(key, "_main_(%d)$") or string.match(key, "_city_(%d)$") or "")
-              if m and m > camp.main then camp.main = m end
-              for good, q in pairs(SOTR_TR_TENTS[key] or {}) do camp.made[good] = (camp.made[good] or 0) + q end   -- 1.0.26
+          -- 1.0.35: asked tent by tent. The game's list of a horde's tents
+          -- (mf:buildings()) cannot be read by a script: the game never gave it
+          -- its functions, so until now no camp made anything.
+          for key, makes in pairs(SOTR_TR_TENTS) do
+            local okt, stands = pcall(function() return mf:building_exists(key) end)
+            if okt and stands == true then
+              camp.tents = (camp.tents or 0) + 1
+              for good, q in pairs(makes) do camp.made[good] = (camp.made[good] or 0) + q end   -- 1.0.26
             end
-          end)
+          end
         end
         table.insert(out, camp)
         units = units + n
@@ -15477,21 +15803,22 @@ function sotr_tr_use(e, units, muslim)
   return e.staple and math.ceil(units / SOTR_TR_PER) or 1
 end
 
--- For each good the horde carries: used a turn, the room for it, what the camps make.
+-- For each good the horde carries: used a turn, whether it is carried, what the camps make.
 function sotr_tr_figures(fname)
   local camps, units = sotr_tr_camps(fname)
   local muslim = sotr_tr_muslim(fname)
-  local fig = {armies = #camps, units = units, muslim = muslim, use = {}, room = {}, herd = {}, turns = 0}
+  local fig = {armies = #camps, units = units, muslim = muslim, use = {}, room = {}, herd = {}}
   for _, e in ipairs(SOTR_TR_GOODS) do
     local u, r, h = 0, 0, 0
     for _, c in ipairs(camps) do
       local n = sotr_tr_use(e, c.n, muslim)
-      u, r = u + n, r + n * (SOTR_TR_ROOM[1] + SOTR_TR_ROOM[2] * c.main)
+      u = u + n
       h = h + (c.made[e.good] or 0)
     end
+    if u > 0 then r = SOTR_TR_ROOM end
     fig.use[e.good], fig.room[e.good], fig.herd[e.good] = u, r, h
-    if u > 0 and fig.turns == 0 then fig.turns = math.floor(r / u + 0.5) end
   end
+  for _, c in ipairs(camps) do fig.tents = (fig.tents or 0) + (c.tents or 0) end
   return fig
 end
 
@@ -15597,7 +15924,7 @@ function sotr_tr_general(me, ch)
   local brief = sotr_tr_words(fits, 2) or "nothing the wagons need"
   return {icon = first, text = raiding and ("Raiding: " .. brief) or ("A raid: " .. brief), raid = true,
     tip = (raiding and "Raiding " or "A raid on ") .. title .. "||" .. (raiding and "At the start of each turn this army stays here in the raiding stance, the horde takes: " or
-      "If this army stays here in the raiding stance, the horde takes at the start of each turn: ") .. (sotr_tr_words(fits, 14) or "nothing the wagons have use or room for")
+      "If this army stays here in the raiding stance, the horde takes at the start of each turn: ") .. (sotr_tr_words(fits, 14) or "nothing the horde has a use for")
       .. "." .. string.char(10) .. string.char(10) .. "A raid takes half of what the province's estates make, and 1 of each good its people have. An estate the raiders damage gives a turn of its goods as well. The Market button shows what the last raid took."}
 end
 
@@ -15697,7 +16024,7 @@ function sotr_tr_plaque(me, ch)
     return {text = why[kind] and (at .. ": " .. why[kind]) or "No trade here: send him to a town", tip = tip}
   end
   local buys, n, first = sotr_tr_buys(me, offers, kind, sotr_tr_figures(me))
-  if n == 0 then return {text = at .. ": wagons full", tip = tip} end
+  if n == 0 then return {text = at .. ": nothing the horde uses", tip = tip} end
   return {icon = first, text = at .. ": " .. sotr_tr_words(buys, 3), tip = tip}
 end
 
@@ -15738,7 +16065,7 @@ function sotr_tr_town(fname, rname, how, people, slaves)
   local goods = {}
   for good, q in pairs(made) do if q > 0 then goods[good] = (goods[good] or 0) + sotr_tr_up(q * k) end end
   for good, q in pairs(met) do if q > 0 then goods[good] = (goods[good] or 0) + SOTR_TR_EACH[how] end end
-  local text = sotr_tr_words(sotr_tr_take(fname, goods, fig)) or "nothing there was use or room for"
+  local text = sotr_tr_words(sotr_tr_take(fname, goods, fig)) or "nothing the horde has a use for"
   st.s = string.format("%s %s, %s: %s", sotr_region_title(rname), how == "raze" and "razed" or "sacked", sotr_turn_date(sotr_dec_turn()), text)
   local captives = math.floor((slaves or 0) + (people or 0) * SOTR_TR_CAPTIVES[how])
   if captives >= 1 then
@@ -15784,7 +16111,8 @@ function sotr_tr_state(fname)
   -- the towns' bonuses and shortages stay behind with the towns
   pcall(sotr_goods_apply_bundles, fname, {state = {}, staple = {}})
   SOTR_TR_ON[fname] = nil
-  sotr_tr_log(string.format("%s takes to its wagons: %d armies, %d units, room for %d turns of each good", fname, fig.armies, fig.units, fig.turns))
+  sotr_tr_log(string.format("%s takes to its wagons: %d armies, %d units, %d tents that make goods: %s a turn", fname, fig.armies, fig.units, fig.tents or 0,
+    sotr_tr_words(fig.herd, 14) or "nothing"))
   return st, true
 end
 
@@ -15942,7 +16270,7 @@ function sotr_tr_turn(faction, human)
   st.e = nil
   local rtext = sotr_tr_words(raid)
   if #where > 0 or rtext then
-    st.r = string.format("%s: %s", #where > 0 and table.concat(where, ", ") or "Damaged estates", rtext or "nothing there was use or room for")
+    st.r = string.format("%s: %s", #where > 0 and table.concat(where, ", ") or "Damaged estates", rtext or "nothing the horde has a use for")
   end
   local okt, paid = pcall(sotr_tr_tribute_take, fname, fig)   -- 1.0.29
   if not okt then sotr_tr_log("tribute failed: " .. tostring(paid)); paid = {} end
@@ -16081,6 +16409,23 @@ end
 -- ---------------------------------------------------------------------------
 SOTR_GRANT = nil        -- {faction = the subject chosen, region = the town} while a gift is on
 SOTR_GRANT_SACK = nil   -- the game's own word on the Sack button
+
+-- ---------------------------------------------------------------------------
+-- 1.0.35: a region given to a subject or an ally in MK1212's Trade Regions is
+-- welcome whatever it is worth. MK1212 refuses a gift worth less than 1,500, so
+-- a town only just settled again, with nothing standing in it, could not be
+-- given to one's own vassal.
+-- ---------------------------------------------------------------------------
+function SotR_Gift_Welcome(name)
+  local ok, yes = pcall(function()
+    local me = cm:get_local_faction()
+    for _, n in ipairs((FACTIONS_TO_FACTIONS_VASSALIZED or {})[me] or {}) do if n == name then return true end end
+    local world = cm:model():world()
+    return world:faction_by_key(name):allied_with(world:faction_by_key(me))
+  end)
+  if ok and yes then pcall(sotr_goods_log, "regions: a gift to " .. tostring(name) .. " is welcome") end
+  return ok and yes == true
+end
 
 function sotr_grant_subjects(me)
   local world = cm:model():world()
@@ -16228,9 +16573,9 @@ end
 function sotr_tr_lines(p, id, me, X, Y, W)
   local fig = sotr_tr_figures(me)
   local short, held = sotr_tr_judge(me, fig)
-  local tip = string.format("The horde's wagons||A horde has no towns to trade from: it lives by its herds, by what it takes, and by what its merchants buy. Its armies use goods every turn. The wagons hold %d turns of each good, and more as the camps' main tents grow.", fig.turns)
-  sotr_ui_text(p, id("s1"), "light", string.format("Armies: %d, with %d units and %s people in the camps.   Room for %d turns of each good.", fig.armies, fig.units,
-    sotr_tr_people(fig.units), fig.turns), X + 44, Y + SOTR_DEC_LINE1, W - 88, nil, tip)
+  local tip = ("The horde's wagons||A horde has no towns to trade from: it lives by its herds, by what it takes, and by what its merchants buy. Its armies use goods every turn, and the wagons hold as much of each as it can get.")
+  sotr_ui_text(p, id("s1"), "light", string.format("Armies: %d, with %d units and %s people in the camps.", fig.armies, fig.units,
+    sotr_tr_people(fig.units)), X + 44, Y + SOTR_DEC_LINE1, W - 88, nil, tip)
   sotr_ui_text(p, id("s2"), "light", held.res_sotr_horses == false and "There are no horses for the riders: no cavalry can be recruited."
     or #short == 0 and "The horde has all that its camps can make, and the bonus of each."
     or string.format("Without %s: no bonus from that, and no harm done.", sotr_tr_list(short)),
@@ -16242,7 +16587,7 @@ function sotr_tr_items(me, header, row)
   local fig = sotr_tr_figures(me)
   local _, held = sotr_tr_judge(me, fig)
   local function good_row(e)
-    local use, have, made, room = fig.use[e.good] or 0, math.floor((st.g[e.good] or 0) + 0.5), fig.herd[e.good] or 0, fig.room[e.good] or 0
+    local use, have, made = fig.use[e.good] or 0, math.floor((st.g[e.good] or 0) + 0.5), fig.herd[e.good] or 0
     if use <= 0 then return end
     local name = SOTR_GOODS_NAMES[e.good] or e.good
     local after = ""
@@ -16252,7 +16597,7 @@ function sotr_tr_items(me, header, row)
       local turns = math.floor(have / (use - made))
       if turns >= 1 then after = string.format(", enough for %d turn%s", turns, turns == 1 and "" or "s") end
     end
-    row("TG_" .. string.gsub(e.good, "^res_%a+_", ""), name, string.format("In the wagons: %d of %d%s", have, room, after),
+    row("TG_" .. string.gsub(e.good, "^res_%a+_", ""), name, string.format("In the wagons: %d%s", have, after),
       string.format("Each turn: %d used, %s made", use, made > 0 and tostring(made) or "none"),
       held[e.good] and "Supplied" or (have + made > 0 and "Running out" or "None"), nil, false,
       name .. "||" .. string.format("While the horde has it: %s.%s", e.does, e.key == "horses" and " Without it, no cavalry can be recruited." or ""),
@@ -16262,7 +16607,7 @@ function sotr_tr_items(me, header, row)
   for _, e in ipairs(SOTR_TR_GOODS) do if e.staple then good_row(e) end end
   header("What has to be taken or bought", "What has to be taken or bought||Each army uses 1 of each a turn. Each good gives the horde a bonus while it lasts, and going without costs nothing.")
   for _, e in ipairs(SOTR_TR_GOODS) do if not e.staple then good_row(e) end end
-  header("How the wagons are filled", "How the wagons are filled||By what the camps make, by merchants, by raiding, by taking towns and by tribute. The horde takes only what it can use and has room for.")
+  header("How the wagons are filled", "How the wagons are filled||By what the camps make, by merchants, by raiding, by taking towns and by tribute. The horde takes only what it can use, and all there is of that.")
   row("TH_herds", "The camps", "Horse breeders: horses. Herders: wool. Hunters: furs. Artisans: fine clothing",
     "Gatherers: salt, timber and iron. Every camp's main tent: 1 horse a turn", nil, nil, false,
     "The camps||Each tent's card says what it makes a turn. What one camp does not use, the others share. All else has to be taken or bought.")
@@ -16287,7 +16632,7 @@ function sotr_tr_items(me, header, row)
   while #stitles > 3 do table.remove(stitles) end
   row("TH_trib", "Tribute", "Each turn: 1 in 10 of every good your subject realms make, at least 1 of each",
     #subjects > 0 and ("Subjects: " .. table.concat(stitles, ", ") .. (smore > 0 and string.format(" and %d more", smore) or "")) or "No subjects yet", nil, nil, false,
-    "Tribute||Realms you have made your vassals send goods every turn, those the wagons have use and room for. They go short of what they send. A town sacked can be given to one, so it has more to send.",
+    "Tribute||Realms you have made your vassals send goods every turn, those the horde has a use for. They go short of what they send. A town sacked can be given to one, so it has more to send.",
     nil, st.t and ("Last: " .. st.t) or nil)
   local band, share, wealth = sotr_tr_labour(st, fig)
   row("TH_capt", "Captives", (st.c or 0) >= 1 and string.format("%s at work in the camps, %d%% of their people: %s", sotr_tr_count(st.c), math.floor(share * 100 + 0.5),
@@ -17050,8 +17395,10 @@ end)
 -- ---------------------------------------------------------------------------
 -- 1.0.31: every playable realm sets out with a merchant, a spy and a priest
 -- (as in Medieval II), whoever plays it. On a new campaign's first turn the
--- court sends those it lacks (an event of ours for each); the turn after, any
--- still missing are placed beside the capital, or beside a horde's army.
+-- court sends those it lacks (an event of ours for each, to the capital); the
+-- turn after, any still missing come where the realm has an army, as a horde's
+-- do from the first (1.0.35: the game's own create_agent sets them down in the
+-- map's corner, whatever place it is given).
 -- ---------------------------------------------------------------------------
 SOTR_PLAYABLE = SOTR_PLAYABLE or {}     -- the realms a player can choose (from the launcher)
 SOTR_COURT_DONE = SOTR_COURT_DONE or {} -- realm -> how far its court has got (saved)
@@ -17072,22 +17419,6 @@ function sotr_court_lacks(faction)
   return lacks
 end
 
--- Where a new agent is set down: beside the capital, or beside the first army.
-function sotr_court_place(faction)
-  local x, y = nil, nil
-  pcall(function()
-    local st = faction:home_region():settlement()
-    x, y = st:logical_position_x(), st:logical_position_y()
-  end)
-  if not x then
-    pcall(function()
-      local c = faction:military_force_list():item_at(0):general_character()
-      x, y = c:logical_position_x(), c:logical_position_y()
-    end)
-  end
-  return x, y
-end
-
 function sotr_court_turn(faction, fname, human)
   local turn = cm:model():turn_number()
   if turn > 4 or SOTR_COURT_DONE[fname] == "done" or not (human or SOTR_PLAYABLE[fname]) then return end
@@ -17100,27 +17431,20 @@ function sotr_court_turn(faction, fname, human)
   local words = {}
   for _, kind in ipairs(lacks) do table.insert(words, SOTR_COURT_WORDS[kind]) end
   local settled = faction:region_list():num_items() > 0
-  if not SOTR_COURT_DONE[fname] and settled then
-    local n, err = 0, nil
-    for _, kind in ipairs(lacks) do
-      local ok, e = pcall(function() cm:trigger_incident(fname, "sotr_incident_court_" .. kind, true) end)
-      if ok then n = n + 1 else err = e end
-    end
-    SOTR_COURT_DONE[fname] = "sent"
-    sotr_goods_log(string.format("court: %s sends for a %s%s", fname, table.concat(words, ", a "), err and (" (failed: " .. tostring(err) .. ")") or ""))
+  local tried = SOTR_COURT_DONE[fname]
+  if tried == "again" then
+    SOTR_COURT_DONE[fname] = "done"
+    sotr_goods_log("court: " .. fname .. " got no " .. table.concat(words, ", no "))
     return
   end
-  local x, y = sotr_court_place(faction)
-  if not x then return end
-  local spots = {{2, 1}, {-2, 1}, {1, -2}, {-1, -2}, {3, 0}, {-3, 0}}
-  local first = SOTR_COURT_DONE[fname] == "placed" and 3 or 0   -- a second try, on other ground
-  for i, kind in ipairs(lacks) do
-    local s = spots[(first + i - 1) % #spots + 1]
-    local ok, err = sotr_gi_call("create_agent", fname, kind, x + s[1], y + s[2], "sotr_court_" .. kind .. "_" .. fname, true)
-    if not ok then sotr_goods_log("court: create_agent failed for " .. fname .. ": " .. tostring(err)) end
+  local way = (settled and not tried) and "court" or "camp"
+  local err = nil
+  for _, kind in ipairs(lacks) do
+    local ok, e = pcall(function() cm:trigger_incident(fname, "sotr_incident_" .. way .. "_" .. kind, true) end)
+    if not ok then err = e end
   end
-  SOTR_COURT_DONE[fname] = (SOTR_COURT_DONE[fname] == "placed") and "done" or "placed"
-  sotr_goods_log(string.format("court: %s is given a %s beside %d,%d", fname, table.concat(words, ", a "), x, y))
+  SOTR_COURT_DONE[fname] = tried and "again" or "sent"
+  sotr_goods_log(string.format("court: %s sends for a %s (%s)%s", fname, table.concat(words, ", a "), way, err and (" (failed: " .. tostring(err) .. ")") or ""))
 end
 
 -- ---------------------------------------------------------------------------
@@ -17264,6 +17588,60 @@ function sotr_node_crowd(key)
     for _, m in ipairs(d.merchants or {}) do if m.kind == "node" and m.node == key then n = n + 1 end end
   end
   return n
+end
+
+-- ---------------------------------------------------------------------------
+-- 1.0.35: the player's first turn. MK1212 adds its listeners after a new
+-- campaign's first turn has started, so nothing that waits for a turn's start
+-- had run before the second: no merchant, spy or priest, no house's terms, no
+-- holy city's trait, no bonus from goods. All that is looked to here, once the provinces have their
+-- estates, whenever a campaign is on its first turn. (The other realms' first
+-- turns start later, and are seen.)
+-- ---------------------------------------------------------------------------
+function sotr_first_turn()
+  local ok, turn = pcall(function() return cm:model():turn_number() end)
+  if not ok or turn ~= 1 or SOTR_COURT_DONE.first_turn then return end
+  local me = cm:get_local_faction()
+  local f = cm:model():world():faction_by_key(me)
+  if not f or f:is_null_interface() then return end
+  SOTR_COURT_DONE.first_turn = "done"
+  sotr_goods_log("first turn: " .. me)
+  for _, step in ipairs({{"court", sotr_court_turn}, {"traditions", sotr_trad_turn}, {"houses", function() sotr_house_turn(me, true) end}}) do
+    local oks, err = pcall(step[2], f, me, true)
+    if not oks then sotr_goods_log(step[1] .. " failed on the first turn: " .. tostring(err)) end
+  end
+  -- the goods' bonuses and the customs: worked out, but never yet set
+  local d = SOTR_GOODS[me]
+  if d then
+    local okb, text = pcall(sotr_goods_apply_bundles, me, d)
+    sotr_goods_log("first turn: " .. (okb and "" or "the goods' bonuses failed: ") .. tostring(text))
+  end
+  pcall(sotr_recount_soon, "the first turn", 1.0)
+  pcall(function() cm:add_time_trigger("sotr_first_look", 4.0) end)
+end
+
+function sotr_first_look()
+  local me = cm:get_local_faction()
+  local lacks = sotr_court_lacks(cm:model():world():faction_by_key(me))
+  local words = {}
+  for _, kind in ipairs(lacks) do table.insert(words, SOTR_COURT_WORDS[kind]) end
+  sotr_goods_log("court: " .. me .. (#words == 0 and " has its merchant, spy and priest" or (" still has no " .. table.concat(words, ", no "))))
+end
+
+-- The realms' courts, all together, once a round while they are being filled.
+function sotr_court_count()
+  local n, want, have = 0, 0, {champion = 0, spy = 0, dignitary = 0}
+  local list = cm:model():world():faction_list()
+  for i = 0, list:num_items() - 1 do
+    local f = list:item_at(i)
+    if SOTR_PLAYABLE[f:name()] and f:region_list():num_items() > 0 then
+      want = want + 1
+      local lacks = {}
+      for _, k in ipairs(sotr_court_lacks(f)) do lacks[k] = true end
+      for _, k in ipairs(SOTR_COURT) do if not lacks[k] then have[k] = have[k] + 1 end end
+    end
+  end
+  sotr_goods_log(string.format("courts: of %d realms %d have a merchant, %d a spy, %d a priest", want, have.champion, have.spy, have.dignitary))
 end
 
 cm:register_saving_game_callback(function(context)
@@ -18768,7 +19146,6 @@ function sotr_node_markers()
   if not SOTR_NODE_KINDS_LOGGED then
     SOTR_NODE_KINDS_LOGGED = true
     sotr_goods_log("trade node markers: " .. table.concat(used, ", "))
-    sotr_goods_log("tokens of the nodes' goods on the map: " .. tostring(SOTR_MAP_ICONS))   -- 1.0.34
   end
   sotr_goods_log(string.format("trade nodes: %d marked on the map (%s)", made, how))
 end
@@ -19750,6 +20127,20 @@ PATCHES = PATCHES + (
         path="campaigns/main_attila/mechanics/population/mechanics_population.lua",
         description="province estates add the population growth of the buildings they stand for",
         edits=(Edit(_EST_GROWTH_ANCHOR, _EST_GROWTH_CODE + _EST_GROWTH_ANCHOR),),
+    ),
+)
+# 1.0.35: a region given to a subject or an ally is welcome whatever it is worth
+_GIFT_ANCHOR = b"\t\tif current_trade_weight < current_trade_value_other - min_gift_value or ("
+PATCHES = PATCHES + (
+    Patch(
+        key="region-gifts",
+        path="campaigns/main_attila/mechanics/mechanics_region_trading.lua",
+        description="a region of any worth can be given to one's own vassal, tributary or ally in Trade Regions",
+        edits=(Edit(_GIFT_ANCHOR,
+                    b"\t\tif #regions_giving > 0 and #regions_recieving == 0 and SotR_Gift_Welcome and SotR_Gift_Welcome(DIPLOMACY_SELECTED_FACTION) then\r\n"
+                    b"\t\t\tdy_chance_uic:SetState(\"high\");\r\n"
+                    b"\t\t\tUIComponent(button_set1_uic:Find(\"button_send\")):SetState(\"active\");\r\n"
+                    b"\t\telse" + _GIFT_ANCHOR[2:]),),
     ),
 )
 UPSTREAM_FIXED = ("immortality-leak", "buffer-spear-units", "debug-log-path")
@@ -21873,7 +22264,7 @@ def _shut_data(t: _Tables):
     global GOODS_LUA_DATA
     nl = chr(10)
     levels = {r[0]: r for r in t.get("building_levels")}
-    shut = sorted(set(SHUT_LEVELS) | set(EST_SHUT))
+    shut = sorted(set(SHUT_LEVELS) | set(EST_SHUT) | set(INDUSTRY_CLOSED))   # 1.0.35: the workshops
     missing = [k for k in shut + [k for _, k in SHUT_FOR] if k not in levels]
     if missing:
         raise PatchError(f"{SOTR_NAME} {SOTR_VERSION}: {missing[0]} is shut but does not exist")
@@ -22134,7 +22525,7 @@ EST_CHAINS["townships"] = dict(
            ("att_effect_religion_conversion_semitic_paganism", "region_to_region_own", (2, 2, 2, 2)),
            ("att_effect_religion_conversion_judaism", "region_to_region_own", (3, 3, 3, 3)),
            ("att_effect_public_order_penalty_other_religions", "province_to_province_own", (-10, -20, -30, -40))],
-    text="Jew, Christian and Muslim, each in his own quarter of the holy city, each to his own prayers. Only a realm outside the faiths of Abraham would pull it down.")
+    text="Jew, Christian and Muslim, each in his own quarter of the holy city, each to his own prayers.")
 EST_ICONS["townships"] = ("mk_bld_religion_catholic_generic_cru", "mk_bld_religion_jewish_synagogue_4", "mk_bld_religion_orthodox_church_3", "mk_bld_religion_mosque_5_dome")
 EST_SHORT["townships"] = "Townships"
 
@@ -22184,6 +22575,18 @@ def _court31(t):
             payloads.append([n, 0, key, payload, value])
         LOCALISATION[f"incidents_localised_title_{key}"] = title
         LOCALISATION[f"incidents_localised_description_{key}"] = words
+        # 1.0.35: the same where the realm has an army, as MK1212's own for a
+        # people on the march: a horde has no capital
+        camp = f"sotr_incident_camp_{kind}"
+        incidents.append([False, camp, "message_generic_news.png", "att_evpic_all_character_hire", True, "Ybor"])
+        for option, value in (("GEN_TARGET_REGION", None), ("GEN_CND_FORCE_IN_PROVINCE", None), ("VAR_CHANCE", "100"), ("CND_CAMPAIGN", "main_attila")):
+            n += 1
+            options.append([n, 0, camp, option, value])
+        for payload, value in (("SPAWN_AGENT", f"AGENT[{kind}]"), ("TARGET", "EVENT")):
+            n += 1
+            payloads.append([n, 0, camp, payload, value])
+        LOCALISATION[f"incidents_localised_title_{camp}"] = title
+        LOCALISATION[f"incidents_localised_description_{camp}"] = words
     t.append("incidents", incidents, (1,), "the court's agents")
     t.append("cdir_events_incident_option_junctions", options, (0,), "the court's agents")
     t.append("cdir_events_incident_payloads", payloads, (0,), "the court's agents")
@@ -22861,6 +23264,8 @@ UI_LAYOUTS = {   # layout: (image, size, scales as a frame, colour)
     "ui/new/sotr_k_num4": ("settlement_silver_numeral_4.png", (28, 20), False, None),
     "ui/new/sotr_k_num5": ("settlement_silver_numeral_5.png", (21, 20), False, None),
     "ui/new/sotr_k_coin": ("income_icon.png", (18, 14), False, None),
+    "ui/new/sotr_k_treebase": ("button_basic_active.png", (44, 44), False, None),   # 1.0.35
+    "ui/new/sotr_k_tree": ("icon_building_browser.png", (36, 34), False, None),
 }
 for _kind, _rgba in (("religious", (196, 160, 232, 255)), ("guild", (236, 146, 132, 255)), ("infra", (176, 192, 222, 255)),
                      ("special", (240, 206, 136, 255)), ("coastal", (140, 186, 236, 255)), ("farm", (164, 210, 146, 255)),
@@ -25551,385 +25956,29 @@ def _hide_resource_mark(data):
         at += len(name)
 
 
-# ===========================================================================
-# 1.0.34: each trade node's good on the campaign map (26 December 2026)
-# ===========================================================================
-# The game draws one kind of marker for scripts and nothing else (its arrow), so
-# the goods come from the campaign map's own list of effects, the one that puts
-# the mist on its lakes and the flies on its marshes: a steady picture is added
-# at every node, a round token with the good's icon, a little south of the spot
-# the arrow points at. The effect is the game's own floating icon with another
-# picture; the picture is made here from the icons the Market shows.
-# Everything is read from the game's files at launch. A file that is not as
-# expected leaves the map as it was, and the goods log says why.
-MAP_LIST = "terrain/campaigns/main_attila_map/particle_emitter_marker.markers"
-MAP_PROPS = "terrain/campaigns/main_attila_map/prop_marker.markers"
-MAP_HEIGHTS = "terrain/campaigns/main_attila_map/lf_height_map_lq.dds"
-MAP_ICON_SOURCE, MAP_ICON_ID = "vfx/library_vfx_ui_icons_loop.xml", "icon_eye"
-MAP_ICON_TEXTURE = "sotr_goods_diffuse.dds"
-MAP_HEX = 0.66845        # the world's units to one of the script's map positions, both ways
-MAP_ICON_SIZE = 1.8      # a little wider than the arrow (1.5)
-MAP_ICON_SOUTH, MAP_ICON_UP = 1.1, 1.1
-MAP_CELL, MAP_COLS, MAP_ROWS = 128, 8, 4
-_MAP_DONE = {}
-
-
-def _map_nodes():
-    """The nodes open to every realm (not the explorers'): (key, x, y, good)."""
-    text = _great_works_lua().decode("utf-8").split("SOTR_NODES = {", 1)[1].split(chr(10) + "}", 1)[0]
-    out = []
-    for row in text.split("{key = ")[1:]:
-        m = re.search(r'^"(\w+)".*?\bx = (\d+), y = (\d+).*?goods = \{(\w+) = \d+\}(.*)', row, re.S)
-        if "explorers =" not in m.group(5):
-            out.append((m.group(1), int(m.group(2)), int(m.group(3)), m.group(4)))
-    return out
-
-
-def _map_records(data, name, size):
-    """One of the map's lists: where its count stands, its records, and which
-    records each name has. None unless every byte is accounted for."""
-    try:
-        head = len(name) * 2
-        if data[84:86] != struct.pack("<H", len(name)) or data[86:86 + head] != name.encode("utf-16-le"):
-            return None
-        at = 86 + head + 16
-        if struct.unpack_from("<I", data, at)[0] != 9:
-            return None
-        count = struct.unpack_from("<I", data, at + 4)[0]
-        first = at + 8
-        end = first + count * size
-        names, p, seen = [], end + 2, 0
-        for _ in range(struct.unpack_from("<H", data, end)[0]):
-            one, n = struct.unpack_from("<HH", data, p)
-            text = data[p + 4:p + 4 + 2 * n].decode("utf-16-le")
-            p += 4 + 2 * n
-            k = struct.unpack_from("<I", data, p)[0]
-            rows = struct.unpack_from(f"<{k}I", data, p + 4)
-            p += 4 + 4 * k
-            if one != 1 or (rows and max(rows) >= count):
-                return None
-            seen += k
-            names.append((text, rows))
-        return (at + 4, first, count, end, names) if p == len(data) and seen == count else None
-    except (struct.error, UnicodeDecodeError):
-        return None
-
-
-def _map_ground(props):
-    """Known heights of the ground: where the map's own trees, rocks and beasts stand."""
-    got = _map_records(props, "PROP_MARKER", 79) if props else None
-    if got is None:
-        return []
-    _, first, _, _, names = got
-    skip = ("bird", "whale", "boat", "cloud", "leaves", "ship", "smoke")
-    return [struct.unpack_from("<3f", props, first + 79 * i + 48) for name, rows in names
-            if not any(w in name.casefold() for w in skip) for i in rows]
-
-
-def _map_near(ground, x, z):
-    """The ground's height at a spot from the nearest known ones, and how far the nearest is."""
-    best = sorted(((px - x) ** 2 + (pz - z) ** 2, py) for px, py, pz in ground)[:4]
-    if not best:
-        return 0.0, 99.0
-    weights = [1 / (d + 0.05) for d, _ in best]
-    return sum(w * py for w, (_, py) in zip(weights, best)) / sum(weights), best[0][0] ** 0.5
-
-
-def _map_height_picture(data, ground):
-    """The game's own height map, if it can be read: a function of a spot, and how
-    far it is from the heights known (its middle error). It is trusted only when
-    it agrees with where the map's own things stand."""
-    if not data or data[:4] != b"DDS " or len(ground) < 500:
-        return None
-    h, w = struct.unpack_from("<2I", data, 12)
-    if struct.unpack_from("<I", data, 84)[0] != 114 or len(data) < 128 + 4 * w * h or not 500 < w < 9000 or not 400 < h < 9000:
-        return None
-    def at(u, v):
-        x, y = min(w - 1, max(0, int(u))), min(h - 1, max(0, int(v)))
-        return struct.unpack_from("<f", data, 128 + 4 * (y * w + x))[0]
-    some = ground[::max(1, len(ground) // 700)]
-    def fit(flip, su, ou, sv, ov):
-        pairs = []
-        for x, y, z in some:
-            v = z * sv + ov
-            pairs.append((at(x * su + ou, h - 1 - v if flip else v), y))
-        n = len(pairs)
-        ma, mb = sum(a for a, _ in pairs) / n, sum(b for _, b in pairs) / n
-        va = sum((a - ma) ** 2 for a, _ in pairs)
-        if not 0 < va < 1e12:
-            return 99.0, 0, 0
-        k = sum((a - ma) * (b - mb) for a, b in pairs) / va
-        c = mb - k * ma
-        return sorted(abs(k * a + c - b) for a, b in pairs)[n // 2], k, c
-    su, sv = w / (1016 * MAP_HEX), h / (720 * MAP_HEX)
-    tries = [(flip, su, 0.0, sv, 0.0) for flip in (False, True)]
-    tries += [(flip, su, 0.0, su, h - 720 * MAP_HEX * su) for flip in (False, True)] + [(flip, su, 0.0, su, 0.0) for flip in (False, True)]
-    best = min((fit(*t), t) for t in tries)
-    step = [0, su * 0.006, su * 3, sv * 0.006, sv * 3]
-    for _ in range(7):
-        for i in range(1, 5):
-            for sign in (-1, 1):
-                t = list(best[1])
-                t[i] += sign * step[i]
-                got = fit(*t), tuple(t)
-                if got[0][0] < best[0][0]:
-                    best = got
-        step = [v * 0.6 for v in step]
-    (error, k, c), (flip, su, ou, sv, ov) = best
-    if error > 0.2 or k <= 0:
-        return None
-    def height(x, z):
-        v = z * sv + ov
-        return k * at(x * su + ou, h - 1 - v if flip else v) + c
-    return height, error
-
-
-def _map_token(rows, cell):
-    """A good's icon on a round token, as rows of (r, g, b, a) with the colour
-    already weighed by a, all 0 to 1: a dark face, a gold rim, the icon drawn large."""
-    n, inner = len(rows), int(cell * 0.74)
-    src = [[(r[4 * i] * r[4 * i + 3] / 65025, r[4 * i + 1] * r[4 * i + 3] / 65025, r[4 * i + 2] * r[4 * i + 3] / 65025, r[4 * i + 3] / 255)
-            for i in range(n)] for r in rows]
-    def taps(size):
-        out = []
-        for i in range(size):
-            p = (i + 0.5) * n / size - 0.5
-            b = int(p // 1)
-            f = p - b
-            w = (-0.5 * f + f * f - 0.5 * f ** 3, 1 - 2.5 * f * f + 1.5 * f ** 3, 0.5 * f + 2 * f * f - 1.5 * f ** 3, -0.5 * f * f + 0.5 * f ** 3)
-            out.append([(min(n - 1, max(0, b - 1 + j)), w[j]) for j in range(4)])
-        return out
-    t = taps(inner)
-    wide = [[tuple(sum(w * row[j][c] for j, w in tap) for c in range(4)) for tap in t] for row in src]
-    icon = [[tuple(min(1.0, max(0.0, sum(w * wide[j][x][c] for j, w in tap))) for c in range(4)) for x in range(inner)] for tap in t]
-    mid, left, out = (cell - 1) / 2, (cell - inner) // 2, []
-    edge, rim = cell * 0.47, cell * 0.055
-    for y in range(cell):
-        line = []
-        for x in range(cell):
-            d = ((x - mid) ** 2 + (y - mid) ** 2) ** 0.5
-            a = min(1.0, max(0.0, edge - d + 0.5))
-            light = 0.5 - 0.5 * ((x - mid) + (y - mid)) / (1.42 * edge)   # from the upper left
-            face = 1.12 - 0.42 * (d / edge) ** 2
-            r, g, b = 0.235 * face, 0.175 * face, 0.125 * face
-            gold = min(1.0, max(0.0, d - (edge - 1.6 - rim) + 0.5)) * min(1.0, max(0.0, edge - 1.6 - d + 0.5))
-            tone = 0.62 + 0.5 * light
-            r, g, b = r + gold * (0.93 * tone - r), g + gold * (0.72 * tone - g), b + gold * (0.33 * tone - b)
-            if d > edge - 1.6:
-                k = min(1.0, d - (edge - 1.6))
-                r, g, b = r * (1 - 0.75 * k), g * (1 - 0.75 * k), b * (1 - 0.75 * k)
-            i, j = x - left, y - left
-            if 0 <= i < inner and 0 <= j < inner:
-                ir, ig, ib, ia = icon[j][i]
-                r, g, b = ir + r * (1 - ia), ig + g * (1 - ia), ib + b * (1 - ia)
-            line.append((min(1.0, r) * a, min(1.0, g) * a, min(1.0, b) * a, a))
-        out.append(line)
-    return out
-
-
-def _dxt5_block(px):
-    """Sixteen (r, g, b, a) points, 0 to 255, as one block of the game's texture kind."""
-    al = [p[3] for p in px]
-    hi, lo = max(al), min(al)
-    if hi == 0:
-        return bytes(8) + b"\x86\x18\x86\x18" + bytes(4)   # clear: the rim's dark brown under it
-    bits = 0
-    if hi > lo:
-        for i, a in enumerate(al):
-            k = int((hi - a) * 7 / (hi - lo) + 0.5)
-            bits |= (0 if k == 0 else 1 if k == 7 else k + 1) << (3 * i)
-    alpha = bytes((hi, lo)) + bits.to_bytes(6, "little")
-    seen = [p for p in px if p[3] > 8] or px
-    low, high = [min(p[c] for p in seen) for c in range(3)], [max(p[c] for p in seen) for c in range(3)]
-    wide = max(range(3), key=lambda c: high[c] - low[c])
-    m = [sum(p[c] for p in seen) / len(seen) for c in range(3)]
-    ends = []
-    for c in range(3):
-        up = sum((p[c] - m[c]) * (p[wide] - m[wide]) for p in seen) >= 0
-        inset = (high[c] - low[c]) / 16
-        ends.append((high[c] - inset, low[c] + inset) if up else (low[c] + inset, high[c] - inset))
-    def pack(i):
-        r, g, b = (ends[c][i] for c in range(3))
-        return (int(r * 31 / 255 + 0.5) << 11) | (int(g * 63 / 255 + 0.5) << 5) | int(b * 31 / 255 + 0.5)
-    one, two = pack(0), pack(1)
-    if one == two:
-        return alpha + struct.pack("<HHI", one, two, 0)
-    if one < two:
-        one, two = two, one
-    def plain(v):
-        return (v >> 11) * 255 / 31, (v >> 5 & 63) * 255 / 63, (v & 31) * 255 / 31
-    a, b = plain(one), plain(two)
-    d = [b[c] - a[c] for c in range(3)]
-    size = sum(v * v for v in d)
-    bits = 0
-    for i, p in enumerate(px):
-        k = int(min(1.0, max(0.0, sum((p[c] - a[c]) * d[c] for c in range(3)) / size)) * 3 + 0.5)
-        bits |= (0, 2, 3, 1)[k] << (2 * i)
-    return alpha + struct.pack("<HHI", one, two, bits)
-
-
-def _map_texture(tokens):
-    """The tokens in one texture, eight to a row, with every smaller size of it."""
-    w, h = MAP_CELL * MAP_COLS, MAP_CELL * MAP_ROWS
-    clear = (0.0, 0.0, 0.0, 0.0)
-    level = []
-    for r in range(MAP_ROWS):
-        row = tokens[r * MAP_COLS:(r + 1) * MAP_COLS]
-        for y in range(MAP_CELL):
-            line = []
-            for token in row:
-                line += token[y]
-            level.append(line + [clear] * (w - len(line)))
-    body, sizes, dark = [], 0, (48, 48, 48)
-    while True:
-        lw, lh = len(level[0]), len(level)
-        plain = []
-        for line in level:
-            plain.append([(int(min(1.0, p[0] / p[3]) * 255 + 0.5), int(min(1.0, p[1] / p[3]) * 255 + 0.5),
-                           int(min(1.0, p[2] / p[3]) * 255 + 0.5), int(p[3] * 255 + 0.5)) if p[3] > 0.002 else dark + (0,) for p in line])
-        for y in range(0, lh, 4):
-            four = [plain[min(lh - 1, y + j)] for j in range(4)]
-            for x in range(0, lw, 4):
-                body.append(_dxt5_block([four[j][min(lw - 1, x + i)] for j in range(4) for i in range(4)]))
-        sizes += 1
-        if lw == 1 and lh == 1:
-            break
-        nw, nh = max(1, lw // 2), max(1, lh // 2)
-        dx, dy = 1 if lw > 1 else 0, 1 if lh > 1 else 0
-        small = []
-        for y in range(nh):
-            a, b = level[y * 2 if dy else 0], level[y * 2 + 1 if dy else 0]
-            small.append([tuple((p + q + r + s) / 4 for p, q, r, s in zip(a[i], a[i + dx], b[i], b[i + dx]))
-                          for i in (range(0, nw * 2, 2) if dx else (0,))])
-        level = small
-    head = struct.pack("<4s7I44x2I4s5I5I", b"DDS ", 124, 0xA1007, h, w, w * h, 0, sizes, 32, 4, b"DXT5", 0, 0, 0, 0, 0, 0x401008, 0, 0, 0, 0)
-    return head + b"".join(body)
-
-
-def _map_effect(source, cell):
-    """The game's floating icon, drawn steadily from one cell of our texture."""
-    text = source.decode("utf-16")
-    def one(tag, key):
-        m = re.search(rf'\t*<{tag} [^>]*id="{key}">.*?</{tag}>\r?\n', text, re.S)
-        if m is None:
-            raise ValueError(f"no {tag} {key}")
-        return m.group(0)
-    def put(block, name, new):
-        block, n = re.subn(rf'(<(?:ranged_)?property name="{name}"[^>]*?) ?(?:value|min|x)="[^>]*?(/?>)',
-                           lambda m: m.group(1).rstrip() + " " + new + m.group(2), block)
-        if n != 1:
-            raise ValueError(f"{name} stands {n} times")
-        return block
-    def curve(block, name, new):
-        block, n = re.subn(rf'(<property name="{name}"[^>]*>)[^<]*(</property>)', lambda m: m.group(1) + new + m.group(2), block)
-        if n != 1:
-            raise ValueError(f"{name} stands {n} times")
-        return block
-    emitter = one("emitter", MAP_ICON_ID)
-    size = f'x="{MAP_ICON_SIZE:.2f}" y="{MAP_ICON_SIZE:.2f}"'
-    for name, new in (("ParticleScaleUseSingleScale", 'value="true"'), ("ParticleScaleStart", size), ("ParticleScaleMid", size),
-                      ("ParticleScaleEnd", size), ("CullDistances", 'x="0.00" y="0.00" z="500.00" w="550.00"'),
-                      ("ParticleCullDistances", 'x="1.50" y="3.00" z="500.00" w="550.00"'),
-                      ("StartTime", 'min="-10.00" max="-10.00"'), ("LifeTime", 'min="2.00" max="2.00"'),
-                      ("ParticleLifeTime", 'min="2.00" max="2.00"'), ("InfiniteLife", 'value="true"'), ("EmissionLoopAnim", 'value="true"')):
-        emitter = put(emitter, name, new)
-    emitter = curve(emitter, "EmissionRateCurve", "emission_min,16711680;0.0,1.0|emission_max,65280;0.0,1.0")
-    chain = one("behaviour_chain", "rs_" + MAP_ICON_ID)
-    for name, new in (("number_of_cells_x", f'value="{MAP_COLS}"'), ("number_of_cells_y", f'value="{MAP_ROWS}"'),
-                      ("cell", f'value="{cell}"'), ("emissive", 'value="0.5"')):
-        chain = put(chain, name, new)
-    steady = "0.0,1.0;0.35,1.0;0.75,1.0;1.0,1.0"
-    chain = curve(chain, "curve_alpha", f"alpha_min,16711680;{steady}|alpha_max,65280;{steady}")
-    if chain.count('path="ui_icons_diffuse.dds"') != 1:
-        raise ValueError("the icon's picture is not where it was")
-    chain = chain.replace('path="ui_icons_diffuse.dds"', f'path="{MAP_ICON_TEXTURE}"')
-    stack = one("effect_render_stack", "rs_" + MAP_ICON_ID)
-    out = text
-    for tag, keep in (("emitters", emitter), ("behaviour_chains", chain), ("effect_render_stacks", stack)):
-        m = re.search(rf'(<{tag}>\r?\n).*?(\t*</{tag}>)', out, re.S)
-        if m is None:
-            raise ValueError(f"no {tag}")
-        out = out[:m.end(1)] + keep + out[m.start(2):]
-    return ("\ufeff" + out.replace(MAP_ICON_ID, "sotr_good")).encode("utf-16-le")
-
-
-def _map_icons(relative_paths, read, extra_file, stock_read):
-    """1.0.34: the goods of the trade nodes on the campaign map: the new files, and
-    a line for the script's log."""
-    by_name = {rel.replace(chr(92), "/").casefold(): rel for rel in relative_paths}
-    extra = {path.casefold(): name for path, name in EXTRA_FILES.items()}
-    def find(path):
-        path = path.replace(chr(92), "/")
-        if path.casefold() in by_name:
-            return read(by_name[path.casefold()])
-        if path.casefold() in extra and extra_file is not None:
-            try:
-                return extra_file(extra[path.casefold()])
-            except OSError:
-                pass
-        return stock_read(path) if stock_read is not None else None
-    label = f"{SOTR_NAME} {SOTR_VERSION}: the goods of the trade nodes on the campaign map"
-    def left(why):
-        return [], "none: " + why
-    old, source = find(MAP_LIST), find(MAP_ICON_SOURCE)
-    if not old or not source:
-        return left("the game's list or its floating icon was not found")
-    got = _map_records(old, "PARTICLE_EMITTER_MARKER", 84)
-    if got is None:
-        return left("the map's list of effects is not as expected")
-    nodes = _map_nodes()
-    goods = sorted({n[3] for n in nodes})
-    key = (hash(old), hash(source))
-    if key not in _MAP_DONE:
-        tokens = []
-        for good in goods:
-            icon = _png_rows(find(GOODS_ICON_PATHS[good]) or b"")
-            if icon is None or icon[0] != len(icon[1]):
-                return left(f"no icon for {good}")
-            tokens.append(_map_token(icon[1], MAP_CELL))
+def _texts_in_place(relative_paths, read, edits):
+    """1.0.35: our words for a text MK1212 has go into MK1212's own file. Where two
+    files have the same text the game takes MK1212's, so a new name in a file of
+    ours never showed: the merchant was still an Assassin over his details."""
+    where, out, moved = {rel: i for i, (rel, _, _) in enumerate(edits)}, [], 0
+    for rel in sorted(relative_paths):
+        if not rel.casefold().endswith(".loc"):
+            continue
+        data = edits[where[rel]][1] if rel in where else read(rel)
         try:
-            effects = {good: _map_effect(source, i) for i, good in enumerate(goods)}
-        except (ValueError, UnicodeDecodeError) as error:
-            return left(f"the game's floating icon is not as expected: {error}")
-        ground = _map_ground(find(MAP_PROPS))
-        if not ground:
-            return left("the ground's height is not known")
-        picture = _map_height_picture(stock_read(MAP_HEIGHTS), ground) if stock_read is not None else None
-        spots = []
-        for name, x, y, good in nodes:
-            wx, wz = x * MAP_HEX, (y + x % 2 / 2) * MAP_HEX - MAP_ICON_SOUTH
-            near, away = _map_near(ground, wx, wz)
-            up = picture[0](wx, wz) if picture else 99.0
-            if abs(up - near) > 4:   # no height map, or one that says something wild here: a little
-                up = near + min(0.7, away / 20)   # higher where the ground is less well known, not to sink in it
-            spots.append((name, good, wx, max(0.0, up) + MAP_ICON_UP, wz, near))
-        _MAP_DONE[key] = _map_texture(tokens), effects, spots, picture[1] if picture else None
-    texture, effects, spots, error = _MAP_DONE[key]
-    at, _, count, end, names = got
-    new = b"".join(struct.pack("<16f12BfI", 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, up, z, 1, 0, 0, 0, 0, 0, 0, 1, 0, 1, 1, 1, 1, 1.0, 15)
-                   for _, _, x, up, z, _ in spots)
-    tail = struct.pack("<H", len(names) + len(goods)) + old[end + 2:]
-    for good in goods:
-        name, rows = "sotr_node_" + good, [count + i for i, spot in enumerate(spots) if spot[1] == good]
-        tail += struct.pack("<HH", 1, len(name)) + name.encode("utf-16-le") + struct.pack(f"<I{len(rows)}I", len(rows), *rows)
-    listed = old[:at] + struct.pack("<I", count + len(spots)) + old[at + 4:end] + new + tail
-    if _map_records(listed, "PARTICLE_EMITTER_MARKER", 84) is None:
-        raise PatchError(f"{SOTR_NAME} {SOTR_VERSION}: the map's list of effects did not come out whole")
-    how = f"the game's height map, {error:.2f} from the map's own things" if error is not None else "the things standing nearest"
-    note = f"{len(spots)} nodes, {len(goods)} goods; heights from {how}: " + ", ".join(
-        f"{name} {x:.1f} {up:.2f} {z:.1f} ({near:.2f})" for name, _, x, up, z, near in spots)
-    out = [(MAP_LIST, listed, label), ("vfx/textures/" + MAP_ICON_TEXTURE, texture, label + ": their picture")]
-    return out + [(f"vfx/sotr_node_{good}.xml", effects[good], label + ": " + good) for good in goods], note
-
-
-def _map_icons_in(relative_paths, read, extra_file, stock_read):
-    """The new files, with the line for the goods log left for the script."""
-    global GOODS_LUA_DATA
-    files, note = _map_icons(relative_paths, read, extra_file, stock_read)
-    note = re.sub(r"[^ -!#-\[\]-~]", " ", note)
-    GOODS_LUA_DATA = GOODS_LUA_DATA + ("-- 1.0.34: the goods' tokens on the campaign map" + chr(10)
-                                       + 'SOTR_MAP_ICONS = "' + note + '"' + chr(10)).encode()
-    return files
+            entries = read_loc(data)
+        except (PatchError, struct.error, UnicodeDecodeError):
+            continue
+        ours = {k: LOCALISATION[k] for k, v in entries.items() if k in LOCALISATION and LOCALISATION[k] != v}
+        if not ours:
+            continue
+        entries.update(ours)
+        moved += len(ours)
+        if rel in where:
+            edits[where[rel]] = (rel, write_loc(entries), edits[where[rel]][2] + f"; {len(ours)} texts of ours")
+        else:
+            out.append((rel, write_loc(entries), f"{SOTR_NAME} {SOTR_VERSION}: {len(ours)} of MK1212's texts renamed"))
+    return out
 
 
 def pack_changes(relative_paths: set[str], read, extra_file=None, stock_read=None):
@@ -25975,6 +26024,7 @@ def pack_changes(relative_paths: set[str], read, extra_file=None, stock_read=Non
     _ivory(t)
     _chain_variants(t)
     _variants_closed(t)
+    _industry_one(t)   # 1.0.35
     _rel_branches(t)   # 1.0.15
     _own_variants(t)   # 1.0.16
     _plain_variants(t)   # 1.0.17
@@ -26042,6 +26092,7 @@ def pack_changes(relative_paths: set[str], read, extra_file=None, stock_read=Non
             raise PatchError(f"{SOTR_NAME} {SOTR_VERSION}: {path} no longer has {missing[0]}; refusing to rename it")
         entries.update(changes)
         edits.append((path, write_loc(entries), f"{SOTR_NAME} {SOTR_VERSION}: renamed {len(changes)} texts"))
+    edits += _texts_in_place(relative_paths, read, edits)   # 1.0.35
     additions = _estate_art(relative_paths, read)
     additions += _icon_copies(relative_paths, read, extra_file, stock_read)
     additions += _doge_painting(relative_paths, read)   # 1.0.16
@@ -26049,7 +26100,6 @@ def pack_changes(relative_paths: set[str], read, extra_file=None, stock_read=Non
     plain = _hide_resource_mark(label) if label else None
     if plain is not None:
         additions.append((RESOURCE_MARK_MAP, plain, f"{SOTR_NAME} {SOTR_VERSION}: no mark of a town's one good on the map"))
-    additions += _map_icons_in(relative_paths, read, extra_file, stock_read)   # 1.0.34
     additions += _company_cards(relative_paths, read)   # 1.0.16
     additions += _workshop_pictures(t, relative_paths, read)   # 1.0.30
     additions += _units_allowed(t, relative_paths, read)   # 1.0.17

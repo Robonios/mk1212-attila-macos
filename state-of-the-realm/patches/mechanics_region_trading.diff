@@ -1,0 +1,14 @@
+--- a/campaigns/main_attila/mechanics/mechanics_region_trading.lua
++++ b/campaigns/main_attila/mechanics/mechanics_region_trading.lua
+@@ -153,7 +153,10 @@
+ 	end;
+ 
+ 	if regions_checked > 0 then
+-		if current_trade_weight < current_trade_value_other - min_gift_value or (current_trade_weight < min_gift_value and current_trade_value_other <= 0) then
++		if #regions_giving > 0 and #regions_recieving == 0 and SotR_Gift_Welcome and SotR_Gift_Welcome(DIPLOMACY_SELECTED_FACTION) then
++			dy_chance_uic:SetState("high");
++			UIComponent(button_set1_uic:Find("button_send")):SetState("active");
++		elseif current_trade_weight < current_trade_value_other - min_gift_value or (current_trade_weight < min_gift_value and current_trade_value_other <= 0) then
+ 			dy_chance_uic:SetState("low");
+ 			UIComponent(button_set1_uic:Find("button_send")):SetState("inactive");
+ 		elseif current_trade_weight < current_trade_value_other then

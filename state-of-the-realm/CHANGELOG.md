@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.0.35 — 26 December 2026
+
+From the 1.0.34 test. Several things of 1.0.29 to 1.0.31 had not taken effect in the game. This release corrects the causes.
+
+- **The player's first turn.** MK1212 adds its script listeners after a new campaign's first turn has started, so everything that waits for the start of a turn began at turn 2. The merchant, the spy and the priest, the houses' terms, the holy cities' traits and the bonuses from goods now come some eight seconds into the first turn.
+- **Starting agents.** Those the first event doesn't bring are sent for again, to where the realm has an army. A horde's come to its camp from the first. The game's own `create_agent` ignores the place it is given, so it is no longer used. For the computer's realms this is still unproven: the goods log counts how many have each agent on turns 2 to 4.
+- **Texts.** Where MK1212 and this submod had a text of the same name, the game took MK1212's. 108 of our texts never showed, among them the Merchant's name (he was still an Assassin). They now go into MK1212's own files.
+- **Jerusalem.** The Townships of Abraham stand from the start, at the second tier (Quarters of the Faiths). A save under way gets them once. If pulled down they stay down.
+- **Building tree.** A button at the left of the estates' header opens a view of all that can be built in the province: a tab for each kind of slot, and each building tier by tier. What stands is framed in gold, and what needs research is shaded. Click a building to see all it gives.
+- **Genoa and Pisa.** The houses are shared out evenly in place of by lot, so every house has its men. The Election panel shows the man in office first, with his house and its terms.
+- **Hordes.** The camps make their goods: until now the script asked for a horde's tents by a call the game doesn't answer, and no camp had made anything since 1.0.26. There is no limit to what the wagons hold.
+- **Regions for subjects.** In Diplomacy, Trade Regions, a region offered for nothing to a vassal, a tributary or an ally can always be sent. MK1212 refused gifts worth less than 1,500, and a town just resettled is worth nothing.
+- **Industry.** One workshop makes each good. The linen weaver and the carpenter close everywhere. The wool weaver closes in the lands that grow cotton, and the cotton mill in the others. The smithy closes where MK1212's own workshop makes manufactured goods: the Latin, Orthodox and Slavic lands. Workshops already standing work on.
+- **Trade nodes.** The tokens on the map (1.0.34) are gone. A selected merchant still shows his three nearest nodes.
+
 ## 1.0.34 — 26 December 2026
 
 - **Each trade node's good stands on the campaign map.** A round token with the good's icon, the one the Market shows, is at the foot of the arrow at every node open to all realms (31 nodes, 23 goods). The tokens are always there, not only while a merchant is selected. The four explorers' nodes have none, as they open only to a realm with an Explorers' Guild.
