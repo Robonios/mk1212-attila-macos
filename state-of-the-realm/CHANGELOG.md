@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.38 — 26 December 2026
+
+- **Every playable realm on the map starts a new campaign with a merchant**, whoever plays it: 56 realms. He stands a short walk from the capital, or beside its armies for the Golden Horde and the Ilkhanate, with his realm's portrait, a name of its people and the Trader and Caravaneer skills. He is written into the campaign's starting file, so no event has to send him. A campaign already begun keeps the agents it has.
+- **The player's realm is no longer sent a spy and a priest** by event at the start. Neither ever came; both are for later.
+- The log counts, on the first turn, how many realms have their merchant.
+
 ## 1.0.37 — 26 December 2026
 
 - **Fixed: a new campaign's scripts stopped about eight seconds into the first turn** (1.0.35 and 1.0.36). The event that brings a realm its agents was called with one value too many. The game read the wrong ones, no agent came, and its script reader stopped, so nothing of MK1212's or this submod's ran after it. The heretics' priest was called the same way.

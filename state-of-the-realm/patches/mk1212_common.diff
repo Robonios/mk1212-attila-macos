@@ -1,6 +1,6 @@
 --- a/campaigns/main_attila/common/mk1212_common.lua
 +++ b/campaigns/main_attila/common/mk1212_common.lua
-@@ -40,7 +40,26795 @@
+@@ -40,7 +40,26792 @@
  	end
  end
  
@@ -24354,16 +24354,14 @@
 +end)
 +
 +-- ---------------------------------------------------------------------------
-+-- 1.0.31: every playable realm sets out with a merchant, a spy and a priest
-+-- (as in Medieval II), whoever plays it. On a new campaign's first turn the
-+-- court sends those it lacks (an event of ours for each, to the capital); the
-+-- turn after, any still missing come where the realm has an army, as a horde's
-+-- do from the first (1.0.35: the game's own create_agent sets them down in the
-+-- map's corner, whatever place it is given).
++-- 1.0.38: every playable realm sets out with a merchant (as in Medieval II),
++-- whoever plays it: he stands in the campaign's starting file. Should the
++-- player's realm lack him on a new campaign's first turn, the court sends one
++-- (an event of ours, to the capital; later, where the realm has an army).
 +-- ---------------------------------------------------------------------------
 +SOTR_PLAYABLE = SOTR_PLAYABLE or {}     -- the realms a player can choose (from the launcher)
 +SOTR_COURT_DONE = SOTR_COURT_DONE or {} -- realm -> how far its court has got (saved)
-+SOTR_COURT = {"champion", "spy", "dignitary"}
++SOTR_COURT = {"champion"}   -- the spy and the priest are for later
 +SOTR_COURT_WORDS = {champion = "merchant", spy = "spy", dignitary = "priest"}
 +
 +function sotr_court_lacks(faction)
@@ -24388,7 +24386,7 @@
 +  if SOTR_COURT_DONE[fname] == "sent" and turn < 3 and #sotr_court_lacks(faction) > 0 then return end
 +  local lacks = sotr_court_lacks(faction)
 +  if #lacks == 0 then
-+    if SOTR_COURT_DONE[fname] then sotr_goods_log("court: " .. fname .. " has its merchant, spy and priest") end
++    if SOTR_COURT_DONE[fname] then sotr_goods_log("court: " .. fname .. " has its merchant") end
 +    SOTR_COURT_DONE[fname] = "done"
 +    return
 +  end
@@ -24589,23 +24587,22 @@
 +  local lacks = sotr_court_lacks(cm:model():world():faction_by_key(me))
 +  local words = {}
 +  for _, kind in ipairs(lacks) do table.insert(words, SOTR_COURT_WORDS[kind]) end
-+  sotr_goods_log("court: " .. me .. (#words == 0 and " has its merchant, spy and priest" or (" still has no " .. table.concat(words, ", no "))))
++  sotr_goods_log("court: " .. me .. (#words == 0 and " has its merchant" or (" still has no " .. table.concat(words, ", no "))))
++  pcall(sotr_court_count)
 +end
 +
 +-- The realms' courts, all together, once a round while they are being filled.
 +function sotr_court_count()
-+  local n, want, have = 0, 0, {champion = 0, spy = 0, dignitary = 0}
++  local want, have, without = 0, 0, {}
 +  local list = cm:model():world():faction_list()
 +  for i = 0, list:num_items() - 1 do
 +    local f = list:item_at(i)
-+    if SOTR_PLAYABLE[f:name()] and f:region_list():num_items() > 0 then
++    if SOTR_PLAYABLE[f:name()] and f:character_list():num_items() > 0 then
 +      want = want + 1
-+      local lacks = {}
-+      for _, k in ipairs(sotr_court_lacks(f)) do lacks[k] = true end
-+      for _, k in ipairs(SOTR_COURT) do if not lacks[k] then have[k] = have[k] + 1 end end
++      if #sotr_court_lacks(f) == 0 then have = have + 1 else table.insert(without, f:name()) end
 +    end
 +  end
-+  sotr_goods_log(string.format("courts: of %d realms %d have a merchant, %d a spy, %d a priest", want, have.champion, have.spy, have.dignitary))
++  sotr_goods_log(string.format("courts: of %d realms %d have a merchant%s", want, have, #without > 0 and ("; none: " .. table.concat(without, ", ")) or ""))
 +end
 +
 +cm:register_saving_game_callback(function(context)
@@ -26796,7 +26793,7 @@
  	cm:add_listener(
  		"FactionTurnStart_Global",
  		"FactionTurnStart",
-@@ -142,7 +26930,7 @@
+@@ -142,7 +26927,7 @@
  end
  
  function FactionTurnStart_Global(context)

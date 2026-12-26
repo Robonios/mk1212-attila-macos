@@ -66,7 +66,8 @@ v0.1, v0.2 and the first v0.3 releases have shipped. Every release is in the [Gi
 
 | Version | Date | State | What it holds |
 | --- | --- | --- | --- |
-| 1.0.37 | 26 Dec 2026 | In testing | A new campaign's scripts no longer stop on the first turn; includes 1.0.36 |
+| 1.0.38 | 26 Dec 2026 | In testing | Every playable realm starts with a merchant; starting spies and priests later |
+| 1.0.37 | 26 Dec 2026 | Superseded | A new campaign's scripts no longer stop on the first turn; includes 1.0.36 |
 | 1.0.36 | 26 Dec 2026 | Superseded | A limit to guilds of one kind, and ivory from Ethiopia and West Africa; includes 1.0.35 |
 | 1.0.35 | 26 Dec 2026 | Superseded | The first turn put right, the building tree of the estates, one workshop to a good, hordes without a limit, regions given to subjects; includes 1.0.33 |
 | 1.0.34 | 26 Dec 2026 | Superseded | Each trade node's good on the campaign map (taken out in 1.0.35); includes 1.0.33 |

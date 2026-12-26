@@ -12,13 +12,15 @@ profile cache like every other repair.
 """
 from __future__ import annotations
 
+import bisect
+import itertools
 import lzma
 import re
 import struct
 from dataclasses import dataclass
 
 SOTR_NAME = "State of the Realm"
-SOTR_VERSION = "1.0.37"
+SOTR_VERSION = "1.0.38"
 
 
 class PatchError(RuntimeError):
@@ -17456,16 +17458,14 @@ cm:register_loading_game_callback(function(context)
 end)
 
 -- ---------------------------------------------------------------------------
--- 1.0.31: every playable realm sets out with a merchant, a spy and a priest
--- (as in Medieval II), whoever plays it. On a new campaign's first turn the
--- court sends those it lacks (an event of ours for each, to the capital); the
--- turn after, any still missing come where the realm has an army, as a horde's
--- do from the first (1.0.35: the game's own create_agent sets them down in the
--- map's corner, whatever place it is given).
+-- 1.0.38: every playable realm sets out with a merchant (as in Medieval II),
+-- whoever plays it: he stands in the campaign's starting file. Should the
+-- player's realm lack him on a new campaign's first turn, the court sends one
+-- (an event of ours, to the capital; later, where the realm has an army).
 -- ---------------------------------------------------------------------------
 SOTR_PLAYABLE = SOTR_PLAYABLE or {}     -- the realms a player can choose (from the launcher)
 SOTR_COURT_DONE = SOTR_COURT_DONE or {} -- realm -> how far its court has got (saved)
-SOTR_COURT = {"champion", "spy", "dignitary"}
+SOTR_COURT = {"champion"}   -- the spy and the priest are for later
 SOTR_COURT_WORDS = {champion = "merchant", spy = "spy", dignitary = "priest"}
 
 function sotr_court_lacks(faction)
@@ -17490,7 +17490,7 @@ function sotr_court_turn(faction, fname, human)
   if SOTR_COURT_DONE[fname] == "sent" and turn < 3 and #sotr_court_lacks(faction) > 0 then return end
   local lacks = sotr_court_lacks(faction)
   if #lacks == 0 then
-    if SOTR_COURT_DONE[fname] then sotr_goods_log("court: " .. fname .. " has its merchant, spy and priest") end
+    if SOTR_COURT_DONE[fname] then sotr_goods_log("court: " .. fname .. " has its merchant") end
     SOTR_COURT_DONE[fname] = "done"
     return
   end
@@ -17691,23 +17691,22 @@ function sotr_first_look()
   local lacks = sotr_court_lacks(cm:model():world():faction_by_key(me))
   local words = {}
   for _, kind in ipairs(lacks) do table.insert(words, SOTR_COURT_WORDS[kind]) end
-  sotr_goods_log("court: " .. me .. (#words == 0 and " has its merchant, spy and priest" or (" still has no " .. table.concat(words, ", no "))))
+  sotr_goods_log("court: " .. me .. (#words == 0 and " has its merchant" or (" still has no " .. table.concat(words, ", no "))))
+  pcall(sotr_court_count)
 end
 
 -- The realms' courts, all together, once a round while they are being filled.
 function sotr_court_count()
-  local n, want, have = 0, 0, {champion = 0, spy = 0, dignitary = 0}
+  local want, have, without = 0, 0, {}
   local list = cm:model():world():faction_list()
   for i = 0, list:num_items() - 1 do
     local f = list:item_at(i)
-    if SOTR_PLAYABLE[f:name()] and f:region_list():num_items() > 0 then
+    if SOTR_PLAYABLE[f:name()] and f:character_list():num_items() > 0 then
       want = want + 1
-      local lacks = {}
-      for _, k in ipairs(sotr_court_lacks(f)) do lacks[k] = true end
-      for _, k in ipairs(SOTR_COURT) do if not lacks[k] then have[k] = have[k] + 1 end end
+      if #sotr_court_lacks(f) == 0 then have = have + 1 else table.insert(without, f:name()) end
     end
   end
-  sotr_goods_log(string.format("courts: of %d realms %d have a merchant, %d a spy, %d a priest", want, have.champion, have.spy, have.dignitary))
+  sotr_goods_log(string.format("courts: of %d realms %d have a merchant%s", want, have, #without > 0 and ("; none: " .. table.concat(without, ", ")) or ""))
 end
 
 cm:register_saving_game_callback(function(context)
@@ -24510,7 +24509,7 @@ STEPPE_REALMS = ("mk_fact_cumans", "mk_fact_goldenhorde", "mk_fact_goldenhordecb
 STEPPE_ART = r"mk_campaign_gol_t1_general_0[0-9]"
 
 
-def _steppe_names(t):
+def _steppe_names(t, realms=STEPPE_REALMS, most=400):
     """1.0.19: each steppe realm's men's names (MK1212's names of the realm's own
     name group), for the natural sons its men acknowledge."""
     def table(prefix):
@@ -24537,7 +24536,7 @@ def _steppe_names(t):
             i += 18 + n
         if i != len(names):
             return {}
-        for f in STEPPE_REALMS:
+        for f in realms:
             key = struct.pack("<H", len(f)) + f.encode()
             at = factions.find(key)
             if at < 0:
@@ -24546,7 +24545,7 @@ def _steppe_names(t):
             for _ in range(4):   # its subculture, its kind, its name, its people
                 i += 2 + struct.unpack_from("<H", factions, i)[0]
             mine = men.get(struct.unpack_from("<I", factions, i)[0], [])
-            if 10 <= len(mine) <= 400:
+            if 10 <= len(mine) <= (most or len(mine)):
                 out[f] = mine
     except (struct.error, UnicodeDecodeError, IndexError):
         return {}
@@ -25900,7 +25899,7 @@ def _start_choice(level, realm, region, line, n):
     return _rel_level(next((b[1] for b in tags if b[5]), tags[0][1]), n)
 
 
-def _start_churches(data: bytes, known) -> tuple:
+def _start_churches(data: bytes, known, more=None) -> tuple:
     """The starting file with each realm's churches and mosques its own."""
     campaign, places = _esf_open(data)
     end = struct.unpack_from("<I", campaign, 12)[0]
@@ -25938,10 +25937,503 @@ def _start_churches(data: bytes, known) -> tuple:
         return None, done
     tail = b"".join(struct.pack("<H", len(k)) + k.encode("latin-1") + struct.pack("<I", v) for k, v in new.items())
     struct.pack_into("<I", out, at, len(texts) + len(new))
-    changed = _esf_close(data, places, bytes(out) + tail)
-    if _esf_open(changed)[0] != bytes(out) + tail:
+    campaign = bytes(out) + tail
+    if more:
+        campaign = more(campaign)
+    changed = _esf_close(data, places, campaign)
+    if _esf_open(changed)[0] != campaign:
         raise ValueError("the changed file does not read back")
     return changed, done
+
+
+# --- 1.0.38: a merchant for every realm, from the first turn -------------------------
+# The game's own campaigns of Belisarius and Charlemagne start some realms with
+# agents, and their starting files (MK1212's pack holds them) show how one is
+# written down: as a character of his realm, a line in the family register, and
+# four entries in what the computer's realms know of the map. MK1212's own
+# campaign starts nobody with any. Each playable realm is given a merchant here,
+# written as those are: on open ground by the capital, or beside its horde.
+MAP_DATA = "campaign_maps/main_attila_map/map_data.esf"
+START_MERCHANTS = {}   # realm: (number, x, y, art, name), for the checks
+_ESF_WIDTH = {1: 1, 2: 1, 3: 2, 4: 4, 5: 8, 6: 1, 7: 2, 8: 4, 9: 8, 10: 4, 11: 8, 12: 8, 13: 12, 14: 4, 15: 4, 16: 2,
+              0x12: 0, 0x13: 0, 0x14: 0, 0x15: 0, 0x16: 1, 0x17: 2, 0x18: 3, 0x19: 0, 0x1A: 1, 0x1B: 2, 0x1C: 3, 0x1D: 0,
+              0x21: 4, 0x23: 1, 0x24: 2, 0x25: 4}
+
+
+def _esf_var(v):   # a size, as short as it goes
+    out = [v & 127]
+    while v > 127:
+        v >>= 7
+        out.append((v & 127) | 128)
+    return bytes(reversed(out))
+
+
+def _esf_num(v):   # a whole number, as short as it goes
+    if v < 2:
+        return bytes((0x14 + v,))
+    for k in (1, 2, 3):
+        if v < 1 << (8 * k):
+            return bytes((0x15 + k,)) + v.to_bytes(k, "little")
+    return b"\x08" + struct.pack("<I", v)
+
+
+class _Esf:
+    """An unpacked campaign: read by its records, and written again with some of
+    its values changed or records added. Every size on the way is worked out anew."""
+
+    def __init__(self, data):
+        self.d, self.end = data, struct.unpack_from("<I", data, 12)[0]
+        self.kinds, self.texts, self.at = _esf_names(data, self.end)
+        self.names = {v: k for k, v in self.texts.items()}
+        self.new, self.put, self.add = {}, {}, {}
+
+    def text(self, word):   # a text, by its number in the list; a new one goes on the end
+        n = self.texts.get(word)
+        if n is None:
+            n = self.new.setdefault(word, len(self.texts) + len(self.new))
+        return b"\x0f" + struct.pack("<I", n)
+
+    def _head(self, p):   # (name, a list?, where its size stands)
+        b = self.d[p]
+        if b & 0x20:
+            return self.kinds[struct.unpack_from("<H", self.d, p + 1)[0]], bool(b & 0x40), p + 4
+        return self.kinds[((b & 1) << 8) | self.d[p + 1]], bool(b & 0x40), p + 2
+
+    def fields(self, a, b):
+        """What stands between a and b: (kind, from, to, start, next). A record's
+        kind is its name; a list's is [name], and its `from` is where its count is."""
+        d = self.d
+        while a < b:
+            k = d[a]
+            if k & 128:
+                name, many, q = self._head(a)
+                size, q = _esf_size(d, q)
+                if many:
+                    e = _esf_size(d, q)[1] + size
+                    yield [name], q, e, a, e
+                else:
+                    e = q + size
+                    yield name, q, e, a, e
+            elif k in _ESF_WIDTH:
+                q = a + 1
+                e = q + _ESF_WIDTH[k]
+                yield k, q, e, a, e
+            elif k >= 0x40:
+                size, q = _esf_size(d, a + 1)
+                e = q + size
+                yield k, q, e, a, e
+            else:
+                raise ValueError(f"an unknown value ({k:#x})")
+            a = e
+        if a != b:
+            raise ValueError("a record's size does not fit")
+
+    def items(self, f):   # a list's records
+        n, q = _esf_size(self.d, f[1])
+        out = []
+        for _ in range(n):
+            size, q = _esf_size(self.d, q)
+            out.append((q, q + size))
+            q += size
+        if q != f[2]:
+            raise ValueError("a list's size does not fit")
+        return out
+
+    def one(self, at, name):
+        for f in self.fields(*at):
+            if f[0] == name or f[0] == [name]:
+                return f
+        raise ValueError(f"no {name}")
+
+    def inside(self, at, *names):
+        for name in names:
+            f = self.one(at, name)
+            at = (f[1], f[2])
+        return at
+
+    def value(self, f):
+        k, a, b = f[0], f[1], f[2]
+        if k == 0x0F:
+            return self.names[struct.unpack_from("<I", self.d, a)[0]]
+        if k in (0x12, 0x13):
+            return k == 0x12
+        if k in (0x14, 0x15):
+            return k - 0x14
+        if k in (7, 8, 0x16, 0x17, 0x18):
+            return int.from_bytes(self.d[a:b], "little")
+        if k == 0x0C:
+            return struct.unpack_from("<2f", self.d, a)
+        if k in (0x48, 0x56, 0x57):   # a list of numbers: none, bytes or pairs of bytes
+            w = {0x48: 4, 0x56: 1, 0x57: 2}[k]
+            return [int.from_bytes(self.d[i:i + w], "little") for i in range(a, b, w)]
+        return bytes(self.d[a:b])
+
+    def set(self, f, new):   # this value, or this whole record, becomes `new`
+        self.put[f[3]] = (f[4], new)
+
+    def grow(self, f, new):   # records (without their sizes) on the end of a list, or a record
+        self.add.setdefault(f[3], []).extend(new)
+
+    def extend(self, f, more):   # numbers on the end of a list of numbers
+        old = self.put.get(f[3])
+        have = old[2] if old else self.value(f)
+        have = have + more
+        if max(have) > 65535 or have != sorted(have):
+            raise ValueError("a list of numbers is not as expected")
+        body = b"".join(struct.pack("<H", v) for v in have)
+        self.put[f[3]] = (f[4], b"\x57" + _esf_var(len(body)) + body, have)
+
+    def write(self, a, b):
+        """The bytes from a to b, with the changes in them."""
+        marks = sorted(set(self.put) | set(self.add))
+        return self._write(a, b, marks)
+
+    def _write(self, a, b, marks):
+        lo = bisect.bisect_left(marks, a)
+        if lo == len(marks) or marks[lo] >= b:
+            return self.d[a:b]
+        out, done = [], a
+        for f in self.fields(a, b):
+            p, e = f[3], f[4]
+            i = bisect.bisect_left(marks, p)
+            if i == len(marks) or marks[i] >= e:
+                continue
+            out.append(self.d[done:p])
+            done = e
+            if p in self.put:
+                out.append(self.put[p][1])
+                continue
+            more = self.add.get(p, [])
+            if isinstance(f[0], list):
+                items = [self._write(x, y, marks) for x, y in self.items(f)] + more
+                body = b"".join(_esf_var(len(x)) + x for x in items)
+                out.append(self.d[p:self._head(p)[2]] + _esf_var(len(body)) + _esf_var(len(items)) + body)
+            elif isinstance(f[0], str):
+                body = self._write(f[1], f[2], marks) + b"".join(more)
+                out.append(self.d[p:self._head(p)[2]] + _esf_var(len(body)) + body)
+            else:
+                raise ValueError("a change inside a plain value")
+        out.append(self.d[done:b])
+        return b"".join(out)
+
+    def copy(self, at, changes):
+        """A record's inside again, with these fields of it changed: {(place, ...): bytes}."""
+        put, self.put, add, self.add = self.put, {}, self.add, {}
+        try:
+            for way, new in changes.items():
+                (a, b), f = at, None
+                for step in way:
+                    if isinstance(step, tuple):   # an item of the list just named
+                        a, b = self.items(f)[step[0]]
+                        continue
+                    f = list(self.fields(a, b))[step - 1]
+                    a, b = f[1], f[2]
+                self.set(f, new)
+            return self.write(*at)
+        finally:
+            self.put, self.add = put, add
+
+    def whole(self):
+        size, p = _esf_size(self.d, 20)
+        if p + size != self.end:
+            raise ValueError("the root record does not end where the lists begin")
+        body = self.write(p, self.end)
+        out = bytearray(self.d[:20] + _esf_long(len(body)) + body)
+        struct.pack_into("<I", out, 12, len(out))
+        tail = bytearray(self.d[self.end:])
+        struct.pack_into("<I", tail, self.at - self.end, len(self.texts) + len(self.new))
+        return bytes(out) + bytes(tail) + b"".join(
+            struct.pack("<H", len(k)) + k.encode("latin-1") + struct.pack("<I", v) for k, v in self.new.items())
+
+
+class _Hexes:
+    """MK1212's map: which hexes a man can stand on."""
+
+    def __init__(self, data):
+        m = _Esf(data)
+        root = _esf_size(data, 20)[1]
+        regions = m.inside((root, m.end), "REGIONS_DATA")
+        theatre = m.items(m.one(regions, "theatres"))[0]
+        f = list(m.fields(*m.inside(theatre, "CAMPAIGN_THEATRE", "HEX_MAP_DATA")))
+        self.w, self.h = m.value(f[0]), m.value(f[1])
+        self.d, self.at = data, f[2][1]
+        if f[2][2] - f[2][1] != 7 * self.w * self.h:
+            raise ValueError("the map's hexes are not as expected")
+        self.kinds = []   # for each region, the kind of each of its parts
+        for r in m.items(m.one(regions, "REGIONS_BLOCK")):
+            parts = m.one(m.inside(r, "REGION_DATA"), "REGION_AREAS")
+            self.kinds.append([data[next(m.fields(*m.inside(x, "REGION_AREA_DATA")))[1]] for x in m.items(parts)])
+
+    def cell(self, x, y):
+        i = self.at + 7 * (y * self.w + x)
+        return self.d[i:i + 7]
+
+    def open(self, x, y):   # open land: not a town, a mountain, the sea or a harbour
+        if not (0 <= x < self.w and 0 <= y < self.h):
+            return False
+        c = self.cell(x, y)
+        return c[1] % 2 == 0 and self.kinds[c[0]][c[1] // 2] == 0 and c[2] in (1, 2, 3, 9)
+
+    @staticmethod
+    def near(x, y):
+        k = x & 1
+        return ((x, y - 1), (x, y + 1), (x - 1, y - 1 + k), (x - 1, y + k), (x + 1, y - 1 + k), (x + 1, y + k))
+
+    def spot(self, x, y, taken):
+        """The nearest open hex five to fourteen steps' walk away, in the same
+        part of the same region, with open land all round it and nobody by it."""
+        here, seen, ring = self.cell(x, y)[:2], {(x, y)}, [(x, y)]
+        if not self.open(x, y):
+            raise ValueError(f"an army at {x}, {y} does not stand on open land")
+        for step in range(1, 15):
+            ring = [c for c in dict.fromkeys(n for at in ring for n in self.near(*at)) if c not in seen and self.open(*c)]
+            seen.update(ring)
+            if step < 5:
+                continue
+            for c in sorted(ring):
+                if (self.cell(*c)[:2] == here and all(self.open(*n) for n in self.near(*c))
+                        and all(abs(c[0] - a) + abs(c[1] - b) > 4 for a, b in taken)):
+                    return c
+        return None
+
+
+def _merchant_faces(t):
+    """For each realm, people and culture, the set of portraits its merchant has."""
+    path = next((p for p in t.paths if p.replace(chr(92), "/").casefold().startswith("db/campaign_character_art_sets_tables/")), None)
+    d, out = t.read(path), {}
+    for m in re.finditer(rb"\x08\x00champion", d):
+        p, got = m.end(), []
+        n = struct.unpack_from("<H", d, p)[0]
+        art = d[p + 2:p + 2 + n].decode("ascii")
+        p += 2 + n
+        for _ in range(4):   # its culture, people and realm (and one thing more), where it is for one
+            if d[p]:
+                n = struct.unpack_from("<H", d, p + 1)[0]
+                got.append(d[p + 3:p + 3 + n].decode("ascii"))
+                p += 3 + n
+            else:
+                got.append("")
+                p += 1
+        p += 1   # a flag, then the campaign it is for
+        if d[p] and not got[3] and d[p + 1:p + 7] == b"\x04\x00main" and art.startswith("mk_"):
+            out[got[2] or got[1] or got[0]] = art
+    return out
+
+
+def _merchant_skills(t):
+    """The skills a new merchant starts with, as the game would give them."""
+    rows = [r for r in t.get("character_skill_nodes") if r[2] == "mk_assassin_skills" and r[8]]
+    if any(r[7] for r in rows) or not rows:
+        raise ValueError("the merchant's first skills are not as expected")
+    return sorted((int(r[6]), r[1], float(r[4]), int(r[8])) for r in rows)
+
+
+def _start_merchants(campaign, hexes, t, realms):
+    """The campaign with a merchant for each of these realms."""
+    faces, skills = _merchant_faces(t), _merchant_skills(t)
+    men = _steppe_names(t, realms, None)
+    c = _Esf(campaign)
+    num, text = _esf_num, c.text
+    model = c.inside((_esf_size(campaign, 20)[1], c.end), "CAMPAIGN_ENV", "CAMPAIGN_MODEL")
+    world = c.inside(model, "WORLD")
+    counts = list(c.fields(*c.inside(model, "CAMPAIGN_COMMAND_QUEUE_INDEX_TABLES")))
+    next_man, next_kin = c.value(counts[0]), c.value(counts[22])
+    tree = c.one(world, "FAMILY_TREE")
+    kin = list(c.fields(tree[1], tree[2]))
+    if c.value(kin[0]) != len(kin) - 2 or next_kin != len(kin) - 1 or kin[-1][0] != 0x14 or any(f[0] != "FAMILY_MEMBER" for f in kin[1:-1]):
+        raise ValueError("the family register is not as expected")
+    kin_of = {}
+    for f in kin[1:-1]:
+        kin_of[c.value(next(c.fields(f[1], f[2])))] = f
+
+    # every realm's men
+    folk = {}
+    seen_men = set()
+    for item in c.items(c.one(world, "FACTION_ARRAY")):
+        at = c.inside(item, "FACTION")
+        f = list(itertools.islice(c.fields(*at), 2))
+        realm = c.value(f[1])
+        listed = c.one(at, "CHARACTER_ARRAY")
+        rows = []
+        for i in c.items(listed):
+            whole = c.one(i, "CHARACTER")
+            man = (whole[1], whole[2])
+            v = list(c.fields(*man))
+            if len(v) != 42:
+                raise ValueError("a character is not as expected")
+            place = list(c.fields(v[0][1], v[0][2]))
+            sight = list(c.fields(v[10][1], v[10][2]))
+            rows.append({"at": man, "whole": whole, "n": c.value(v[1]), "type": c.value(v[3]), "x": c.value(place[1]), "y": c.value(place[2]),
+                         "xy": c.value(place[0]), "sight": v[10], "seen": len(sight) > 1, "v": v})
+            seen_men.add(rows[-1]["n"])
+        folk[realm] = (listed, rows)
+    if max(seen_men) != next_man - 1:
+        raise ValueError("the characters' numbers are not as expected")
+    model_man = next(r for _, rows in folk.values() for r in rows if r["type"] == "colonel")
+    if any(r["type"] not in ("general", "colonel") for _, rows in folk.values() for r in rows):
+        raise ValueError("MK1212's campaign has agents of its own now")
+
+    # what the computer's realms know
+    mind = c.inside(model, "CAI_INTERFACE")
+    ids = next(c.fields(*c.inside(mind, "CAI_CENTRAL_BDI_POOL")))
+    next_id = c.value(ids)
+    known = c.inside(mind, "CAI_WORLD")
+    who, where = c.one(known, "CAI_WORLD_CHARACTERS"), c.one(known, "CAI_WORLD_RESOURCE_MOBILES")
+    band_of, model_who = {}, None
+    for i in c.items(who):
+        v = list(c.fields(*c.inside(i, "CAI_CHARACTER")))
+        band_of[c.value(v[3])] = c.value(v[0])
+        model_who = model_who or i
+    bands = {}
+    for i in c.items(where):
+        s = list(c.fields(*c.inside(i, "CAI_SITUATED")))
+        n = c.value(next(c.fields(*c.inside(i, "CAI_BDI_COMPONENT"))))
+        bands[n] = (i, c.value(s[0]), c.value(s[1]), c.value(s[2]))
+    holders = {}   # a realm's bands: its entry
+    for i in c.items(c.one(known, "CAI_WORLD_FACTIONS")):
+        v = list(c.fields(*c.inside(i, "CAI_FACTION")))
+        n = c.value(next(c.fields(*c.inside(i, "CAI_BDI_COMPONENT"))))
+        for b in c.value(v[3]) if v[3][0] in (0x57, 0x56, 0x48) else []:
+            holders[b] = (n, v[3], v[4], c.value(v[5]))
+    lands = {}
+    for i in c.items(c.one(known, "CAI_WORLD_REGIONS")):
+        v = list(c.fields(*c.inside(i, "CAI_REGION")))
+        for b in c.value(v[9]):
+            lands[b] = v[9]
+    theatres = c.items(c.one(known, "CAI_WORLD_THEATRES"))
+    if len(theatres) != 1:
+        raise ValueError("more than one theatre")
+    theatre = list(c.fields(*c.inside(theatres[0], "CAI_THEATRE")))[1]
+    if len(c.value(theatre)) != len(bands):
+        raise ValueError("the theatre's bands are not as expected")
+    sway = c.one(mind, "CAI_INFLUENCE_MAP_MANAGER")
+    sways = c.fields(sway[1], sway[2])
+    sway_count = next(sways)
+    if c.value(sway_count) != len(bands):
+        raise ValueError("the influence map is not as expected")
+    first = list(itertools.islice(sways, 16))
+    if c.value(first[0]) not in bands or first[1][0] != "CAI_SPARSE_MAP" or first[8][0] != "CAI_SPARSE_MAP" or first[1][2] - first[1][1] != 6:
+        raise ValueError("the influence map's entries are not as expected")
+    empty = c.d[first[1][3]:first[1][4]]
+
+    done, taken = {}, [(r["x"], r["y"]) for _, rows in folk.values() for r in rows if r["seen"]]
+    new_kin, new_who, new_where, new_sway = [], [], [], []
+    for realm in [f for f in folk if f in realms and folk[f][1]]:   # those not on the map yet have nobody
+        listed, rows = folk[realm]
+        stand = [r for r in rows if r["seen"] and r["x"] != 65535 and band_of.get(r["n"]) in bands and band_of[r["n"]] in holders]
+        if not stand:
+            raise ValueError(f"nobody of {realm} stands on the map")
+        seat = holders[band_of[stand[0]["n"]]][3]
+        # by the capital first, then by its other armies
+        stand.sort(key=lambda r: (bands[band_of[r["n"]]][3] != seat, r["type"] != "general", r["n"]))
+        spot = None
+        for by in stand:
+            band = band_of[by["n"]]
+            if bands[band][1:3] != (by["x"], by["y"]) or band not in lands:
+                continue
+            if hexes.open(by["x"], by["y"]):
+                spot = hexes.spot(by["x"], by["y"], taken)
+            if spot:
+                break
+        if not spot:
+            raise ValueError(f"no open ground by {realm}'s armies")
+        x, y = spot
+        taken.append(spot)
+        d = list(c.fields(*c.inside(by["at"], "CHARACTER_DETAILS")))
+        art = list(c.fields(d[26][1], d[26][2]))
+        culture, people = c.value(art[1]), c.value(art[2])
+        face = faces.get(realm) or faces.get(people) or faces.get(culture)
+        if not face or c.value(art[0]) != realm:
+            raise ValueError(f"no portrait for {realm}'s merchant")
+        used = set()
+        for r in rows:
+            i = list(c.fields(*c.inside(r["at"], "CHARACTER_DETAILS", "CHARACTER_NAME")))[0]
+            used.add(c.value(next(c.fields(*c.inside(c.items(i)[0], "CAMPAIGN_LOCALISATION")))))
+        names = [n for n in men.get(realm, []) if n not in used] or men.get(realm, [])
+        if not names:
+            raise ValueError(f"no names for {realm}")
+        name = names[(next_man * 7) % len(names)]
+        # the man himself, on the pattern of a captain of MK1212's
+        k = model_man["v"]
+        det = list(c.fields(k[2][1], k[2][2]))
+        block = list(c.fields(det[17][1], det[17][2]))[7]
+        tag = c.d[block[3]:c._head(block[3])[2]]
+        got = []
+        for tier, skill, across, points in skills:
+            got.append(text(skill) + num(tier) + (b"\x1d" if not across else b"\x0a" + struct.pack("<f", across)) + num(points))
+        body = b"".join(_esf_var(len(g)) + g for g in got)
+        got = tag + _esf_var(len(body)) + _esf_var(len(got)) + body
+        fx, fy = x * HEX_ACROSS, (y + (x & 1) / 2) * HEX_UP
+        near = next(c.fields(*(by["v"][0][1], by["v"][0][2])))
+        nx, ny = c.value(near)
+        if abs(nx - by["x"] * HEX_ACROSS) > 0.001 or abs(ny - (by["y"] + (by["x"] & 1) / 2) * HEX_UP) > 0.001:
+            raise ValueError("the map's hexes are not where they were")
+        he = {
+            (1, 1): b"\x0c" + struct.pack("<2f", fx, fy), (1, 2): b"\x07" + struct.pack("<H", x), (1, 3): b"\x07" + struct.pack("<H", y),
+            (1, 6): num(3500), (1, 7): num(3500), (2,): num(next_man),
+            (3, 2, 1, (0,), 1, 1): text(name), (3, 6): text(realm), (3, 7): num(next_man),
+            (3, 10, (0,), 2): b"\x13", (3, 11, (0,), 2): b"\x1a\x02", (3, 11, (1,), 2): b"\x1a\x03", (3, 11, (2,), 2): b"\x1a\x01",
+            (3, 17): text("champion"), (3, 18, 2): text("mk_assassin_skills"), (3, 18, 8): got, (3, 22): b"\x14",
+            (3, 27, 1): text(realm), (3, 27, 2): text(culture), (3, 27, 3): text(people), (3, 27, 4): text("champion"), (3, 27, 5): text(face),
+            (3, 28): c.d[d[27][3]:d[27][4]], (3, 30): num(next_kin), (3, 35): text(face + "0"), (3, 37): text(realm),
+            (4,): text("champion"), (5,): b"\x14", (6,): b"\x14", (11,): c.d[by["sight"][3]:by["sight"][4]],
+            (15,): b"\x0a" + struct.pack("<f", 11.0)}
+        c.grow(listed, [_rewrap(c, model_man["whole"], he)])
+        # his line in the family register
+        new_kin.append(_rewrap(c, kin_of[c.value(det[29])], {(1,): num(next_kin)}))
+        # what the computer's realms know of him
+        n, people_at, men_at, _ = holders[band]
+        man_id, band_id = next_id, next_id + 1
+        new_who.append(c.copy(model_who, {
+            (1, 1): num(n), (3, 1): num(man_id),
+            (4, 1): num(band_id), (4, 2): b"\x14", (4, 3): num(band_id), (4, 4): num(next_man), (4, 5): b"\x14", (4, 6): b"\x14",
+            (4, 7): b"\x15", (4, 8): num(2), (4, 9): b"\x14", (4, 10): b"\x14"}))
+        new_where.append(c.copy(bands[band][0], {
+            (1, 1): num(n), (2, 1): b"\x07" + struct.pack("<H", x), (2, 2): b"\x07" + struct.pack("<H", y),
+            (4, 1): num(band_id), (4, 7): b"\x48\x00",
+            (5, 1): num(man_id), (5, 2): b"\x14", (5, 3): b"\x14", (5, 4): b"\x57\x02" + struct.pack("<H", man_id), (5, 5): b"\x48\x00",
+            (5, 6): b"\x12", (5, 12): b"\x14", (5, 13): b"\x48\x00", (5, 15): b"\x48\x00",
+            (5, 17): b"\x07\x00\x00", (5, 18): b"\x07\x00\x00"}))
+        new_sway.append(num(band_id) + empty + b"\x13\x07\xff\xff\x07\xff\xff\x14\x14\x14" + empty + b"\x1a\x9c\x13"
+                        + b"\x07" + struct.pack("<H", x) + b"\x07" + struct.pack("<H", y) + b"\x14\x14\x14")
+        c.extend(people_at, [band_id])
+        c.extend(men_at, [man_id])
+        c.extend(lands[band], [band_id])
+        c.extend(theatre, [band_id])
+        done[realm] = (next_man, x, y, face, name, by["x"], by["y"])
+        next_man, next_kin, next_id = next_man + 1, next_kin + 1, next_id + 2
+    c.set(counts[0], num(next_man))
+    c.set(counts[22], num(next_kin))
+    c.set(kin[0], num(next_kin - 1))
+    c.set(ids, num(next_id))
+    c.set(kin[-2], c.d[kin[-2][3]:kin[-2][4]] + b"".join(new_kin))
+    c.grow(who, new_who)
+    c.grow(where, new_where)
+    c.set(sway_count, num(len(bands) + len(done)) + b"".join(new_sway))
+    return c.whole(), done
+
+
+def _rewrap(c, f, changes):   # a record again, mark and all, with these changes
+    inner = c.copy((f[1], f[2]), changes)
+    return c.d[f[3]:c._head(f[3])[2]] + _esf_var(len(inner)) + inner
+
+
+HEX_ACROSS, HEX_UP = 678.5 / 1015, 0.771886036   # a hex of MK1212's map, in the map's own measure
+
+
+def _start_court(t, relative_paths, read, campaign):
+    """1.0.38: the merchants; where MK1212's files are not as we know them, the campaign as it was."""
+    START_MERCHANTS.clear()
+    here = next((p for p in relative_paths if p.replace(chr(92), "/").casefold() == MAP_DATA), None)
+    try:
+        if here is None:
+            raise ValueError("no map")
+        out, done = _start_merchants(campaign, _Hexes(read(here)), t, _playable31(t))
+    except (ValueError, IndexError, KeyError, TypeError, struct.error, StopIteration, PatchError) as exc:
+        t.note("agents", f"[start] no merchants at a new campaign's start: {type(exc).__name__}: {exc}")
+        return campaign
+    START_MERCHANTS.update(done)
+    return out
 
 
 def _start_edit(t, relative_paths, read):
@@ -25950,14 +26442,15 @@ def _start_edit(t, relative_paths, read):
         return []
     known = {r[0] for r in t.get("building_levels")}
     try:
-        data, done = _start_churches(read(path), known)
+        data, done = _start_churches(read(path), known, lambda campaign: _start_court(t, relative_paths, read, campaign))
     except (ValueError, IndexError, KeyError, struct.error, lzma.LZMAError, StopIteration) as exc:   # MK1212's file as it was: its churches can still grow into the saints'
         t.note("building_levels", f"[start] the starting churches left as MK1212 has them: {exc}")
         return []
     START_DONE[:] = done
     if data is None:
         return []
-    return [(path, data, f"{SOTR_NAME} {SOTR_VERSION}: {len(done)} churches and mosques standing at a new campaign's start made their realm's own")]
+    return [(path, data, f"{SOTR_NAME} {SOTR_VERSION}: {len(done)} churches and mosques standing at a new campaign's start made their realm's own; "
+             f"{len(START_MERCHANTS)} realms start with a merchant")]
 
 
 # --- 1.0.17: what a copied building recruits ---------------------------------------
