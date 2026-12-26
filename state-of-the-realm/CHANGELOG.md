@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.37 — 26 December 2026
+
+- **Fixed: a new campaign's scripts stopped about eight seconds into the first turn** (1.0.35 and 1.0.36). The event that brings a realm its agents was called with one value too many. The game read the wrong ones, no agent came, and its script reader stopped, so nothing of MK1212's or this submod's ran after it. The heretics' priest was called the same way.
+- **Starting agents are not solved yet.** The game hands such events to the player's realm alone, and the log has yet to show when they arrive. Every realm's agents are to come from the campaign's starting file instead.
+
 ## 1.0.36 — 26 December 2026
 
 - **A limit to guilds of one kind.** A realm can have at most 3 guilds of each kind for every 10 provinces or part of 10: 3 with up to 10 provinces, 6 with 11 to 20, 9 with 21 to 30. It holds for the player and the AI.

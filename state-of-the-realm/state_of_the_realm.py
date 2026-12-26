@@ -18,7 +18,7 @@ import struct
 from dataclasses import dataclass
 
 SOTR_NAME = "State of the Realm"
-SOTR_VERSION = "1.0.36"
+SOTR_VERSION = "1.0.37"
 
 
 class PatchError(RuntimeError):
@@ -11018,9 +11018,10 @@ function sotr_heresy(context)
   local f = context:faction()
   local fname, rel = f:name(), f:state_religion()
   if not SOTR_HERESIES[rel] or fname == "rebels" then return end
+  if not f:is_human() then return end   -- 1.0.37: the game hands such events to the player's realm alone
   local n = 0
   for _ in pairs(sotr_agent_cqis(fname, "dignitary")) do n = n + 1 end
-  local ok, err = pcall(function() cm:trigger_incident(fname, SOTR_HERESY_EVENT, true) end)
+  local ok, err = pcall(function() cm:trigger_incident(fname, SOTR_HERESY_EVENT) end)
   sotr_goods_log(string.format("heresy: %s turns %s; a priest of its faith %s (it had %d)", fname, SOTR_HERESIES[rel], ok and "called" or ("refused: " .. tostring(err)), n))
   SOTR_HERESY_WAIT = SOTR_HERESY_WAIT or {}
   SOTR_HERESY_WAIT[fname] = n
@@ -17483,7 +17484,10 @@ end
 
 function sotr_court_turn(faction, fname, human)
   local turn = cm:model():turn_number()
-  if turn > 4 or SOTR_COURT_DONE[fname] == "done" or not (human or SOTR_PLAYABLE[fname]) then return end
+  -- 1.0.37: the player's realm alone: the game never deals its events out to the others
+  if turn > 4 or SOTR_COURT_DONE[fname] == "done" or not human then return end
+  -- those sent for come at once or with the next turn; only then is it tried again
+  if SOTR_COURT_DONE[fname] == "sent" and turn < 3 and #sotr_court_lacks(faction) > 0 then return end
   local lacks = sotr_court_lacks(faction)
   if #lacks == 0 then
     if SOTR_COURT_DONE[fname] then sotr_goods_log("court: " .. fname .. " has its merchant, spy and priest") end
@@ -17502,7 +17506,7 @@ function sotr_court_turn(faction, fname, human)
   local way = (settled and not tried) and "court" or "camp"
   local err = nil
   for _, kind in ipairs(lacks) do
-    local ok, e = pcall(function() cm:trigger_incident(fname, "sotr_incident_" .. way .. "_" .. kind, true) end)
+    local ok, e = pcall(function() cm:trigger_incident(fname, "sotr_incident_" .. way .. "_" .. kind) end)
     if not ok then err = e end
   end
   SOTR_COURT_DONE[fname] = tried and "again" or "sent"
