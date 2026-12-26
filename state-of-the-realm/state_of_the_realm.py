@@ -18,7 +18,7 @@ import struct
 from dataclasses import dataclass
 
 SOTR_NAME = "State of the Realm"
-SOTR_VERSION = "1.0.32"
+SOTR_VERSION = "1.0.33"
 
 
 class PatchError(RuntimeError):
@@ -16926,9 +16926,9 @@ end
 -- each province ten points of its own influence a turn, shared among the faiths
 -- of 1212, and they never changed: a province converted long ago went on being
 -- pulled back. Now, every ten turns, where one faith has at least 75% of the
--- people, its traditions grow by a point (to 8; those above it stay), and the
--- other faiths' fade by one, to 1 where they were at home in 1212, else to
--- nothing. A holy city's own trait is no tradition and never fades.
+-- people, its traditions grow by a point, to 10, and the other faiths' fade by
+-- one, to nothing. No faith is native to a province (1.0.33): what counts is
+-- the people it has. A holy city's own trait is no tradition and never fades.
 -- ---------------------------------------------------------------------------
 SOTR_TRAD = SOTR_TRAD or {}             -- region -> faith -> points gained or lost since 1212 (saved)
 SOTR_TRAD_BASE = SOTR_TRAD_BASE or {}   -- region -> faith -> points in 1212 (from the launcher)
@@ -16981,14 +16981,13 @@ function sotr_trad_step(region)
   if not top or pct < SOTR_TRAD_MAJORITY then return nil end
   local out = {}
   local now, base = sotr_trad_points(rname, top)
-  if now < SOTR_TRAD_CAP or now < base then
+  if now < SOTR_TRAD_CAP then
     if sotr_trad_set(rname, top, now + 1 - base) then table.insert(out, top .. " " .. (now + 1)) end
   end
   for _, faith in pairs(SOTR_TRAD_FAITHS) do
     if faith ~= top then
       local n, b = sotr_trad_points(rname, faith)
-      local floor = b > 0 and math.min(b, SOTR_TRAD_FLOOR) or 0
-      if n > floor and sotr_trad_set(rname, faith, n - 1 - b) then table.insert(out, faith .. " " .. (n - 1)) end
+      if n > 0 and sotr_trad_set(rname, faith, n - 1 - b) then table.insert(out, faith .. " " .. (n - 1)) end
     end
   end
   if #out == 0 then return nil end
@@ -21912,9 +21911,10 @@ ABRAHAMIC = ("att_rel_chr_catholic", "att_rel_chr_orthodox", "att_rel_church_eas
              "mk_rel_ibadi_islam", "att_rel_judaism", "mk_rel_chr_cathar", "mk_rel_chr_bogomilist", "att_rel_other", "att_rel_chr_arian")
 # A province's traditions: MK1212 gives each province 10 points of influence a
 # turn, shared among its faiths. Every ten turns, where one faith has held at
-# least 75% of the people, its share grows by a point (to 8) and the others' fade
-# by one (to 1 where they were at home in 1212, else to nothing).
-TRAD_EVERY, TRAD_MAJORITY, TRAD_CAP, TRAD_FLOOR, TRAD_MAX = 10, 75, 8, 1, 10   # 1.0.32: 80 before
+# least 75% of the people, its share grows by a point (to 10) and the others' fade
+# by one, to nothing. 1.0.33: no faith is native to a province: those of 1212
+# stopped at 1, and a new one at 8, before.
+TRAD_EVERY, TRAD_MAJORITY, TRAD_CAP, TRAD_MAX = 10, 75, 10, 10   # 1.0.32: 80% before
 
 
 def _trad_short(religion):
@@ -21982,7 +21982,7 @@ def _faith31(t):
     GOODS_LUA_DATA = GOODS_LUA_DATA + ("-- 1.0.31: each province's own traditions, the faiths, and the holy cities" + nl
         + "SOTR_TRAD_BASE = " + _est_lua(native) + nl
         + "SOTR_TRAD_FAITHS = " + _est_lua({r: _trad_short(r) for r in FAITHS31}) + nl
-        + f"SOTR_TRAD_EVERY, SOTR_TRAD_MAJORITY, SOTR_TRAD_CAP, SOTR_TRAD_FLOOR = {TRAD_EVERY}, {TRAD_MAJORITY}, {TRAD_CAP}, {TRAD_FLOOR}" + nl
+        + f"SOTR_TRAD_EVERY, SOTR_TRAD_MAJORITY, SOTR_TRAD_CAP = {TRAD_EVERY}, {TRAD_MAJORITY}, {TRAD_CAP}" + nl
         + "SOTR_HOLY = " + _est_lua({r: v[0] for r, v in HOLY31.items()}) + nl
         + "SOTR_ABRAHAMIC = " + _est_lua({r: 1 for r in ABRAHAMIC}) + nl).encode()
     t.note("effect_bundles", f"[faith] traditions of {len(native)} provinces can change; {len(HOLY31)} holy cities")

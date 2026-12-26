@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.33 — 26 December 2026
+
+- **No faith is native to a province.** In 1.0.31 and 1.0.32 the traditions of a faith that was in a province in 1212 never fell below 1, and those of a new faith never rose above 8. Now every faith's traditions can fade to nothing and grow to 10, whatever the province was in 1212. Only the holy cities' traits are fixed.
+
 ## 1.0.32 — 26 December 2026
 
 - **Traditions move at 75% of a province's people**, not 80%. The share is looked at every tenth turn.
