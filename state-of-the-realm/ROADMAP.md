@@ -66,7 +66,8 @@ v0.1, v0.2 and the first v0.3 releases have shipped. Every release is in the [Gi
 
 | Version | Date | State | What it holds |
 | --- | --- | --- | --- |
-| 1.0.40 | 26 Dec 2026 | In testing | The crash at the end of a new campaign's first turn fixed; includes 1.0.39 |
+| 1.0.41 | 26 Dec 2026 | In testing | Requests to recruit a priest or build a church can be met; includes 1.0.40 |
+| 1.0.40 | 26 Dec 2026 | Superseded | The crash at the end of a new campaign's first turn fixed; includes 1.0.39 |
 | 1.0.39 | 26 Dec 2026 | Superseded | Every trade node gives 30 a turn; includes 1.0.38 |
 | 1.0.38 | 26 Dec 2026 | Superseded | Every playable realm starts with a merchant; starting spies and priests later |
 | 1.0.37 | 26 Dec 2026 | Superseded | A new campaign's scripts no longer stop on the first turn; includes 1.0.36 |

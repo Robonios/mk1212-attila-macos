@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.41 — 26 December 2026
+
+- **A request to recruit a priest is met by a priest from any province.** The game drew up each request for one of the realm's regions, picked at random, and counted only a priest recruited there. It never said which region, so most requests ran out with the priest standing by. Twelve requests, one for each faith that can receive one, now name no region.
+- **A request to build a church is met by a religious estate.** 0.8.14 and 1.0.4 meant to close these requests by script, but the game accepts that only for a script's own missions, so neither ever worked. The script now takes the request down and gives its reward: the bonus for two turns, +1 papal favour for a Catholic realm, and a message.
+- A request already open when its priest was recruited under an earlier version stays open. It runs out at no cost.
+- The goods log keeps 400 lines a turn. It kept 400 a session, and stopped on the third turn.
+
 ## 1.0.40 — 26 December 2026
 
 - **Fixed: the game crashed at the end of the first turn** in a campaign begun with 1.0.38 or 1.0.39. The merchants of the Golden Horde and the Ilkhanate were entered in the starting file as owning the horde's camp buildings, a line copied with the army beside them. The game crashed when the Golden Horde planned its building. The other 54 merchants were right. A campaign begun with 1.0.38 or 1.0.39 keeps the fault in its saves, so start a new one.

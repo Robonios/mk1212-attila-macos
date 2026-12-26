@@ -20,7 +20,7 @@ import struct
 from dataclasses import dataclass
 
 SOTR_NAME = "State of the Realm"
-SOTR_VERSION = "1.0.40"
+SOTR_VERSION = "1.0.41"
 
 
 class PatchError(RuntimeError):
@@ -382,6 +382,8 @@ SCHEMAS = {
     "incidents": "BSSSBO",
     "cdir_events_incident_option_junctions": "IISSO",
     "cdir_events_incident_payloads": "IISSO",
+    "cdir_events_mission_option_junctions": "IISSO",   # 1.0.41
+    "cdir_events_mission_payloads": "IISSSS",
 }
 LEVEL_RESOURCE, LEVEL_ID = 17, 18
 BUILDING_LEVELS = ("db/building_levels_tables/building_levels", SCHEMAS["building_levels"])
@@ -4546,6 +4548,7 @@ function SotR_Goods_Turn(faction)
   local oknr, nrerr = pcall(sotr_near_turn, faction, fname, human)   -- 1.0.30: wars close to home
   if not oknr then sotr_goods_log("near failed for " .. fname .. ": " .. tostring(nrerr)) end
   if human then pcall(sotr_near_report) end
+  if human then SOTR_GOODS_LOGGED = 0 end   -- 1.0.41: the log's limit is for a turn, not for the session
   if human and okr and round >= 2 and round <= 4 then pcall(sotr_court_count) end   -- 1.0.35
   pcall(sotr_favour_hook)   -- 1.0.4
   if fname ~= "rebels" then   -- 1.0.31
@@ -6319,7 +6322,8 @@ SOTR_GUARD_SIG = {["ui:SetStateText"] = "s", ["ui:SetTooltipText"] = "s", ["ui:S
   ["ui:SetVisible"] = "b", ["ui:SetInteractive"] = "b", ["ui:SetMoveable"] = "b",
   ["game:add_time_trigger"] = "sn", ["game:show_message_event"] = "ssssbn", ["game:show_message_event_located"] = "ssssnnbn",
   ["game:apply_effect_bundle"] = "ssn", ["game:remove_effect_bundle"] = "ss", ["game:apply_effect_bundle_to_region"] = "ssn",
-  ["game:remove_effect_bundle_from_region"] = "ss", ["game:treasury_mod"] = "sn", ["game:override_mission_succeeded_status"] = "ssb"}
+  ["game:remove_effect_bundle_from_region"] = "ss", ["game:treasury_mod"] = "sn", ["game:override_mission_succeeded_status"] = "ssb",
+  ["game:cancel_custom_mission"] = "ss"}
 SOTR_GUARD_KIND = {s = "text", n = "a number", b = "true or false"}
 
 function sotr_guard_fn(what, f)
@@ -10124,6 +10128,27 @@ function sotr_mission_ended(context, how)
   end
 end
 
+-- 1.0.41: a request met in a way the game does not see. cm:override_mission_
+-- succeeded_status works on a script's own missions alone (every other kind of
+-- objective refuses it), so the marks of 0.8.14 and 1.0.4 did nothing. The
+-- request is taken down and what it promised is given here.
+SOTR_REQUEST_PAY = SOTR_REQUEST_PAY or {}   -- mission -> {b = bundle, n = turns, f = papal favour} (from the launcher)
+function sotr_request_done(fname, key, kind)
+  local pay = SOTR_REQUEST_PAY[key]
+  if not pay then return false, "its reward is not known" end
+  local ok, err = pcall(function() cm:cancel_custom_mission(fname, key) end)
+  if not ok then return false, tostring(err) end
+  pcall(function() cm:apply_effect_bundle(pay.b, fname, pay.n) end)
+  local pope = false
+  if pay.f and type(Add_Pope_Favour) == "function" and fname ~= PAPAL_STATES_KEY then
+    pope = pcall(function() Add_Pope_Favour(fname, pay.f, "mission_succeed_generic") end)
+    pcall(function() Update_Pope_Favour(cm:model():world():faction_by_key(fname)) end)
+  end
+  local text = "message_event_text_text_sotr_mi_" .. kind .. (pope and "_pope" or "")
+  pcall(function() cm:show_message_event(fname, "message_event_text_text_sotr_mi_title", text, text .. "_secondary", true, 936) end)
+  return true
+end
+
 function sotr_est_missions_check(faction_name, why)
   local list = SOTR_EST_MISSIONS[faction_name]
   if not list then return end
@@ -10131,9 +10156,9 @@ function sotr_est_missions_check(faction_name, why)
     local need = sotr_est_mission_need(key)
     local now = need and sotr_est_religious_tiers(faction_name, need) or 0
     if need and now > base then
-      local ok, err = pcall(function() cm:override_mission_succeeded_status(faction_name, key, true) end)
-      sotr_est_log(string.format("%s: mission %s %s by a religious estate (%s)", faction_name, key,
-        ok and "marked done" or ("could not be marked done: " .. tostring(err)), tostring(why)))
+      local ok, err = sotr_request_done(faction_name, key, "church")
+      sotr_est_log(string.format("missions: %s: %s %s by a religious estate (%s)", faction_name, key,
+        ok and "met and paid" or ("could not be closed: " .. tostring(err)), tostring(why)))
       list[key] = nil
     end
   end
@@ -10245,7 +10270,7 @@ function SotR_Estates_Add_Listeners()
       -- 1.0.4: a new priest of the player's may meet the request to recruit one
       local ok, f = pcall(function() return context:character():faction():name() end)
       if ok and f == cm:get_local_faction() and SOTR_AGENT_MISSIONS[f] then
-        pcall(function() cm:add_time_trigger("sotr_agent_check", 0.5) end)
+        pcall(function() cm:add_time_trigger("sotr_agent_check", 2.0) end)
       end
     end},
     {"MissionSucceeded", function(context)
@@ -10934,15 +10959,17 @@ end)
 
 -- ---------------------------------------------------------------------------
 -- 1.0.4: the religious request to recruit a priest (att_religious_*_
--- recruit_agent_1). The game did not count a priest recruited for it, and the
--- request ran out. A priest the realm did not have when the request came
--- marks it done, when he appears or at the start of the turn.
+-- recruit_agent_1). The game counted only a priest recruited in one region of
+-- its choosing, which it did not name, and the request ran out. A priest the
+-- realm did not have when the request came meets it, a moment after he appears
+-- or at the start of the turn (1.0.41: the game's own count first, now that any
+-- province will do; this one is for a request from an earlier version).
 -- ---------------------------------------------------------------------------
 SOTR_AGENT_MISSIONS = SOTR_AGENT_MISSIONS or {}   -- faction -> mission key -> {cqi = true} at the request (saved)
 
 function sotr_agent_mission(key)
   key = string.lower(tostring(key or ""))
-  if string.match(key, "^att_religious_") and string.match(key, "recruit_agent") then return "dignitary" end
+  if (string.match(key, "^att_religious_") or string.match(key, "^mk_religious_")) and string.match(key, "recruit_agent") then return "dignitary" end
   return nil
 end
 
@@ -10971,9 +10998,9 @@ function sotr_agent_missions_check(fname, why)
         if not had[q] then new = q; break end
       end
       if new then
-        local ok, err = pcall(function() cm:override_mission_succeeded_status(fname, key, true) end)
+        local ok, err = sotr_request_done(fname, key, "priest")
         sotr_goods_log(string.format("missions: %s: %s %s by the new priest %s (%s)", fname, key,
-          ok and "marked done" or ("could not be marked done: " .. tostring(err)), new, tostring(why)))
+          ok and "met and paid" or ("could not be closed: " .. tostring(err)), new, tostring(why)))
         list[key] = nil
       end
     else
@@ -22672,6 +22699,56 @@ def _court31(t):
     t.note("incidents", f"[court] a merchant, a spy and a priest for {len(realms)} playable realms")
 
 
+# --- 1.0.41: the requests of the realm's faith ----------------------------------------
+# A request to recruit a priest is drawn up for one of the realm's own regions, picked
+# at random; only a priest recruited there counts, and the game says so nowhere. Drawn
+# up for none, as the game's own requests to raise an army are, any priest counts.
+MISSION_MESSAGES = {
+    "priest": ("A new cleric has been ordained, as you were asked.", "The request is met. For two turns your clerics' actions are 5% more likely to succeed."),
+    "church": ("The house of worship you were asked for stands.", "The request is met. Its reward lasts for two turns."),
+}
+for _k, (_p, _s) in MISSION_MESSAGES.items():
+    LOCALISATION[f"message_event_text_text_sotr_mi_{_k}"] = _p
+    LOCALISATION[f"message_event_text_text_sotr_mi_{_k}_secondary"] = _s
+    LOCALISATION[f"message_event_text_text_sotr_mi_{_k}_pope"] = _p
+    LOCALISATION[f"message_event_text_text_sotr_mi_{_k}_pope_secondary"] = _s + " The Pope thinks better of you (+1 papal favour)."
+LOCALISATION["message_event_text_text_sotr_mi_title"] = "Religious Request"
+
+
+def _requests(t: _Tables):
+    global GOODS_LUA_DATA
+    options = t.get("cdir_events_mission_option_junctions")
+    has = {}
+    for r in options:
+        has.setdefault(r[2], {})[r[3]] = r
+    free = {k for k, o in has.items() if re.match("(att|mk)_religious_", k) and "recruit_agent" in k and o.get("VAR_OBJECTIVE_AGENT", [0] * 5)[4] == "dignitary"
+            and {x for x in o if x.startswith("GEN_")} == {"GEN_TARGET_REGION", "GEN_CND_OWNS"}}
+    if not free:
+        raise PatchError(f"{SOTR_NAME} {SOTR_VERSION}: MK1212's requests to recruit a priest are not as expected")
+    kept = []
+    for r in options:
+        if r[2] in free and r[3] == "GEN_CND_OWNS":
+            continue
+        if r[2] in free and r[3] == "GEN_TARGET_REGION":
+            r[3] = "GEN_TARGET_NONE"
+        kept.append(r)
+    options[:] = kept
+    t.note("cdir_events_mission_option_junctions", f"[requests] {len(free)} requests to recruit a priest are met by one from any province")
+    # what each such request, and each to build a church, gives: for the script to hand over
+    bundles = {r[0] for r in t.get("effect_bundles")}
+    pay = {}
+    for r in t.get("cdir_events_mission_payloads"):
+        if not re.match("(att|mk)_religious_", r[2]) or r[4] != "SUCCESS" or not ("recruit_agent" in r[2] or "construct" in r[2]):
+            continue
+        m = re.fullmatch("DURATION\\[([0-9]+)\\];GLOBAL", r[5])
+        if m and r[3] in bundles:
+            pay[r[2]] = {"b": r[3], "n": int(m.group(1))}
+            if r[2].startswith("att_religious_catholic_"):
+                pay[r[2]]["f"] = 1   # as MK1212's own script gives for each of these
+    GOODS_LUA_DATA = GOODS_LUA_DATA + ("-- 1.0.41: what a request of the faith gives: a bundle, its turns, papal favour" + chr(10)
+        + "SOTR_REQUEST_PAY = " + _est_lua(pay) + chr(10)).encode()
+
+
 def _estates(t: _Tables):
     global GOODS_LUA_DATA
     levels = {r[0]: r for r in t.get("building_levels")}
@@ -26664,6 +26741,7 @@ def pack_changes(relative_paths: set[str], read, extra_file=None, stock_read=Non
     _faith31(t)        # 1.0.31
     _edicts31(t)       # 1.0.31
     _court31(t)        # 1.0.31
+    _requests(t)       # 1.0.41
     _banking(t)
     _trade_prosperity(t)
     _node_bundles(t)

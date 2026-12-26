@@ -1,6 +1,6 @@
 --- a/campaigns/main_attila/common/mk1212_common.lua
 +++ b/campaigns/main_attila/common/mk1212_common.lua
-@@ -40,7 +40,26792 @@
+@@ -40,7 +40,26819 @@
  	end
  end
  
@@ -9215,6 +9215,8 @@
 +SOTR_ABRAHAMIC = {["att_rel_chr_arian"]=1,["att_rel_chr_catholic"]=1,["att_rel_chr_orthodox"]=1,["att_rel_church_east"]=1,["att_rel_judaism"]=1,["att_rel_other"]=1,["att_rel_semitic_paganism"]=1,["mk_rel_chr_bogomilist"]=1,["mk_rel_chr_cathar"]=1,["mk_rel_ibadi_islam"]=1,["mk_rel_shia_islam"]=1}
 +-- 1.0.31: the realms a player can choose
 +SOTR_PLAYABLE = {["mk_fact_abbasids"]=1,["mk_fact_almohads"]=1,["mk_fact_antioch"]=1,["mk_fact_aragon"]=1,["mk_fact_armenia"]=1,["mk_fact_austria"]=1,["mk_fact_ayyubids"]=1,["mk_fact_bohemia"]=1,["mk_fact_brabant"]=1,["mk_fact_bulgaria"]=1,["mk_fact_burgundy"]=1,["mk_fact_castile"]=1,["mk_fact_croatia"]=1,["mk_fact_cumans"]=1,["mk_fact_denmark"]=1,["mk_fact_england"]=1,["mk_fact_epirus"]=1,["mk_fact_flanders"]=1,["mk_fact_france"]=1,["mk_fact_genoa"]=1,["mk_fact_georgia"]=1,["mk_fact_ghurids"]=1,["mk_fact_goldenhorde"]=1,["mk_fact_hafsids"]=1,["mk_fact_hre"]=1,["mk_fact_hungary"]=1,["mk_fact_ildegizids"]=1,["mk_fact_ilkhanate"]=1,["mk_fact_jerusalem"]=1,["mk_fact_khwarazm"]=1,["mk_fact_kiev"]=1,["mk_fact_latinempire"]=1,["mk_fact_lesserpoland"]=1,["mk_fact_lithuania"]=1,["mk_fact_lorraine"]=1,["mk_fact_makuria"]=1,["mk_fact_mamluks"]=1,["mk_fact_marinids"]=1,["mk_fact_milan"]=1,["mk_fact_nicaea"]=1,["mk_fact_pisa"]=1,["mk_fact_portugal"]=1,["mk_fact_schwyz"]=1,["mk_fact_scotland"]=1,["mk_fact_seljuks"]=1,["mk_fact_serbia"]=1,["mk_fact_sicily"]=1,["mk_fact_sweden"]=1,["mk_fact_teutonicorder"]=1,["mk_fact_toulouse"]=1,["mk_fact_trebizond"]=1,["mk_fact_trier"]=1,["mk_fact_venice"]=1,["mk_fact_volga"]=1,["mk_fact_wallachia"]=1,["mk_fact_zagwe"]=1,["mk_fact_zengids"]=1}
++-- 1.0.41: what a request of the faith gives: a bundle, its turns, papal favour
++SOTR_REQUEST_PAY = {["att_religious_arian_construct_bch_religion_arian_legendary_1"]={["b"]="att_payload_growth_religious_arian_positive_faction",["n"]=2},["att_religious_arian_construct_bch_religion_arian_major_1"]={["b"]="att_payload_growth_religious_arian_positive_faction",["n"]=2},["att_religious_arian_construct_bch_religion_arian_minor_1"]={["b"]="att_payload_growth_religious_arian_positive_faction",["n"]=2},["att_religious_arian_construct_building_religious_1"]={["b"]="att_payload_growth_religious_arian_positive_faction",["n"]=2},["att_religious_arian_recruit_agent_1"]={["b"]="att_payload_agent_dignitary_success_faction",["n"]=2},["att_religious_catholic_construct_bch_religion_catholic_legendary_1"]={["b"]="att_payload_growth_religious_catholic_positive_faction",["f"]=1,["n"]=2},["att_religious_catholic_construct_bch_religion_catholic_major_1"]={["b"]="att_payload_growth_religious_catholic_positive_faction",["f"]=1,["n"]=2},["att_religious_catholic_construct_bch_religion_catholic_minor_1"]={["b"]="att_payload_growth_religious_catholic_positive_faction",["f"]=1,["n"]=2},["att_religious_catholic_construct_building_religious_1"]={["b"]="att_payload_growth_religious_catholic_positive_faction",["f"]=1,["n"]=2},["att_religious_catholic_recruit_agent_1"]={["b"]="att_payload_agent_dignitary_success_faction",["f"]=1,["n"]=2},["att_religious_celtic_construct_bch_religion_celtic_major_1"]={["b"]="att_payload_growth_religious_celtic_positive_faction",["n"]=2},["att_religious_celtic_construct_bch_religion_celtic_minor_1"]={["b"]="att_payload_growth_religious_celtic_positive_faction",["n"]=2},["att_religious_celtic_construct_building_religious_1"]={["b"]="att_payload_growth_religious_celtic_positive_faction",["n"]=2},["att_religious_celtic_recruit_agent_1"]={["b"]="att_payload_agent_dignitary_success_faction",["n"]=2},["att_religious_germanic_construct_bch_religion_germanic_major_1"]={["b"]="att_payload_growth_religious_germanic_positive_faction",["n"]=2},["att_religious_germanic_construct_bch_religion_germanic_minor_1"]={["b"]="att_payload_growth_religious_germanic_positive_faction",["n"]=2},["att_religious_germanic_construct_building_religious_1"]={["b"]="att_payload_growth_religious_germanic_positive_faction",["n"]=2},["att_religious_germanic_recruit_agent_1"]={["b"]="att_payload_agent_dignitary_success_faction",["n"]=2},["att_religious_hellenic_construct_bch_religion_grecoroman_major_1"]={["b"]="att_payload_growth_religious_roman_positive_faction",["n"]=2},["att_religious_hellenic_construct_bch_religion_grecoroman_minor_1"]={["b"]="att_payload_growth_religious_roman_positive_faction",["n"]=2},["att_religious_hellenic_construct_building_religious_1"]={["b"]="att_payload_growth_religious_roman_positive_faction",["n"]=2},["att_religious_hellenic_recruit_agent_1"]={["b"]="att_payload_agent_dignitary_success_faction",["n"]=2},["att_religious_manichaeism_construct_bch_religion_manichaeist_major_1"]={["b"]="att_payload_growth_religious_manichaean_positive_faction",["n"]=2},["att_religious_manichaeism_construct_bch_religion_manichaeist_minor_1"]={["b"]="att_payload_growth_religious_manichaean_positive_faction",["n"]=2},["att_religious_manichaeism_construct_building_1"]={["b"]="att_payload_growth_religious_manichaean_positive_faction",["n"]=2},["att_religious_manichaeism_recruit_agent_1"]={["b"]="att_payload_agent_dignitary_success_faction",["n"]=2},["att_religious_orthodox_construct_bch_religion_orthodox_legendary_1"]={["b"]="att_payload_growth_religious_orthodox_positive_faction",["n"]=2},["att_religious_orthodox_construct_bch_religion_orthodox_major_1"]={["b"]="att_payload_growth_religious_orthodox_positive_faction",["n"]=2},["att_religious_orthodox_construct_bch_religion_orthodox_minor_1"]={["b"]="att_payload_growth_religious_orthodox_positive_faction",["n"]=2},["att_religious_orthodox_construct_building_religious_1"]={["b"]="att_payload_growth_religious_orthodox_positive_faction",["n"]=2},["att_religious_orthodox_recruit_agent_1"]={["b"]="att_payload_agent_dignitary_success_faction",["n"]=2},["att_religious_tengri_construct_bch_religion_tengri_major_1"]={["b"]="att_payload_growth_religious_tengri_positive_faction",["n"]=2},["att_religious_tengri_construct_bch_religion_tengri_minor_1"]={["b"]="att_payload_growth_religious_tengri_positive_faction",["n"]=2},["att_religious_tengri_construct_building_religious_1"]={["b"]="att_payload_growth_religious_tengri_positive_faction",["n"]=2},["att_religious_tengri_recruit_agent_1"]={["b"]="att_payload_agent_dignitary_success_faction",["n"]=2},["att_religious_zoroastrian_construct_bch_religion_zoroastrian_major_burial_1"]={["b"]="att_payload_growth_religious_zoroastrian_positive_faction",["n"]=2},["att_religious_zoroastrian_construct_bch_religion_zoroastrian_major_fire_1"]={["b"]="att_payload_growth_religious_zoroastrian_positive_faction",["n"]=2},["att_religious_zoroastrian_construct_bch_religion_zoroastrian_minor_1"]={["b"]="att_payload_growth_religious_zoroastrian_positive_faction",["n"]=2},["att_religious_zoroastrian_construct_building_religious_1"]={["b"]="att_payload_growth_religious_zoroastrian_positive_faction",["n"]=2},["att_religious_zoroastrian_recruit_agent_1"]={["b"]="att_payload_agent_dignitary_success_faction",["n"]=2},["mk_religious_baltic_construct_bch_religion_baltic_major_1"]={["b"]="mk_payload_public_order_religious_baltic_positive_faction",["n"]=2},["mk_religious_baltic_construct_bch_religion_baltic_minor_1"]={["b"]="mk_payload_public_order_religious_baltic_positive_faction",["n"]=2},["mk_religious_baltic_recruit_agent_1"]={["b"]="att_payload_agent_dignitary_success_faction",["n"]=2},["mk_religious_bogomilist_construct_bch_religion_bogomilist_major_1"]={["b"]="mk_payload_public_order_religious_bogomilist_positive_faction",["n"]=2},["mk_religious_bogomilist_construct_bch_religion_bogomilist_minor_1"]={["b"]="mk_payload_public_order_religious_bogomilist_positive_faction",["n"]=2},["mk_religious_bogomilist_recruit_agent_1"]={["b"]="att_payload_agent_dignitary_success_faction",["n"]=2},["mk_religious_cathar_construct_bch_religion_cathar_major_1"]={["b"]="mk_payload_public_order_religious_cathar_positive_faction",["n"]=2},["mk_religious_cathar_construct_bch_religion_cathar_minor_1"]={["b"]="mk_payload_public_order_religious_cathar_positive_faction",["n"]=2},["mk_religious_cathar_recruit_agent_1"]={["b"]="att_payload_agent_dignitary_success_faction",["n"]=2},["mk_religious_eastern_construct_bch_religion_eastern_major_1"]={["b"]="mk_payload_public_order_religious_eastern_positive_faction",["n"]=2},["mk_religious_eastern_construct_bch_religion_eastern_minor_1"]={["b"]="mk_payload_public_order_religious_eastern_positive_faction",["n"]=2},["mk_religious_eastern_recruit_agent_1"]={["b"]="att_payload_agent_dignitary_success_faction",["n"]=2},["mk_religious_ibadi_construct_bch_religion_ibadi_major_1"]={["b"]="mk_payload_public_order_religious_ibadi_positive_faction",["n"]=2},["mk_religious_ibadi_construct_bch_religion_ibadi_minor_1"]={["b"]="mk_payload_public_order_religious_ibadi_positive_faction",["n"]=2},["mk_religious_ibadi_recruit_agent_1"]={["b"]="att_payload_agent_dignitary_success_faction",["n"]=2},["mk_religious_jewish_construct_bch_religion_jewish_major_1"]={["b"]="mk_payload_public_order_religious_judaism_positive_faction",["n"]=2},["mk_religious_jewish_construct_bch_religion_jewish_minor_1"]={["b"]="mk_payload_public_order_religious_judaism_positive_faction",["n"]=2},["mk_religious_jewish_recruit_agent_1"]={["b"]="att_payload_agent_dignitary_success_faction",["n"]=2},["mk_religious_shia_construct_bch_religion_shia_major_1"]={["b"]="mk_payload_public_order_religious_shia_positive_faction",["n"]=2},["mk_religious_shia_construct_bch_religion_shia_minor_1"]={["b"]="mk_payload_public_order_religious_shia_positive_faction",["n"]=2},["mk_religious_shia_recruit_agent_1"]={["b"]="att_payload_agent_dignitary_success_faction",["n"]=2},["mk_religious_sunni_construct_bch_religion_sunni_major_1"]={["b"]="mk_payload_public_order_religious_sunni_positive_faction",["n"]=2},["mk_religious_sunni_construct_bch_religion_sunni_minor_1"]={["b"]="mk_payload_public_order_religious_sunni_positive_faction",["n"]=2},["mk_religious_sunni_recruit_agent_1"]={["b"]="att_payload_agent_dignitary_success_faction",["n"]=2}}
 +SOTR_BANK = {chain = "guild_banking", town = {2,4,6,8}, bundles = {"sotr_bundle_bank_realm_1","sotr_bundle_bank_realm_2","sotr_bundle_bank_realm_3","sotr_bundle_bank_realm_4"}}
 +-- 0.8.15: trade and prosperity (generated by State of the Realm)
 +SOTR_PROSP_LEVELS = {{key = "destitute", name = "Destitute", from = 0, mult = 0.5, wealth = -10, growth = -2, bundle = "sotr_bundle_prosperity_destitute"}, {key = "poor", name = "Poor", from = 50, mult = 1.0, wealth = 0, growth = 0}, {key = "modest", name = "Modest", from = 200, mult = 1.25, wealth = 5, growth = 0, bundle = "sotr_bundle_prosperity_modest"}, {key = "prosperous", name = "Prosperous", from = 600, mult = 1.5, wealth = 10, growth = 1, bundle = "sotr_bundle_prosperity_prosperous"}, {key = "rich", name = "Rich", from = 1200, mult = 1.75, wealth = 20, growth = 2, bundle = "sotr_bundle_prosperity_rich"}, {key = "opulent", name = "Opulent", from = 2400, mult = 2.0, wealth = 30, growth = 3, bundle = "sotr_bundle_prosperity_opulent"}}
@@ -13216,7 +13218,8 @@
 +  ["ui:SetVisible"] = "b", ["ui:SetInteractive"] = "b", ["ui:SetMoveable"] = "b",
 +  ["game:add_time_trigger"] = "sn", ["game:show_message_event"] = "ssssbn", ["game:show_message_event_located"] = "ssssnnbn",
 +  ["game:apply_effect_bundle"] = "ssn", ["game:remove_effect_bundle"] = "ss", ["game:apply_effect_bundle_to_region"] = "ssn",
-+  ["game:remove_effect_bundle_from_region"] = "ss", ["game:treasury_mod"] = "sn", ["game:override_mission_succeeded_status"] = "ssb"}
++  ["game:remove_effect_bundle_from_region"] = "ss", ["game:treasury_mod"] = "sn", ["game:override_mission_succeeded_status"] = "ssb",
++  ["game:cancel_custom_mission"] = "ss"}
 +SOTR_GUARD_KIND = {s = "text", n = "a number", b = "true or false"}
 +
 +function sotr_guard_fn(what, f)
@@ -17020,6 +17023,27 @@
 +  end
 +end
 +
++-- 1.0.41: a request met in a way the game does not see. cm:override_mission_
++-- succeeded_status works on a script's own missions alone (every other kind of
++-- objective refuses it), so the marks of 0.8.14 and 1.0.4 did nothing. The
++-- request is taken down and what it promised is given here.
++SOTR_REQUEST_PAY = SOTR_REQUEST_PAY or {}   -- mission -> {b = bundle, n = turns, f = papal favour} (from the launcher)
++function sotr_request_done(fname, key, kind)
++  local pay = SOTR_REQUEST_PAY[key]
++  if not pay then return false, "its reward is not known" end
++  local ok, err = pcall(function() cm:cancel_custom_mission(fname, key) end)
++  if not ok then return false, tostring(err) end
++  pcall(function() cm:apply_effect_bundle(pay.b, fname, pay.n) end)
++  local pope = false
++  if pay.f and type(Add_Pope_Favour) == "function" and fname ~= PAPAL_STATES_KEY then
++    pope = pcall(function() Add_Pope_Favour(fname, pay.f, "mission_succeed_generic") end)
++    pcall(function() Update_Pope_Favour(cm:model():world():faction_by_key(fname)) end)
++  end
++  local text = "message_event_text_text_sotr_mi_" .. kind .. (pope and "_pope" or "")
++  pcall(function() cm:show_message_event(fname, "message_event_text_text_sotr_mi_title", text, text .. "_secondary", true, 936) end)
++  return true
++end
++
 +function sotr_est_missions_check(faction_name, why)
 +  local list = SOTR_EST_MISSIONS[faction_name]
 +  if not list then return end
@@ -17027,9 +17051,9 @@
 +    local need = sotr_est_mission_need(key)
 +    local now = need and sotr_est_religious_tiers(faction_name, need) or 0
 +    if need and now > base then
-+      local ok, err = pcall(function() cm:override_mission_succeeded_status(faction_name, key, true) end)
-+      sotr_est_log(string.format("%s: mission %s %s by a religious estate (%s)", faction_name, key,
-+        ok and "marked done" or ("could not be marked done: " .. tostring(err)), tostring(why)))
++      local ok, err = sotr_request_done(faction_name, key, "church")
++      sotr_est_log(string.format("missions: %s: %s %s by a religious estate (%s)", faction_name, key,
++        ok and "met and paid" or ("could not be closed: " .. tostring(err)), tostring(why)))
 +      list[key] = nil
 +    end
 +  end
@@ -17141,7 +17165,7 @@
 +      -- 1.0.4: a new priest of the player's may meet the request to recruit one
 +      local ok, f = pcall(function() return context:character():faction():name() end)
 +      if ok and f == cm:get_local_faction() and SOTR_AGENT_MISSIONS[f] then
-+        pcall(function() cm:add_time_trigger("sotr_agent_check", 0.5) end)
++        pcall(function() cm:add_time_trigger("sotr_agent_check", 2.0) end)
 +      end
 +    end},
 +    {"MissionSucceeded", function(context)
@@ -17830,15 +17854,17 @@
 +
 +-- ---------------------------------------------------------------------------
 +-- 1.0.4: the religious request to recruit a priest (att_religious_*_
-+-- recruit_agent_1). The game did not count a priest recruited for it, and the
-+-- request ran out. A priest the realm did not have when the request came
-+-- marks it done, when he appears or at the start of the turn.
++-- recruit_agent_1). The game counted only a priest recruited in one region of
++-- its choosing, which it did not name, and the request ran out. A priest the
++-- realm did not have when the request came meets it, a moment after he appears
++-- or at the start of the turn (1.0.41: the game's own count first, now that any
++-- province will do; this one is for a request from an earlier version).
 +-- ---------------------------------------------------------------------------
 +SOTR_AGENT_MISSIONS = SOTR_AGENT_MISSIONS or {}   -- faction -> mission key -> {cqi = true} at the request (saved)
 +
 +function sotr_agent_mission(key)
 +  key = string.lower(tostring(key or ""))
-+  if string.match(key, "^att_religious_") and string.match(key, "recruit_agent") then return "dignitary" end
++  if (string.match(key, "^att_religious_") or string.match(key, "^mk_religious_")) and string.match(key, "recruit_agent") then return "dignitary" end
 +  return nil
 +end
 +
@@ -17867,9 +17893,9 @@
 +        if not had[q] then new = q; break end
 +      end
 +      if new then
-+        local ok, err = pcall(function() cm:override_mission_succeeded_status(fname, key, true) end)
++        local ok, err = sotr_request_done(fname, key, "priest")
 +        sotr_goods_log(string.format("missions: %s: %s %s by the new priest %s (%s)", fname, key,
-+          ok and "marked done" or ("could not be marked done: " .. tostring(err)), new, tostring(why)))
++          ok and "met and paid" or ("could not be closed: " .. tostring(err)), new, tostring(why)))
 +        list[key] = nil
 +      end
 +    else
@@ -26394,6 +26420,7 @@
 +  local oknr, nrerr = pcall(sotr_near_turn, faction, fname, human)   -- 1.0.30: wars close to home
 +  if not oknr then sotr_goods_log("near failed for " .. fname .. ": " .. tostring(nrerr)) end
 +  if human then pcall(sotr_near_report) end
++  if human then SOTR_GOODS_LOGGED = 0 end   -- 1.0.41: the log's limit is for a turn, not for the session
 +  if human and okr and round >= 2 and round <= 4 then pcall(sotr_court_count) end   -- 1.0.35
 +  pcall(sotr_favour_hook)   -- 1.0.4
 +  if fname ~= "rebels" then   -- 1.0.31
@@ -26793,7 +26820,7 @@
  	cm:add_listener(
  		"FactionTurnStart_Global",
  		"FactionTurnStart",
-@@ -142,7 +26927,7 @@
+@@ -142,7 +26954,7 @@
  end
  
  function FactionTurnStart_Global(context)
