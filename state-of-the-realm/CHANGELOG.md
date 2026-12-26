@@ -1,5 +1,29 @@
 # Changelog
 
+## 1.0.31 — 26 December 2026
+
+Best tested in a new campaign: the starting agents and the opening trade only come with one. A save under way loads as it is.
+
+- **Religious traditions follow the people.** Every ten turns, where one faith has held at least 80% of a province's people, its traditions there grow by a point, up to 8, and the other faiths' fade by one: down to 1 where they were at home in 1212, else to nothing. Below 80% nothing changes. Traditions of 9 and 10 from 1212 stay while their faith keeps the province. Changes show among the Province Effects and in the log.
+- **Holy cities.** Their traits are not traditions and never fade. Jerusalem (+2 each for Catholic, Orthodox, Eastern, Sunni and Jewish influence), Kiev (+5 Orthodox) and Yazd (+3 Zoroastrian) now have one, and Constantinople's gives +10 Orthodox influence. Rome, Mecca, Alexandria, Santiago and Najaf keep the ones MK1212 gave them.
+- **The Townships of Abraham**, an estate in a slot of its own in the province of Jerusalem: +1 Catholic, +1 Eastern Christian, +1 Orthodox, +2 Sunni and +3 Jewish influence at every tier; religious unrest -10%, -20%, -30% and -40%; and 100, 200, 300 and 400 wealth from culture. Only a realm outside the faiths of Abraham can pull it down.
+- **Thirteen more goods.**
+  - Made: hides (from cattle, sheep, pigs and studs), leather, carpets, ornaments, soap and ceramics.
+  - Found only at trade nodes: amber, coral, pearls, tin, sulphur, whale oil and alum.
+  - Each has a value, people or buildings that want it, a bonus when Fulfilled and an icon of its own.
+- **The Craftsmen's Quarter**, a building chain beside the workshop, since the building browser has room for nine branches in one: the Tanner (hides), the Potter (timber), the Soap Boiler (olive oil; not in central Europe or the Rus' lands) and the Jeweller (silver). With 45 new pictures, put together at launch from MK1212's own art.
+- **The East's workshops make carpets**, from wool. They made manufactured goods, from cotton, before.
+- **Sixteen trade nodes inland**, giving 20 a turn where those at the map's edges give 30: wheat south of Kiev, slaves in the Crimea, amber by Gdansk, coral by Tunis, pearls in the Gulf, tin in Cornwall, sulphur on Etna, whale oil by Pamplona, timber in Lithuania, salt in Poitou, iron at Elba, copper in Sweden, silver at Kutna Hora, gold at Kremnica, alum at Phocaea and ivory south of Ghadames.
+- **Four nodes moved within reach.** Ivory and slaves by the Horn of Africa, Socotra's incense and Malabar's pepper lay too far out at sea for any merchant. They are now on the coasts by Aden, Dhofar and Oman.
+- **The nearest three nodes above a selected merchant**, with each good's icon, the distance and the direction.
+- **A merchant, a spy and a priest for every playable realm** at the start of a new campaign, whoever plays it.
+- **Merchants learn.** One idle earns a point of experience every other turn, one in a trading town a point a turn, one at a trade node two.
+- **The AI sends its merchants to trade nodes**, two to a node at most.
+- **Eight commandments a realm**, where there were six: four for all, two of its people and two of its faith. 32 are new, such as Restore the Themes, Convene the Veche, Dig the Qanats, Truce of God, Divine Liturgy and Processions of Ashura; the Jizya and the Madaris, and the pairs for the rarer faiths, can now be issued.
+- **Prestige counts vassals, puppets and tributaries**: 8 for each and 5 for every region it holds, where a region of the realm's own gives 4.
+- **The base game's mark of a town's one special good** is gone from the map and from the settlement panel.
+- **Fixed:** ivory from trade nodes never reached the game's own trade, and the priest who joins a realm that turns to a heresy could fail to come.
+
 ## 1.0.30 — 26 December 2026
 
 - **The AI expands close to home.** An AI realm can declare war only on realms near it: those it borders, those with a town within 60 map units of its own (about 430 km), and by sea those with a port within 110. For the realms that live by the sea, such as Venice, Genoa, Norway and England, a port within 200 counts. Croatia no longer strikes into the Donbas. As a realm's borders move, the wars open to it move with them.

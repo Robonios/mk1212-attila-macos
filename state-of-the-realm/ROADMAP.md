@@ -52,9 +52,9 @@ The order runs from most certain to least. Data-only releases come first because
 
 **Where it stands (26 December 2026).** v1.0 to v1.3 are built, but for these. Agreed on 26 December:
 
-1. v1.1: traditions that grow and fade (to be agreed); funded missions are paused; heretics have a priest on conversion (1.0.29)
+1. v1.1: traditions that grow and fade, and the holy cities (built in 1.0.31); funded missions are paused; heretics have a priest on conversion (1.0.29)
 2. v1.2: the AI expands close to home (built in 1.0.30). More active personalities for Sweden, Ireland and Scotland, and unification events, are left to the MK1212 team
-3. New goods and province commandments, by culture and faith: tables under review
+3. New goods, inland trade nodes and province commandments by culture and faith (built in 1.0.31). Next: a marker of its own for each trade node, once the game's own markers have been copied out with `scripts/marker-export.py`
 4. Prestige in the rankings, and pictures for the workshops that had none (built in 1.0.30)
 5. On hold: council parties, merchant families, class taxes and revolts, the export slider, settlement tiers 5 and 6, more historical events, coalitions, overextension
 
@@ -64,7 +64,8 @@ v0.1, v0.2 and the first v0.3 releases have shipped. Every release is in the [Gi
 
 | Version | Date | State | What it holds |
 | --- | --- | --- | --- |
-| 1.0.30 | 26 Dec 2026 | In testing | The AI expands close to home, prestige in the rankings, and pictures for the workshops that had none; includes 1.0.29 |
+| 1.0.31 | 26 Dec 2026 | In testing | Traditions that follow the people, holy cities and the Townships of Abraham, thirteen goods and the Craftsmen's Quarter, inland trade nodes, starting agents, eight commandments; includes 1.0.30 |
+| 1.0.30 | 26 Dec 2026 | Superseded | The AI expands close to home, prestige in the rankings, and pictures for the workshops that had none; includes 1.0.29 |
 | 1.0.29 | 26 Dec 2026 | Superseded | Decrees for each kind of government, gifts to the nobles, the parties of Genoa and Pisa, and tribute for hordes; includes 1.0.28 |
 | 1.0.28 | 25 Dec 2026 | Superseded | The hordes' wagons in whole numbers, a use for every good, captives, and towns given to subjects; includes 1.0.27 |
 | 1.0.27 | 25 Dec 2026 | Superseded | The hordes' hunters and gatherers, and timber in the wagons; includes 1.0.26 |
@@ -263,7 +264,7 @@ Some chains are too narrow: a large trading port produces no fish at all. Add sm
 
 **Unique good per region, the long-term aim:** most regions eventually produce something distinctive, geographically grounded (no spices in Norway, but Norway produces something). Scoped after the startpos question is settled.
 
-**Hides and leather (asked for 25 December 2026):** two new goods.
+**Hides and leather (asked for 25 December 2026; built in 1.0.31, for provinces; a horde's hides count as furs):** two new goods.
 
 - *Hides*, a raw good that every animal building makes, in varying quantities: cattle the most, then sheep and goats, then pigs, and horses the least. The provinces' farm estates and the hordes' herding tents alike.
 - *Leather*, a manufactured good that needs hides, as cloth needs wool: tanneries and leatherworkers, for shoes, harness, saddles and armour.
@@ -634,6 +635,8 @@ A five-grade slider per good (like the tax slider) setting how much is exported 
 
 ### More commandments
 
+**Built in 1.0.31:** eight a realm, four for all, two by people and two by faith.
+
 Attila's province commandments need a governor, and in practice only two get used: growth and recruitment capacity. A wider set gives real choices, and the AI uses commandments natively. Candidates: religious tolerance or persecution, trade privileges, conversion edicts that cost money and public order, levies, market charters. Confirmed open, and the cheapest item on the roadmap. The engine calls them edicts; each new one is four data rows plus text, with no script. MK1212 has already added 10 to vanilla's 34, including its own religious tolerance and levy edicts.
 
 ### Faction rankings
@@ -856,6 +859,8 @@ Religion in each province is a points total: local traditions, buildings, agents
 The problem is that local traditions are permanent. Castile completes the Reconquista and still cannot make southern Iberia fully Catholic, because Sunni local traditions keep producing influence forever. A Zoroastrian Ghurid empire holds provinces for 200 years without ever creating a single Zoroastrian tradition. In Medieval 2, conversion over time was fully dynamic.
 
 ### Earned traditions
+
+**Built in 1.0.31**, with 80% of the people as the measure, a step every ten turns.
 
 - **Traditions grow.** A religion that holds the majority of a province for a sustained period earns a local tradition there, growing in graded steps.
 - **Traditions fade.** A tradition whose religion has lost its majority slowly declines.

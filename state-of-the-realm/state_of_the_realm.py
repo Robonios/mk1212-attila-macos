@@ -18,7 +18,7 @@ import struct
 from dataclasses import dataclass
 
 SOTR_NAME = "State of the Realm"
-SOTR_VERSION = "1.0.30"
+SOTR_VERSION = "1.0.31"
 
 
 class PatchError(RuntimeError):
@@ -374,6 +374,12 @@ SCHEMAS = {
     "character_skills": "SSSSOIBBBF",
     "character_skill_level_details": "OOSISOI",
     "technology_effects_junction": "SSSF",
+    "region_religions": "SSI",   # 1.0.31
+    "provincial_initiative_records": "SSISOO",
+    "provincial_initiatives_to_subculture_junctions": "SO",
+    "incidents": "BSSSBO",
+    "cdir_events_incident_option_junctions": "IISSO",
+    "cdir_events_incident_payloads": "IISSO",
 }
 LEVEL_RESOURCE, LEVEL_ID = 17, 18
 BUILDING_LEVELS = ("db/building_levels_tables/building_levels", SCHEMAS["building_levels"])
@@ -448,7 +454,7 @@ REQUIREMENTS = ([(key, BEESWAX, "beeswax-churches") for key in GREAT_CHRISTIAN_B
                 + [(key, "res_rom_wine", "wine-monasteries") for key in MONASTERY_TOPS]
                 + [(key, HORSES, "horses-barracks") for key in ROYAL_BARRACKS]
                 + [(key, HORSES, "horses-order-castles") for key in ORDER_CASTLES]
-                + [(key, "res_sotr_cotton", "cotton-carpets") for key in CARPET_MAKERS]  # tier III needs cotton too
+                + [(key, "res_sotr_wool", "wool-carpets") for key in CARPET_MAKERS]  # tier III too; 1.0.31: carpets, from wool (cotton before)
                 + [("mk_bld_all_resources_silver_2", "res_att_dye", "copper-mint"),   # 0.6.5: copper, silver, gold
                    ("mk_bld_all_resources_silver_3", SILVER, "silver-mint"),
                    ("mk_bld_all_resources_silver_4", GOLD, "silver-mint")])
@@ -1105,7 +1111,7 @@ GREAT_TEMPLES = ([f"mk_bld_religion_{faith}_{size}_{branch}4" for faith in ("sun
                  + [f"mk_bld_religion_jewish_{size}_synagogue_4" for size in ("major", "minor")])
 TIMBER, IRON, GLASS = "res_rom_timber", "res_rom_iron", "res_rom_lead"   # MK1212 shows res_rom_lead as Glass
 WAVE2_REQUIREMENTS = (
-    [(key, WAVE2_KEY["cotton"], "cotton-weavers") for key in WEAVERS]
+    [(key, "res_sotr_wool", "wool-weavers") for key in WEAVERS]   # 1.0.31: carpets are knotted from wool
     + [(key, WAVE2_KEY["paper"], "paper-universities") for key in SCHOOLS]
     + [(key, WAVE2_KEY["incense"], "incense-great-temples") for key in GREAT_TEMPLES]
     + [(key, TIMBER, "timber-military-ports") for key in (
@@ -1309,8 +1315,35 @@ PIC_THINGS = {   # name: (MK1212's picture it is cut from, x, y, width, height, 
         "V8bRvINGSNPfBrwP9g==",
         "eNrN0kEWgCAIBFAT7f5HTmBIRK2Wzdb/QJGUfpiD83Zu2YGMrJkCknQ2CaLCGdjQBABR1o2JajGWHWFRQ5ppdUD4oipOjjdWhkXB+Z2ZRNGMEGtEa+Ku+4Vk"
         "vHjbR19kY+m3dUWSTh/jVRXE/csEJ0OR+c+7khXK9IMYNkqrLYR32ISn9Qy7wrkA5TkGTQ=="),
+    "pan": ("resources_wax_03", 127, 90, 39, 34,
+        "eNrFlMsOwyAMBCFQwsOw//+3RW3SimJjbp0jGgnhZW2MiLdG5ySQ5tlA6Kw9+6h4s/ISvkieLRjgvVgB1TszZgbPee8TWD6ezQULLu8grHl5tkEjco+bCOMw"
+        "BUq/0acdrf+Xf2huZxydoFjNXYmLRs096uPuhhLmnTztWKI3fUjWC0wFiJ+W6lW+U79ekUpMW9roUZCXgo9jjOvFUEvQ9lVCyzt7LTru9AmGSSj2",
+        "eNrtlUEWwyAIBTVKev8bN4JYUED7uu1fzzyUCEnpH5n85Ds6nyuIXk/ODKYvUg7xQtkWEXitdWsQ3mlMYOQ88CriGEwLHJ6wMhujLYzDJ2xMfO/KTLOhu6sO"
+        "DkaaIQTiPZiFSwmNhyBKwAIxD+pIrYDib5FIuL38LCS8gy+YbQ2EtauhYD8NMhyBn2tKJyXadYsx2aLEi8M80nkZBuys5NFg3hq2figlQC3u0jAMEtz5X42Y"
+        "X417Lyhjy09Gb+l257XRo+8xPzj3HlgE6AsfLO6xD0o5WdtiQ53+GLphvp/YCPg3xO4PpA=="),
+    "jars": ("resources_olive_03", 178, 82, 20, 26,
+        "eNpt0VESgCAIBNAlLTNM7n/bNKdkhP18g6IAtIQEUCkEFZY3UVG6h6nCrcoXZj4GnqJSgzVhx8psOnMiryR8iDW2djl1EZ7djiXHojGyVvoszTfakKs17I7R"
+        "tbR4Q/qR3/jVBPO/k2ypHR8S9IoRe8b9D2wEFME=",
+        "eNrF00sWwyAIBVABNfvfcVU+AdROOuib3jxJPKSUfwcAvhDnYjhydraLTyQOP5CVqI6Y52qVLHcMWm3qThUbJzLIuc0y2GnCwXOy6IZcZsWp7a60tGv46Njt"
+        "3fGra67HqPCrprnhrrj8rEx1F23lRzioTTatSR337l7KysqbvrxeORzsuMnH4r6VvB+1Utq6uLQHlIUnxCMW0P8hLPsHWCQIGg=="),
+    "moulds": ("resources_wax_03", 58, 117, 54, 36,
+        "eNq1lVsSgyAMAMPLhofk/rftIFWwVSGZ6f4RWRlCCAAToLPWvUaznOlHJtGGB1C6i9uTs0TKbaRCpkZs8UhLU3wsX9MeUYl6kurjuxTaXysrnXH7VssAEX2Z"
+        "RCPws9dMHLBb6t/WJ4lJYlmeROuWes20qFZEFFkqiJIIXmTxErKGWveaVx2UjaSoDk101NyMHM3AefaZ1VssssDh5IEfbYCzvW+p1NewDUR13Q6NncnfL/fS"
+        "AnwrKeBbz9KlldEOnof7kn0i3VfsAwoFS23P0enS5QXm0LbgipyjAR5aXwTfyF5GIg==",
+        "eNrtlt0SAiEIhcVd3fd/4/xhEQVXrGa66VxVw3cEU9C5v0wC+IQl2eP7bz5p7sB/7RcjGKUZ6OHkkj4fKNWgxAAP9zX0VkHPEx1Gvs+PLXZwGCUNCk7hLJps"
+        "Tq4U1vGIT6KlNH4JZYWABqmAjk/LD4FzyQRw+WDUp3w2+Dbvd/gwFID7H36WgOsTiE+iBIRBTSCuRQZaBTGaHOZbYDUQl2DPoCTgRgOzg+TxGht3UeTP+oDB"
+        "IWg8c2BVXEwd7kHv+qWDZYeRJgt5AEeHWoaCXwu89f9D5Vvy8Dy8qsF7+H0hBH//8X49RCc8lg6G+evFBtRj400THAvgDjt4LiAbBHlowfrg4E3NvPHjheSD"
+        "bQtvU70Nc9h7QcHwcoHdBxh/j8zxFwm7Gjw="),
+    "pots": ("resources_olive_03", 17, 91, 55, 43,
+        "eNq9lt3OwyAIQCWlGxWR93/br+Zbly5TFC52rj0hKD+m1OHBhIiP5IOqNio3VmVg/aC5NJWyaIeSwbSKDpDDG+qKSAGpZdnVWCfU7wQhF51T7sr5tPuKdHKz"
+        "dl3nVhPi0OSV3kbqQwhWrq8vHhpAkAJWgRTQWrH8VttqSEubhDSjM+3+8XpX2wFiCWjOiJxCHqWAV3B11tnzEiYvKMyHe3SN57KljWeyoVVrd4y0ylvyaML/"
+        "2EuKP9fa+w7A1mS6JrpoSMsxrQzrdWnTC++wHAsvK4PnM3I1ADk/MedowCfzvnT4Dx33ULY=",
+        "eNrtllEChCAIRCuj7n/jzQBBIwX73fluXggKLMtfb1ovfbSLpuxb1hyl2EURBtmTSENc/tquMWMC/j5/v2sJo0+Q6HdDiOgQ+nZCvBLWsR0RNsFpR4KRSar7"
+        "2G4TpHD4CbzLJHDhhm5GYB5WBch+l9smkB/camuRzx/xYxAV4AoAIEbQIUwA4AYs3wBNDr4ArjJyEg+XDAATDi+hAUQJDUDuopfwACjCJEAdw+d/ABBx34dw"
+        "ESrCFYPDji1hsQn9EPgl2Z0V83ADzqL28IPOTIBTq05e6s4nAljuQxpJb7Q0gCb1I/sDQE7dQwazFQHKT528n7oOAHgu+0Y7VqGcIPt5uXDvFluCyq+WJNdy"
+        "o05A/w/uVgWATzZtsQWPL+LJLzbol5t8wPsmMQTsoC5dfD/FMT1p59aYZqKvV43g/393KR2m"),
 }
-PIC_CLOTH = {"wool": (188, 142, 84), "linen": (212, 203, 178), "cotton": (70, 142, 120), "tailor": (168, 34, 40)}   # the cloth's colour, by craft
+PIC_CLOTH = {"wool": (188, 142, 84), "linen": (212, 203, 178), "cotton": (70, 142, 120), "tailor": (168, 34, 40), "tannery": (128, 78, 42)}   # the cloth's colour, by craft
 PIC_SCENES = {   # craft: {look: the pictures of tiers II to IV: (MK1212's building, [(thing, x, y of the middle of its foot)])}
     "wool": {
         "wes": (
@@ -1417,9 +1450,93 @@ PIC_SCENES = {   # craft: {look: the pictures of tiers II to IV: (MK1212's build
             ("ortkingdoms_civic_architect_3", [("trunks", 48, 140), ("logs", 176, 152), ("crates", 82, 152)]),
         ),
     },
+    "tannery": {
+        "wes": (
+            ("resources_furs_02", [("racks", 170, 152), ("vat", 60, 140)]),
+            ("resources_furs_03", [("racks", 178, 152), ("vat2", 146, 124)]),
+            ("resources_furs_04", [("racks", 44, 150), ("racks2", 188, 148)]),
+        ),
+        "eas": (
+            ("crukingdoms_civic_storage_1", [("racks", 168, 148), ("vat", 42, 132)]),
+            ("crukingdoms_civic_storage_2", [("racks", 176, 150), ("vat", 44, 140)]),
+            ("crukingdoms_civic_storage_3", [("racks", 44, 152), ("racks2", 186, 150), ("vat2", 60, 112)]),
+        ),
+        "ort": (
+            ("ibekingdoms_civic_tavern_2", [("racks", 182, 150), ("vat", 40, 120)]),
+            ("ibekingdoms_civic_tavern_3", [("racks", 184, 152), ("vat", 30, 142)]),
+            ("ibekingdoms_civic_tavern_4", [("racks", 182, 152), ("racks2", 34, 150)]),
+        ),
+        "sla": (
+            ("slakingdoms_civic_woodcarver_1", [("racks", 166, 148), ("vat", 44, 134)]),
+            ("slakingdoms_civic_woodcarver_2", [("racks", 174, 150), ("vat", 40, 140)]),
+            ("slakingdoms_civic_woodcarver_3", [("racks", 178, 152), ("racks2", 36, 150)]),
+        ),
+    },
+    "jeweller": {
+        "wes": (
+            ("itakingdoms_civic_tavern_3", [("stall", 64, 150), ("crates", 176, 148)]),
+            ("itakingdoms_civic_tavern_4", [("stall", 60, 150), ("bench", 174, 150)]),
+            ("itakingdoms_civic_market_3", [("bench", 60, 150), ("crates", 176, 152)]),
+        ),
+        "eas": (
+            ("eastkingdoms_civic_bazaar_1", [("bench", 60, 146), ("crates", 176, 148)]),
+            ("eastkingdoms_civic_bazaar_2", [("bench", 42, 150)]),
+            ("eastkingdoms_civic_bazaar_3", [("bench", 116, 152)]),
+        ),
+        "ort": (
+            ("ortkingdoms_civic_jewelry_1", [("bench2", 70, 136)]),
+            ("ortkingdoms_civic_jewelry_2", [("bench", 60, 146)]),
+            ("ortkingdoms_civic_jewelry_3", [("bench", 60, 146), ("crates", 96, 152)]),
+        ),
+        "sla": (
+            ("slakingdoms_military_barracks_2", [("stall", 160, 146)]),
+            ("slakingdoms_civic_market_2", [("bench", 50, 150)]),
+            ("slakingdoms_civic_market_3", [("bench", 50, 150), ("crates", 176, 152)]),
+        ),
+    },
+    "soapworks": {
+        "wes": (
+            ("ibekingdoms_civic_tavern_2", [("pan", 176, 148), ("jars", 40, 118)]),
+            ("ibekingdoms_civic_tavern_3", [("pan", 186, 150), ("moulds", 36, 150)]),
+            ("ibekingdoms_civic_tavern_4", [("pan", 184, 152), ("moulds", 40, 152)]),
+        ),
+        "eas": (
+            ("eastkingdoms_water_2", [("pan", 166, 148), ("jars", 40, 130)]),
+            ("eastkingdoms_water_3", [("pan", 176, 150), ("moulds", 42, 150)]),
+            ("eastkingdoms_water_4", [("pan", 180, 152), ("moulds", 42, 152)]),
+        ),
+        "ort": (
+            ("resources_olive_02", [("pan", 176, 140)]),
+            ("resources_olive_03", [("moulds", 112, 150)]),
+            ("resources_olive_04", [("pan", 178, 150), ("moulds", 44, 150)]),
+        ),
+    },
+    "pottery": {
+        "wes": (
+            ("weskingdoms_military_armory_2", [("pots", 168, 150)]),
+            ("weskingdoms_military_armory_3", [("pots", 176, 152), ("jars", 44, 130)]),
+            ("weskingdoms_military_armory_4", [("pots", 178, 152), ("jars", 36, 140)]),
+        ),
+        "eas": (
+            ("crukingdoms_civic_brothel_1", [("pots", 168, 150)]),
+            ("crukingdoms_civic_brothel_2", [("pots", 174, 152), ("jars", 40, 140)]),
+            ("crukingdoms_civic_brothel_3", [("pots", 178, 152), ("jars", 36, 144)]),
+        ),
+        "ort": (
+            ("ortkingdoms_military_armory_2", [("pots", 168, 150)]),
+            ("ortkingdoms_military_armory_3", [("pots", 176, 152), ("jars", 40, 136)]),
+            ("ortkingdoms_military_armory_4", [("pots", 178, 152), ("jars", 36, 144)]),
+        ),
+        "sla": (
+            ("slakingdoms_military_armory_2", [("pots", 168, 150)]),
+            ("slakingdoms_military_armory_3", [("pots", 176, 152), ("jars", 40, 136)]),
+            ("slakingdoms_military_armory_4", [("pots", 178, 152), ("jars", 36, 144)]),
+        ),
+    },
 }
 PIC_LOOKS = {"cen": "wes", "ibe": "wes", "ita": "wes", "wes": "wes", "ort": "ort", "sla": "sla"}   # everyone else: the East
-PIC_CRAFTS = {"woolweaver": "wool", "linenweaver": "linen", "cottonmill": "cotton", "tailor": "tailor", "carpenter": "carpenter"}
+PIC_CRAFTS = {"woolweaver": "wool", "linenweaver": "linen", "cottonmill": "cotton", "tailor": "tailor", "carpenter": "carpenter",
+              "tannery": "tannery", "jeweller": "jeweller", "soapworks": "soapworks", "pottery": "pottery"}   # 1.0.31
 PIC_SMITHY = {"ara": "eas", "eas": "eas"}   # MK1212's armouries by culture; the others go by their own name
 PIC_KINGDOMS = {"eas": "eastkingdoms"}
 _PIC_DONE = {}
@@ -1613,6 +1730,192 @@ INDUSTRY_BRANCHES = {
 }
 
 
+# --- 1.0.31: thirteen more goods (agreed 26 December 2026) ---------------------
+# Hides come from every herd, cattle most of all; leather, ornaments, soap and ceramics from
+# the Craftsmen's Quarter, a chain of its own beside the workshop; carpets from
+# the East's own workshops; the rest only from trade nodes.
+HIDES, LEATHER, CARPETS, ORNAMENTS, SOAP, CERAMICS = ("res_sotr_hides", "res_sotr_leatherware", "res_sotr_carpets",
+                                                      "res_sotr_ornaments", "res_sotr_soap", "res_sotr_ceramics")
+GOODS31 = {
+    # good: (name, unit, value, picture, description, long description)
+    HIDES: ("Hides", "hides", 6.0, "hides", "Raw skins of cattle, sheep and pigs, for the tanners.",
+            "Hides came from every herd and every slaughter. Salted or dried, they went to the tanners' vats to be "
+            "made into leather."),
+    LEATHER: ("Leather", "skins", 10.0, "leather", "Shoes, saddles, harness and bindings.",
+              "Tanned in oak bark or dressed with alum, leather shod and saddled the medieval world. The cordwain of "
+              "Córdoba and the leather of Morocco were known in every market."),
+    CARPETS: ("Carpets", "carpets", 16.0, "carpets", "Knotted wool for the halls of princes.",
+              "Carpets were knotted from wool in Anatolia, Persia, Egypt and the Maghreb. Marco Polo thought those "
+              "of the Turks of Anatolia the finest in the world."),
+    ORNAMENTS: ("Ornaments", "pieces", 24.0, "ornaments", "Rings, crowns, reliquaries and cups of gold and silver.",
+                "Goldsmiths worked for crowns and altars: rings and brooches, chalices, reliquaries and the settings of "
+                "gems. Paris, Constantinople and Cairo had whole streets of them."),
+    SOAP: ("Soap", "cakes", 8.0, "soap", "Hard white soap, boiled from olive oil and ash.",
+           "Hard soap was boiled from olive oil and the ash of salt plants, in Aleppo and Nablus, and later in Castile and "
+           "Marseille. The North, with no olives, made do with a soft soap of tallow."),
+    CERAMICS: ("Ceramics", "crates", 8.0, "ceramics", "Glazed pots, dishes and tiles.",
+               "Every town had its potters. The best glazed wares went far: the lustre dishes of Kashan, Raqqa and "
+               "Málaga, the white slipware of Byzantium and the green jugs of England."),
+    "res_sotr_amber": ("Amber", "pouches", 18.0, "amber", "The gold of the North, gathered on the Baltic shore.",
+                       "Amber was gathered on the coast of Samland after every storm. The Teutonic Order kept it for itself, "
+                       "and sold it to the makers of rosaries in Bruges and Lübeck."),
+    "res_sotr_coral": ("Coral", "branches", 14.0, "coral", "Red branches from the sea off Tunis and Sardinia.",
+                       "Red coral was fished with nets off Tabarka, Sardinia and Sicily. It was worn against the evil eye in "
+                       "Europe, and was one of the few goods India wanted from the West."),
+    "res_sotr_pearls": ("Pearls", "pouches", 24.0, "pearls", "The harvest of the divers of Bahrain.",
+                        "The best pearls came from the banks of the Gulf, where divers went down on a single breath. They "
+                        "were sewn on the robes of queens and set in the covers of gospels."),
+    "res_sotr_tin": ("Tin", "ingots", 12.0, "tin", "The white metal of Cornwall, for bronze and pewter.",
+                     "Tin was streamed and dug in Cornwall and Devon and shipped to all of Europe and the Levant. With copper "
+                     "it made bronze, for bells and later for guns."),
+    "res_sotr_sulphur": ("Sulphur", "baskets", 10.0, "sulphur", "Brimstone from the volcanoes of Sicily.",
+                         "Sulphur was dug beside the volcanoes of Sicily. It bleached cloth, went into medicines and burned "
+                         "in the fires of the siege; one day it would go into gunpowder."),
+    "res_sotr_whale_oil": ("Whale Oil", "barrels", 8.0, "whale_oil", "Lamp oil from the Basque whalers.",
+                           "The Basques hunted the right whale in the Bay of Biscay from small boats, and boiled down its "
+                           "blubber on the shore. The oil burned in lamps from Bayonne to Flanders."),
+    "res_sotr_alum": ("Alum", "sacks", 10.0, "alum", "The dyers' salt, that holds the colour in the cloth.",
+                      "No dye would hold in wool without alum. The best was dug at Phocaea, on the coast of Asia Minor, and "
+                      "the Genoese grew rich on it."),
+}
+
+
+def _effect31(good):
+    return f"sotr_effect_region_resource_{good.split('_', 2)[2]}_production"
+
+
+for _good, (_name, _unit, _value, _pic, _short, _long) in GOODS31.items():
+    LOCALISATION[f"resources_onscreen_text_{_good}"] = _name
+    LOCALISATION[f"resources_description_{_good}"] = _short
+    LOCALISATION[f"resources_long_description_{_good}"] = _long
+    LOCALISATION[f"effects_description_{_effect31(_good)}"] = f"Resource production: %n {_name.lower()}"
+    EXTRA_FILES[f"ui/campaign ui/pips/resource_{_pic}.png"] = f"resource_{_pic}.png"
+
+
+def _goods31(t):
+    t.append("resources", [[g, v[1], "settlement_castle", 80, PIPS + f"resource_{v[3]}.png", 600, True] for g, v in GOODS31.items()],
+             label="1.0.31's goods")
+    t.append("resources_to_campaign_junctions", [["main_attila", g] for g in GOODS31], (0, 1), "1.0.31's goods")
+    t.append("commodities", [[g, v[2], 1.0] for g, v in GOODS31.items()], label="1.0.31's goods")
+    t.append("effects", [[_effect31(g), "resource_positive.png", 1, "resource_negative.png"] for g in GOODS31], label="1.0.31's goods")
+    t.append("effect_bonus_value_resource_junction", [[_effect31(g), "production", g] for g in GOODS31], label="1.0.31's goods")
+
+
+# The East's own workshops knot carpets (their buildings are carpet makers already).
+CARPET_CULTURES = ("afr", "ara", "cru", "eas", "moo")
+CARPET_FACTOR = 0.6   # 12, 18 and 24 a turn, at 16 florins each
+
+
+def _carpets31(t):
+    levels = {f"mk_bld_{k}kingdoms_industry_{size}_{n}": n for k in CARPET_CULTURES for size in ("major", "minor") for n in (2, 3, 4)}
+    known = {r[0] for r in t.get("building_levels")}
+    done = set()
+    for r in t.get("building_effects_junction"):
+        if r[1] == INDUSTRY_PRODUCTION and r[0] in levels:
+            r[1] = _effect31(CARPETS)
+            amount = float(round(10 * levels[r[0]] * CARPET_FACTOR))
+            r[3], r[4] = amount, round(amount / 4, 1)
+            done.add(r[0])
+    left = [k for k in levels if k in known and k not in done]
+    if left:
+        raise PatchError(f"{SOTR_NAME} {SOTR_VERSION}: {left[0]} no longer makes goods")
+    t.note("building_effects_junction", f"[carpets] {len(done)} eastern workshops make carpets, from wool")
+
+
+# The Craftsmen's Quarter: a chain of its own, since nine branches are all the
+# building browser has room for in one.
+CRAFTS_SUPERCHAIN = "sotr_sch_crafts"
+CRAFTS_NAME = "Craftsmen's Quarter"
+CRAFTS_TEXT = "Streets of potters, tanners, soap boilers and goldsmiths."
+CRAFTS = {
+    # branch: (output, input from tier III, amount factor, names II-IV, text, cultures left out)
+    "tannery": (LEATHER, HIDES, 1.0, ("Tanner", "Tannery", "Tanners' Guild"), "Leather, tanned from hides.", ()),
+    "pottery": (CERAMICS, TIMBER, 1.0, ("Potter", "Pottery", "Potters' Guild"), "Glazed pots, dishes and tiles, fired with wood.", ()),
+    "soapworks": (SOAP, "res_rom_oil", 1.0, ("Soap Boiler", "Soapworks", "Soap Makers' Guild"),
+                  "Hard soap, boiled from olive oil and ash.", ("cen", "sla")),
+    "jeweller": (ORNAMENTS, "res_mk_silver", 0.4, ("Jeweller", "Goldsmiths' Workshop", "Goldsmiths' Guild"),
+                 "Rings, cups and reliquaries, worked from silver.", ()),
+}
+
+
+def _crafts_chain(k):
+    return f"sotr_bch_{k}kingdoms_crafts"
+
+
+def _crafts_level(k, n, branch=None):
+    return f"sotr_bld_{k}kingdoms_crafts_{branch}_{n}" if branch else f"sotr_bld_{k}kingdoms_crafts_{n}"
+
+
+def _crafts(t):
+    ups, downs = t.get("building_upgrades_junction"), t.get("building_downgrade_junctions")
+    chains = {r[0]: r for r in t.get("building_chains")}
+    bas = t.get("building_chain_availability_sets")
+    sets = t.get("building_set_to_building_junctions")
+    made, new_chains, avail, in_sets, links = [], [], [], [], []
+    for k in INDUSTRY_CULTURES:
+        base, chain = f"mk_bch_{k}kingdoms_industry_major", _crafts_chain(k)
+        where = [r for r in bas if r[0] == base]
+        if base not in chains or not where:
+            raise PatchError(f"{SOTR_NAME} {SOTR_VERSION}: the workshop chain {base} is not where it was")
+        new_chains.append([chain, *chains[base][1:4], CRAFTS_SUPERCHAIN])
+        avail += [[chain, r[1]] for r in where]
+        in_sets += [[chain, None, r[2], None] for r in sets if r[0] == base and r[1] is None]
+        source = [f"mk_bld_{k}kingdoms_industry_major_{n}" for n in (1, 2, 3, 4)]
+        first = _crafts_level(k, 1)
+        no_goods = lambda row: None if row[1] in made_effects else row
+        made_effects = {r[0] for r in t.get("effect_bonus_value_resource_junction") if r[1] == "production"}
+        for row in _copy_levels(t, {source[0]: first}, chain=chain, effects=no_goods, label="craftsmen", copy_sets=False):
+            row[10] = row[11] = first
+        LOCALISATION[f"building_culture_variants_name_{first}"] = CRAFTS_NAME
+        LOCALISATION[f"building_short_description_texts_short_description_{first}"] = CRAFTS_TEXT
+        made.append(first)
+        for branch, (output, needs, factor, names, text, left_out) in CRAFTS.items():
+            if k in left_out:
+                continue
+            new = [_crafts_level(k, n, branch) for n in (2, 3, 4)]
+            for row in _copy_levels(t, dict(zip(source[1:], new)), chain=chain, effects=no_goods, label=branch, copy_sets=False):
+                n = int(row[0][-1])
+                row[6] = _workshop_picture(t.paths, branch, k, n, row[6])
+                row[10] = row[11] = row[0]
+            production = []
+            for n, key in zip((2, 3, 4), new):
+                amount = float(round(10 * n * factor))
+                production.append([key, _effect31(output), "building_to_building_own", amount, round(amount / 4, 1), 0.0])
+                LOCALISATION[f"building_culture_variants_name_{key}"] = names[n - 2]
+                LOCALISATION[f"building_short_description_texts_short_description_{key}"] = text
+            t.append("building_effects_junction", production, (0, 1, 2), f"{branch} production")
+            for row in t.get("building_levels"):
+                if row[0] in new:
+                    row[LEVEL_RESOURCE] = needs if row[0][-1] in "34" else None
+            links.append((first, new[0]))
+            made += new
+    ours = set(made)
+    mixed = lambda r: (r[0] in ours) != (r[1] in ours)   # ways between the workshop and the quarter
+    ups[:] = [r for r in ups if not mixed(r)]
+    ups.extend([a, b] for a, b in links if [a, b] not in ups)
+    downs[:] = [r for r in downs if not mixed(r)]
+    downs.extend([b, a] for a, b in links if [b, a] not in downs)
+    t.note("building_upgrades_junction", f"[crafts] {len(links)} branches of the Craftsmen's Quarter")
+    t.note("building_downgrade_junctions", f"[crafts] {len(links)} branches of the Craftsmen's Quarter")
+    t.append("building_superchains", [[CRAFTS_SUPERCHAIN, 1]], label="craftsmen")
+    t.append("building_chains", new_chains, label="craftsmen")
+    t.append("building_chain_to_slots", [[c[0], "settlement_sho_generic"] for c in new_chains], (0, 1))
+    t.append("building_chain_availability_sets", avail, (0, 1))
+    t.append("building_set_to_building_junctions", in_sets, (0, 1, 2), "craftsmen")
+    slots = t.get("slot_template_to_building_superchain_junctions")
+    free = max(int(r[1]) for r in slots if r[1].isdigit()) + 1
+    where = sorted({r[2] for r in slots if r[0] == "att_sch_industry_major"})
+    t.append("slot_template_to_building_superchain_junctions",
+             [[CRAFTS_SUPERCHAIN, str(free + i), template] for i, template in enumerate(where)], (0, 2), "craftsmen")
+    for c in new_chains:
+        LOCALISATION[f"building_chains_encyclopedia_name_{c[0]}"] = CRAFTS_NAME
+        LOCALISATION[f"building_chains_chain_tooltip_{c[0]}"] = "Crafts"
+        LOCALISATION[f"building_chains_encyclopedia_description_{c[0]}"] = (
+            "Beside the workshop, a town can have a quarter of craftsmen: tanners, potters, soap boilers and goldsmiths. "
+            "Each trade makes one good, and from the third tier needs a good of its own.")
+    t.note("building_levels", f"[crafts] {len(made)} levels of the Craftsmen's Quarter in {len(new_chains)} chains")
+
+
 def _industry_branch_levels(branch, culture, size):
     return [f"sotr_bld_{culture}kingdoms_industry_{size}_{branch}_{n}" for n in (2, 3, 4)]
 
@@ -1693,11 +1996,28 @@ NODE_MESSAGES = {   # 0.8.30: 30 at every node
     "indies_silk": ("Silk of the Indies", "30 silk"), "guinea_pepper": ("Guinea coast pepper", "30 spices"),
     "caribbean_sugar": ("Caribbean sugar", "30 sugar"), "new_world_silver": ("New World silver", "30 silver"),
     "nubia_gold": ("Nubian gold", "30 gold"), "abyssinia_ivory": ("Ivory of the Blue Nile", "30 ivory"),
-    "zanj_ivory": ("Zanj coast ivory", "30 ivory"), "zanj_slaves": ("Zanj slaves", "30 slaves"),
+    "zanj_ivory": ("Ivory of the Horn", "30 ivory"), "zanj_slaves": ("Zanj slaves", "30 slaves"),
     "socotra_incense": ("Socotra incense", "30 incense"), "malabar_spices": ("Malabar pepper", "30 spices"),
     "gujarat_cotton": ("Gujarat cotton", "30 cotton"), "silk_road": ("Silk Road", "30 silk"),
     "steppe_horses": ("Steppe horses", "30 horses"), "fur_road": ("Fur road", "30 furs"),
     "volga_wax": ("Volga wax and honey", "30 beeswax"),
+    # 1.0.31: inland, 20 of each
+    "kiev_grain": ("Wheat of the Dnieper", "20 grain"),
+    "crimea_slaves": ("Slave markets of the Crimea", "20 slaves"),
+    "baltic_amber": ("Amber of Samland", "20 amber"),
+    "tabarka_coral": ("Coral of Tabarka", "20 coral"),
+    "gulf_pearls": ("Pearls of Bahrain", "20 pearls"),
+    "cornish_tin": ("Tin of Cornwall", "20 tin"),
+    "etna_sulphur": ("Sulphur of Etna", "20 sulphur"),
+    "biscay_whales": ("Whales of Biscay", "20 whale oil"),
+    "baltic_timber": ("Forests of Lithuania", "20 timber"),
+    "bourgneuf_salt": ("Bay salt of Bourgneuf", "20 salt"),
+    "elba_iron": ("Iron of Elba", "20 iron"),
+    "falun_copper": ("Copper of Falun", "20 copper"),
+    "kutna_silver": ("Silver of Kutna Hora", "20 silver"),
+    "kremnica_gold": ("Gold of Kremnica", "20 gold"),
+    "phocaea_alum": ("Alum of Phocaea", "20 alum"),
+    "sahara_ivory": ("Ivory of the Sahara road", "20 ivory"),
 }
 LOCALISATION["message_event_text_text_sotr_node_title"] = "Trade node reached"
 for _k, (_name, _goods) in NODE_MESSAGES.items():
@@ -1728,11 +2048,15 @@ def _ivory(t: _Tables):
     t.append("resources", [[IVORY, "tusks", "settlement_castle", 80, PIPS + "resource_ivory.png", 600, True]], label="ivory")
     t.append("resources_to_campaign_junctions", [["main_attila", IVORY]], (0, 1), "ivory")
     t.append("commodities", [[IVORY, 20.0, 1.0]], label="ivory")
+    # 1.0.31: a production effect, without which the ivory merchants bring never reached the game's own trade
+    t.append("effects", [[_effect31(IVORY), "resource_positive.png", 1, "resource_negative.png"]], label="ivory")
+    t.append("effect_bonus_value_resource_junction", [[_effect31(IVORY), "production", IVORY]], label="ivory")
+    LOCALISATION[f"effects_description_{_effect31(IVORY)}"] = "Resource production: %n ivory"
     LOCALISATION[f"resources_onscreen_text_{IVORY}"] = "Ivory"
     LOCALISATION[f"resources_description_{IVORY}"] = "Tusks from beyond the Sahara and the Nile."
     LOCALISATION[f"resources_long_description_{IVORY}"] = (
-        "Ivory is not found in any region on the map. Merchants buy it from the caravans of the Sudan and the "
-        "Nubian road, at the southern edge of the map.")
+        "No province makes ivory. Merchants buy it from the caravans of the Sahara, on the Blue Nile, and by Aden, "
+        "where the ships of the Horn of Africa put in.")
 
 
 # --- v0.3: chain variants ----------------------------------------------------
@@ -1764,6 +2088,7 @@ VARIANTS = {
 # fine goods. A middle entry renames MK1212's own branch; None keeps its names.
 _CARPETS = {"local": ("Mat Weaver", "Rug Workshop", "Rug Market"), "middle": None,
             "export": ("Fine Knotter", "Silk Carpet Workshop", "Court Carpet Atelier")}
+_CARPETS["middle"] = ("Rug Weaver", "Carpet Workshop", "Carpet Makers' Guild")   # 1.0.31: they make carpets, not cloth
 _IRONWORKS = {"local": ("Nail Mill", "Wire Drawing Mill", "Ironmongery"), "middle": None,
               "export": ("Hammer Mill", "Plate Mill", "Armour Workshops")}
 BRANCH_NAMES = {
@@ -4176,6 +4501,12 @@ function SotR_Goods_Turn(faction)
   if not oknr then sotr_goods_log("near failed for " .. fname .. ": " .. tostring(nrerr)) end
   if human then pcall(sotr_near_report) end
   pcall(sotr_favour_hook)   -- 1.0.4
+  if fname ~= "rebels" then   -- 1.0.31
+    for _, step in ipairs({{"court", sotr_court_turn}, {"traditions", sotr_trad_turn}, {"merchants' learning", sotr_merch_learn}, {"AI merchants", sotr_merch_ai}}) do
+      local ok31, err31 = pcall(step[2], faction, fname, human)
+      if not ok31 then sotr_goods_log(step[1] .. " failed for " .. fname .. ": " .. tostring(err31)) end
+    end
+  end
   local okw, cwerr = pcall(sotr_cw_turn, fname, human)   -- 1.0.4: the nobles' oaths, every realm
   if not okw then sotr_goods_log("oaths failed for " .. fname .. ": " .. tostring(cwerr)) end
   local oke, elerr = pcall(sotr_el_turn, fname, human)   -- 1.0.5: an election, where the seat is vacant
@@ -5374,7 +5705,7 @@ local function sotr_market_fill_goods(panel, parchment, faction_name, d)
       sl.traded >= 0 and "+" or "", math.floor(sl.traded)), slave_tip}})
   end
   if d.merchants and #d.merchants > 0 then
-    local merchant_tip = "Merchants are your champions, recruited at markets, bazaars and trade ports. A merchant set to Trade Mission in a trading partner's capital holds a trade mission: your realm has first call on that partner's surplus, up to what it lacks, shared evenly with any other realm holding one there (the rest of a realm's surplus goes in equal shares to its partners that do not make a surplus of the good). A merchant in the capital of a realm you do not trade with opens a caravan contract through a partner you both trade with. At war, or with no partner in common, he does nothing. Trade nodes, marked on the map at its edges, each trade 30 of one good a turn from the lands beyond, shared among the merchants there; the goods land at the capital as the realm's own, and what the realm does not use is sold to its trading partners. Of the slaves the realm's buildings do not need, half join the realm's slaves and half are sold. After 6, 15 and 30 turns at trade nodes a merchant is Caravan Master I, II and III and brings 10%, 20% and 30% more. A merchant elsewhere shows how far he is from the nearest node."
+    local merchant_tip = "Merchants are your champions, recruited at markets, bazaars and trade ports. A merchant set to Trade Mission in a trading partner's capital holds a trade mission: your realm has first call on that partner's surplus, up to what it lacks, shared evenly with any other realm holding one there (the rest of a realm's surplus goes in equal shares to its partners that do not make a surplus of the good). A merchant in the capital of a realm you do not trade with opens a caravan contract through a partner you both trade with. At war, or with no partner in common, he does nothing. Trade nodes, marked on the map while a merchant is selected, each trade one good, 30 a turn at the map's edges and 20 inland, shared among the merchants there; the goods land at the capital as the realm's own, and what the realm does not use is sold to its trading partners. Of the slaves the realm's buildings do not need, half join the realm's slaves and half are sold. After 6, 15 and 30 turns at trade nodes a merchant is Caravan Master I, II and III and brings 10%, 20% and 30% more. Every merchant learns his trade a little each turn, faster in a trading town and fastest at a node. A merchant elsewhere shows how far he is from the nearest node."
     local lines = {}
     for _, m in ipairs(d.merchants) do
       local where = m.target and (sotr_region_title(m.region) .. " (" .. sotr_faction_title(m.target) .. ")") or nil
@@ -6391,7 +6722,7 @@ function sotr_mtag_info(cqi)
     end
     table.sort(parts)
     return {icon = icon, text = nd.name .. ": " .. table.concat(parts, ", "),
-      tip = nd.name .. "||While he stays here, the realm takes in the node's goods every turn (30 a turn, shared with any other merchant here). They land at your capital as your own; what the realm does not use is sold to your trading partners. Of the slaves your buildings do not need, half join the realm's slaves and half are sold."
+      tip = nd.name .. "||While he stays here, the realm takes in the node's goods every turn (" .. (nd.inland and 20 or 30) .. " a turn, shared with any other merchant here). They land at your capital as your own; what the realm does not use is sold to your trading partners. Of the slaves your buildings do not need, half join the realm's slaves and half are sold."
         .. string.char(10) .. string.char(10) .. sotr_caravan_words(lvl, turns)}
   end
   for _, m in ipairs(d and d.merchants or {}) do
@@ -6407,9 +6738,8 @@ function sotr_mtag_info(cqi)
   end
   local near, dist = sotr_node_nearest(px, py, me)
   local nn = near and SOTR_NODE_BY_KEY[near]
-  return {text = nn and string.format("No trade here: %s is %d further", nn.name,
-      math.max(1, math.floor((dist or 0) - (nn.reach or SOTR_NODE_REACH) + 0.5))) or "No trade here",
-    tip = "Merchant||Send him to a trading partner's capital (set to Trade Mission), or to a trade node at the edge of the map, marked while he is selected."}
+  return {text = "No trade here", near = nn and nn.key,   -- 1.0.31: the nearest nodes are listed above it
+    tip = "Merchant||Send him to a trading partner's capital (set to Trade Mission), or to a trade node, marked on the map while he is selected: the nearest are listed above."}
 end
 
 function sotr_mtag_draw()
@@ -6450,6 +6780,26 @@ function sotr_mtag_draw()
     sotr_ui_text(m, "SotR_Merch_Tag_ct", "light", string.format("%s: +%d%% of a node's goods", SOTR_CARAVAN_NAMES[clvl],
       math.floor(clvl * SOTR_CARAVAN_BONUS * 100 + 0.5)), px + 22, py - 27, 316, "center", ctip)
   end
+  -- 1.0.31: the nearest trade nodes, with the good of each, above him
+  pcall(function()
+    local ch = nil
+    local list = cm:model():world():faction_by_key(cm:get_local_faction()):character_list()
+    for i = 0, list:num_items() - 1 do if list:item_at(i):command_queue_index() == cqi then ch = list:item_at(i) end end
+    if not ch or not ch:character_type("champion") then return end
+    local up = (clvl or 0) > 0 and 2 or 1
+    local near = sotr_node_near_list(ch:logical_position_x(), ch:logical_position_y(), cm:get_local_faction(), 3)
+    for i, e in ipairs(near) do
+      local good, q = next(e.nd.goods)
+      local id = "SotR_Merch_Tag_n" .. i
+      local crowd = sotr_node_crowd(e.nd.key)
+      local ntip = string.format("%s||In %s. %s: %d a turn, shared among the merchants there%s.", e.nd.name, e.nd.where, SOTR_GOODS_NAMES[good] or good, q,
+        crowd == 0 and " (none now)" or string.format(" (%d now)", crowd))
+      local ny = py - 42 * (up + #near - i)
+      sotr_ui_piece(m, id .. "p", "plate2", px, ny, 360, 50, ntip)
+      pcall(sotr_shape, m, id .. "i", "sotr_res_" .. good, px + 18, ny + 13)
+      sotr_ui_text(m, id .. "t", "light", sotr_ui_fit("light", string.format("%s: %d %s", e.nd.name, e.d, e.way), 290), px + 46, ny + 15, 294, nil, ntip)
+    end
+  end)
   m:SetVisible(true)
   if SOTR_MTAG_LOGGED < 3 then
     SOTR_MTAG_LOGGED = SOTR_MTAG_LOGGED + 1
@@ -6725,7 +7075,7 @@ SOTR_EST_REGION = nil             -- the province shown in the panel
 SOTR_EST_SEL = nil                -- the slot selected in the panel
 SOTR_EST_PENDING = false
 SOTR_EST_SLOT_NAMES = {religious = "Religious", guild = "Guild", infra = "Infrastructure", special = "Special resource",
-                       coastal = "Coastal", farm = "Farmland"}
+                       coastal = "Coastal", farm = "Farmland", holy = "Holy city"}   -- 1.0.31: Jerusalem's own
 SOTR_EST_ROMAN = {"I", "II", "III", "IV"}
 
 function sotr_est_log(text) pcall(sotr_goods_log, "estates: " .. text) end
@@ -6737,7 +7087,17 @@ function sotr_est_layout(region_name)
   for _, s in ipairs(SOTR_EST_FIXED) do table.insert(list, s) end
   for i = 1, (info.c or 0) do table.insert(list, "coastal") end
   while #list < SOTR_EST_TOTAL do table.insert(list, "farm") end
+  if info.h then list[#list] = "holy" end   -- 1.0.31: the holy city's own slot, in the last field's place
   return list
+end
+
+-- 1.0.31: an estate only a realm outside the faiths of Abraham may pull down:
+-- the Townships of Abraham, in Jerusalem.
+function sotr_est_hallowed(region_name, s)
+  local c = s and SOTR_EST_CHAINS[s.c]
+  if not c or c.slot ~= "holy" then return false end
+  local ok, rel = pcall(function() return cm:model():world():region_manager():region_by_key(region_name):owning_faction():state_religion() end)
+  return not ok or type(rel) ~= "string" or (SOTR_ABRAHAMIC or {})[rel] ~= nil
 end
 
 -- 1.0.1: when a province's slots change (Verona became coastal), an estate in
@@ -7138,6 +7498,7 @@ end
 function sotr_est_demolish(region_name, idx)
   local s = (SOTR_EST[region_name] or {})[idx]
   if not s or (s.t or 0) == 0 or (s.b or 0) > 0 then return false end
+  if sotr_est_hallowed(region_name, s) then return false end   -- 1.0.31
   s.dm = 1
   return true
 end
@@ -7184,7 +7545,7 @@ function sotr_est_conversions(region_name, faction, idx)
 end
 
 -- The AI builds estates for itself: an empty slot first, else an upgrade.
-SOTR_EST_AI_ORDER = {"farm", "religious", "infra", "special", "coastal", "guild"}
+SOTR_EST_AI_ORDER = {"farm", "holy", "religious", "infra", "special", "coastal", "guild"}
 
 function sotr_est_options(region_name, faction, slot_type)
   local out = {}
@@ -8782,6 +9143,9 @@ function sotr_est_draw()
       end
     end
   end
+  if s and sotr_est_hallowed(rname, s) then   -- 1.0.31: the Townships of Abraham are not pulled down by the faiths of Abraham
+    for i = #options, 1, -1 do if options[i].id == "SotR_Est_X" then table.remove(options, i) end end
+  end
   if #options == 0 then return end
   pcall(sotr_est_draw_menu, view, root, X, Y, title, options)
 end
@@ -10315,7 +10679,7 @@ end)
 -- ---------------------------------------------------------------------------
 SOTR_HERESIES = {mk_rel_chr_cathar = "Cathar", mk_rel_chr_bogomilist = "Bogomil", att_rel_other = "Catholic heresy", att_rel_chr_arian = "Arian",
   att_rel_east_manichaeism = "Manichaean"}
-SOTR_HERESY_EVENT = "att_incident_domestic_a_priest_joins_1"
+SOTR_HERESY_EVENT = "sotr_incident_court_dignitary"   -- 1.0.31: our own; the game's A Priest Joins asks that the realm have none, and then comes one time in two
 SOTR_HERESY_WAIT = nil   -- {realm = its priests before}, a moment later looked at for the log
 function sotr_heresy(context)
   local f = context:faction()
@@ -15044,7 +15408,9 @@ SOTR_TR_GOODS = {
   {good = "res_rom_wine", key = "feast", does = "battle morale +3 (wine or honey)"},
   {good = "res_sotr_honey", key = "feast", does = "battle morale +3 (wine or honey)"},
 }
-SOTR_TR_AS = {res_sotr_rice = "res_mk_grain", res_att_gems = "res_sotr_honey"}   -- rice goes in with the grain; beeswax comes with its honey
+SOTR_TR_AS = {res_sotr_rice = "res_mk_grain", res_att_gems = "res_sotr_honey",
+  res_sotr_hides = "res_rom_leather", res_sotr_leatherware = "res_rom_leather", res_sotr_carpets = "res_rom_textiles",   -- 1.0.31
+  res_sotr_ornaments = "res_sotr_gold", res_sotr_pearls = "res_sotr_gold", res_sotr_amber = "res_sotr_gold", res_sotr_coral = "res_sotr_gold"}   -- rice goes in with the grain; beeswax comes with its honey
 SOTR_TR_FOLK = 250           -- the people who travel with each unit: its men, their families and servants
 SOTR_TR_PER = 10             -- units of an army to each good of the camps' own used a turn
 SOTR_TR_TENTS = SOTR_TR_TENTS or {}   -- what each tent makes a turn (from the launcher, as its card says)
@@ -15317,7 +15683,7 @@ function sotr_tr_merchants(f, fig, human)
 end
 
 function sotr_tr_merchant_text()
-  return string.format("In a foreign town at peace with the horde a merchant buys up to %d kinds of goods a turn, those the wagons are shortest of: %d of a good the province makes, %d of one its people only have. In a realm's capital he finds all that the realm makes. At a trade node on the edge of the map he takes %d of its goods a turn.",
+  return string.format("In a foreign town at peace with the horde a merchant buys up to %d kinds of goods a turn, those the wagons are shortest of: %d of a good the province makes, %d of one its people only have. In a realm's capital he finds all that the realm makes. At a trade node he takes %d of its goods a turn.",
     SOTR_TR_BUY.kinds, SOTR_TR_BUY.made, SOTR_TR_BUY.has, SOTR_TR_BUY.node)
 end
 
@@ -16556,6 +16922,363 @@ end
 
 
 -- ---------------------------------------------------------------------------
+-- 1.0.31: a province's religious traditions follow its people. MK1212 gives
+-- each province ten points of its own influence a turn, shared among the faiths
+-- of 1212, and they never changed: a province converted long ago went on being
+-- pulled back. Now, every ten turns, where one faith has at least 80% of the
+-- people, its traditions grow by a point (to 8; those above it stay), and the
+-- other faiths' fade by one, to 1 where they were at home in 1212, else to
+-- nothing. A holy city's own trait is no tradition and never fades.
+-- ---------------------------------------------------------------------------
+SOTR_TRAD = SOTR_TRAD or {}             -- region -> faith -> points gained or lost since 1212 (saved)
+SOTR_TRAD_BASE = SOTR_TRAD_BASE or {}   -- region -> faith -> points in 1212 (from the launcher)
+SOTR_TRAD_FAITHS = SOTR_TRAD_FAITHS or {}   -- religion -> the faith's short name (from the launcher)
+SOTR_HOLY = SOTR_HOLY or {}             -- region -> its holy city's trait (from the launcher)
+SOTR_HOLY_ON = SOTR_HOLY_ON or {}       -- region -> its trait is on (saved)
+SOTR_TRAD_SEEN = false
+
+function sotr_trad_key(faith, n)
+  if n == 0 then return nil end
+  return "sotr_bundle_trad_" .. faith .. "_" .. (n > 0 and "p" or "m") .. math.abs(n)
+end
+
+-- A faith's points in a province now: those of 1212 and what has come or gone since.
+function sotr_trad_points(rname, faith)
+  local base = ((SOTR_TRAD_BASE or {})[rname] or {})[faith] or 0
+  return base + ((SOTR_TRAD[rname] or {})[faith] or 0), base
+end
+
+function sotr_trad_set(rname, faith, delta)
+  local call = sotr_region_call_global and sotr_region_call_global()
+  if not call then return false end
+  local was = (SOTR_TRAD[rname] or {})[faith] or 0
+  if was == delta then return false end
+  local old, new = sotr_trad_key(faith, was), sotr_trad_key(faith, delta)
+  if old then pcall(call.remove, call.obj, old, rname) end
+  if new then pcall(call.apply, call.obj, new, rname, 0) end
+  SOTR_TRAD[rname] = SOTR_TRAD[rname] or {}
+  SOTR_TRAD[rname][faith] = delta ~= 0 and delta or nil
+  if next(SOTR_TRAD[rname]) == nil then SOTR_TRAD[rname] = nil end
+  return true
+end
+
+-- The faith most of a province's people hold, and how many of a hundred hold it.
+function sotr_trad_majority(region)
+  local ok, rel = pcall(function() return region:majority_religion() end)
+  local okp, pct = pcall(function() return region:majority_religion_percentage() end)
+  pct = okp and tonumber(pct) or nil
+  if not ok or type(rel) ~= "string" or not pct then return nil end
+  if pct <= 1 then pct = pct * 100 end   -- a share of one, not of a hundred
+  return rel, pct
+end
+
+-- One province's traditions, a point on. Returns what changed, in words for the log.
+function sotr_trad_step(region)
+  local rname = region:name()
+  if not SOTR_TRAD_BASE[rname] then return nil end
+  local rel, pct = sotr_trad_majority(region)
+  local top = rel and SOTR_TRAD_FAITHS[rel]
+  if not top or pct < SOTR_TRAD_MAJORITY then return nil end
+  local out = {}
+  local now, base = sotr_trad_points(rname, top)
+  if now < SOTR_TRAD_CAP or now < base then
+    if sotr_trad_set(rname, top, now + 1 - base) then table.insert(out, top .. " " .. (now + 1)) end
+  end
+  for _, faith in pairs(SOTR_TRAD_FAITHS) do
+    if faith ~= top then
+      local n, b = sotr_trad_points(rname, faith)
+      local floor = b > 0 and math.min(b, SOTR_TRAD_FLOOR) or 0
+      if n > floor and sotr_trad_set(rname, faith, n - 1 - b) then table.insert(out, faith .. " " .. (n - 1)) end
+    end
+  end
+  if #out == 0 then return nil end
+  table.sort(out)
+  return string.format("%s (%s %d%%): %s", rname, top, math.floor(pct + 0.5), table.concat(out, ", "))
+end
+
+-- Each realm's provinces at its own turn, every tenth turn; a holy city's trait at once.
+function sotr_trad_turn(faction, fname)
+  local turn = cm:model():turn_number()
+  local regions = faction:region_list()
+  local due = turn > 1 and turn % (SOTR_TRAD_EVERY or 10) == 0
+  local changed = {}
+  for i = 0, regions:num_items() - 1 do
+    local r = regions:item_at(i)
+    local rname = r:name()
+    if SOTR_HOLY[rname] and SOTR_HOLY_ON[rname] ~= SOTR_HOLY[rname] then
+      local call = sotr_region_call_global and sotr_region_call_global()
+      if call and pcall(call.apply, call.obj, SOTR_HOLY[rname], rname, 0) then
+        SOTR_HOLY_ON[rname] = SOTR_HOLY[rname]
+        sotr_goods_log("holy city: " .. rname .. " has its trait")
+      end
+    end
+    if not SOTR_TRAD_SEEN then
+      SOTR_TRAD_SEEN = true
+      local rel, pct = sotr_trad_majority(r)
+      sotr_goods_log(string.format("traditions: %s is %s, %s%%", rname, tostring(rel), pct and string.format("%.1f", pct) or "unknown"))
+    end
+    if due then
+      local ok, line = pcall(sotr_trad_step, r)
+      if not ok then sotr_goods_log("traditions failed for " .. rname .. ": " .. tostring(line))
+      elseif line then table.insert(changed, line) end
+    end
+  end
+  if #changed > 0 then sotr_goods_log("traditions of " .. fname .. ": " .. table.concat(changed, "; ")) end
+  return #changed
+end
+
+cm:register_saving_game_callback(function(context)
+  local out = {}
+  for r, list in pairs(SOTR_TRAD) do
+    for faith, n in pairs(list) do table.insert(out, r .. ":" .. faith .. ":" .. tostring(n)) end
+  end
+  table.sort(out)
+  sotr_save("SOTR_TRAD", table.concat(out, ","), context)
+  local on = {}
+  for r, key in pairs(SOTR_HOLY_ON) do table.insert(on, r .. ":" .. key) end
+  table.sort(on)
+  sotr_save("SOTR_HOLY_ON", table.concat(on, ","), context)
+end)
+cm:register_loading_game_callback(function(context)
+  SOTR_TRAD, SOTR_HOLY_ON = {}, {}
+  for r, faith, n in string.gmatch(sotr_load("SOTR_TRAD", "", context) or "", "([%w_]+):([%w_]+):(-?%d+)") do
+    SOTR_TRAD[r] = SOTR_TRAD[r] or {}
+    SOTR_TRAD[r][faith] = tonumber(n)
+  end
+  for r, key in string.gmatch(sotr_load("SOTR_HOLY_ON", "", context) or "", "([%w_]+):([%w_]+)") do SOTR_HOLY_ON[r] = key end
+end)
+
+-- ---------------------------------------------------------------------------
+-- 1.0.31: every playable realm sets out with a merchant, a spy and a priest
+-- (as in Medieval II), whoever plays it. On a new campaign's first turn the
+-- court sends those it lacks (an event of ours for each); the turn after, any
+-- still missing are placed beside the capital, or beside a horde's army.
+-- ---------------------------------------------------------------------------
+SOTR_PLAYABLE = SOTR_PLAYABLE or {}     -- the realms a player can choose (from the launcher)
+SOTR_COURT_DONE = SOTR_COURT_DONE or {} -- realm -> how far its court has got (saved)
+SOTR_COURT = {"champion", "spy", "dignitary"}
+SOTR_COURT_WORDS = {champion = "merchant", spy = "spy", dignitary = "priest"}
+
+function sotr_court_lacks(faction)
+  local has, lacks = {}, {}
+  local list = faction:character_list()
+  for i = 0, list:num_items() - 1 do
+    local c = list:item_at(i)
+    for _, kind in ipairs(SOTR_COURT) do
+      local ok, is = pcall(function() return c:character_type(kind) end)
+      if ok and is then has[kind] = true end
+    end
+  end
+  for _, kind in ipairs(SOTR_COURT) do if not has[kind] then table.insert(lacks, kind) end end
+  return lacks
+end
+
+-- Where a new agent is set down: beside the capital, or beside the first army.
+function sotr_court_place(faction)
+  local x, y = nil, nil
+  pcall(function()
+    local st = faction:home_region():settlement()
+    x, y = st:logical_position_x(), st:logical_position_y()
+  end)
+  if not x then
+    pcall(function()
+      local c = faction:military_force_list():item_at(0):general_character()
+      x, y = c:logical_position_x(), c:logical_position_y()
+    end)
+  end
+  return x, y
+end
+
+function sotr_court_turn(faction, fname, human)
+  local turn = cm:model():turn_number()
+  if turn > 4 or SOTR_COURT_DONE[fname] == "done" or not (human or SOTR_PLAYABLE[fname]) then return end
+  local lacks = sotr_court_lacks(faction)
+  if #lacks == 0 then
+    if SOTR_COURT_DONE[fname] then sotr_goods_log("court: " .. fname .. " has its merchant, spy and priest") end
+    SOTR_COURT_DONE[fname] = "done"
+    return
+  end
+  local words = {}
+  for _, kind in ipairs(lacks) do table.insert(words, SOTR_COURT_WORDS[kind]) end
+  local settled = faction:region_list():num_items() > 0
+  if not SOTR_COURT_DONE[fname] and settled then
+    local n, err = 0, nil
+    for _, kind in ipairs(lacks) do
+      local ok, e = pcall(function() cm:trigger_incident(fname, "sotr_incident_court_" .. kind, true) end)
+      if ok then n = n + 1 else err = e end
+    end
+    SOTR_COURT_DONE[fname] = "sent"
+    sotr_goods_log(string.format("court: %s sends for a %s%s", fname, table.concat(words, ", a "), err and (" (failed: " .. tostring(err) .. ")") or ""))
+    return
+  end
+  local x, y = sotr_court_place(faction)
+  if not x then return end
+  local spots = {{2, 1}, {-2, 1}, {1, -2}, {-1, -2}, {3, 0}, {-3, 0}}
+  local first = SOTR_COURT_DONE[fname] == "placed" and 3 or 0   -- a second try, on other ground
+  for i, kind in ipairs(lacks) do
+    local s = spots[(first + i - 1) % #spots + 1]
+    local ok, err = sotr_gi_call("create_agent", fname, kind, x + s[1], y + s[2], "sotr_court_" .. kind .. "_" .. fname, true)
+    if not ok then sotr_goods_log("court: create_agent failed for " .. fname .. ": " .. tostring(err)) end
+  end
+  SOTR_COURT_DONE[fname] = (SOTR_COURT_DONE[fname] == "placed") and "done" or "placed"
+  sotr_goods_log(string.format("court: %s is given a %s beside %d,%d", fname, table.concat(words, ", a "), x, y))
+end
+
+-- ---------------------------------------------------------------------------
+-- 1.0.31: merchants learn their trade. One who stands idle learns a little
+-- (a point every other turn), one in a trading town a point a turn, one at a
+-- trade node two. (An action of an agent gives 4 to 32; the second rank needs 8.)
+-- ---------------------------------------------------------------------------
+SOTR_MERCH_XP = {node = 2, mission = 1, contract = 1}
+function sotr_merch_learn(faction, fname)
+  local turn = cm:model():turn_number()
+  if turn < 2 or fname == "rebels" then return 0 end
+  local kinds = {}
+  for _, m in ipairs(((SOTR_GOODS or {})[fname] or {}).merchants or {}) do if m.cqi then kinds[m.cqi] = m.kind end end
+  local list, sum = faction:character_list(), 0
+  for i = 0, list:num_items() - 1 do
+    local c = list:item_at(i)
+    if c:character_type("champion") then
+      local q = c:command_queue_index()
+      local kind = kinds[q]
+      if not kind then
+        local ok, nd = pcall(function() return sotr_node_at(c:logical_position_x(), c:logical_position_y(), fname) end)
+        if ok and nd then kind = "node" end
+      end
+      local n = SOTR_MERCH_XP[kind or "idle"] or (turn % 2 == 0 and 1 or 0)
+      if n > 0 and pcall(function() cm:add_agent_experience("character_cqi:" .. tostring(q), n) end) then sum = sum + n end
+    end
+  end
+  return sum
+end
+
+-- ---------------------------------------------------------------------------
+-- 1.0.31: the AI's merchants go to trade nodes. At its turn's start a merchant
+-- with nothing to do is sent towards the nearest node with room for him (two
+-- merchants share one at most); one who has arrived stays.
+-- ---------------------------------------------------------------------------
+if SOTR_MERCH_AI == nil then SOTR_MERCH_AI = true end
+SOTR_MERCH_GOAL = SOTR_MERCH_GOAL or {}   -- merchant -> {n = node, d = how far he was, t = turns without getting nearer} (this session)
+SOTR_MERCH_FAR, SOTR_MERCH_ROOM = 300, 2
+-- where a merchant can stand, for the nodes that lie off the shore or on a mountain
+SOTR_NODE_STAND = {
+  gujarat_cotton = {917, 164}, volga_wax = {859, 581}, zanj_slaves = {751, 62}, socotra_incense = {785, 81}, mali_gold = {187, 207},
+  crimea_slaves = {611, 441}, tabarka_coral = {252, 280}, gulf_pearls = {786, 161}, cornish_tin = {97, 535}, elba_iron = {293, 390},
+  kremnica_gold = {411, 525}, phocaea_alum = {500, 333}, sahara_ivory = {255, 179},
+}
+function sotr_merch_ai(faction, fname, human)
+  if human or SOTR_MERCH_AI ~= true or fname == "rebels" or sotr_tr_horde(fname) then return 0 end
+  local held, list = {}, faction:character_list()
+  local turn = cm:model():turn_number()
+  for q, g in pairs(SOTR_MERCH_GOAL) do
+    if g.n and turn - (g.s or turn) <= 2 then held[g.n] = (held[g.n] or 0) + 1 end   -- not the dead's
+  end
+  local works = {}   -- those with a trade mission or a caravan contract stay at it
+  for _, m in ipairs(((SOTR_GOODS or {})[fname] or {}).merchants or {}) do
+    if m.cqi and (m.kind == "mission" or m.kind == "contract") then works[m.cqi] = true end
+  end
+  local sent, there = 0, 0
+  for i = 0, list:num_items() - 1 do
+    local c = list:item_at(i)
+    if c:character_type("champion") then
+      local q = c:command_queue_index()
+      local x, y = c:logical_position_x(), c:logical_position_y()
+      local okm, busy = pcall(function() return c:is_embedded_in_military_force() end)
+      local okr, land = pcall(function() return c:has_region() end)
+      local at = sotr_node_at(x, y, fname)
+      local g = SOTR_MERCH_GOAL[q]
+      if at then
+        there = there + 1
+        if not g or g.n ~= at.key then
+          if g then held[g.n] = (held[g.n] or 1) - 1 end
+          SOTR_MERCH_GOAL[q] = {n = at.key, d = 0, t = 0}
+          held[at.key] = (held[at.key] or 0) + 1
+        end
+        SOTR_MERCH_GOAL[q].s = turn
+        sotr_gi_call("disable_movement_for_character", "character_cqi:" .. tostring(q))
+      elseif not (okm and busy == true) and okr and land and not works[q] then
+        if g then   -- no nearer in three turns: another road
+          local nd = SOTR_NODE_BY_KEY[g.n]
+          local d = math.sqrt((x - nd.x) ^ 2 + (y - nd.y) ^ 2)
+          g.t = d < g.d - 3 and 0 or g.t + 1
+          g.d = math.min(g.d, d)
+          if g.t >= 3 then held[g.n] = (held[g.n] or 1) - 1; g.shut = g.n; g.n = nil end
+        end
+        if not g or not g.n then
+          local best, bd = nil, nil
+          for _, nd in ipairs(SOTR_NODES) do
+            if not nd.explorers and (held[nd.key] or 0) < SOTR_MERCH_ROOM and not (g and g.shut == nd.key) then
+              local d = math.sqrt((x - nd.x) ^ 2 + (y - nd.y) ^ 2)
+              if d <= SOTR_MERCH_FAR and (not bd or d < bd) then best, bd = nd, d end
+            end
+          end
+          g = best and {n = best.key, d = bd, t = 0, shut = g and g.shut or nil} or nil
+          SOTR_MERCH_GOAL[q] = g
+          if best then held[best.key] = (held[best.key] or 0) + 1 end
+        end
+        if g then
+          g.s = turn
+          local nd = SOTR_NODE_BY_KEY[g.n]
+          local to = SOTR_NODE_STAND[g.n] or {nd.x, nd.y}
+          sotr_gi_call("enable_movement_for_character", "character_cqi:" .. tostring(q))
+          local ok, err = sotr_gi_call("move_to", "character_cqi:" .. tostring(q), to[1], to[2], true)
+          if ok then sent = sent + 1
+          elseif not SOTR_MERCH_AI_TOLD then
+            SOTR_MERCH_AI_TOLD = true
+            sotr_goods_log("the AI's merchants cannot be sent: " .. tostring(err))
+          end
+        end
+      end
+    end
+  end
+  if sent + there > 0 then sotr_goods_log(string.format("merchants of %s: %d at trade nodes, %d on the way", fname, there, sent)) end
+  return sent, there
+end
+
+-- The nearest trade nodes to a merchant, for the list above his plaque: name, distance, direction.
+function sotr_node_near_list(x, y, fname, n)
+  pcall(sotr_node_anchors)
+  local all = {}
+  for _, nd in ipairs(SOTR_NODES) do
+    if sotr_node_open(nd, fname) then
+      local dx, dy = nd.x - x, nd.y - y
+      local d = math.sqrt(dx * dx + dy * dy)
+      local reach = nd.reach or SOTR_NODE_REACH
+      if d > reach then
+        local way = ""
+        if math.abs(dy) > 0.4 * math.abs(dx) then way = dy > 0 and "north" or "south" end
+        if math.abs(dx) > 0.4 * math.abs(dy) then way = way .. (way ~= "" and "-" or "") .. (dx > 0 and "east" or "west") end
+        table.insert(all, {nd = nd, d = math.max(1, math.floor(d - reach + 0.5)), way = way})
+      end
+    end
+  end
+  table.sort(all, function(a, b) if a.d ~= b.d then return a.d < b.d end return a.nd.key < b.nd.key end)
+  local out = {}
+  for i = 1, math.min(n or 3, #all) do table.insert(out, all[i]) end
+  return out
+end
+
+-- How many merchants are at a node this turn, all realms together.
+function sotr_node_crowd(key)
+  local n = 0
+  for _, d in pairs(SOTR_GOODS or {}) do
+    for _, m in ipairs(d.merchants or {}) do if m.kind == "node" and m.node == key then n = n + 1 end end
+  end
+  return n
+end
+
+cm:register_saving_game_callback(function(context)
+  local out = {}
+  for f, v in pairs(SOTR_COURT_DONE) do table.insert(out, f .. ":" .. v) end
+  table.sort(out)
+  sotr_save("SOTR_COURT_DONE", table.concat(out, ","), context)
+end)
+cm:register_loading_game_callback(function(context)
+  SOTR_COURT_DONE, SOTR_MERCH_GOAL = {}, {}
+  for f, v in string.gmatch(sotr_load("SOTR_COURT_DONE", "", context) or "", "([%w_]+):(%a+)") do SOTR_COURT_DONE[f] = v end
+end)
+
+-- ---------------------------------------------------------------------------
 -- 1.0.30: prestige, a ranking of its own: a realm's land, people, prosperity,
 -- trade, armies and great works, the Emperor's crown, and its learning. Every
 -- technology counts; and once a realm knows all its tree has to teach, its
@@ -16567,7 +17290,7 @@ SOTR_PRES_LEARN = SOTR_PRES_LEARN or {}       -- realm -> prestige earned by its
 SOTR_PRES_KNOWN = {}                          -- realm -> {n = known, left = {those not yet known}}, this session
 SOTR_PRES_SPARE = 3                           -- technologies a realm may lack and still have learned all (some are only for a few)
 SOTR_PRES_PARTS = {
-  {"land", "land"}, {"people", "people"}, {"prosperity", "prosperity"}, {"trade", "trade"}, {"army", "armies"}, {"works", "great works"}, {"crown", "the Emperor's crown"}, {"learning", "learning"},
+  {"land", "land"}, {"subjects", "vassals and tributaries"}, {"people", "people"}, {"prosperity", "prosperity"}, {"trade", "trade"}, {"army", "armies"}, {"works", "great works"}, {"crown", "the Emperor's crown"}, {"learning", "learning"},
 }
 
 -- How many technologies a realm knows, and whether that is all of them.
@@ -16615,6 +17338,16 @@ function sotr_prestige(f, name, m, grow)
   local regions = m.regions or 0
   if regions == 0 and not (m.army and m.army > 0) then return 0, p end
   p.land = 4 * regions
+  -- 1.0.31: each vassal, puppet or tributary 8, and 5 for every region it holds: more than the 4 of a region of the realm's own
+  p.subjects = 0
+  for _, s in ipairs((FACTIONS_TO_FACTIONS_VASSALIZED or {})[name] or {}) do
+    local okv, held, armies = pcall(function()
+      local v = cm:model():world():faction_by_key(s)
+      if v:is_null_interface() then return nil end
+      return v:region_list():num_items(), v:military_force_list():num_items()
+    end)
+    if okv and held and (held > 0 or armies > 0) then p.subjects = p.subjects + 8 + 5 * held end
+  end
   p.people = math.floor((m.pop or 0) / 10000 + 0.5)
   p.prosperity = math.floor((m.town or 0) / 100 + 0.5)
   p.trade = math.floor((m.trade or 0) / 200 + 0.5)
@@ -16676,7 +17409,7 @@ SOTR_RANK_STATS = {
   {key = "treasury", name = "Treasury", unit = "", tip = "The money in each realm's treasury."},
   {key = "trade", name = "Trade", unit = "a turn", tip = "Each realm's trade income as the game counts it."},
   {key = "town", name = "Prosperity", unit = "prosperity", tip = "The prosperity of each realm's provinces, added up."},
-  {key = "prestige", name = "Prestige", unit = "prestige", tip = "Each realm's standing in the world: its land, people, prosperity, trade, armies, great works and learning. A realm that has learned all it can goes on earning prestige from its schools."},   -- 1.0.30
+  {key = "prestige", name = "Prestige", unit = "prestige", tip = "Each realm's standing in the world: its land, its vassals and tributaries (worth more than land of its own), people, prosperity, trade, armies, great works and learning. A realm that has learned all it can goes on earning prestige from its schools."},   -- 1.0.30
 }
 SOTR_RANK = SOTR_RANK or {}          -- stat -> faction -> {values} (saved)
 SOTR_RANK_TURNS = SOTR_RANK_TURNS or {}   -- the turn of each sample (saved)
@@ -17778,7 +18511,8 @@ end
 -- has. y grows northward, x eastward. The points are first guesses, to be
 -- moved once tested: the goods log records where merchants stand.
 SOTR_NODES = {
-  -- 0.7.8: one good per node, as in Empire, at the edges of the map. x, y are
+  -- 0.7.8: one good per node, as in Empire, at the edges of the map (1.0.31: and in
+  -- the lands known for one). x, y are
   -- the game's logical map positions (y grows northward); anchors are nearby
   -- towns, used to place the map markers.
   -- 0.8.30: every node yields 30 of its good a turn (20 to 30 before)
@@ -17808,14 +18542,15 @@ SOTR_NODES = {
    x = 560, y = 90, anchors = {"att_reg_aethiopia_pachoras"}, goods = {res_sotr_gold = 30}},
   {key = "abyssinia_ivory", name = "Ivory of the Blue Nile", where = "the Nile at the southern edge of the map",
    x = 610, y = 35, anchors = {"att_reg_aethiopia_aksum"}, goods = {res_sotr_ivory = 30}},
-  {key = "zanj_ivory", name = "Zanj coast ivory", where = "the sea beyond the tip of the Horn of Africa",
-   x = 825, y = 32, anchors = {"att_reg_arabia_felix_eudaemon"}, goods = {res_sotr_ivory = 30}},
-  {key = "zanj_slaves", name = "Zanj slaves", where = "the Gulf of Aden off the Horn of Africa",
-   x = 760, y = 38, anchors = {"att_reg_arabia_felix_eudaemon"}, goods = {res_att_slaves = 30}},
-  {key = "socotra_incense", name = "Socotra incense", where = "the sea east of Aden",
-   x = 800, y = 55, anchors = {"att_reg_arabia_felix_eudaemon"}, goods = {res_sotr_incense = 30}},
-  {key = "malabar_spices", name = "Malabar pepper", where = "the Arabian Sea at the eastern edge",
-   x = 915, y = 110, anchors = {"att_reg_makran_harmosia"}, goods = {res_att_spices = 30}},
+  -- 1.0.31: these four lay too far out at sea for any merchant to reach (39 to 98 from the nearest land he can stand on)
+  {key = "zanj_ivory", name = "Ivory of the Horn", where = "the strait by Aden, across from the Horn of Africa",
+   x = 712, y = 38, anchors = {"att_reg_arabia_felix_eudaemon"}, goods = {res_sotr_ivory = 30}},
+  {key = "zanj_slaves", name = "Zanj slaves", where = "the shore of the Gulf of Aden, east of Aden",
+   x = 753, y = 52, anchors = {"att_reg_arabia_felix_eudaemon"}, goods = {res_att_slaves = 30}},
+  {key = "socotra_incense", name = "Socotra incense", where = "the incense coast of Dhofar, on the crossing to Socotra",
+   x = 790, y = 72, anchors = {"att_reg_arabia_felix_eudaemon"}, goods = {res_sotr_incense = 30}},
+  {key = "malabar_spices", name = "Malabar pepper", where = "the coast of Oman, where the ships from India put in",
+   x = 848, y = 134, anchors = {"att_reg_arabia_felix_omana"}, goods = {res_att_spices = 30}},
   {key = "gujarat_cotton", name = "Gujarat cotton", where = "the sea off Makran at the eastern edge",
    x = 920, y = 160, anchors = {"att_reg_makran_harmosia"}, goods = {res_sotr_cotton = 30}},
   {key = "silk_road", name = "Silk Road", where = "the eastern edge beyond Merv",
@@ -17827,6 +18562,40 @@ SOTR_NODES = {
    x = 838, y = 610, reach = 32, anchors = {"att_reg_scythia_bolghar"}, goods = {res_rom_leather = 30}},
   {key = "volga_wax", name = "Volga wax and honey", where = "the foot of the Urals south-east of Bilyar",
    x = 862, y = 575, reach = 18, anchors = {"att_reg_scythia_bolghar"}, goods = {res_att_gems = 30}},   -- 1.0.28: was 855,590, inside the Fur road's reach
+  -- 1.0.31: in the lands known for a good, and in reach of a merchant on foot;
+  -- 20 a turn, where the nodes at the edge of the map give 30
+  {key = "kiev_grain", name = "Wheat of the Dnieper", where = "the black earth south of Kiev", inland = true,
+   x = 579, y = 520, anchors = {"att_reg_transcarpathia_arheimar"}, goods = {res_mk_grain = 20}},
+  {key = "crimea_slaves", name = "Slave markets of the Crimea", where = "the Crimea, by Caffa", inland = true,
+   x = 609, y = 438, anchors = {"att_reg_sarmatia_europaea_chersonessus"}, goods = {res_att_slaves = 20}},
+  {key = "baltic_amber", name = "Amber of Samland", where = "the Baltic shore east of Gdansk", inland = true,
+   x = 424, y = 624, anchors = {"att_reg_gothiscandza_gothiscandza"}, goods = {res_sotr_amber = 20}},
+  {key = "tabarka_coral", name = "Coral of Tabarka", where = "the coast west of Tunis", inland = true,
+   x = 254, y = 284, anchors = {"att_reg_africa_carthago"}, goods = {res_sotr_coral = 20}},
+  {key = "gulf_pearls", name = "Pearls of Bahrain", where = "the Arabian shore of the Gulf, across from Bushehr", inland = true,
+   x = 789, y = 160, anchors = {"att_reg_persis_siraf"}, goods = {res_sotr_pearls = 20}},
+  {key = "cornish_tin", name = "Tin of Cornwall", where = "the far south-west of England", inland = true,
+   x = 98, y = 535, anchors = {"att_reg_britannia_superior_corinium"}, goods = {res_sotr_tin = 20}},
+  {key = "etna_sulphur", name = "Sulphur of Etna", where = "the slopes of Etna, north-west of Syracuse", inland = true,
+   x = 316, y = 296, anchors = {"att_reg_magna_graecia_syracusae"}, goods = {res_sotr_sulphur = 20}},
+  {key = "biscay_whales", name = "Whales of Biscay", where = "the Basque coast by Pamplona", inland = true,
+   x = 121, y = 401, anchors = {"att_reg_tarraconensis_pompaelo"}, goods = {res_sotr_whale_oil = 20}},
+  {key = "baltic_timber", name = "Forests of Lithuania", where = "the great woods south of Vilnius", inland = true,
+   x = 505, y = 598, anchors = {"att_reg_germano_sarmatia_palteskja"}, goods = {res_rom_timber = 20}},
+  {key = "bourgneuf_salt", name = "Bay salt of Bourgneuf", where = "the coast of Poitou, between Bordeaux and Brittany", inland = true,
+   x = 136, y = 464, anchors = {"att_reg_aquitania_burdigala"}, goods = {res_att_salt = 20}},
+  {key = "elba_iron", name = "Iron of Elba", where = "the Tuscan coast south of Pisa", inland = true,
+   x = 291, y = 388, anchors = {"att_reg_italia_fiorentia"}, goods = {res_rom_iron = 20}},
+  {key = "falun_copper", name = "Copper of Falun", where = "the hills of Sweden, north of Lodose", inland = true,
+   x = 324, y = 702, anchors = {"att_reg_scandza_hrefnesholt"}, goods = {res_att_dye = 20}},
+  {key = "kutna_silver", name = "Silver of Kutna Hora", where = "Bohemia, east of Prague", inland = true,
+   x = 373, y = 520, anchors = {"att_reg_hercynia_casurgis"}, goods = {res_mk_silver = 20}},
+  {key = "kremnica_gold", name = "Gold of Kremnica", where = "the mountains north-east of Esztergom", inland = true,
+   x = 411, y = 523, anchors = {"att_reg_hercynia_nitrahwa"}, goods = {res_sotr_gold = 20}},
+  {key = "phocaea_alum", name = "Alum of Phocaea", where = "the coast north of Smyrna", inland = true,
+   x = 500, y = 334, anchors = {"att_reg_asia_ephesus"}, goods = {res_sotr_alum = 20}},
+  {key = "sahara_ivory", name = "Ivory of the Sahara road", where = "the desert south of Ghadames", inland = true,
+   x = 255, y = 178, anchors = {"att_reg_phazania_cydamus"}, goods = {res_sotr_ivory = 20}},
 }
 SOTR_NODE_REACH, SOTR_NODE_DISCOUNT = 20, 0.5
 SOTR_NODE_BY_KEY = {}
@@ -17836,8 +18605,8 @@ for _, nd in ipairs(SOTR_NODES) do SOTR_NODE_BY_KEY[nd.key] = nd end
 -- (saved, by command queue index), once a round. After 6, 15 and 30 he is
 -- Caravan Master I, II and III and brings 10%, 20% and 30% more of a node's
 -- goods. The turns need not run together or be at one node, and he keeps the
--- title wherever he goes. The game gives scripts no way to give a merchant
--- experience, so the title is the script's own.
+-- title wherever he goes. The title is the script's own; the game's own ranks
+-- come with experience (1.0.31: a little every turn, sotr_merch_learn).
 SOTR_CARAVAN = SOTR_CARAVAN or {}       -- cqi -> {n = turns at nodes, t = last round counted, s = last round seen}
 SOTR_CARAVAN_NEWS = SOTR_CARAVAN_NEWS or {}   -- faction -> titles reached, for the player's turn
 SOTR_CARAVAN_LEVELS = {6, 15, 30}   -- 1.0.1: was 3, 6 and 10 (titles came too quickly)
@@ -19136,6 +19905,7 @@ BASE_VALUES = {
     "res_rom_leather": 16.0, "res_rom_textiles": 16.0,
     "res_sotr_incense": 18.0, "res_att_spices": 18.0,
     "res_sotr_saffron": 24.0, "res_sotr_gold": 28.0, "res_sotr_ivory": 20.0,
+    **{_g: _v[2] for _g, _v in GOODS31.items()},   # 1.0.31
 }
 
 
@@ -19197,6 +19967,20 @@ GOOD_EFFECTS = {
     "res_sotr_fine_clothing": ("Fine Clothing", [("att_effect_economy_gdp_mod_commerce_all", F_REGION, 5, 10)], []),
     "res_att_industry": ("Manufactured Goods", [("att_effect_economy_gdp_mod_industry", F_REGION, 5, 10)], []),
     "res_sotr_ivory": ("Ivory", [("att_effect_building_construction_cost_mod_religious", F_REGION, -5, -10)], []),
+    # 1.0.31
+    HIDES: ("Hides", [("att_effect_economy_gdp_mod_livestock", F_REGION, 5, 10)], []),
+    LEATHER: ("Leather", [("att_effect_force_army_campaign_recruitment_cost_land", F_FORCE, -3, -5)], []),
+    CARPETS: ("Carpets", [("att_effect_economy_gdp_mod_culture", F_REGION, 5, 10)], []),
+    ORNAMENTS: ("Ornaments", [("att_effect_character_loyalty_mod_faction", "faction_to_general_own", 1, 1)], []),
+    SOAP: ("Soap", [("att_effect_sanitation_techs", F_REGION, 1, 2)], []),
+    CERAMICS: ("Ceramics", [("att_effect_economy_gdp_mod_industry", F_REGION, 3, 5)], []),
+    "res_sotr_amber": ("Amber", [("att_effect_economy_gdp_mod_commerce_sea", F_REGION, 5, 10)], []),
+    "res_sotr_coral": ("Coral", [("att_effect_economy_gdp_mod_culture", F_REGION, 3, 5)], []),
+    "res_sotr_pearls": ("Pearls", [("att_effect_economy_gdp_mod_commerce_all", F_REGION, 3, 5)], []),
+    "res_sotr_tin": ("Tin", [("att_effect_force_army_campaign_recruitment_cost_artillery", F_PROVINCE, -5, -10)], []),
+    "res_sotr_sulphur": ("Sulphur", [("mk_effect_force_army_campaign_recruitment_cost_cannons", F_PROVINCE, -10, -20)], []),
+    "res_sotr_whale_oil": ("Whale Oil", [("att_effect_public_order_base", F_PROVINCE, 1, 1)], []),
+    "res_sotr_alum": ("Alum", [("att_effect_economy_gdp_mod_industry", F_REGION, 3, 5)], []),
 }
 
 
@@ -19824,8 +20608,8 @@ MERCHANT_TEXT = ("A trader with goods, letters of credit and friends in foreign 
                  "bazaars and trade ports. Set up a Trade Mission once in a trading partner's capital and your realm "
                  "is first in line for its goods while he stays; in the capital of a realm you do not trade with, he "
                  "opens a caravan contract through a partner you both trade with. He can also bribe soldiers to desert "
-                 "and corner a rival settlement's markets. At the trade nodes marked on the edges of the map he buys "
-                 "the goods of the lands beyond: gold, salt, slaves and ivory from Africa, incense, pepper and cotton "
+                 "and corner a rival settlement's markets. At the trade nodes marked on the map he buys "
+                 "the goods each land is known for: gold, salt, slaves and ivory from Africa, amber, tin, sulphur and silver from Europe, incense, pepper and cotton "
                  "from the Indian Ocean, silk and horses from the east, furs and wax from the north. A horde recruits him at "
                  "its market tents, and he fills its wagons: in any foreign town at peace with the horde, or at a trade node.")
 
@@ -20068,6 +20852,12 @@ def _goods_effects(t: _Tables):
 # good use of it, and the tier of every settlement's main building.
 GOODS_USE = {2: 20, 3: 40}   # building index (tier III = 2) -> use of its required good; IV and above 40
 GOODS_GREAT_WORK_USE = 40     # of each of its two goods
+# 1.0.31: used besides, and never required: (levels, good, {tier: units a turn})
+GOODS_ALSO_USED = (
+    ("^mk_bld_[a-z]+kingdoms_military_siege_([0-9])$", "res_sotr_tin", {2: 5, 3: 10, 4: 15}),
+    ("^mk_bld_[a-z]+kingdoms_military_siege_([0-9])$", "res_sotr_sulphur", {2: 5, 3: 10, 4: 15}),
+    ("^sotr_bld_[a-z]+kingdoms_industry_[a-z]+_(?:woolweaver|tailor)_([0-9])$", "res_sotr_alum", {3: 5, 4: 10}),
+)
 # Wine is not a staple: Muslim lands do not drink it and grow little of it. It
 # is used only by buildings that need it, such as finished monasteries.
 # What every settlement consumes each turn, by its tier (I to IV): rate x tier.
@@ -20087,6 +20877,7 @@ GOODS_BASKET = {
     # luxuries
     **{g: (1, 1) for g in ("res_att_spices", "res_rom_textiles", "res_rom_leather", "res_sotr_saffron", "res_sotr_fine_clothing",
                            "res_sotr_incense", "res_sotr_gold", "res_mk_silver", "res_sotr_ivory")},
+    **{g: (1, 1) for g in GOODS31},   # 1.0.31
 }
 GOODS_NOT_FOR_MUSLIMS = ("res_rom_wine",)
 MUSLIM_RELIGIONS = ("att_rel_semitic_paganism", "mk_rel_shia_islam", "mk_rel_ibadi_islam", "cha_rel_islam")
@@ -20137,6 +20928,12 @@ EFFECT_WORDS = {
     "mk_effect_province_religious_building_upkeep": ("religious building upkeep", True),
     "att_effect_force_army_campaign_upkeep_land": ("army upkeep", True),
     "att_effect_force_all_campaign_recruitment_cost_all": ("unit cost", True),
+    "att_effect_economy_gdp_mod_livestock": ("animal husbandry wealth", True),   # 1.0.31
+    "att_effect_character_loyalty_mod_faction": ("loyalty of generals and governors", False),
+    "att_effect_sanitation_techs": ("sanitation", False),
+    "att_effect_economy_gdp_mod_commerce_sea": ("sea trade wealth", True),
+    "att_effect_force_army_campaign_recruitment_cost_artillery": ("siege engine cost", True),
+    "mk_effect_force_army_campaign_recruitment_cost_cannons": ("cannon cost", True),
 }
 
 
@@ -20200,6 +20997,12 @@ def _goods_data(t: _Tables):
             use[key] = entry
         else:
             use[key] = {good: GOODS_USE.get(r[2], 40) if r[2] >= 2 else 20}
+    for key in levels:   # 1.0.31
+        for pattern, good, amounts in GOODS_ALSO_USED:
+            m = re.search(pattern, key)
+            if m and amounts.get(int(m.group(1))):
+                use.setdefault(key, {})
+                use[key][good] = use[key].get(good, 0) + amounts[int(m.group(1))]
     tier = {}
     for key, r in levels.items():
         chain = r[1]
@@ -20391,17 +21194,18 @@ EST_CHAINS = {
                   text="Wheat, barley and rye: the bread of the province."),
     "cattle": dict(name="Cattle Pasture", slot="farm", tiers=("Common Pasture", "Cattle Farm", "Cattle Ranch", "Great Herds"),
                    src=(EST_FARM1, _est_wes("cattle", 2), _est_wes("cattle", 3), _est_wes("cattle", 4)),
-                   goods={"res_mk_grain": (5, 0, 0, 0)}, text="Oxen for the plough, cows for milk and meat."),
+                   goods={"res_mk_grain": (5, 0, 0, 0), HIDES: (0, 10, 20, 30)},   # 1.0.31: hides
+                   text="Oxen for the plough, cows for milk and meat, and hides for the tanners."),
     "sheep": dict(name="Sheepfold", slot="farm", tiers=("Common Grazing", "Sheep Farm", "Sheep Run", "Great Flocks"),
                   src=(EST_FARM1, _est_wes("sheep", 2), _est_wes("sheep", 3), _est_wes("sheep", 4)),
-                  goods={"res_sotr_wool": (10, 20, 30, 40)}, text="Wool for the weavers, mutton for the table."),
+                  goods={"res_sotr_wool": (10, 20, 30, 40), HIDES: (0, 5, 10, 15)}, text="Wool for the weavers, mutton for the table, and skins for the tanners."),
     "pigs": dict(name="Pig Farm", slot="farm", tiers=("Pannage", "Pig Farm", "Piggery", "Great Piggery"),
                  src=(EST_FARM1, _est_wes("pigs", 2), _est_wes("pigs", 3), _est_wes("pigs", 4)), muslim=False,
-                 goods={"res_mk_grain": (5, 0, 0, 0)}, text="Pigs fattened on acorns in the woods."),
+                 goods={"res_mk_grain": (5, 0, 0, 0), HIDES: (0, 5, 5, 10)}, text="Pigs fattened on acorns in the woods."),
     "horses": dict(name="Stud Farm", slot="farm", tiers=("Paddock", "Stud Farm", "Great Stud", "Royal Stud"),
                    src=(EST_FARM1, "sotr_bld_weskingdoms_agriculture_horses_2", "sotr_bld_weskingdoms_agriculture_horses_3",
                         "sotr_bld_weskingdoms_agriculture_horses_4"),
-                   goods={"res_sotr_horses": (10, 20, 30, 40)}, text="Horses bred for war and for the road."),
+                   goods={"res_sotr_horses": (10, 20, 30, 40), HIDES: (0, 0, 5, 5)}, text="Horses bred for war and for the road."),
     "timber": dict(name="Woodland", slot="farm", tiers=("Coppice", "Logging Camp", "Timber Yards", "Managed Forest"),
                    src=_est_res("wood"), zones="NWMIPSL", text="Timber for building, ships and fuel."),
     "royal": dict(name="Royal Reserve", slot="farm", tiers=("Hunting Grounds", "Chase", "Royal Forest", "Royal Reserve"),
@@ -21080,6 +21884,316 @@ def _shut_data(t: _Tables):
     t.note("building_levels", f"[shut] {len(shut)} levels shut by script to every realm")
 
 
+# ===========================================================================
+# 1.0.31: traditions that follow the people, the holy cities, the Townships of
+# Abraham and eight commandments a realm (agreed 26 December 2026)
+# ===========================================================================
+FAITHS31 = {   # religion: (its conversion effect, its name in words)
+    "att_rel_chr_catholic": ("att_effect_religion_conversion_catholic", "Catholic"),
+    "att_rel_chr_orthodox": ("att_effect_religion_conversion_orthodox", "Orthodox"),
+    "att_rel_church_east": ("att_effect_religion_conversion_church_east", "Eastern Christian"),
+    "att_rel_semitic_paganism": ("att_effect_religion_conversion_semitic_paganism", "Sunni"),
+    "mk_rel_shia_islam": ("mk_effect_religion_conversion_shia_islam", "Shia"),
+    "mk_rel_ibadi_islam": ("mk_effect_religion_conversion_ibadi_islam", "Ibadi"),
+    "att_rel_judaism": ("att_effect_religion_conversion_judaism", "Jewish"),
+    "mk_rel_chr_cathar": ("mk_effect_religion_conversion_cathar", "Cathar"),
+    "mk_rel_chr_bogomilist": ("mk_effect_religion_conversion_bogomilist", "Bogomil"),
+    "att_rel_other": ("att_effect_religion_conversion_other", "heretical"),
+    "att_rel_chr_arian": ("att_effect_religion_conversion_arian", "Arian"),
+    "att_rel_east_manichaeism": ("att_effect_religion_conversion_manichaeist", "Manichaean"),
+    "att_rel_east_zoroastrian": ("att_effect_religion_conversion_zoroastrian", "Zoroastrian"),
+    "att_rel_pag_tengri": ("att_effect_religion_conversion_tengri", "Tengri"),
+    "att_rel_pag_slavic": ("att_effect_religion_conversion_slavic", "Baltic pagan"),
+    "att_rel_pag_celtic": ("att_effect_religion_conversion_celtic", "Celtic pagan"),
+    "att_rel_pag_germanic": ("att_effect_religion_conversion_germanic", "Germanic pagan"),
+    "att_rel_pag_roman": ("att_effect_religion_conversion_grecoroman", "Roman pagan"),
+}
+ABRAHAMIC = ("att_rel_chr_catholic", "att_rel_chr_orthodox", "att_rel_church_east", "att_rel_semitic_paganism", "mk_rel_shia_islam",
+             "mk_rel_ibadi_islam", "att_rel_judaism", "mk_rel_chr_cathar", "mk_rel_chr_bogomilist", "att_rel_other", "att_rel_chr_arian")
+# A province's traditions: MK1212 gives each province 10 points of influence a
+# turn, shared among its faiths. Every ten turns, where one faith has held at
+# least 80% of the people, its share grows by a point (to 8) and the others' fade
+# by one (to 1 where they were at home in 1212, else to nothing).
+TRAD_EVERY, TRAD_MAJORITY, TRAD_CAP, TRAD_FLOOR, TRAD_MAX = 10, 80, 8, 1, 10
+
+
+def _trad_short(religion):
+    return FAITHS31[religion][0].split("_conversion_", 1)[1]
+
+
+def _trad_bundle(religion, delta):
+    return f"sotr_bundle_trad_{_trad_short(religion)}_{'p' if delta > 0 else 'm'}{abs(delta)}"
+
+
+# The holy cities' own traits: they stay whatever the province's people believe.
+HOLY31 = {   # region: (bundle, title, text, [(religion, influence a turn)])
+    "att_reg_palaestinea_aelia_capitolina": (
+        "sotr_bundle_holy_jerusalem", "Jerusalem", "The city holy to Jews, Christians and Muslims alike, and the goal of all their pilgrims.",
+        [("att_rel_chr_catholic", 2), ("att_rel_chr_orthodox", 2), ("att_rel_church_east", 2), ("att_rel_semitic_paganism", 2),
+         ("att_rel_judaism", 2)]),
+    "att_reg_transcarpathia_arheimar": (
+        "sotr_bundle_holy_kiev", "Kiev, Mother of the Rus' Cities",
+        "Where Vladimir baptised the Rus', with the caves of the Pechersk monks and the golden domes of St Sophia.",
+        [("att_rel_chr_orthodox", 5)]),
+    "att_reg_spahan_issatis": (
+        "sotr_bundle_holy_yazd", "The Fires of Yazd", "In the desert around Yazd the old faith of Persia still keeps its fires burning.",
+        [("att_rel_east_zoroastrian", 3)]),
+}
+HOLY_MORE = (("att_wonder_constantinople", "att_rel_chr_orthodox", 10),)   # added to a wonder MK1212 has
+
+
+def _faith31(t):
+    global GOODS_LUA_DATA
+    joined = {(r[0], r[2]) for r in t.get("effect_bonus_value_religion_junction") if r[1] == "conversion"}
+    for religion, (effect, _) in FAITHS31.items():
+        if (effect, religion) not in joined:
+            raise PatchError(f"{SOTR_NAME} {SOTR_VERSION}: {effect} no longer converts to {religion}")
+    bundles, rows = [], []
+
+    def add(key, text, title, icon, effects):
+        bundles.append([key, text, title, icon, "region"])
+        LOCALISATION[f"effect_bundles_localised_title_{key}"] = title
+        LOCALISATION[f"effect_bundles_localised_description_{key}"] = text
+        rows.extend([key, effect, "region_to_region_own", float(value), "start_turn_completed"] for effect, value in effects)
+
+    for religion, (effect, name) in FAITHS31.items():
+        for n in range(1, TRAD_CAP + 1):
+            add(_trad_bundle(religion, n), f"The province has long been {name}, and its customs, its feasts and its schools have become {name} too.",
+                f"Growing {name} traditions", "religion_positive.png", [(effect, n)])
+        for n in range(1, TRAD_MAX + 1):
+            add(_trad_bundle(religion, -n), f"Few here still follow the {name} way, and each generation remembers less of it.",
+                f"Fading {name} traditions", "religion_negative.png", [(effect, -n)])
+    green = "[[col:green]]Wonder[[/col]]" + chr(92) + "n" + chr(92) + "n"
+    for key, title, text, faiths in HOLY31.values():
+        add(key, green + text, title, "wonder_positive.png", [(FAITHS31[r][0], v) for r, v in faiths])
+    known = {r[0] for r in t.get("effect_bundles")}
+    for key, religion, value in HOLY_MORE:
+        if key in known:
+            rows.append([key, FAITHS31[religion][0], "region_to_region_own", float(value), "start_turn_completed"])
+    t.append("effect_bundles", bundles, (0,), "traditions and holy cities")
+    t.append("effect_bundles_to_effects_junctions", rows, (0, 1, 2), "traditions and holy cities")
+    native = {}
+    for region, religion, points in t.get("region_religions"):
+        if points > 0 and religion in FAITHS31 and region.startswith("att_reg_") and region[8:] in EST_REGIONS:
+            native.setdefault(region, {})[_trad_short(religion)] = int(points)
+    if len(native) < 100:
+        raise PatchError(f"{SOTR_NAME} {SOTR_VERSION}: MK1212's local traditions are not where they were")
+    nl = chr(10)
+    GOODS_LUA_DATA = GOODS_LUA_DATA + ("-- 1.0.31: each province's own traditions, the faiths, and the holy cities" + nl
+        + "SOTR_TRAD_BASE = " + _est_lua(native) + nl
+        + "SOTR_TRAD_FAITHS = " + _est_lua({r: _trad_short(r) for r in FAITHS31}) + nl
+        + f"SOTR_TRAD_EVERY, SOTR_TRAD_MAJORITY, SOTR_TRAD_CAP, SOTR_TRAD_FLOOR = {TRAD_EVERY}, {TRAD_MAJORITY}, {TRAD_CAP}, {TRAD_FLOOR}" + nl
+        + "SOTR_HOLY = " + _est_lua({r: v[0] for r, v in HOLY31.items()}) + nl
+        + "SOTR_ABRAHAMIC = " + _est_lua({r: 1 for r in ABRAHAMIC}) + nl).encode()
+    t.note("effect_bundles", f"[faith] traditions of {len(native)} provinces can change; {len(HOLY31)} holy cities")
+
+
+# Eight commandments a realm: four for all, two of its people, two of its faith.
+P_PROVINCE, P_REGION, P_REALM, P_ARMY = ("province_to_province_own", "province_to_region_own", "province_to_faction", "province_to_army_own")
+_SUB = "att_sub_cult_"
+SUBCULTURES31 = ("barbarian_germanic_east", "barbarian_germanic_north", "barbarian_germanic_west", "eastern_caucasian", "eastern_desert",
+                 "eastern_sassanid", "nomadic_hunnic", "roman_east", "roman_west")
+_ORDER, _TAX, _GROW, _FOOD = ("att_effect_public_order_base", "att_effect_province_tax_rate", "att_effect_edict_barbarian_resettlement_growth",
+                              "att_effect_edict_rome_east_rural_development_food")
+_FARMS, _LAND, _SHOPS = ("att_effect_economy_gdp_mod_agriculture_and_livestock", "att_effect_economy_gdp_mod_commerce_land",
+                         "att_effect_economy_gdp_mod_commerce_all")
+_LEVY, _RIDERS, _POINTS = ("att_effect_force_army_campaign_recruitment_cost_land", "att_effect_force_army_campaign_recruitment_cost_cavalry",
+                           "att_effect_edict_germanic_might_tiw_recruitment_points")
+_HEAL, _CLEAN, _CULTURE = ("att_effect_force_all_campaign_replenishment_rate", "att_effect_sanitation_buildings", "att_effect_economy_gdp_mod_culture")
+_MORALE, _LEARN = "att_effect_edict_orthodox_divine_liturgy_unit_morale_training", "att_effect_technology_research_points_mod_civil"
+_UNREST, _CORRUPT = "att_effect_public_order_penalty_other_religions", "att_effect_edict_zoroastrian_pursuit_truth_corruption"
+EDICTS31 = {
+    # key: (title, text, order in the list, icon, subculture or religion, [(effect, scope, value)])
+    "themes": ("Restore the Themes", "Soldiers settled on the land once more, who farm it in peace and defend it in war.", 2, "eastern_mass_conscription", "roman_east",
+               [(_LEVY, P_PROVINCE, -10), (_GROW, P_PROVINCE, 3), (_FARMS, P_REGION, 10)]),
+    "roads": ("Imperial Road Stations", "Inns, stables and couriers along the old imperial roads.", 4, "rome_east_urbanisation", "roman_east",
+              [(_LAND, P_REGION, 25), (_HEAL, P_ARMY, 3)]),
+    "clearings": ("Forest Clearings", "Settlers fell the forest and burn it for fields.", 2, "barbarian_resettlement", "barbarian_germanic_west",
+                  [(_FARMS, P_REGION, 20), (_GROW, P_PROVINCE, 4)]),
+    "veche": ("Convene the Veche", "The bell calls the free men of the city to the assembly.", 4, "rome_west_bread_circuses", "barbarian_germanic_west",
+              [(_ORDER, P_PROVINCE, 4), (_SHOPS, P_REGION, 10), (_TAX, P_PROVINCE, -5)]),
+    "volga": ("Volga Toll Posts", "Every ship on the great river pays its tenth.", 2, "rome_east_urbanisation", "barbarian_germanic_east",
+              [(_SHOPS, P_REGION, 15), ("att_effect_economy_trade_tariff_mod", P_REALM, 1)]),
+    "hillforts": ("Hillfort Watch", "Timber and earth on every height, and beacons between them.", 2, "rome_west_auxiliary_recruitment", "barbarian_germanic_north",
+                  [(_ORDER, P_PROVINCE, 2), ("att_effect_force_all_campaign_raid_income", "province_to_force_enemy", -25)]),
+    "war_band": ("War Band Rites", "Oaths, feasts and gifts of arms bind the young men to their chiefs.", 4, "barbarian_warrior_rites", "barbarian_germanic_north",
+                 [(_POINTS, P_PROVINCE, 1), (_MORALE, P_PROVINCE, 10)]),
+    "terraces": ("Terrace the Highlands", "Stone terraces carry the fields up the mountainsides.", 2, "rome_east_rural_development", "eastern_caucasian",
+                 [(_FARMS, P_REGION, 20), (_FOOD, P_PROVINCE, 20)]),
+    "gult": ("Gult Land Grants", "Land and its tribute for the soldiers and churches that serve the king.", 4, "eastern_mass_conscription", "eastern_caucasian",
+             [(_LEVY, P_PROVINCE, -10), (_ORDER, P_PROVINCE, 3), (_TAX, P_PROVINCE, -5)]),
+    "qanats": ("Dig the Qanats", "Channels under the ground bring the water of the hills to the fields.", 2, "rome_east_rural_development", "eastern_desert",
+               [(_FARMS, P_REGION, 20), (_CLEAN, P_REGION, 2)]),
+    "caravans": ("Safe Conduct for Caravans", "Guides, wells and guards from one market to the next.", 4, "rome_east_urbanisation", "eastern_desert",
+                 [(_LAND, P_REGION, 25), (_ORDER, P_PROVINCE, 1)]),
+    "iqta": ("Iqta Musters", "Those who hold the revenue of the land bring their horsemen when they are called.", 2, "barbarian_warrior_rites", "eastern_sassanid",
+             [(_RIDERS, P_PROVINCE, -15), (_POINTS, P_PROVINCE, 1)]),
+    "caravanserais": ("Royal Caravanserais", "Walled inns a day's ride apart, where merchants lodge free for three nights.", 4, "rome_east_urbanisation", "eastern_sassanid",
+                      [(_SHOPS, P_REGION, 15), (_GROW, P_PROVINCE, 2)]),
+    "great_hunt": ("The Great Hunt", "The whole people ride out in a ring and close it: meat for the winter, and practice for war.", 4, "tengri_glory_ancestors", "nomadic_hunnic",
+                   [(_FOOD, P_PROVINCE, 30), (_HEAL, P_ARMY, 3)]),
+    # by faith
+    "truce_of_god": ("Truce of God", "No sword is drawn from Wednesday evening to Monday morning.", 7, "catholic_ecumenical_matters", "att_rel_chr_catholic",
+                     [(_ORDER, P_PROVINCE, 3), ("att_effect_religion_conversion_catholic", P_REGION, 4)]),
+    "tithe_barns": ("Tithe Barns", "A tenth of every harvest, stored in stone barns.", 8, "catholic_mission", "att_rel_chr_catholic",
+                    [(_TAX, P_PROVINCE, 10), (_FOOD, P_PROVINCE, 20)]),
+    "divine_liturgy": ("Divine Liturgy", "The people stand before the icons and sing with the angels.", 7, "orthodox_divine_liturgy", "att_rel_chr_orthodox",
+                       [("att_effect_religion_conversion_orthodox", P_REGION, 4), (_MORALE, P_PROVINCE, 10)]),
+    "scriptoria": ("Monastic Scriptoria", "Monks copy the Fathers, the chronicles and the laws.", 8, "orthodox_progress", "att_rel_chr_orthodox",
+                   [(_LEARN, P_REALM, 3), (_CULTURE, P_REGION, 15)]),
+    "rock_churches": ("Churches Cut in the Rock", "Whole churches hewn from the living stone.", 7, "graeco_roman_blessing_minerva", "att_rel_church_east",
+                      [("att_effect_religion_conversion_church_east", P_REGION, 4), (_CULTURE, P_REGION, 15)]),
+    "desert_monks": ("Monks of the Desert", "Holy men whom kings and peasants alike go out to ask for judgement.", 8, "orthodox_progress", "att_rel_church_east",
+                     [(_ORDER, P_PROVINCE, 4), (_CORRUPT, P_PROVINCE, -5)]),
+    "ashura": ("Processions of Ashura", "The people walk in black and weep for Husayn.", 7, "manichaeist_exaltation_elect", "mk_rel_shia_islam",
+               [("mk_effect_religion_conversion_shia_islam", P_REGION, 4), (_MORALE, P_PROVINCE, 10)]),
+    "khums": ("Khums", "A fifth of every gain, for the family of the Prophet and the poor.", 8, "arian_almsgiving", "mk_rel_shia_islam",
+              [(_TAX, P_PROVINCE, 12), (_ORDER, P_PROVINCE, -1)]),
+    "shura": ("The Imam's Shura", "The Imam rules with the counsel of the learned, or not at all.", 7, "manichaeist_exaltation_elect", "mk_rel_ibadi_islam",
+              [(_ORDER, P_PROVINCE, 3), ("mk_effect_religion_conversion_ibadi_islam", P_REGION, 4)]),
+    "aflaj": ("Endow the Aflaj", "Water channels given to the community for ever, with the hours of water shared among all.", 8, "rome_east_rural_development", "mk_rel_ibadi_islam",
+              [(_FARMS, P_REGION, 20), (_CLEAN, P_REGION, 2)]),
+    "rabbinical_courts": ("Rabbinical Courts", "The community judges its own by the Law.", 7, "orthodox_progress", "att_rel_judaism",
+                          [(_ORDER, P_PROVINCE, 4), (_CORRUPT, P_PROVINCE, -5)]),
+    "study_houses": ("Houses of Study", "Every town keeps a school, and every scholar his students.", 8, "eastern_enlightenment", "att_rel_judaism",
+                     [(_LEARN, P_REALM, 3), ("att_effect_religion_conversion_judaism", P_REGION, 4)]),
+}
+for _tag, _rel, _conv in (("cathar", "mk_rel_chr_cathar", "mk_effect_religion_conversion_cathar"),
+                          ("bogomil", "mk_rel_chr_bogomilist", "mk_effect_religion_conversion_bogomilist"),
+                          ("heretic", "att_rel_other", "att_effect_religion_conversion_other")):
+    EDICTS31[f"good_men_{_tag}"] = ("Preaching of the Good Men", "Two by two they walk from house to house, poor as the apostles.", 7, "arian_docrines_arius", _rel,
+                                    [(_conv, P_REGION, 4), (_GROW, P_PROVINCE, 2)])
+    EDICTS31[f"hidden_houses_{_tag}"] = ("Hidden Houses", "Believers shelter believers, and nobody asks whose guest is whose.", 8, "arian_almsgiving", _rel,
+                                         [(_UNREST, P_PROVINCE, -30), (_ORDER, P_PROVINCE, 2)])
+# MK1212's own: which peoples still have each (every people had the drill or the raids, and the tribes or the weigh houses)
+EDICTS_KEPT = {"mk_edict_all_militia_drilling": ("roman_west",), "mk_edict_all_rural_weigh_houses": ("roman_west",),
+               "mk_edict_all_settle_tribes": ("barbarian_germanic_east",), "mk_edict_all_organize_raids": ("nomadic_hunnic",)}
+# and the pairs no realm could issue, given to every realm of their faith: (key, order, new title or None)
+EDICTS_OPENED = (("mk_edict_sunni_support_madaris", 7, None), ("mk_edict_sunni_enforce_jizya", 8, None),
+                 ("att_edict_arian_docrines_arius", 7, None), ("att_edict_arian_almsgiving", 8, None),
+                 ("att_edict_manichaeist_induction_hearers", 7, None), ("att_edict_manichaeist_exaltation_elect", 8, None),
+                 ("att_edict_tengri_wisdom", 7, None), ("att_edict_tengri_glory_ancestors", 8, None),
+                 ("att_edict_slavic_sacred_winds", 7, "Sacred Groves"), ("att_edict_slavic_peruns_glory", 8, "Perkunas' Glory"),
+                 ("att_edict_zoroastrian_pursuit_truth", 7, None), ("att_edict_zoroastrian_teachings", 8, None),
+                 ("att_edict_celtic_power_taranis", 7, None), ("att_edict_celtic_aegis_toutatis", 8, None),
+                 ("att_edict_germanic_might_tiw", 7, None), ("att_edict_germanic_judgment_wodan", 8, None),
+                 ("att_edict_graeco_roman_will_jupiter", 7, None), ("att_edict_graeco_roman_blessing_minerva", 8, None))
+
+
+def _edicts31(t):
+    records, joins = t.get("provincial_initiative_records"), t.get("provincial_initiatives_to_subculture_junctions")
+    by_key = {r[1]: r for r in records}
+    icons = {r[3] for r in records}
+    effects = {r[0] for r in t.get("effects")}
+    kinds = "settlement_province_edict_religious", "settlement_province_edict_non_religious"
+    bundles, rows, new, ways = [], [], [], []
+    for key, (title, text, order, icon, whose, fx) in EDICTS31.items():
+        edict, bundle, icon = f"sotr_edict_{key}", f"sotr_bundle_edict_{key}", f"att_edict_{icon}"
+        faith = "_rel_" in whose
+        if icon not in icons:
+            raise PatchError(f"{SOTR_NAME} {SOTR_VERSION}: the commandments' picture {icon} is gone")
+        new.append([bundle, edict, order, icon, kinds[0] if faith else kinds[1], whose if faith else None])
+        ways += [[edict, _SUB + s] for s in (SUBCULTURES31 if faith else (whose,))]
+        bundles.append([bundle, text, title, "religion_positive.png" if faith else "faction_leader_positive.png", "province"])
+        for effect, scope, value in fx:
+            if effect not in effects:
+                raise PatchError(f"{SOTR_NAME} {SOTR_VERSION}: the commandments' effect {effect} no longer exists")
+            rows.append([bundle, effect, scope, float(value), "start_turn_completed"])
+        LOCALISATION[f"provincial_initiative_records_localised_name_{edict}"] = title
+        LOCALISATION[f"effect_bundles_localised_title_{bundle}"] = title
+        LOCALISATION[f"effect_bundles_localised_description_{bundle}"] = text
+    gone = [k for k in list(EDICTS_KEPT) + [k for k, _, _ in EDICTS_OPENED] if k not in by_key]
+    if gone:
+        raise PatchError(f"{SOTR_NAME} {SOTR_VERSION}: the commandment {gone[0]} no longer exists")
+    joins[:] = [r for r in joins if r[0] not in EDICTS_KEPT or r[1] is None or r[1][len(_SUB):] in EDICTS_KEPT[r[0]] or r[1][len(_SUB):] not in SUBCULTURES31]
+    have = {(r[0], r[1]) for r in joins}
+    for key, order, title in EDICTS_OPENED:
+        by_key[key][2] = order
+        ways += [[key, _SUB + s] for s in SUBCULTURES31 if (key, _SUB + s) not in have]
+        if title:
+            LOCALISATION[f"provincial_initiative_records_localised_name_{key}"] = title
+            LOCALISATION[f"effect_bundles_localised_title_{by_key[key][0]}"] = title
+    t.append("effect_bundles", bundles, (0,), "commandments")
+    t.append("effect_bundles_to_effects_junctions", rows, (0, 1, 2), "commandments")
+    t.append("provincial_initiative_records", new, (1,), "commandments")
+    t.append("provincial_initiatives_to_subculture_junctions", ways, (0, 1), "commandments")
+
+
+# Jerusalem's own estate: the quarters of the faiths side by side. In a slot of
+# its own, only there, and only a realm outside the faiths of Abraham can pull
+# it down.
+HOLY_CITY = "att_reg_palaestinea_aelia_capitolina"
+EST_CHAINS["townships"] = dict(
+    name="Townships of Abraham", slot="holy", tiers=("Pilgrims' Hostels", "Quarters of the Faiths", "Walled Townships", "City of Three Faiths"),
+    cost=(2000, 4000, 7000, 10000), turns=(2, 3, 4, 5), wealth=(100, 200, 300, 400), wealth_from="culture", town=(2, 4, 6, 8),
+    faiths=ABRAHAMIC,
+    extra=[("att_effect_religion_conversion_catholic", "region_to_region_own", (1, 1, 1, 1)),
+           ("att_effect_religion_conversion_church_east", "region_to_region_own", (1, 1, 1, 1)),
+           ("att_effect_religion_conversion_orthodox", "region_to_region_own", (1, 1, 1, 1)),
+           ("att_effect_religion_conversion_semitic_paganism", "region_to_region_own", (2, 2, 2, 2)),
+           ("att_effect_religion_conversion_judaism", "region_to_region_own", (3, 3, 3, 3)),
+           ("att_effect_public_order_penalty_other_religions", "province_to_province_own", (-10, -20, -30, -40))],
+    text="Jew, Christian and Muslim, each in his own quarter of the holy city, each to his own prayers. Only a realm outside the faiths of Abraham would pull it down.")
+EST_ICONS["townships"] = ("mk_bld_religion_catholic_generic_cru", "mk_bld_religion_jewish_synagogue_4", "mk_bld_religion_orthodox_church_3", "mk_bld_religion_mosque_5_dome")
+EST_SHORT["townships"] = "Townships"
+
+
+# 1.0.31: the agents every playable realm sets out with: an event of ours for
+# each, sent by the script alone, as MK1212's own are ("Ybor"). The heretics'
+# priest comes by the same event, which asks no questions.
+COURT31 = {
+    "champion": ("A Merchant for the Realm", "A merchant of good name offers the realm his service. Send him to a trading partner's capital, or to one of the "
+                 "trade nodes marked on the map while he is selected."),
+    "spy": ("A Spy for the Realm", "A quiet man, who has been in many towns under many names, now has yours to serve."),
+    "dignitary": ("A Priest for the Realm", "A priest offers to carry the realm's faith wherever it is needed. Where a faith holds four people in five, the "
+                  "province's own traditions in time come to follow it."),
+}
+COURT_IDS = 910000   # far above any row MK1212 has
+INCIDENT_LOC = "text/db/incidents.loc"
+LOC_OVERRIDES[INCIDENT_LOC] = {   # the champion is a merchant, in MK1212 as here
+    "incidents_localised_title_att_incident_domestic_a_veteran_joins_1": "A Merchant Joins",
+    "incidents_localised_description_att_incident_domestic_a_veteran_joins_1":
+        "Looking for a patron, this trader has joined us. We now have a merchant ready for orders.",
+}
+
+
+def _playable31(t):
+    """The realms a player can choose: those MK1212 gives a difficulty of their own."""
+    data = t.read(table_path("start_pos_factions", t.paths))
+    mark = "mk_dif_".encode("utf-16le")
+    found = set()
+    for m in re.finditer(rb"([a-z0-9_]+)\x0b\x00main_attila", data):
+        if mark in data[m.end():m.end() + 110]:
+            found.add(m.group(1).decode())
+    return sorted(found)
+
+
+def _court31(t):
+    global GOODS_LUA_DATA
+    options, payloads, incidents = [], [], []
+    n = COURT_IDS
+    for kind, (title, words) in COURT31.items():
+        key = f"sotr_incident_court_{kind}"
+        incidents.append([False, key, "message_generic_news.png", "att_evpic_all_character_hire", True, "Ybor"])
+        for option, value in (("GEN_TARGET_REGION", None), ("GEN_CND_OWNS", None), ("VAR_CHANCE", "100"), ("CND_CAMPAIGN", "main_attila")):
+            n += 1
+            options.append([n, 0, key, option, value])
+        for payload, value in (("SPAWN_AGENT", f"AGENT[{kind}]"), ("TARGET", "CAPITAL")):
+            n += 1
+            payloads.append([n, 0, key, payload, value])
+        LOCALISATION[f"incidents_localised_title_{key}"] = title
+        LOCALISATION[f"incidents_localised_description_{key}"] = words
+    t.append("incidents", incidents, (1,), "the court's agents")
+    t.append("cdir_events_incident_option_junctions", options, (0,), "the court's agents")
+    t.append("cdir_events_incident_payloads", payloads, (0,), "the court's agents")
+    realms = _playable31(t)
+    if len(realms) < 30:
+        raise PatchError(f"{SOTR_NAME} {SOTR_VERSION}: only {len(realms)} playable realms found")
+    GOODS_LUA_DATA = GOODS_LUA_DATA + ("-- 1.0.31: the realms a player can choose" + chr(10)
+        + "SOTR_PLAYABLE = " + _est_lua({r: 1 for r in realms}) + chr(10)).encode()
+    t.note("incidents", f"[court] a merchant, a spy and a priest for {len(realms)} playable realms")
+
+
 def _estates(t: _Tables):
     global GOODS_LUA_DATA
     levels = {r[0]: r for r in t.get("building_levels")}
@@ -21291,6 +22405,8 @@ def _estates(t: _Tables):
     for suffix, (zone, coast) in EST_REGIONS.items():
         key = "att_reg_" + suffix
         regions[key] = {"z": zone, "c": coast}
+        if key == HOLY_CITY:   # 1.0.31
+            regions[key]["h"] = 1
         if key in resources:
             regions[key]["r"] = resources[key]
     moved = sorted(k for k, r in levels.items() if r[1] in EST_MOVED_CHAINS
@@ -21672,6 +22788,7 @@ EST_CARD_SHAPES = {   # layout: (image, size, rgba, kind, border)
 # 0.8.14: an empty slot outlined in its kind's colour, as 0.8.11 drew it
 for _kind, _rgba in (("religious", (104, 74, 128, 255)), ("guild", (139, 52, 40, 255)), ("infra", (92, 110, 128, 255)),
                      ("special", (176, 138, 58, 255)), ("coastal", (62, 104, 150, 255)), ("farm", (79, 122, 58, 255)),
+                     ("holy", (206, 178, 92, 255)),   # 1.0.31
                      ("plain", (120, 98, 62, 255)), ("off", (128, 120, 108, 220))):
     EST_CARD_SHAPES[f"ui/new/sotr_est_eframe_{_kind}"] = (f"sotr_est_eframe_{_kind}.png", (108, 76), _rgba, "frame", 2)
 EST_CARD_SHAPES["ui/new/sotr_est_shutfill"] = ("sotr_est_shutfill.png", (104, 72), (60, 50, 40, 70), "fill", 0)
@@ -21746,6 +22863,7 @@ UI_LAYOUTS = {   # layout: (image, size, scales as a frame, colour)
 }
 for _kind, _rgba in (("religious", (196, 160, 232, 255)), ("guild", (236, 146, 132, 255)), ("infra", (176, 192, 222, 255)),
                      ("special", (240, 206, 136, 255)), ("coastal", (140, 186, 236, 255)), ("farm", (164, 210, 146, 255)),
+                     ("holy", (255, 226, 128, 255)),   # 1.0.31
                      ("plain", (255, 255, 255, 255)), ("damaged", (236, 96, 80, 255)), ("off", (150, 150, 150, 200))):
     UI_LAYOUTS[f"ui/new/sotr_k_cframe_{_kind}"] = ("building_type_frame.png", (108, 76), True, _rgba)
 UI_LAYOUTS["ui/new/sotr_k_bigframe"] = ("building_type_frame.png", (236, 156), True, (236, 220, 190, 255))
@@ -21772,6 +22890,7 @@ GOODS_ICON_PATHS = {
     'res_sotr_rice': 'ui\\campaign ui\\pips\\resource_rice.png', 'res_sotr_saffron': 'ui\\campaign ui\\pips\\resource_saffron.png',
     'res_sotr_wool': 'ui\\campaign ui\\pips\\resource_wool.png',
 }
+GOODS_ICON_PATHS.update({_g: "ui/campaign ui/pips/resource_" + _v[3] + ".png" for _g, _v in GOODS31.items()})   # 1.0.31
 for _good, _path in GOODS_ICON_PATHS.items():
     # 0.8.13: copied into our own skin folder at launch (the pips folder drew white)
     UI_LAYOUTS[f"ui/new/sotr_res_{_good}"] = (f"sotr_res_{_good}.png", (20, 20), False, None)
@@ -22329,7 +23448,9 @@ def _style_files(relative_paths, read):
 # amount; the script picks the nearest amount to what the merchants bought.
 NODE_GOODS = ("res_sotr_gold", "res_att_salt", "res_att_slaves", "res_sotr_ivory", "res_sotr_incense", "res_att_spices",
               "res_sotr_cotton", "res_rom_textiles", "res_sotr_horses", "res_rom_leather", "res_att_gems",
-              "res_mk_sugar", "res_mk_silver")   # 0.8.20: the Explorers' Guild's New World nodes
+              "res_mk_sugar", "res_mk_silver",   # 0.8.20: the Explorers' Guild's New World nodes
+              "res_mk_grain", "res_rom_timber", "res_rom_iron", "res_att_dye", "res_sotr_amber", "res_sotr_coral", "res_sotr_pearls",
+              "res_sotr_tin", "res_sotr_sulphur", "res_sotr_whale_oil", "res_sotr_alum")   # 1.0.31
 # 0.8.30: in tens and ones, so that any amount to 129 is landed exactly (two
 # nodes of one good add up); 15 and 25 are kept so that 0.8.29's come off
 NODE_STEPS = tuple(range(1, 10)) + tuple(range(10, 121, 10)) + (15, 25)
@@ -22351,7 +23472,7 @@ def _node_bundles(t: _Tables):
         for n in NODE_STEPS:
             key = f"sotr_bundle_node_{good}_{n}"
             title = "Goods from beyond the frontier"
-            text = ("What the realm's merchants bring back from a trade node at the edge of the map, landed at the capital: "
+            text = ("What the realm's merchants bring back from a trade node, landed at the capital: "
                     "the realm has the good for its buildings and its trade while they stay there.")
             bundles.append([key, text, title, "resource_positive.png", "region"])
             rows.append([key, effect, "region_to_region_own", float(n), "start_turn_completed"])
@@ -23846,6 +24967,8 @@ PEOPLE_GOODS = {
                       "res_sotr_paper", "res_rom_glass", "res_att_industry", "res_att_gems")},
     **{g: 3 for g in ("res_rom_textiles", "res_sotr_fine_clothing", "res_att_spices", "res_sotr_saffron", "res_sotr_incense",
                       "res_rom_leather", "res_sotr_gold", "res_mk_silver", "res_sotr_ivory", "res_sotr_horses")},
+    **{g: 2 for g in (LEATHER, SOAP, CERAMICS, "res_sotr_whale_oil")},   # 1.0.31; hides, tin, sulphur and alum are for buildings
+    **{g: 3 for g in (CARPETS, ORNAMENTS, "res_sotr_amber", "res_sotr_coral", "res_sotr_pearls")},
 }
 PEOPLE_CLASS_NAMES = ("Peasants' goods", "Burghers' goods", "Nobles' goods", "Goods for buildings")
 FILL_TARGET = (1.0, 1.2, 2.5)  # demand against world production at launch, by class
@@ -24402,6 +25525,31 @@ def _units_allowed(t, relative_paths, read):
              f"{SOTR_NAME} {SOTR_VERSION}: {copies} copied buildings recruit what their originals do ({len(out)} rows)")]
 
 
+# 1.0.31: the base game's mark for a town with a good of its own, beside its name
+# on the map and in the settlement's panel. Every province makes goods of many
+# kinds now, so the mark says nothing: it is drawn a point wide and clear.
+RESOURCE_MARK_MAP = "ui/campaign ui/city_info_bar"
+RESOURCE_MARK_PANEL = "ui/campaign ui/settlement_panel"
+
+
+def _hide_resource_mark(data):
+    """The layout with its resource_icon unseen, or None where it is not as we know it."""
+    name, size, seen = b"\x0d\x00resource_icon\x00", struct.pack("<II", 24, 24), b"\xff\xff\xff\xff"
+    out, at, done = bytearray(data), 0, 0
+    while True:
+        at = data.find(name, at)
+        if at < 0:
+            return bytes(out) if done else None
+        end = at + 460
+        state = data.find(b"\x08\x00NewState" + size, at, end)
+        image = data.find(size + seen, at, end)
+        if state >= 0 and image >= 0:
+            out[state + 10:state + 18] = struct.pack("<II", 1, 1)
+            out[image:image + 12] = struct.pack("<II", 1, 1) + b"\xff\xff\xff\x00"
+            done += 1
+        at += len(name)
+
+
 def pack_changes(relative_paths: set[str], read, extra_file=None, stock_read=None):
     """Database changes for one source pack.
 
@@ -24421,6 +25569,10 @@ def pack_changes(relative_paths: set[str], read, extra_file=None, stock_read=Non
         layout_edits.append((layout, _layout_companies_button(_layout_market_button(read(layout))),   # 1.0.14
                              f"{SOTR_NAME} {SOTR_VERSION}: Market and Rankings buttons in the button bar beside Decisions; "
                              "the Free Companies button in the army panel, beside Mercenaries"))
+    panel = next((rel for rel in relative_paths if rel.replace(chr(92), "/").casefold() == RESOURCE_MARK_PANEL), None)   # 1.0.31
+    plain = _hide_resource_mark(read(panel)) if panel is not None else None
+    if plain is not None:
+        layout_edits.append((panel, plain, f"{SOTR_NAME} {SOTR_VERSION}: no mark of a town's one good in its panel"))
     if BUILDING_LEVELS[0] not in relative_paths:
         return layout_edits + _mason_upgrades(relative_paths, read), _style_files(relative_paths, read)
     t = _Tables(relative_paths, read)
@@ -24434,7 +25586,10 @@ def pack_changes(relative_paths: set[str], read, extra_file=None, stock_read=Non
     _order_garrisons(t)
     _teutonic_garrisons(t)
     _wave2(t)
+    _goods31(t)        # 1.0.31
     _industry_for_all(t)
+    _carpets31(t)      # 1.0.31
+    _crafts(t)         # 1.0.31
     _ivory(t)
     _chain_variants(t)
     _variants_closed(t)
@@ -24471,6 +25626,9 @@ def pack_changes(relative_paths: set[str], read, extra_file=None, stock_read=Non
     _sanitation_growth(t)
     _goods_data(t)
     _estates(t)
+    _faith31(t)        # 1.0.31
+    _edicts31(t)       # 1.0.31
+    _court31(t)        # 1.0.31
     _banking(t)
     _trade_prosperity(t)
     _node_bundles(t)
@@ -24505,6 +25663,10 @@ def pack_changes(relative_paths: set[str], read, extra_file=None, stock_read=Non
     additions = _estate_art(relative_paths, read)
     additions += _icon_copies(relative_paths, read, extra_file, stock_read)
     additions += _doge_painting(relative_paths, read)   # 1.0.16
+    label = stock_read(RESOURCE_MARK_MAP) if stock_read is not None else None   # 1.0.31
+    plain = _hide_resource_mark(label) if label else None
+    if plain is not None:
+        additions.append((RESOURCE_MARK_MAP, plain, f"{SOTR_NAME} {SOTR_VERSION}: no mark of a town's one good on the map"))
     additions += _company_cards(relative_paths, read)   # 1.0.16
     additions += _workshop_pictures(t, relative_paths, read)   # 1.0.30
     additions += _units_allowed(t, relative_paths, read)   # 1.0.17
