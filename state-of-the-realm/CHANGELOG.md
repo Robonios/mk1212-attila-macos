@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.42 — 27 December 2026
+
+- **Cattle make more hides:** 20 at tier II, 30 at III and 40 at IV, as sheep make wool. They made 10, 20 and 30. Tier I is still the common Farm, with 5 grain and no hides. It applies to a save under way.
+
 ## 1.0.41 — 26 December 2026
 
 - **A request to recruit a priest is met by a priest from any province.** The game drew up each request for one of the realm's regions, picked at random, and counted only a priest recruited there. It never said which region, so most requests ran out with the priest standing by. Twelve requests, one for each faith that can receive one, now name no region.

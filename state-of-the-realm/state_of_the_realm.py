@@ -20,7 +20,7 @@ import struct
 from dataclasses import dataclass
 
 SOTR_NAME = "State of the Realm"
-SOTR_VERSION = "1.0.41"
+SOTR_VERSION = "1.0.42"
 
 
 class PatchError(RuntimeError):
@@ -21678,7 +21678,7 @@ EST_CHAINS = {
                   text="Wheat, barley and rye: the bread of the province."),
     "cattle": dict(name="Cattle Pasture", slot="farm", tiers=("Common Pasture", "Cattle Farm", "Cattle Ranch", "Great Herds"),
                    src=(EST_FARM1, _est_wes("cattle", 2), _est_wes("cattle", 3), _est_wes("cattle", 4)),
-                   goods={"res_mk_grain": (5, 0, 0, 0), HIDES: (0, 10, 20, 30)},   # 1.0.31: hides
+                   goods={"res_mk_grain": (5, 0, 0, 0), HIDES: (0, 20, 30, 40)},   # 1.0.42: as sheep make wool (they made 10, 20, 30)
                    text="Oxen for the plough, cows for milk and meat, and hides for the tanners."),
     "sheep": dict(name="Sheepfold", slot="farm", tiers=("Common Grazing", "Sheep Farm", "Sheep Run", "Great Flocks"),
                   src=(EST_FARM1, _est_wes("sheep", 2), _est_wes("sheep", 3), _est_wes("sheep", 4)),
