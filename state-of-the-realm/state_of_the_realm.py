@@ -20,7 +20,7 @@ import struct
 from dataclasses import dataclass
 
 SOTR_NAME = "State of the Realm"
-SOTR_VERSION = "1.0.43"
+SOTR_VERSION = "1.0.44"
 
 
 class PatchError(RuntimeError):
@@ -4636,10 +4636,36 @@ end
 -- the player moved the tax slider. An effect that does nothing, given to one of
 -- his armies and taken off at once, has it all worked out, the taxes untouched.
 SOTR_RECOUNT_BUNDLE = "sotr_bundle_recount"
+-- 1.0.44: nor does the game put the effects set on a province (its estates, with
+-- the food of their farms) back into its figures after a load: they count again
+-- only from the realm's next turn, and the turn between was reckoned without
+-- them (Sicily, 27 December: 740 florins and a gain became an empty treasury).
+-- Any effect set on a province has all of its effects counted anew, so after a
+-- load each of the player's is given one that does nothing, taken off at once.
+SOTR_RECOUNT_REGION = "sotr_bundle_recount_region"
+function sotr_recount_regions(f)
+  local call = sotr_region_call_global and sotr_region_call_global()
+  local names, done = {}, 0
+  pcall(function()
+    local rl = f:region_list()
+    for i = 0, rl:num_items() - 1 do table.insert(names, rl:item_at(i):name()) end
+  end)
+  if call then
+    for _, name in ipairs(names) do
+      local on = pcall(call.apply, call.obj, SOTR_RECOUNT_REGION, name, 1)
+      local off = pcall(call.remove, call.obj, SOTR_RECOUNT_REGION, name)
+      if on and off then done = done + 1 end
+    end
+  end
+  sotr_goods_log(string.format("the provinces' effects counted again after the load: %d of %d", done, #names))
+  return done
+end
 function sotr_recount(why)
   local me = cm:get_local_faction()
   local f = sotr_dec_faction(me)
   if not f then return false end
+  local loaded = string.match(tostring(why), "the save loaded") ~= nil   -- 1.0.44
+  if loaded then pcall(sotr_recount_regions, f) end   -- before the realm's accounts, which add them up
   local q, fq = nil, nil
   pcall(function()
     local mfl = f:military_force_list()
@@ -4663,6 +4689,7 @@ function sotr_recount(why)
     how, ok, err = "no force", false, "the realm has none"
   end
   sotr_goods_log("income, food and upkeep worked out again (" .. tostring(why) .. ", by " .. how .. ")" .. (ok and "" or (": failed: " .. tostring(err))))
+  if loaded then pcall(sotr_figures_log, "loaded, worked out again") end   -- 1.0.44
   return ok
 end
 SOTR_RECOUNT_WHY = nil
@@ -11160,7 +11187,7 @@ SOTR_EL_COST_TURNS = 5
 SOTR_EL = SOTR_EL or {}     -- faction -> {vac = turn, acting = cqi, seated = cqi, sway = {cqi = times}, last = {...}} (saved)
 SOTR_EL_SEATING = false
 SOTR_EL_ART = SOTR_EL_ART or {}       -- faction -> its generals' portrait sets (from the database)
-SOTR_EL_TRAITS = SOTR_EL_TRAITS or {} -- the traits a character can carry (from the database)
+SOTR_EL_TRAITS = SOTR_EL_TRAITS or {} -- the traits a character can carry -> the points each level needs (from the database)
 SOTR_EL_XP = SOTR_EL_XP or {}         -- experience for ranks 2 to 10
 
 function sotr_el_log(fname, text) pcall(sotr_goods_log, "elections: " .. tostring(fname) .. ": " .. text) end
@@ -11291,6 +11318,23 @@ function sotr_el_ballot(fname, cands)
   return best
 end
 
+-- 1.0.44: a man's level in a trait. The game keeps a trait from his first point
+-- in it, and gives it no level until he has the points of the first; asked for
+-- the level of such a trait, trait_level reads through nothing and the game
+-- crashes (Pisa's election, 27 December), and pcall cannot help. So it is asked
+-- only of traits whose first level takes a single point. Of the others the game
+-- can safely say only whether he has the trait: he is taken to be at the first
+-- level.
+function sotr_el_trait(c, key, at)
+  if type(at) ~= "table" or type(at[1]) ~= "number" then return 0 end
+  if at[1] > 1 then
+    local okh, has = pcall(function() return c:has_trait(key) end)
+    return (okh and has == true) and 1 or 0
+  end
+  local ok, lvl = pcall(function() return c:trait_level(key) end)
+  return (ok and type(lvl) == "number") and math.max(0, lvl) or 0
+end
+
 -- What a man takes to his new character: name, age, rank and traits.
 function sotr_el_snapshot(c)
   local info = {traits = {}, ntraits = 0}
@@ -11304,9 +11348,9 @@ function sotr_el_snapshot(c)
   info.name = sotr_el_name(c)
   local okm, male = pcall(function() return c:is_male() end)   -- 1.0.19
   info.woman = okm and male == false
-  for _, key in ipairs(SOTR_EL_TRAITS) do
-    local ok, lvl = pcall(function() return c:trait_level(key) end)
-    if ok and type(lvl) == "number" and lvl > 0 then info.traits[key] = lvl; info.ntraits = info.ntraits + 1 end
+  for key, at in pairs(SOTR_EL_TRAITS) do
+    local lvl = sotr_el_trait(c, key, at)
+    if lvl > 0 then info.traits[key] = lvl; info.ntraits = info.ntraits + 1 end
   end
   return info
 end
@@ -11315,8 +11359,12 @@ function sotr_el_restore(q, info)
   local s = "character_cqi:" .. tostring(q)
   local given = 0
   for key, lvl in pairs(info.traits or {}) do
-    local all = true
-    for _ = 1, math.min(lvl, 5) do
+    -- 1.0.44: the points the level needs (before, one a level: a trait of two or
+    -- three points was given without a level, and did not show)
+    local at = SOTR_EL_TRAITS[key] or {}
+    local points = at[lvl] or 0
+    local all = points > 0
+    for _ = 1, math.min(points, 10) do
       if not pcall(function() cm:force_add_trait(s, key, false) end) then all = false end
     end
     if all then given = given + 1 end
@@ -25306,8 +25354,12 @@ def _companies(t: _Tables):
     LOCALISATION[f"effects_description_{CO_SHOWN[0]}"] = (
         "A free company under contract: it does not desert an empty treasury, but leaves an employer who cannot pay")
     # 1.0.16: given to an army and taken off at once, to have the realm's figures worked out again
-    bundles = [["sotr_bundle_recount", "The realm's accounts are cast up again.", "Accounts", CO_ICON, "force"]]
-    rows = [["sotr_bundle_recount", CO_RECOUNT, CO_SHOWN[1], 0.0, "start_turn_completed"]]
+    bundles = [["sotr_bundle_recount", "The realm's accounts are cast up again.", "Accounts", CO_ICON, "force"],
+               ["sotr_bundle_recount_region", "The province's accounts are cast up again.", "Accounts", CO_ICON, "region"]]   # 1.0.44
+    rows = [["sotr_bundle_recount", CO_RECOUNT, CO_SHOWN[1], 0.0, "start_turn_completed"],
+            ["sotr_bundle_recount_region", CO_RECOUNT, "region_to_region_own", 0.0, "start_turn_completed"]]
+    LOCALISATION["effect_bundles_localised_title_sotr_bundle_recount_region"] = "Accounts"
+    LOCALISATION["effect_bundles_localised_description_sotr_bundle_recount_region"] = "The province's accounts are cast up again."
     LOCALISATION["effect_bundles_localised_title_sotr_bundle_recount"] = "Accounts"
     LOCALISATION["effect_bundles_localised_description_sotr_bundle_recount"] = "The realm's accounts are cast up again."
     LOCALISATION[f"effects_description_{CO_RECOUNT}"] = "The realm's accounts are cast up again"
@@ -25370,11 +25422,18 @@ def _elect_data(t: _Tables):
         if sets[i - 1] == "general" and (fac in ELECT_REALMS + STEPPE_REALMS or fac in ELECT_ART_BORROW.values()) and "general" in art                 and "wife" not in art and "_cult_" in culture:
             if art not in arts.setdefault(fac, []):
                 arts[fac].append(art)
-    traits = []
-    levels = strings_of("db/character_trait_levels_tables/")
-    for a, b in zip(levels, levels[1:]):
-        if re.fullmatch(re.escape(b) + r"_\d+", a) and b not in traits:
-            traits.append(b)
+    # 1.0.44: with the points each level needs
+    traits, at = {}, {}
+    path = next((p for p in t.paths if p.replace("\\", "/").casefold().startswith("db/character_trait_levels_tables/")), None)
+    try:
+        rows = read_table(t.read(path), "SISI") if path else []
+    except PatchError:
+        rows = []   # a table not recognised: no traits are carried over
+    for _, level, trait, points in rows:
+        at.setdefault(trait, {})[level] = points
+    for trait, by in at.items():
+        if sorted(by) == list(range(1, len(by) + 1)) and by[1] >= 1:
+            traits[trait] = [by[i] for i in range(1, len(by) + 1)]
     for f, other in ELECT_ART_BORROW.items():
         if f not in arts and other in arts:
             arts[f] = list(arts[other])
@@ -25386,7 +25445,7 @@ def _elect_data(t: _Tables):
     missing = [f for f in ELECT_REALMS + STEPPE_REALMS if f not in arts]
     lua = (chr(10) + "-- 1.0.5: elective succession: portraits, traits and ranks" + chr(10)
            + "SOTR_EL_ART = {" + ",".join(f'["{f}"]={{' + ",".join(f'"{a}"' for a in sorted(v)) + "}" for f, v in sorted(arts.items())) + "}" + chr(10)
-           + "SOTR_EL_TRAITS = {" + ",".join(f'"{k}"' for k in sorted(traits)) + "}" + chr(10)
+           + "SOTR_EL_TRAITS = {" + ",".join(f'["{k}"]={{' + ",".join(str(x) for x in v) + "}" for k, v in sorted(traits.items())) + "}" + chr(10)
            + "SOTR_EL_XP = {" + ",".join(str(x) for x in GENERAL_RANK_XP) + "}" + chr(10)
            + "-- portraits for " + str(len(arts)) + " realms" + (("; none for " + ", ".join(missing)) if missing else "") + chr(10)
            + "SOTR_KU_NAMES = {" + ",".join(f'["{f}"]={{' + ",".join(f'"{x}"' for x in v) + "}" for f, v in sorted(_steppe_names(t).items())) + "}" + chr(10))

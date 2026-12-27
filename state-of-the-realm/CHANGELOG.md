@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.44 — 27 December 2026
+
+- **Fixed: a crash during another realm's turn, when it elected its ruler** (since 1.0.5). The elected man's traits are copied to his new character. The game records a trait from a man's first point in it, but gives it no level until he has enough points, and it crashes if asked for the level before then. State of the Realm no longer asks. Seen when Pisa elected a consul after the last had died.
+- **Fixed: loading a save cost the player a turn's income.** After a load the game does not count the effects set on the player's provinces, such as estates and the food of their farms, until the player's next turn starts. The turn after each load was therefore reckoned without them, and could end in a food shortage, a loss or bankruptcy. They are now counted again as soon as the save has loaded.
+- An elected ruler's traits now show on his new character. Most were given too few points to count. A trait whose first level needs two or more points is carried over at its first level, because the game has no safe way to say how high it was.
+
 ## 1.0.43 — 27 December 2026
 
 - **Fixed: some saves crashed the game as they loaded** (since 1.0.29). A save holding the decrees of a realm whose government follows its faith, such as Sicily, had that government worked out while the save was read. The game has no world at that point, and asking it for a realm crashed it. The government is now read from the save, or found once the campaign is up. Nothing is wrong with the saves themselves: those that crashed now load.
