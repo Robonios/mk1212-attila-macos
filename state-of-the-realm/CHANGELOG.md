@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.43 — 27 December 2026
+
+- **Fixed: some saves crashed the game as they loaded** (since 1.0.29). A save holding the decrees of a realm whose government follows its faith, such as Sicily, had that government worked out while the save was read. The game has no world at that point, and asking it for a realm crashed it. The government is now read from the save, or found once the campaign is up. Nothing is wrong with the saves themselves: those that crashed now load.
+
 ## 1.0.42 — 27 December 2026
 
 - **Cattle make more hides:** 20 at tier II, 30 at III and 40 at IV, as sheep make wool. They made 10, 20 and 30. Tier I is still the common Farm, with 5 grain and no hides. It applies to a save under way.

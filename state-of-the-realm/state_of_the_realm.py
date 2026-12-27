@@ -20,7 +20,7 @@ import struct
 from dataclasses import dataclass
 
 SOTR_NAME = "State of the Realm"
-SOTR_VERSION = "1.0.42"
+SOTR_VERSION = "1.0.43"
 
 
 class PatchError(RuntimeError):
@@ -17299,8 +17299,11 @@ cm:register_loading_game_callback(
     for entry in string.gmatch(sotr_load("SOTR_DEC", "", context) or "", "[^;]+") do
       local fname = string.match(entry, "^([^~]+)")
       if fname then
-        local st = sotr_dec_state(fname)
-        st.rep, st.gov = nil, nil   -- 1.0.18, 1.0.29: only as saved
+        -- 1.0.43: made here, not by sotr_dec_state, which finds a realm's
+        -- government by its faith: a save is read before the game has a world,
+        -- and asking for a realm then crashes it (27 December)
+        local st = {realm = {}, ruler = {}, costs = {}}
+        SOTR_DEC[fname] = st
         for part in string.gmatch(entry, "~([^~]+)") do
           local tag, body = string.match(part, "^(%a)=(.*)$")
           if tag == "r" or tag == "u" or tag == "k" then
