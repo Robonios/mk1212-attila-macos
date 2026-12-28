@@ -20,7 +20,7 @@ import struct
 from dataclasses import dataclass
 
 SOTR_NAME = "State of the Realm"
-SOTR_VERSION = "1.0.44"
+SOTR_VERSION = "1.0.45"
 
 
 class PatchError(RuntimeError):
@@ -4530,6 +4530,11 @@ function sotr_est_wealth_apply(region, wealth)
 end
 
 -- ---------------------------------------------------------------------------
+-- 1.0.45: first thing in the player's turn, before anything reads his trade
+function SotR_Trade_Back_Turn(faction)
+  if faction:is_human() then pcall(sotr_tb_end, faction:name()) end
+end
+
 -- The goods turn, at the start of every realm's turn.
 -- ---------------------------------------------------------------------------
 function SotR_Goods_Turn(faction)
@@ -4660,12 +4665,106 @@ function sotr_recount_regions(f)
   sotr_goods_log(string.format("the provinces' effects counted again after the load: %d of %d", done, #names))
   return done
 end
+-- 1.0.45: nor is trade put right by counting the provinces again (Sicily, 28
+-- December: 4,812 a turn before the load, 717 after, the 4,095 between them all
+-- trade). What each province sells is kept in a list the game fills only as a
+-- campaign loads, before any province's effects are in, and at each new round;
+-- no script can have it filled. So the trade the realm had is saved with the
+-- campaign, and after a load what is missing is made up on the game's own
+-- modifier of trade income, in steps of 1%, until the player's next turn, when
+-- the game has filled its lists itself.
+SOTR_TB_STEPS = {4096, 2048, 1024, 512, 256, 128, 64, 32, 16, 8, 4, 2, 1}
+SOTR_TB = SOTR_TB or {at = nil, on = 0, stale = false}   -- at = {f = realm, turn, v = its trade}, on = the % given (both saved); stale: loaded, not yet made up
+function sotr_tb_value(f)
+  local ok, v = pcall(function() return f:trade_value() end)
+  return ok and tonumber(v) or nil
+end
+function sotr_tb_turn()
+  local ok, t = pcall(function() return cm:model():turn_number() end)
+  return ok and tonumber(t) or nil
+end
+function sotr_tb_set(fname, n)
+  local had = SOTR_TB.on or 0
+  for _, v in ipairs(SOTR_TB_STEPS) do
+    local was, is = math.floor(had / v) % 2 == 1, math.floor(n / v) % 2 == 1
+    local key = "sotr_bundle_trade_back_" .. string.format("%d", v)
+    if was and not is then pcall(function() cm:remove_effect_bundle(key, fname) end) end
+    if is and not was then pcall(function() cm:apply_effect_bundle(key, fname, 2) end) end
+  end
+  SOTR_TB.on = n
+end
+-- cast: has the game add the realm's accounts up again
+function sotr_tb_restore(fname, f, cast)
+  local turn, at = sotr_tb_turn(), SOTR_TB.at
+  local want, from = nil, "as saved"
+  if at and at.f == fname and at.turn == turn then want = at.v end
+  if not want then   -- a save from before 1.0.45: the rankings' figure for this turn
+    local n = #(SOTR_RANK_TURNS or {})
+    local list = ((SOTR_RANK or {}).trade or {})[fname]
+    if n > 0 and turn and SOTR_RANK_TURNS[n] == turn and list and #list == n then want, from = list[n], "as the turn began" end
+  end
+  local now = sotr_tb_value(f)
+  if not want or not now or want - now < 10 then
+    sotr_goods_log(string.format("trade after the load: %s, %s %s: nothing to make up", tostring(now), tostring(want), from))
+    return false
+  end
+  sotr_tb_set(fname, 128)
+  cast()
+  local tried = sotr_tb_value(f) or now
+  local each = (tried - now) / 128
+  if each <= 0 then
+    sotr_tb_set(fname, 0)
+    cast()
+    sotr_goods_log(string.format("trade after the load: %d, %d %s; it could not be made up", now, want, from))
+    return false
+  end
+  local n = math.max(0, math.min(8191, math.floor((want - now) / each + 0.5)))
+  sotr_tb_set(fname, n)
+  cast()
+  local got = sotr_tb_value(f) or now
+  if math.abs(want - got) > each then   -- the game rounds each route down
+    n = math.max(0, math.min(8191, n + math.floor((want - got) / each + 0.5)))
+    sotr_tb_set(fname, n)
+    cast()
+    got = sotr_tb_value(f) or got
+  end
+  sotr_goods_log(string.format("trade after the load: %d, %d %s; +%d%% trade income until the next turn makes it %d", now, want, from, n, got))
+  return true
+end
+-- The player's next turn: the game counts his trade in full again.
+function sotr_tb_end(fname)
+  if (SOTR_TB.on or 0) == 0 then return false end
+  sotr_tb_set(fname, 0)
+  pcall(sotr_recount, "the trade made up after the load taken off")
+  return true
+end
+cm:register_saving_game_callback(function(context)
+  -- not from the moment between a load and the trade made up: the figure saved stands
+  if not SOTR_TB.stale then
+    pcall(function()
+      local me = cm:get_local_faction()
+      local v, turn = sotr_tb_value(sotr_dec_faction(me)), sotr_tb_turn()
+      if v and turn then SOTR_TB.at = {f = me, turn = turn, v = v} end
+    end)
+  end
+  local a = SOTR_TB.at
+  sotr_save("SOTR_TRADE_BACK", a and string.format("%s~%d~%d~%d", a.f, a.turn, a.v, SOTR_TB.on or 0) or "", context)
+end)
+cm:register_loading_game_callback(function(context)
+  local f, turn, v, on = string.match(sotr_load("SOTR_TRADE_BACK", "", context) or "", "^([^~]+)~(%d+)~(%d+)~(%d+)$")
+  local saved = f ~= nil or (sotr_load("SOTR_RANK_TURNS", "", context) or "") ~= ""   -- else a new campaign: nothing was saved
+  SOTR_TB = {at = f and {f = f, turn = tonumber(turn), v = tonumber(v)} or nil, on = tonumber(on or "") or 0, stale = saved}
+end)
+
 function sotr_recount(why)
   local me = cm:get_local_faction()
   local f = sotr_dec_faction(me)
   if not f then return false end
   local loaded = string.match(tostring(why), "the save loaded") ~= nil   -- 1.0.44
-  if loaded then pcall(sotr_recount_regions, f) end   -- before the realm's accounts, which add them up
+  if loaded then
+    pcall(sotr_recount_regions, f)   -- before the realm's accounts, which add them up
+    pcall(sotr_tb_set, me, 0)        -- 1.0.45: what an earlier load of this turn made up
+  end
   local q, fq = nil, nil
   pcall(function()
     local mfl = f:military_force_list()
@@ -4677,16 +4776,24 @@ function sotr_recount(why)
     end
   end)
   local ok, err, how
-  if q then
-    how = "general " .. tostring(q)
-    ok, err = sotr_gi_call("apply_effect_bundle_to_characters_force", SOTR_RECOUNT_BUNDLE, q, 1, false)
-    if ok then ok, err = sotr_gi_call("remove_effect_bundle_from_characters_force", SOTR_RECOUNT_BUNDLE, q) end
-  elseif fq then
-    how = "force " .. tostring(fq)
-    ok, err = sotr_gi_call("apply_effect_bundle_to_force", SOTR_RECOUNT_BUNDLE, fq, 1, false)
-    if ok then ok, err = sotr_gi_call("remove_effect_bundle_from_force", SOTR_RECOUNT_BUNDLE, fq) end
-  else
-    how, ok, err = "no force", false, "the realm has none"
+  local function cast()
+    if q then
+      how = "general " .. tostring(q)
+      ok, err = sotr_gi_call("apply_effect_bundle_to_characters_force", SOTR_RECOUNT_BUNDLE, q, 1, false)
+      if ok then ok, err = sotr_gi_call("remove_effect_bundle_from_characters_force", SOTR_RECOUNT_BUNDLE, q) end
+    elseif fq then
+      how = "force " .. tostring(fq)
+      ok, err = sotr_gi_call("apply_effect_bundle_to_force", SOTR_RECOUNT_BUNDLE, fq, 1, false)
+      if ok then ok, err = sotr_gi_call("remove_effect_bundle_from_force", SOTR_RECOUNT_BUNDLE, fq) end
+    else
+      how, ok, err = "no force", false, "the realm has none"
+    end
+  end
+  cast()
+  if loaded and ok and SOTR_TB.stale then   -- 1.0.45: a save was read, not a new campaign begun
+    local okt, terr = pcall(sotr_tb_restore, me, f, cast)
+    if not okt then sotr_goods_log("the trade after the load failed: " .. tostring(terr)) end
+    SOTR_TB.stale = false
   end
   sotr_goods_log("income, food and upkeep worked out again (" .. tostring(why) .. ", by " .. how .. ")" .. (ok and "" or (": failed: " .. tostring(err))))
   if loaded then pcall(sotr_figures_log, "loaded, worked out again") end   -- 1.0.44
@@ -7108,7 +7215,7 @@ function sotr_hide_bundles(why)
     local cx, cy = child:Position()
     table.insert(slots, {cx, cy})
     if string.sub(id, 1, 18) == "sotr_bundle_goods_" or string.sub(id, 1, 22) == "sotr_bundle_trade_mod_"
-       or string.sub(id, 1, 17) == "sotr_bundle_tmod_" then
+       or string.sub(id, 1, 17) == "sotr_bundle_tmod_" or string.sub(id, 1, 23) == "sotr_bundle_trade_back_" then   -- 1.0.45
       if child:Visible() then child:SetVisible(false) end
       hidden = hidden + 1
     elseif child:Visible() then
@@ -7157,7 +7264,7 @@ SOTR_EST_REGION = nil             -- the province shown in the panel
 SOTR_EST_SEL = nil                -- the slot selected in the panel
 SOTR_EST_PENDING = false
 SOTR_EST_SLOT_NAMES = {religious = "Religious", guild = "Guild", infra = "Infrastructure", special = "Special resource",
-                       coastal = "Coastal", farm = "Farmland", holy = "Holy city"}   -- 1.0.31: Jerusalem's own
+                       coastal = "Coastal", farm = "Farmland"}
 SOTR_EST_ROMAN = {"I", "II", "III", "IV"}
 
 function sotr_est_log(text) pcall(sotr_goods_log, "estates: " .. text) end
@@ -7169,7 +7276,13 @@ function sotr_est_layout(region_name)
   for _, s in ipairs(SOTR_EST_FIXED) do table.insert(list, s) end
   for i = 1, (info.c or 0) do table.insert(list, "coastal") end
   while #list < SOTR_EST_TOTAL do table.insert(list, "farm") end
-  if info.h then list[#list] = "holy" end   -- 1.0.31: the holy city's own slot, in the last field's place
+  -- 1.0.45: Jerusalem's Townships stand in its religious slot; a campaign where
+  -- another religious estate has that slot keeps them where 1.0.31 put them, in
+  -- the last field's place
+  if info.h then
+    local s = (SOTR_EST[region_name] or {})[#list]
+    if s and s.c == "townships" then list[#list] = "religious" end
+  end
   return list
 end
 
@@ -7177,9 +7290,30 @@ end
 -- the Townships of Abraham, in Jerusalem.
 function sotr_est_hallowed(region_name, s)
   local c = s and SOTR_EST_CHAINS[s.c]
-  if not c or c.slot ~= "holy" then return false end
+  if not c or s.c ~= "townships" then return false end
   local ok, rel = pcall(function() return cm:model():world():region_manager():region_by_key(region_name):owning_faction():state_religion() end)
   return not ok or type(rel) ~= "string" or (SOTR_ABRAHAMIC or {})[rel] ~= nil
+end
+
+-- 1.0.45: the Townships to the religious slot, if it is free.
+function sotr_est_holy_fit()
+  local n = 0
+  for r, info in pairs(SOTR_EST_REGIONS) do
+    local slots = info.h and SOTR_EST[r]
+    if slots then
+      local layout = sotr_est_layout(r)
+      local free = nil
+      for idx, kind in ipairs(layout) do if kind == "religious" and not slots[idx] and not free then free = idx end end
+      local last = slots[#layout]
+      if free and last and last.c == "townships" then
+        slots[free], slots[#layout] = last, nil
+        SOTR_EST_LOCKS_BY[r] = nil
+        n = n + 1
+      end
+    end
+  end
+  if n > 0 then sotr_est_log("the Townships of Abraham moved to the religious slot") end
+  return n
 end
 
 -- 1.0.1: when a province's slots change (Verona became coastal), an estate in
@@ -7654,6 +7788,7 @@ function sotr_est_conversions(region_name, faction, idx)
   local kind = sotr_est_layout(region_name)[idx]
   local out = {}
   if not s or (s.t or 0) == 0 or (s.b or 0) > 0 or (s.x or 0) > 0 then return out end
+  if sotr_est_hallowed(region_name, s) then return out end   -- 1.0.45: nor turned into another
   for _, key in ipairs(SOTR_EST_ORDER) do
     local c = SOTR_EST_CHAINS[key]
     if key ~= s.c and c and c.cost[s.t] and sotr_est_branch_tier(key) <= s.t and sotr_est_allowed(key, region_name, faction, kind)
@@ -7665,7 +7800,7 @@ function sotr_est_conversions(region_name, faction, idx)
 end
 
 -- The AI builds estates for itself: an empty slot first, else an upgrade.
-SOTR_EST_AI_ORDER = {"farm", "holy", "religious", "infra", "special", "coastal", "guild"}
+SOTR_EST_AI_ORDER = {"farm", "religious", "infra", "special", "coastal", "guild"}
 
 function sotr_est_options(region_name, faction, slot_type)
   local out = {}
@@ -7707,6 +7842,7 @@ function sotr_est_ai_plan(region_name, faction)
         if #options > 0 then
           local key = options[sotr_est_random(#options)]
           if kind == "farm" and farms == 0 and SOTR_EST_CHAINS["grain"] then key = "grain" end
+          for _, k in ipairs(options) do if k == "townships" then key = k end end   -- 1.0.45: Jerusalem's own before any other
           return {idx = idx, key = key, tier = 1}
         end
       end
@@ -7872,18 +8008,23 @@ SOTR_EST_HOLY_TIER = 2
 SOTR_EST_HOLY_GIVEN = SOTR_EST_HOLY_GIVEN or {}   -- region -> 1 (saved)
 function sotr_est_holy_start()
   local given = 0
+  pcall(sotr_est_holy_fit)   -- 1.0.45
   for rname, info in pairs(SOTR_EST_REGIONS) do
     if info.h and not SOTR_EST_HOLY_GIVEN[rname] then
       SOTR_EST_HOLY_GIVEN[rname] = 1
       local slots = SOTR_EST[rname] or {}
-      for idx, kind in ipairs(sotr_est_layout(rname)) do
-        if kind == "holy" and not slots[idx] then
-          SOTR_EST[rname] = slots
-          slots[idx] = {c = "townships", t = SOTR_EST_HOLY_TIER, b = 0, n = 0, p = 0, d = 0}
-          pcall(sotr_est_apply, rname)
-          given = given + 1
-          sotr_est_log("the Townships of Abraham stand in " .. rname)
-        end
+      -- 1.0.45: in the religious slot; in a save where another estate has it, in the last field's place
+      local layout, at = sotr_est_layout(rname), nil
+      for idx, kind in ipairs(layout) do if kind == "religious" and not slots[idx] and not at then at = idx end end
+      if not at and not slots[#layout] then at = #layout end
+      for _, s in pairs(slots) do if s.c == "townships" then at = nil end end
+      if at then
+        SOTR_EST[rname] = slots
+        slots[at] = {c = "townships", t = SOTR_EST_HOLY_TIER, b = 0, n = 0, p = 0, d = 0}
+        SOTR_EST_LOCKS_BY[rname] = nil
+        pcall(sotr_est_apply, rname)
+        given = given + 1
+        sotr_est_log("the Townships of Abraham stand in " .. rname)
       end
     end
   end
@@ -8934,7 +9075,7 @@ end
 SOTR_EST_LOCKS_BY = {}   -- region -> {slot = level that opens it}
 function sotr_est_locks(region_name)
   local l = SOTR_EST_LOCKS_BY[region_name]
-  if l then return l end
+  if l and not (SOTR_EST_REGIONS[region_name] or {}).h then return l end   -- 1.0.45: Jerusalem's slots can change
   local farms, coast, infra = {}, {}, {}
   for i, k in ipairs(sotr_est_layout(region_name)) do
     if k == "farm" then farms[#farms + 1] = i
@@ -9397,7 +9538,7 @@ SOTR_EST_BROWSE_PICK = nil     -- {c = chain, t = tier, r = province} shown in t
 SOTR_EST_BROWSE_CARDS = {}     -- card number -> {c, t}
 SOTR_EST_BROWSE_W, SOTR_EST_BROWSE_H = 1264, 590
 SOTR_EST_BROWSE_COLS, SOTR_EST_BROWSE_PX, SOTR_EST_BROWSE_PY = 9, 116, 122
-SOTR_EST_TABS = {religious = "Religious", guild = "Guilds", infra = "Infrastructure", special = "Resources", coastal = "Coastal", farm = "Farmland", holy = "Holy city"}
+SOTR_EST_TABS = {religious = "Religious", guild = "Guilds", infra = "Infrastructure", special = "Resources", coastal = "Coastal", farm = "Farmland"}
 
 -- A building and all that grows out of it: {c = chain, t = tier, kids, w = branches}.
 function sotr_est_tree_node(rname, owner, kind, key, tier)
@@ -18418,6 +18559,7 @@ function SotR_Rank_Add_Listeners()
         pcall(sotr_events_guard, "turn")   -- 0.8.27: listeners attached since start-up
         pcall(sotr_listeners_guard)        -- 0.8.28
         pcall(sotr_guard_install)
+        pcall(function() SotR_Trade_Back_Turn(context:faction()) end)   -- 1.0.45
         local oks, err = pcall(sotr_rank_sample)
         if not oks then sotr_rank_log("sample failed: " .. tostring(err)) end
         pcall(function() cm:add_time_trigger("sotr_rank_button", 1.0) end)
@@ -20241,7 +20383,7 @@ PATCHES = PATCHES + (
         edits=(
             Edit(b"function Add_MK1212_Common_Listeners()", _great_works_lua()),
             Edit(b"\tFACTION_TURN = context:faction():name();",
-                 b"\tFACTION_TURN = context:faction():name(); pcall(SotR_Great_Works_Turn, context:faction()); pcall(SotR_Estates_Turn, context:faction()); pcall(SotR_Goods_Turn, context:faction());"),
+                 b"\tFACTION_TURN = context:faction():name(); pcall(SotR_Trade_Back_Turn, context:faction()); pcall(SotR_Great_Works_Turn, context:faction()); pcall(SotR_Estates_Turn, context:faction()); pcall(SotR_Goods_Turn, context:faction());"),
         ),
     ),
 )
@@ -20688,6 +20830,7 @@ def _trade_wealth(t: _Tables):
 # the script still settles the exact difference each turn.
 TRADE_MOD_EFFECT = "att_effect_economy_trade_tariff_mod"
 TRADE_MOD_STEPS = tuple(v for v in range(-90, 305, 5) if v != 0)
+TRADE_BACK_STEPS = tuple(2 ** n for n in range(13))   # 1.0.45: 1% to 4096%, any whole % between them
 
 
 def _trade_mod_bundle(value: int) -> str:
@@ -20705,6 +20848,16 @@ def _trade_mod(t: _Tables):
         rows.append([key, TRADE_MOD_EFFECT, F_FACTION, float(value), "start_turn_completed"])
         LOCALISATION[f"effect_bundles_localised_title_{key}"] = title
         LOCALISATION[f"effect_bundles_localised_description_{key}"] = text
+    # 1.0.45: the trade a load leaves out, made up until the next turn
+    for value in TRADE_BACK_STEPS:
+        key = f"sotr_bundle_trade_back_{value}"
+        title, text = "Trade after a load", "The realm's trade, as it stood when the campaign was saved. It lasts until the next turn."
+        bundles.append([key, text, title, "wealth_positive.png", "faction"])
+        rows.append([key, TRADE_MOD_EFFECT, F_FACTION + "_unseen", float(value), "start_turn_completed"])
+        LOCALISATION[f"effect_bundles_localised_title_{key}"] = title
+        LOCALISATION[f"effect_bundles_localised_description_{key}"] = text
+    if F_FACTION + "_unseen" not in {r[2] for r in t.get("effect_bundles_to_effects_junctions")}:
+        raise PatchError(f"{SOTR_NAME} {SOTR_VERSION}: MK1212 no longer uses the scope {F_FACTION}_unseen")
     t.append("effect_bundles", bundles, (0,), "trade tax in the top bar")
     t.append("effect_bundles_to_effects_junctions", rows, (0, 1, 2), "trade tax in the top bar")
 
@@ -22655,9 +22808,9 @@ def _edicts31(t):
     t.append("provincial_initiatives_to_subculture_junctions", ways, (0, 1), "commandments")
 
 
-# Jerusalem's own estate: the quarters of the faiths side by side. In a slot of
-# its own, only there, and only a realm outside the faiths of Abraham can pull
-# it down.
+# Jerusalem's own estate: the quarters of the faiths side by side. In its
+# religious slot (1.0.45; before, a slot of its own), only there, and only a
+# realm outside the faiths of Abraham can pull it down.
 HOLY_CITY = "att_reg_palaestinea_aelia_capitolina"
 # 1.0.36: Ethiopia's ivory, a special resource only its two provinces have
 IVORY_REGIONS = ("att_reg_aethiopia_adulis", "att_reg_aethiopia_aksum")
@@ -22668,7 +22821,7 @@ EST_CHAINS["ivory"] = dict(
 EST_ICONS["ivory"] = tuple(f"mk_bld_resources_furs_0{n}" for n in (1, 2, 3, 4))
 EST_SHORT["ivory"] = "Ivory"
 EST_CHAINS["townships"] = dict(
-    name="Townships of Abraham", slot="holy", tiers=("Pilgrims' Hostels", "Quarters of the Faiths", "Walled Townships", "City of Three Faiths"),
+    name="Townships of Abraham", slot="religious", only=(HOLY_CITY,), tiers=("Pilgrims' Hostels", "Quarters of the Faiths", "Walled Townships", "City of Three Faiths"),
     cost=(2000, 4000, 7000, 10000), turns=(2, 3, 4, 5), wealth=(100, 200, 300, 400), wealth_from="culture", town=(2, 4, 6, 8),
     faiths=ABRAHAMIC,
     extra=[("att_effect_religion_conversion_catholic", "region_to_region_own", (1, 1, 1, 1)),

@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.45 — 28 December 2026
+
+- **Fixed: trade income after loading a save.** 1.0.44 brought back the food, wealth and squalor a load left out, but not trade, which could be most of the realm's income. The game fills its list of what each province sells only as a campaign loads, before the provinces' effects are in, and at each new round, and no script can make it do so in between. The realm's trade is now saved with the campaign. After a load, whatever is missing is made up on trade income until the player's next turn, when the game counts it in full itself. Saves from before this version use the trade figure the rankings kept for the turn.
+- **The Townships of Abraham stand in Jerusalem's religious slot**, no longer in a slot of their own, and that last slot is farmland again. Existing campaigns move them over, along with any building work. Where another religious estate already has the slot, both stay. A realm of the Abrahamic faiths cannot turn them into another religious estate, just as it cannot pull them down.
+
 ## 1.0.44 — 27 December 2026
 
 - **Fixed: a crash during another realm's turn, when it elected its ruler** (since 1.0.5). The elected man's traits are copied to his new character. The game records a trait from a man's first point in it, but gives it no level until he has enough points, and it crashes if asked for the level before then. State of the Realm no longer asks. Seen when Pisa elected a consul after the last had died.
