@@ -20,7 +20,7 @@ import struct
 from dataclasses import dataclass
 
 SOTR_NAME = "State of the Realm"
-SOTR_VERSION = "1.0.45"
+SOTR_VERSION = "1.0.46"
 
 
 class PatchError(RuntimeError):
@@ -4694,7 +4694,15 @@ function sotr_tb_set(fname, n)
   SOTR_TB.on = n
 end
 -- cast: has the game add the realm's accounts up again
+-- 1.0.46: what the modifier leaves short (all of it, had it no effect) is owed,
+-- and paid at the start of the next turn. Not saved: a load works it out anew.
+SOTR_TB_OWED = 0
+function sotr_tb_owe(n)
+  SOTR_TB_OWED = n >= 50 and math.floor(n) or 0
+  return SOTR_TB_OWED > 0 and string.format("; %d owed, to be paid when the next turn starts", SOTR_TB_OWED) or ""
+end
 function sotr_tb_restore(fname, f, cast)
+  SOTR_TB_OWED = 0
   local turn, at = sotr_tb_turn(), SOTR_TB.at
   local want, from = nil, "as saved"
   if at and at.f == fname and at.turn == turn then want = at.v end
@@ -4715,7 +4723,7 @@ function sotr_tb_restore(fname, f, cast)
   if each <= 0 then
     sotr_tb_set(fname, 0)
     cast()
-    sotr_goods_log(string.format("trade after the load: %d, %d %s; it could not be made up", now, want, from))
+    sotr_goods_log(string.format("trade after the load: %d, %d %s; it could not be made up%s", now, want, from, sotr_tb_owe(want - now)))
     return false
   end
   local n = math.max(0, math.min(8191, math.floor((want - now) / each + 0.5)))
@@ -4728,11 +4736,16 @@ function sotr_tb_restore(fname, f, cast)
     cast()
     got = sotr_tb_value(f) or got
   end
-  sotr_goods_log(string.format("trade after the load: %d, %d %s; +%d%% trade income until the next turn makes it %d", now, want, from, n, got))
+  sotr_goods_log(string.format("trade after the load: %d, %d %s; +%d%% trade income (%.1f florins each) until the next turn makes it %d%s", now, want, from, n, each, got, sotr_tb_owe(want - got)))
   return true
 end
 -- The player's next turn: the game counts his trade in full again.
 function sotr_tb_end(fname)
+  if SOTR_TB_OWED > 0 then
+    local owed = SOTR_TB_OWED
+    SOTR_TB_OWED = 0
+    sotr_goods_log(string.format("trade after the load: %d paid to %s%s", owed, tostring(fname), sotr_treasury_add(fname, owed) and "" or " (refused)"))
+  end
   if (SOTR_TB.on or 0) == 0 then return false end
   sotr_tb_set(fname, 0)
   pcall(sotr_recount, "the trade made up after the load taken off")
@@ -4748,12 +4761,14 @@ cm:register_saving_game_callback(function(context)
     end)
   end
   local a = SOTR_TB.at
-  sotr_save("SOTR_TRADE_BACK", a and string.format("%s~%d~%d~%d", a.f, a.turn, a.v, SOTR_TB.on or 0) or "", context)
+  sotr_save("SOTR_TRADE_SAVED", a and string.format("%s~%d~%d~%d", a.f, a.turn, a.v, SOTR_TB.on or 0) or "", context)
 end)
 cm:register_loading_game_callback(function(context)
-  local f, turn, v, on = string.match(sotr_load("SOTR_TRADE_BACK", "", context) or "", "^([^~]+)~(%d+)~(%d+)~(%d+)$")
-  local saved = f ~= nil or (sotr_load("SOTR_RANK_TURNS", "", context) or "") ~= ""   -- else a new campaign: nothing was saved
-  SOTR_TB = {at = f and {f = f, turn = tonumber(turn), v = tonumber(v)} or nil, on = tonumber(on or "") or 0, stale = saved}
+  local f, turn, v, on = string.match(sotr_load("SOTR_TRADE_SAVED", "", context) or "", "^([^~]+)~(%d+)~(%d+)~(%d+)$")
+  if not f then   -- 1.0.46: 1.0.45 could save the trade a load had cut short: only the % it had on is read
+    on = string.match(sotr_load("SOTR_TRADE_BACK", "", context) or "", "~(%d+)$")
+  end
+  SOTR_TB = {at = f and {f = f, turn = tonumber(turn), v = tonumber(v)} or nil, on = tonumber(on or "") or 0, stale = true}
 end)
 
 function sotr_recount(why)
@@ -4790,9 +4805,13 @@ function sotr_recount(why)
     end
   end
   cast()
-  if loaded and ok and SOTR_TB.stale then   -- 1.0.45: a save was read, not a new campaign begun
-    local okt, terr = pcall(sotr_tb_restore, me, f, cast)
-    if not okt then sotr_goods_log("the trade after the load failed: " .. tostring(terr)) end
+  if loaded and ok then   -- 1.0.45
+    if SOTR_TB.at or SOTR_SAVE_READ then   -- 1.0.46: a save was read, not a new campaign begun
+      local okt, terr = pcall(sotr_tb_restore, me, f, cast)
+      if not okt then sotr_goods_log("the trade after the load failed: " .. tostring(terr)) end
+    else
+      sotr_goods_log("trade after the load: a new campaign, nothing to make up")
+    end
     SOTR_TB.stale = false
   end
   sotr_goods_log("income, food and upkeep worked out again (" .. tostring(why) .. ", by " .. how .. ")" .. (ok and "" or (": failed: " .. tostring(err))))
@@ -18601,6 +18620,9 @@ cm:register_loading_game_callback(
     end
     SOTR_RANK_TURNS = {}
     for v in string.gmatch(sotr_load("SOTR_RANK_TURNS", "", context) or "", "[^,]+") do table.insert(SOTR_RANK_TURNS, tonumber(v)) end
+    -- 1.0.46: a save was read, not a new campaign begun. Kept here: the game gives
+    -- a script each saved value once, and answers a second time as if there were none
+    SOTR_SAVE_READ = #SOTR_RANK_TURNS > 0
     for _, st in ipairs(SOTR_RANK_STATS) do
       SOTR_RANK[st.key] = {}
       for entry in string.gmatch(sotr_load("SOTR_RANK_" .. st.key, "", context) or "", "[^;]+") do

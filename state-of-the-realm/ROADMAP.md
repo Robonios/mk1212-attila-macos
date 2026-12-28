@@ -66,7 +66,8 @@ v0.1, v0.2 and the first v0.3 releases have shipped. Every release is in the [Gi
 
 | Version | Date | State | What it holds |
 | --- | --- | --- | --- |
-| 1.0.45 | 28 Dec 2026 | In testing | Trade income after a load; the Townships of Abraham in the religious slot |
+| 1.0.46 | 28 Dec 2026 | In testing | Trade income after a load |
+| 1.0.45 | 28 Dec 2026 | Superseded | The Townships of Abraham in the religious slot |
 | 1.0.44 | 27 Dec 2026 | Superseded | Elections no longer crash; food and wealth from the provinces count after a load |
 | 1.0.43 | 27 Dec 2026 | Superseded |
 | 1.0.42 | 27 Dec 2026 | Superseded | Cattle make up to 40 hides; includes 1.0.41 |

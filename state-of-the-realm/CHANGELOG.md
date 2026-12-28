@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.46 — 28 December 2026
+
+- **Fixed: trade income after loading a save, which 1.0.45 did not restore.** The game hands a script each saved value only once. 1.0.45 asked for one of them a second time, got nothing, took every loaded save for a new campaign and left trade as it was. The trade the load left out is now made up as 1.0.45 intended.
+- **Anything the trade modifier cannot make up is paid in.** If the game's trade figure still falls short of what it was before the save, the difference goes to the treasury at the start of the player's next turn. The income shown in the meantime is the lower one.
+
 ## 1.0.45 — 28 December 2026
 
 - **Fixed: trade income after loading a save.** 1.0.44 brought back the food, wealth and squalor a load left out, but not trade, which could be most of the realm's income. The game fills its list of what each province sells only as a campaign loads, before the provinces' effects are in, and at each new round, and no script can make it do so in between. The realm's trade is now saved with the campaign. After a load, whatever is missing is made up on trade income until the player's next turn, when the game counts it in full itself. Saves from before this version use the trade figure the rankings kept for the turn.
