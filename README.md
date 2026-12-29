@@ -2,7 +2,7 @@
 
 > **The ten-slot issue is resolved.** It was fixed in [ausxen's MK1212 macOS Launcher](https://github.com/ausxen/MK1212_macOS) 0.8.0, released 3 October 2026. That release changes the `+0x74` slot-count field on the heap, interposing `operator new` to catch the settlement-callback object as it is allocated, and leaves the signed code page untouched. The analysis in this record identified that object and that field, and pointed at writing the heap in place of the page.
 
-> **[State of the Realm](state-of-the-realm/)**, a campaign submod for MK1212, is developed in this repository. It adds trade goods, province estates, merchants, decrees, elections, and more, and is in testing. There is no installer yet. Its [README](state-of-the-realm/README.md) says what it does and where it stands.
+> **[State of the Realm](state-of-the-realm/)**, a campaign submod for MK1212, is developed in this repository. It adds trade goods, province estates, merchants, decrees, elections, and more, and is in testing. Its [README](state-of-the-realm/README.md) says what it does and where it stands.
 
 A record of what it took to run the Medieval Kingdoms 1212 AD mod on Feral Interactive's macOS port of Total War: ATTILA, and of how the ten-building-slot fault was tracked down.
 

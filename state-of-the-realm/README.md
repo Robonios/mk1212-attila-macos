@@ -12,7 +12,7 @@ It changes the campaign map only. Battles, unit rosters, models, and the map its
 
 - It has been played on one Mac, by its author. The latest campaign is at turn 36.
 - It has not been run on Windows or in multiplayer.
-- There is no installer yet. See [Installing](#installing).
+- A version that other people can install is being tested. See [Installing](#installing).
 
 [CHANGELOG.md](CHANGELOG.md) lists every version. [ROADMAP.md](ROADMAP.md) holds the design, what is planned, and what has been left out.
 
@@ -81,9 +81,17 @@ Three more are no longer needed, because the MK1212 update of 16 December 2026 f
 
 ## Installing
 
-**There is no installer yet.** State of the Realm runs through a modified copy of an older version of [ausxen's MK1212 macOS Launcher](https://github.com/ausxen/MK1212_macOS). That set-up hasn't been reproduced on a second Mac, and part of it isn't in this repository. A version that other people can install is the next piece of work.
+**This is being tested, and hasn't been played yet.** `build_pack.py` turns State of the Realm into an ordinary mod pack, `state_of_the_realm.pack`. It makes the pack on your own machine, from the MK1212 files you subscribe to. It never alters them, and it stops if one of them isn't what it expects.
 
-**On macOS**, ATTILA doesn't run scripts from mod packs, so a launcher has to put them in place. State of the Realm builds its changes from the MK1212 files on your own machine. It never alters your Workshop files, and it stops if one of them isn't what it expects.
+You need Python 3.9 or newer, and MK1212 from the Steam Workshop. To build the pack and put it in the game's data folder, run this in the `state-of-the-realm` folder:
+
+```bash
+python3 build_pack.py
+```
+
+To take the pack out again, add `--remove`. Build it again whenever MK1212 or State of the Realm updates.
+
+**On macOS**, ATTILA doesn't run scripts from mod packs, so you also need [ausxen's MK1212 macOS Launcher](https://github.com/ausxen/MK1212_macOS), version 0.8.4 or newer. It finds the pack by itself. Tick `state_of_the_realm.pack` in its list of submods, keep it at the top, and launch.
 
 **On Windows**, nothing has been tested. If you mod on Windows and want to help, open an issue.
 
@@ -93,7 +101,8 @@ Three more are no longer needed, because the MK1212 update of 16 December 2026 f
 | --- | --- |
 | `state_of_the_realm.py` | The whole submod: database changes, scripts, texts, and interface layouts |
 | `state_of_the_realm_files/` | Icons for the new goods |
-| `launcher-hook.diff` | The changes to ausxen's launcher, against its commit `c897ffe` |
+| `build_pack.py` | Builds the mod pack |
+| `launcher-hook.diff` | How the author's own set-up ran it until now: changes to ausxen's launcher, against its commit `c897ffe` |
 | `patches/` | The script changes as plain diffs, for reading or for use in MK1212 itself |
 
 The MK1212 team is welcome to take any part of this into the mod.
