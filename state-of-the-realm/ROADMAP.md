@@ -46,7 +46,21 @@ Five rules, each learned from what the investigation found the engine will and w
 
 ## Roadmap at a glance
 
-&#91;embedded content: roadmap · 10 versions\]
+| Version | What it covers | State |
+| --- | --- | --- |
+| v0.1 | Fixes to MK1212's scripts | Built |
+| v0.2 | Trade goods | Built |
+| v0.3 | Building variety and great works | Built |
+| v0.4 | The goods model | Built, then redesigned on 18 December 2026 |
+| v0.5 | Slavery as a population class | Built |
+| v0.6 | Population and town wealth | Built; town wealth became prosperity. Settlement tiers 5 and 6 are paused |
+| v0.7 | Merchants and off-map trade | Built, except merchant families |
+| v0.8 | The province layer | Built, except the export slider |
+| v0.9 | Class taxation and revolts | On hold |
+| v1.0 | Governance | Built, except council parties and members' decrees within the Holy Roman Empire |
+| v1.1 | Religion and local traditions | Built, except paid missions and rogue preachers |
+| v1.2 | AI behaviour and regional events | AI expansion built; the rest left to the MK1212 team |
+| v1.3 | Religious flavour | Built |
 
 The order runs from most certain to least. Data-only releases come first because they are low risk and the AI follows them without any script. The goods model precedes slavery and merchants, which depend on it. The panel framework is built once at v0.8 and reused by every version after it. Three later releases follow v1.0: religion and local traditions (v1.1), AI behaviour and regional events (v1.2), then religious flavour: patron saints, orders and schools (v1.3). This is a working draft: versions will be reordered and split as discussion continues.
 
@@ -66,10 +80,10 @@ v0.1, v0.2 and the first v0.3 releases have shipped. Every release is in the [Gi
 
 | Version | Date | State | What it holds |
 | --- | --- | --- | --- |
-| 1.0.46 | 28 Dec 2026 | In testing | Trade income after a load |
+| 1.0.46 | 28 Dec 2026 | In testing | Trade income after a load (seen to work in play, 28 December) |
 | 1.0.45 | 28 Dec 2026 | Superseded | The Townships of Abraham in the religious slot |
 | 1.0.44 | 27 Dec 2026 | Superseded | Elections no longer crash; food and wealth from the provinces count after a load |
-| 1.0.43 | 27 Dec 2026 | Superseded |
+| 1.0.43 | 27 Dec 2026 | Superseded | Saves with decrees load again |
 | 1.0.42 | 27 Dec 2026 | Superseded | Cattle make up to 40 hides; includes 1.0.41 |
 | 1.0.41 | 26 Dec 2026 | Superseded | Requests to recruit a priest or build a church can be met; includes 1.0.40 |
 | 1.0.40 | 26 Dec 2026 | Superseded | The crash at the end of a new campaign's first turn fixed; includes 1.0.39 |

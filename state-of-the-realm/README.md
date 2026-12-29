@@ -1,73 +1,109 @@
 # State of the Realm
 
-A campaign-mechanics submod for Medieval Kingdoms 1212 on Total War: ATTILA.
+A campaign submod for Medieval Kingdoms 1212 AD (MK1212), the Total War: ATTILA mod.
 
-State of the Realm works on the campaign map rather than the battle map: economy, trade and, later, politics. Its aim is to keep the mid and late campaign interesting once the player starts steamrolling, by adding pressure that grows with the size of the empire. The full plan, version by version, is in [ROADMAP.md](ROADMAP.md).
+Total War campaigns go slack once you start winning. By the middle of a campaign your armies are unbeatable, your treasury is full, and you repeat the same build queue in one province after another. State of the Realm gives a growing empire more to manage: goods your people want, provinces that differ from each other, nobles who expect something in return, and neighbours who trade as well as fight.
 
-It is built and tested on the Feral macOS port of ATTILA, but nothing in it is macOS-specific except where noted. Windows modders are welcome to adopt, adapt or ship any part of it.
+It changes the campaign map only. Battles, unit rosters, models, and the map itself stay as the MK1212 team made them.
 
 ## Status
 
-**v1.0.46 — trade goods, building variety, great works, the goods model, slaves, population-driven growth, merchants, province estates, faction rankings, trade and prosperity, and decrees.** Builds on v0.1.
+**Version 1.0.46**, 28 December 2026. In testing.
 
-| Change | Effect in game |
-| --- | --- |
-| Gold is a trade good | A new Gold good: gold mines produce 20, 40, 60 and 80 units at tiers 1 to 4, valued at 28 per unit, twice silver's 14. MK1212's region gold, whose value is stuck at 1, is renamed Gold Dust. |
-| Wool (new) | Every sheep farm (all 12 MK1212 kingdom farms, plus nomad and migrant herders) produces 20, 40 and 60 wool at tiers 2 to 4. |
-| Horses (new) | A new stud-farm branch on every MK1212 kingdom farm: Horse Pasture, Stud Farm, Royal Stud. Produces 20, 40 and 60 horses and upgrades the horses of cavalry raised in the province. Gives half a sheep farm's food and a wheat field's wealth. |
-| Silver Mining (new tree) | Copied from the gold mine, with the same technology requirements. Produces silver, and can only be built in settlements of copper, gold, iron and stone regions. |
-| The mint | MK1212's "Silver" tree is renamed the Mint (Moneyer's Workshop, Mint, Assay House, Royal Mint) and moves to the Civic category. It keeps its commerce effects but no longer produces silver. Tier 3 needs silver and tier 4 needs gold. |
-| Cotton, Flax, Incense (new) | A Wheat Field (tier II) can be turned over to a cash crop at tiers III and IV, producing 40 and 60. They keep only a little of a wheat field's food (flax 30%, cotton 15%, incense 10%) and earn half as much again in farm wealth. Cotton: North African, Arab, Crusader, Eastern, Moorish and Iberian farms. Flax: Western, Central European, Slavic, Italian, Arab and Iberian farms. Incense: Arab and African farms. |
-| Paper (new) | A Paper Maker, Paper Mill and Great Paper Mill branch on the Western, Central European, Iberian, Italian, Arab, Eastern and Moorish workshop chains produces 20, 40 and 60. The Great Paper Mill needs Flax. |
-| Local and Export variants (v0.3) | 12 resource chains and the workshop chains of 11 cultures get two more branches off their first tier. Local halves the goods for wealth that keeps the same total; Export halves the wealth for goods worth about 15% more, in whole tens, if they reach a buyer. Same requirements and technologies as the original. |
-| Great works (v0.3) | Eight great works, each a tier V on a finished tier IV: Great Cathedral (or Church, Mosque, Synagogue, Fire Temple), Great University, Royal Arsenal, Royal Exchequer, Fondaco or Grand Bazaar, Royal Palace, Great Hospital and Royal Theatre. Each needs a good nothing below it needs and has a modest faction-wide effect. One great work built per faction in all, enforced by a campaign script; captured ones keep working for their new owner. |
-| Timber for ports | Tier III and IV trading and military ports need Timber. |
-| Beeswax for great Christian buildings | The final tier of 15 great Christian churches, cathedrals and monasteries needs Beeswax. Other faiths get a matching requirement when incense arrives. |
-| More final-tier requirements | Weavers need Cotton. Universities, Great Madrasahs and their equivalents need Paper. Grand Mosques, Large Khanqahs and Grand Temples need Incense. Military Ports and Carpenters' Guilds need Timber, Blast Furnaces need Iron, and Large Mosaic Workshops need Glass. |
-| Wool for carpet makers | The final tier of MK1212's 10 Carpet Makers needs Wool. |
-| Horses for the royal barracks | The final tier of all 14 MK1212 Military Recruitment chains needs Horses. Armouries, engineers and mercenaries are unaffected. |
-| Military orders | The Military Order Castle (and its Teutonic version) needs Horses. The Priory, Fort and Castle raise a garrison of order troops: 2, 3 and 4 units. Teutonic forts raise 1, 2 and 3 Ritterbruder. |
+- It has been played on one Mac, by its author. The latest campaign is at turn 36.
+- It has not been run on Windows or in multiplayer.
+- There is no installer yet. See [Installing](#installing).
 
-Every new building needs the same technologies as the building it was copied from. Wool and Horses have their own placeholder icons, drawn for State of the Realm. The AI has no build preferences for the new branches (stud farms, silver mines, cotton, flax, incense and paper) yet, so it may rarely build them and will rely more on trade.
+[CHANGELOG.md](CHANGELOG.md) lists every version. [ROADMAP.md](ROADMAP.md) holds the design, what is planned, and what has been left out.
 
-Requirements are checked faction-wide by the game: producing the good anywhere in your empire, or importing it, satisfies them. The AI follows the same rule.
+## What it adds
 
-v0.2 changes the database. Start a new campaign to see it: some data, such as which buildings a settlement can build and the value of goods, is fixed when a campaign begins. Saves made with v0.1 still load.
+### Trade and prosperity
 
-**v0.1.0 — upstream bug fixes.** Fixes to MK1212's existing campaign scripts, found while investigating the mod. v0.1 on its own adds no new mechanics and no save-game changes.
+- **27 new trade goods** beside MK1212's own, from wool, hides, and paper to ivory, amber, and pearls. Workshops need inputs: cloth needs wool or cotton, leather needs hides.
+- **Demand by class.** Peasants, burghers, and nobles each want their own goods. A Market panel shows what your realm makes, needs, buys, and sells, and what each good is worth.
+- **Prosperity.** Each province has one of six levels, from Destitute to Opulent. Buildings and trade raise it, while high taxes and sackings lower it.
+- **Customs.** Five settings weigh income from trade against public order.
+- **Merchants**, a new role for one of the game's agents. Every playable realm starts with one. They work 35 trade nodes, at the edges of the map and inland, that bring in goods such as West African ivory, Cornish tin, and Baltic amber.
+- **Slaves** as a sixth population class, which shrinks unless you maintain it.
 
-| Fix | What players saw | Patch |
+### Provinces
+
+- **Estates.** Farms, mines, and monasteries move out of the town and into the province, in ten slots, the last three of which open as the town grows. Enemy raids damage them.
+- **Twelve kinds of guild**, with a limit on how many of one kind a realm can hold.
+- **Great works.** A cathedral, a university, an arsenal, and others. Each realm can build one.
+- **Eight commandments** for each realm, chosen by its people and its faith. 32 are new.
+
+### Government
+
+- **More than 100 decrees**, in sets for kingdoms, republics, military orders, slave dynasties, sultanates, the steppe, the empires of the Romans, and the princes of the Rus'.
+- **Elections** in 11 realms, among them Venice, Genoa, Novgorod, the Teutonic Order, and the Mamluks.
+- **The steppe succession.** When a khan dies, the men of his line contest the throne with bribes and murder.
+- **Rarer, larger civil wars.** Nobles break away once a third of them are disloyal, rather than one at a time.
+- **15 free companies**, from the Brabançons to the Stradioti, hired as whole armies in their own lands and years.
+- **Loans** from your Banking House and your Jewish communities.
+- **Rankings** that chart every realm's land, people, trade, armies, and prestige over time.
+
+### Faith
+
+- **Three patron saints** for each of 43 Christian realms, the four Sunni schools of law, and branches for the other faiths.
+- **Monastic and Sufi orders** for the religious estates.
+- **Local traditions** that grow and fade with the people of a province. The holy cities keep theirs.
+
+### Hordes
+
+- **Wagons.** Hordes live from a store of goods, filled by their herds, by raiding, and by tribute from their subjects.
+
+### Computer realms
+
+- They declare war close to home, so Croatia no longer strikes into the Donbas.
+- They use merchants, estates, decrees, loans, and free companies too.
+
+## Fixes to MK1212's own scripts
+
+State of the Realm began as a set of bug fixes. These are still applied:
+
+| What players saw | Cause | Patch |
 | --- | --- | --- |
-| Governor immortality leak | Leaders who once governed a transferred region never die of old age (for example a 167-year-old sultan) | [mk1212_common.diff](patches/mk1212_common.diff) |
-| Undefined `toupper` in the rebellion handler | Rebellions never reduce population, and the error can stop later rebellion listeners | [mechanics_population.diff](patches/mechanics_population.diff) |
-| Replenishment manpower overwritten, not summed | Armies with several units of one class pass the manpower check too easily | [mechanics_population.diff](patches/mechanics_population.diff) |
-| 11 buffer-state spear units that do not exist | 24 regions cannot be released as buffer states: the vassal army never spawns | [mechanics_lists.diff](patches/mechanics_lists.diff) |
-| Buffer-state timer reads the selected region late | Clicking another settlement within the release delay can transfer the wrong region | [mechanics_buffer_states.diff](patches/mechanics_buffer_states.diff) |
-| Crusade purge removes entries while counting forwards | Some crusade defence armies are never cleaned up | [mechanics_pope_crusades.diff](patches/mechanics_pope_crusades.diff) |
-| Debug log written to a hard-coded Windows path | A file that grows without limit in the game folder (154 MB observed on macOS) | [mechanics_hre.diff](patches/mechanics_hre.diff) |
-| Change-capital Windows helper (macOS only) | On macOS, writes Windows executables into the game folder and tries to run them | [mk1212_change_capital.diff](patches/mk1212_change_capital.diff) |
+| Rebellions never reduce population | The rebellion handler calls a function that doesn't exist | [mechanics_population.diff](patches/mechanics_population.diff) |
+| Armies with several units of one class replenish too easily | The manpower needed is overwritten for each unit, where it should be added up | [mechanics_population.diff](patches/mechanics_population.diff) |
+| Releasing a buffer state can hand over the wrong region | The region is read after a delay, by which time another may be selected | [mechanics_buffer_states.diff](patches/mechanics_buffer_states.diff) |
+| Some crusade defence armies are never removed | Entries are deleted while the list is counted forwards | [mechanics_pope_crusades.diff](patches/mechanics_pope_crusades.diff) |
+| On macOS, Windows program files are written into the game folder | The change-capital helper is for Windows only | [mk1212_change_capital.diff](patches/mk1212_change_capital.diff) |
 
-### Notes on the fixes
+Three more are no longer needed, because the MK1212 update of 16 December 2026 fixes them: rulers who never die of old age, buffer states whose spear units don't exist, and a debug log that grows without limit.
 
-- **Immortality.** The cleanup called `cm:get_character_by_cqi`, which ATTILA's campaign manager does not have, so immortality was never switched off. The fix uses the accessor MK1212 uses elsewhere, saves pending clears with the game, drains them every faction turn, and runs a one-off sweep that releases characters already stuck in existing saves. The Papal States and crusade defence armies, which are immortal by design, are left alone.
-- **Spear units.** The replacements are existing units from each faction's own roster (Khwarazmian *piyadegan*, Danish *bondir* spears, Swiss spearmen, Trier *burgerwehr* spearmen). Sweden borrows the Norwegian *bondir* spears until a Swedish roster exists. The MK1212 team may prefer different units.
-- **Debug log.** Logging is off unless the global `SOTR_DEBUG_LOG` is set, and then writes to `mk1212_debug_log.txt` in the game folder.
+## Before you start a campaign
+
+- **Start a new campaign.** Some changes, such as starting merchants and what a town can build, are fixed when a campaign begins.
+- **Keep it installed.** A campaign started with State of the Realm doesn't load without it.
+- **Take care with other submods.** It changes MK1212's starting file, building tables, and main campaign script, so it conflicts with any submod that changes the same ones.
 
 ## Installing
 
-**macOS (Feral port).** State of the Realm is applied by the launcher at install time, as a set of patches on top of MK1212's scripts. It needs the launcher fork documented in this repository's [main README](../README.md). Put `state_of_the_realm.py` and the `state_of_the_realm_files` folder beside `mk1212_mac_tool.py`, then rebuild:
+**There is no installer yet.** State of the Realm runs through a modified copy of an older version of [ausxen's MK1212 macOS Launcher](https://github.com/ausxen/MK1212_macOS). That set-up hasn't been reproduced on a second Mac, and part of it isn't in this repository. A version that other people can install is the next piece of work.
 
-```bash
-python3 src/mk1212_mac_tool.py install
-python3 src/mk1212_mac_tool.py launch
-```
+**On macOS**, ATTILA doesn't run scripts from mod packs, so a launcher has to put them in place. State of the Realm builds its changes from the MK1212 files on your own machine. It never alters your Workshop files, and it stops if one of them isn't what it expects.
 
-The original Workshop packs are never modified. Every patch checks that MK1212's file still looks as expected and refuses to apply otherwise, so a future MK1212 update can't be half-patched.
+**On Windows**, nothing has been tested. If you mod on Windows and want to help, open an issue.
 
-**Windows.** The `patches/` folder holds a plain diff per file against MK1212's scripts pack as of the 4 November 2026 Workshop update. Apply them to the extracted Lua and repack with your usual tool, or lift the individual changes into MK1212 itself. The v0.2 database changes are listed in full in `state_of_the_realm.py` (`ADDITIONS` and `GREAT_CHRISTIAN_BUILDINGS`) and can be made in RPFM: new rows go in new table files, and the Beeswax requirement is the resource column of `building_levels`.
+### For developers
+
+| Path | What it is |
+| --- | --- |
+| `state_of_the_realm.py` | The whole submod: database changes, scripts, texts, and interface layouts |
+| `state_of_the_realm_files/` | Icons for the new goods |
+| `launcher-hook.diff` | The changes to ausxen's launcher, against its commit `c897ffe` |
+| `patches/` | The script changes as plain diffs, for reading or for use in MK1212 itself |
+
+The MK1212 team is welcome to take any part of this into the mod.
 
 ## Credits
 
-Medieval Kingdoms 1212 is the work of the MK1212 team. The macOS launcher is by ausxen. State of the Realm is by Robonios.
+Medieval Kingdoms 1212 AD is the work of the MK1212 team, and State of the Realm depends on it entirely. The macOS launcher is by ausxen.
+
+State of the Realm is designed and tested by Robonios. The code is written with Claude, Anthropic's AI model.
+
+This is an independent project. It is not affiliated with or endorsed by the MK1212 team, Creative Assembly, SEGA, or Feral Interactive.
 
 Bug reports and ideas are welcome as GitHub issues.
